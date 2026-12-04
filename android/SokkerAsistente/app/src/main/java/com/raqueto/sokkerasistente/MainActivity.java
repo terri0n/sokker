@@ -12,6 +12,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.util.Log;
 import android.view.View;
+import android.widget.Button;
 import android.webkit.JsResult;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebChromeClient;
@@ -34,6 +35,9 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
     private static final String HOME_URL = "https://raqueto.com/sokker/asistente";
     private WebView myWebView;
+    private View errorPanel;
+    private Button retryButton;
+    private boolean mainFrameLoadFailed;
     private OnBackInvokedCallback backCallback;
 
     private static final long SOKKER_HTTP_CACHE_SIZE = 20L * 1024L * 1024L;
@@ -45,6 +49,13 @@ public class MainActivity extends AppCompatActivity {
         installHttpResponseCache();
 
         myWebView = findViewById(R.id.webview);
+        errorPanel = findViewById(R.id.error_panel);
+        retryButton = findViewById(R.id.retry_button);
+        retryButton.setOnClickListener(v -> {
+            errorPanel.setVisibility(View.GONE);
+            String currentUrl = myWebView.getUrl();
+            myWebView.loadUrl(currentUrl != null ? currentUrl : HOME_URL);
+        });
 
         registerBackHandler();
         myWebView.getSettings().setJavaScriptEnabled(true);
@@ -107,9 +118,38 @@ public class MainActivity extends AppCompatActivity {
         }.run();
 
 
-        myWebView.loadUrl(HOME_URL);
-
         myWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                mainFrameLoadFailed = false;
+                errorPanel.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!mainFrameLoadFailed) {
+                    errorPanel.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        android.webkit.WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    mainFrameLoadFailed = true;
+                    showLoadError();
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request,
+                                            WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500) {
+                    mainFrameLoadFailed = true;
+                    showLoadError();
+                }
+            }
+
             // Abrir enlaces en el webview
 //            @Override
 //            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -197,9 +237,13 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // El cliente debe estar instalado antes de iniciar la primera navegación.
+        myWebView.loadUrl(HOME_URL);
     }
 
-
+    private void showLoadError() {
+        errorPanel.setVisibility(View.VISIBLE);
+    }
 
     /**
      * Instala una caché HTTP privada para las conexiones URLConnection del proxy.
