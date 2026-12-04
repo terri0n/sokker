@@ -1,3 +1,11 @@
+// Captura bloqueos de recursos publicitarios antes de que se ejecute el script asíncrono.
+window.addEventListener("error", function(event) {
+	var target = event.target;
+	if (target && target.tagName === "SCRIPT" && target.src && target.src.indexOf("adsbygoogle.js") !== -1) {
+		window.sokkerAdBlockDetected = true;
+	}
+}, true);
+
 var SOKKER_CLIENT_KEY = "skc_bae02f2686bf9038d248";
 
 var ASSISTANT_REMEMBER_LOGIN_KEY = "sokkerAsistente.rememberedLogin";
@@ -214,6 +222,7 @@ function initAssistantSokkerPassword() {
 $(function() {
 	initAssistantRememberPassword();
 	initAssistantSokkerPassword();
+	detectAssistantAdBlock();
 
 	$(document).mouseup(function(e) {
 	    var container = $(".dropdown-menu");
@@ -253,4 +262,40 @@ function dropdown_init(value) {
 			dropdown_select(this);
 		}
 	});
+}
+
+
+/*
+ * Detecta bloqueadores de anuncios sin depender de AdSense.
+ * La página debe seguir siendo utilizable: solo se informa al usuario,
+ * nunca se oculta el contenido ni se bloquea la aplicación.
+ */
+function detectAssistantAdBlock() {
+	if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
+		return;
+	}
+
+	var bait = document.createElement("div");
+	bait.className = "adsbox ad-banner ad-unit";
+	bait.setAttribute("aria-hidden", "true");
+	bait.style.cssText = "position:absolute;left:-10000px;top:-10000px;width:10px;height:10px;display:block;";
+	document.body.appendChild(bait);
+
+	window.setTimeout(function() {
+		var blocked = window.sokkerAdBlockDetected === true ||
+			bait.offsetHeight === 0 ||
+			window.getComputedStyle(bait).display === "none";
+		bait.remove();
+
+		if (!blocked || document.getElementById("sokker-adblock-notice")) {
+			return;
+		}
+
+		var notice = document.createElement("div");
+		notice.id = "sokker-adblock-notice";
+		notice.setAttribute("role", "alert");
+		notice.style.cssText = "position:fixed;z-index:2147483647;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(10,25,40,.94);color:white;text-align:center;font:16px/1.5 Arial,sans-serif;";
+		notice.innerHTML = "<div style='max-width:560px'><h2 style='margin:0 0 16px'>Bloqueador de anuncios detectado</h2><p>Tu navegador parece estar bloqueando la publicidad o algún recurso asociado. Esto puede impedir que Sokker Asistente se muestre correctamente.</p><p>Desactiva temporalmente el bloqueador para este sitio o añade <strong>raqueto.com</strong> a sus excepciones y vuelve a cargar la página.</p></div>";
+		document.body.appendChild(notice);
+	}, 300);
 }
