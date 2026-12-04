@@ -1,3 +1,11 @@
+// Captura bloqueos de recursos publicitarios antes de que se ejecute el script asíncrono.
+window.addEventListener("error", function(event) {
+	var target = event.target;
+	if (target && target.tagName === "SCRIPT" && target.src && target.src.indexOf("adsbygoogle.js") !== -1) {
+		window.sokkerAdBlockDetected = true;
+	}
+}, true);
+
 var SOKKER_CLIENT_KEY = "skc_bae02f2686bf9038d248";
 
 var ASSISTANT_REMEMBER_LOGIN_KEY = "sokkerAsistente.rememberedLogin";
