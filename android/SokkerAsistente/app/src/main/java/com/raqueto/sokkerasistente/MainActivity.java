@@ -37,6 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView myWebView;
     private View errorPanel;
     private Button retryButton;
+    private boolean mainFrameLoadFailed;
     private OnBackInvokedCallback backCallback;
 
     private static final long SOKKER_HTTP_CACHE_SIZE = 20L * 1024L * 1024L;
@@ -120,32 +121,31 @@ public class MainActivity extends AppCompatActivity {
         myWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                mainFrameLoadFailed = false;
                 errorPanel.setVisibility(View.GONE);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                errorPanel.setVisibility(View.GONE);
+                if (!mainFrameLoadFailed) {
+                    errorPanel.setVisibility(View.GONE);
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
+                    mainFrameLoadFailed = true;
                     showLoadError();
                 }
-            }
-
-            @Override
-            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-                // Callback legado para compatibilidad con implementaciones antiguas de WebView.
-                showLoadError();
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() >= 500) {
+                    mainFrameLoadFailed = true;
                     showLoadError();
                 }
             }
