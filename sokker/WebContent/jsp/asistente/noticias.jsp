@@ -28,7 +28,7 @@
 	<div style="text-align: justify; max-height: 300px; overflow: auto;">
 		<div class="bloque">
 			<span class="fecha peque">2025-11-06</span>
-			<b>New language <img src="${pageContext.request.contextPath}/img/banderas/SK.png" /> added.</b>
+			<b>New language <img src="${pageContext.request.contextPath}/img/banderas/SK.png" style="vertical-align: -3px;" /> added.</b>
 			<p>Slovak is the latest language added to SA. Many thanks to Divoch for his great work!</p>
 		</div>
 
