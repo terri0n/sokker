@@ -7,6 +7,8 @@
 <%@ attribute name="demarcacion" type="com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE" required="false" %>
 <%@ attribute name="titulo" type="java.lang.String" required="true" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- Tabla de banderas locales indexada por ID de país Sokker --%>
+<c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="/WEB-INF/mistags.tld" prefix="tags" %>
@@ -103,7 +105,7 @@
 					<c:if test="${sessionScope.usuario.def_tid > MAX_ID_SELECCION}">
 						<span id="span${j.pid}" title="<c:if test='${j.entrenamiento_avanzado}'><fmt:message key="training.advanced_training" /></c:if><c:if test='${!j.entrenamiento_avanzado}'><fmt:message key="training.formation_training" /></c:if>" class="flecha ${j.entrenamiento_avanzado ? 'avanzado' : ''} nont" onclick="desplegar_click(${j.pid}, true)">▶</span>
 					</c:if>
-					<img class="nont" src="https://files.sokker.org/pic/flags/${j.pais}.png" />
+					<img class="nont" src="${pageContext.request.contextPath}/img/banderas/${banderas[j.pais]}.png" />
 					<c:if test="${j.nt > 0}">
 						<span class='estrella'>&#x2605;</span>
 					</c:if>
