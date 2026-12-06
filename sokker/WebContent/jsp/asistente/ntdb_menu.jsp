@@ -46,6 +46,8 @@
 <%@page import="com.gargoylesoftware.htmlunit.WebClient"%>
 <%@ page language="java" contentType="text/html; UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- Tabla de banderas locales indexada por ID de país Sokker --%>
+<c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <%@ taglib tagdir="/WEB-INF/tags" prefix="xtag" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
@@ -155,7 +157,7 @@
 				%>
 				<c:forEach begin="1" end="<%= NtdbBO.paises.length %>" var="i">
 					<c:if test="${urls[\"NT_\".concat(i)].indexOf('raqueto.com') > -1 || urls[\"U21_\".concat(i)].indexOf('raqueto.com') > -1}">
-						<img src="https://files.sokker.org/pic/flags/<c:out value="${i}" />.png" />&nbsp;&nbsp;&nbsp;
+						<img src="${pageContext.request.contextPath}/img/banderas/${banderas[i]}.png" />&nbsp;&nbsp;&nbsp;
 						
 						<span style="display: inline-block; min-width: 100px;">
 							<c:if test="${urls[\"NT_\".concat(i)].indexOf('raqueto.com') > -1}">
