@@ -282,14 +282,14 @@
 				
 				<div class="boton_menu login-menu-button" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/estadisticasForma'">
 					<span class="material-icons md-48">signal_cellular_alt</span>
-					<div class="peque" style="margin-top: -6px;">
+					<div class="peque">
 						<fmt:message key="login.statistics" />
 					</div>
 				</div>
 				
 				<div class="boton_menu login-menu-button" onclick="javascript:window.open('http://github.com/terri0n/sokker', '_blank', 'height='+screen.height+', width='+screen.width);">
 					<span class="material-icons md-48">code</span>
-					<div class="peque" style="margin-top: -6px;">
+					<div class="peque">
 						<fmt:message key="login.source_code" />
 					</div>
 				</div>
@@ -309,7 +309,7 @@
 
 				<div class="boton_menu login-menu-button" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/ntdb'">
 					<span class="material-icons md-48">outlined_flag</span>
-					<div class="peque" style="margin-top: -6px;">
+					<div class="peque">
 						NTDB
 					</div>
 				</div>
