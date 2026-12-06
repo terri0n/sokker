@@ -42,6 +42,14 @@ public final class SqliteDatabase {
     }
 
     public Connection openConnection() throws SQLException {
+        // Register explicitly: Tomcat's web-app classloader may not expose
+        // JDBC service providers to DriverManager's automatic discovery.
+        try {
+            Class.forName("org.sqlite.JDBC");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("SQLite JDBC driver is not available", e);
+        }
+
         File parent = databaseFile.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
             throw new SQLException("Cannot create SQLite directory: " + parent);
