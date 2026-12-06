@@ -13,58 +13,100 @@ import com.formulamanager.sokker.bo.JugadorBO;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * The Asistente and FactorX stores must never share a database.
+ * Database schemas are prepared at startup, but legacy data is imported only
+ * when an administrator explicitly starts the migration servlet.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
+    private static volatile SqlitePropertiesStore asistenteMigrationSource;
+    private static volatile SqlitePropertiesStore factorxMigrationSource;
+    private static volatile SqliteDatabase asistenteDatabase;
+    private static volatile SqliteDatabase factorxDatabase;
+    private static volatile File asistenteDatabaseFile;
     private static volatile File factorxDatabaseFile;
     private static volatile File factorxRoot;
 
     private SqlitePersistence() {}
 
+    /**
+     * Creates the database files and schemas only. It deliberately does not
+     * import, modify or remove any legacy properties file.
+     */
     public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
         if (asistenteDirectory == null || factorxDirectory == null) {
             throw new IllegalArgumentException("Both data directories are required");
         }
         File asistenteRoot = asistenteDirectory.getCanonicalFile();
-        File factorxRoot = factorxDirectory.getCanonicalFile();
-        if (asistenteRoot.equals(factorxRoot)
-                || asistenteRoot.toPath().startsWith(factorxRoot.toPath())
-                || factorxRoot.toPath().startsWith(asistenteRoot.toPath())) {
+        File factorxDataRoot = factorxDirectory.getCanonicalFile();
+        if (asistenteRoot.equals(factorxDataRoot)
+                || asistenteRoot.toPath().startsWith(factorxDataRoot.toPath())
+                || factorxDataRoot.toPath().startsWith(asistenteRoot.toPath())) {
             throw new IOException("Asistente and FactorX data directories must be independent");
         }
 
-        ensureDirectory(asistenteRoot);
-        ensureDirectory(factorxRoot);
-        SqliteDatabase asistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
-        SqliteDatabase factorxDatabase = new SqliteDatabase(new File(factorxRoot, "factorx.db"), false);
+        if (asistenteDatabase != null) {
+            if (!asistenteDatabaseFile.equals(new File(asistenteRoot, "asistente.db").getCanonicalFile())
+                    || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
+                throw new IllegalStateException("SQLite persistence is already configured for different directories");
+            }
+            return;
+        }
 
-        SqlitePropertiesStore newAsistente = new SqlitePropertiesStore(asistenteDatabase, asistenteRoot);
+        ensureDirectory(asistenteRoot);
+        ensureDirectory(factorxDataRoot);
+        SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
+        SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
+
+        // Store construction initializes only the schema; it does not import data.
+        SqlitePropertiesStore newAsistenteSource =
+                new SqlitePropertiesStore(newAsistenteDatabase, asistenteRoot);
+        SqlitePropertiesStore newFactorxSource =
+                new SqlitePropertiesStore(newFactorxDatabase, factorxDataRoot);
+
+        asistenteDatabase = newAsistenteDatabase;
+        factorxDatabase = newFactorxDatabase;
+        asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
+        factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
+        asistenteMigrationSource = newAsistenteSource;
+        factorxMigrationSource = newFactorxSource;
+    }
+
+    /**
+     * Imports both legacy persistence domains. This method is synchronized so
+     * concurrent servlet requests cannot run overlapping migrations.
+     * Source .properties files are retained as a recoverable backup.
+     */
+    public static synchronized void migrateLegacy() throws IOException, SQLException {
+        if (asistenteDatabase == null || factorxDatabase == null
+                || asistenteMigrationSource == null || factorxMigrationSource == null) {
+            throw new IllegalStateException("SQLite schemas have not been initialized");
+        }
+
+        File asistenteRoot = asistenteMigrationSource.getRoot();
+        File currentFactorxRoot = factorxMigrationSource.getRoot();
+
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")) {
-            LegacyPropertiesImporter importer = new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
+            LegacyPropertiesImporter importer =
+                    new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
             File legacyIberica = new File(JugadorBO.PATH_BASE, "iberica.properties");
             importer.importExternal(legacyIberica, "iberica.properties");
             importer.importAll();
 
-            new TeamPlayerDAO(asistenteDatabase).migrateLegacy(newAsistente, asistenteRoot);
-            new UserDAO(asistenteDatabase).migrateLegacy(newAsistente, asistenteRoot);
-            retireImportedSources(newAsistente, asistenteRoot);
-            importer.retireExternal(legacyIberica, "iberica.properties");
+            new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+            new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
             markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         }
 
-        SqlitePropertiesStore factorxSource = new SqlitePropertiesStore(factorxDatabase, factorxRoot);
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
-            new LegacyPropertiesImporter(factorxDatabase, factorxRoot).importAll();
-            new FactorxDAO(factorxDatabase).migrateLegacy(factorxSource, factorxRoot);
-            retireImportedSources(factorxSource, factorxRoot);
+            new LegacyPropertiesImporter(factorxDatabase, currentFactorxRoot).importAll();
+            new FactorxDAO(factorxDatabase).migrateLegacy(factorxMigrationSource, currentFactorxRoot);
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         }
 
-        asistente = newAsistente;
-        SqlitePersistence.factorxRoot = factorxRoot;
-        SqlitePersistence.factorxDatabaseFile = factorxDatabase.getDatabaseFile();
+        // Activate SQLite routing only after both domains have completed.
+        asistente = asistenteMigrationSource;
+        factorxRoot = currentFactorxRoot;
     }
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
@@ -87,14 +129,6 @@ public final class SqlitePersistence {
             insert.setString(1, name);
             insert.setLong(2, System.currentTimeMillis());
             insert.executeUpdate();
-        }
-    }
-
-    private static void retireImportedSources(SqlitePropertiesStore store, File root)
-            throws IOException, SQLException {
-        for (String path : store.list(null, ".properties")) {
-            File source = new File(root, path.replace('/', File.separatorChar));
-            store.retireImportedSourceFile(source, path);
         }
     }
 
@@ -189,11 +223,15 @@ public final class SqlitePersistence {
     }
 
     public static boolean isInitialized() {
-        return asistente != null && factorxDatabaseFile != null;
+        return asistente != null && factorxRoot != null;
+    }
+
+    public static boolean isConfigured() {
+        return asistenteDatabase != null && factorxDatabase != null;
     }
 
     public static File getAsistenteDatabaseFile() {
-        return asistente == null ? null : new File(asistente.getRoot(), "asistente.db");
+        return asistenteDatabaseFile;
     }
 
     public static File getFactorxDatabaseFile() {
@@ -202,6 +240,11 @@ public final class SqlitePersistence {
 
     public static synchronized void shutdown() {
         asistente = null;
+        asistenteMigrationSource = null;
+        factorxMigrationSource = null;
+        asistenteDatabase = null;
+        factorxDatabase = null;
+        asistenteDatabaseFile = null;
         factorxDatabaseFile = null;
         factorxRoot = null;
     }
