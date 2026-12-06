@@ -45,6 +45,8 @@
 <%@page import="com.gargoylesoftware.htmlunit.WebClient"%>
 <%@ page language="java" contentType="text/html; UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- Tabla de banderas locales indexada por ID de país Sokker --%>
+<c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <%@ taglib tagdir="/WEB-INF/tags" prefix="xtag" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
@@ -1078,7 +1080,7 @@ request.setAttribute("j", new Jugador());
 						<a href="${pageContext.request.contextPath}/asistente/cambiar_equipo">
 							<fmt:message key="menu.change_to" /> <c:out value="${sessionScope.usuario.equipo_nt}" />
 						</a>
-						<img src="https://files.sokker.org/pic/flags/${sessionScope.usuario.tid_nt < 400 ? sessionScope.usuario.tid_nt : sessionScope.usuario.tid_nt - 400}.png" />
+						<img src="${pageContext.request.contextPath}/img/banderas/${banderas[sessionScope.usuario.tid_nt < 400 ? sessionScope.usuario.tid_nt : sessionScope.usuario.tid_nt - 400]}.png" />
 				</div>
 				<div class="bloque doble">
 					</c:if>
