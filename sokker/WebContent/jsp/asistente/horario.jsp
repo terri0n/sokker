@@ -99,7 +99,7 @@
  							<a target="blank_" href="https://sokker.org/glowna/teamID/${p.local.tid}"><c:out value="${p.local.nombre}" /></a>
  						</td>
  						<td align="left">
- 							<img src="https://files.sokker.org/pic/flags/${p.visitante.tid % 400}.png" />
+ 							<img src="${pageContext.request.contextPath}/img/banderas/${banderas[p.visitante.tid % 400]}.png" />
  							<a target="blank_" href="https://sokker.org/glowna/teamID/${p.visitante.tid}"><c:out value="${p.visitante.nombre}" /></a>
  						</td>
  						<td><fmt:formatDate value="${p.fecha}" pattern="HH:mm" /></td>
