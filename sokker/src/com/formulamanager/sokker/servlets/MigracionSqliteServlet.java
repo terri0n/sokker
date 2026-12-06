@@ -57,6 +57,13 @@ public class MigracionSqliteServlet extends HttpServlet {
         }
 
         synchronized (LOCK) {
+            if (SqlitePersistence.isMigrationCompleted()) {
+                status = "COMPLETED";
+                error = null;
+                response.setStatus(HttpServletResponse.SC_OK);
+                response.getWriter().write(status);
+                return;
+            }
             if ("RUNNING".equals(status)) {
                 response.setStatus(HttpServletResponse.SC_ACCEPTED);
                 response.getWriter().write(status);
