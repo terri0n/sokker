@@ -85,7 +85,16 @@ public final class SqlitePersistence {
      * concurrent servlet requests cannot run overlapping migrations.
      * Source .properties files are retained as a recoverable backup.
      */
+    public interface MigrationProgressListener {
+        void onPhase(String phase);
+    }
+
     public static synchronized void migrateLegacy() throws IOException, SQLException {
+        migrateLegacy(null);
+    }
+
+    public static synchronized void migrateLegacy(MigrationProgressListener progress)
+            throws IOException, SQLException {
         if (asistenteDatabase == null || factorxDatabase == null
                 || asistenteMigrationSource == null || factorxMigrationSource == null) {
             throw new IllegalStateException("SQLite schemas have not been initialized");
@@ -95,26 +104,46 @@ public final class SqlitePersistence {
         File currentFactorxRoot = factorxMigrationSource.getRoot();
 
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")) {
+            reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
                     new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
             File legacyIberica = new File(JugadorBO.PATH_BASE, "iberica.properties");
             importer.importExternal(legacyIberica, "iberica.properties");
             importer.importAll();
 
+            reportPhase(progress, "Migrando jugadores, juveniles y equipos");
             new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+
+            reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
             new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+            reportPhase(progress, "Confirmando migración de Sokker Asistente");
             markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         }
 
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+            reportPhase(progress, "Importando propiedades generales de Factor X");
             new LegacyPropertiesImporter(factorxDatabase, currentFactorxRoot).importAll();
+
+            reportPhase(progress, "Migrando jugadores, históricos y formaciones de Factor X");
             new FactorxDAO(factorxDatabase).migrateLegacy(factorxMigrationSource, currentFactorxRoot);
+            reportPhase(progress, "Confirmando migración de Factor X");
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+        }
+
+        reportPhase(progress, "Verificando y activando la persistencia SQLite");
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+            throw new SQLException("Migration markers are missing after migration");
         }
 
         // Activate SQLite routing only after both domains have completed.
         asistente = asistenteMigrationSource;
         factorxRoot = currentFactorxRoot;
+        reportPhase(progress, "Migración completada correctamente");
+    }
+
+    private static void reportPhase(MigrationProgressListener progress, String phase) {
+        if (progress != null) progress.onPhase(phase);
     }
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
