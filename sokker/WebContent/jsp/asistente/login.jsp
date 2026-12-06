@@ -83,6 +83,7 @@
 	</c:if>
 
 	<style type="text/css">
+		.icono-menu { width: 48px; height: 48px; display: inline-block; vertical-align: middle; fill: currentColor; }
 		.md-48 {
 			font-size: 48px;
 		}
@@ -274,21 +275,21 @@
 
 			<div style="opacity: 0.7; width: 100%; line-height: 1.1; margin-top: 10px; vertical-align: bottom;">
 				<div style="display: inline-block; color: white; margin: 2px;" title="<%= HttpSessionListener.getActiveSessions() %> <fmt:message key="login.connected" />">
-					<span class="material-icons md-48">groups</span>
+					<svg class="md-48 icono-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm6.5-1.8c1.16.84 1.5 1.86 1.5 3.3V20h3v-2.5c0-2.1-2.75-3.5-4.5-4.3zM18 4.2c1.16.84 2 2.18 2 3.8s-.84 2.96-2 3.8c1.72-.18 3-1.75 3-3.8s-1.28-3.62-3-3.8z"/></svg>
 					<div class="peque" style="margin-top: -6px;">
 						<%= UsuarioBO.contar_usuarios() %> <fmt:message key="login.users" />
 					</div>
 				</div>
 				
 				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/estadisticasForma'">
-					<span class="material-icons md-48">signal_cellular_alt</span>
+					<svg class="md-48 icono-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22h20V2L2 22zm16-2h-3v-3h3v3zm0-5h-3v-3h3v3zm-5 5h-3v-3h3v3zm0-5h-3v-3h3v3zm-5 5H5v-3h3v3z"/></svg>
 					<div class="peque" style="margin-top: -6px;">
 						<fmt:message key="login.statistics" />
 					</div>
 				</div>
 				
 				<div class="boton_menu" onclick="javascript:window.open('http://github.com/terri0n/sokker', '_blank', 'height='+screen.height+', width='+screen.width);">
-					<span class="material-icons md-48">code</span>
+					<svg class="md-48 icono-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.7 16.6-4.6-4.6 4.6-4.6L7.3 6l-6 6 6 6 1.4-1.4zm6.6 0 4.6-4.6-4.6-4.6L16.7 6l6 6-6 6-1.4-1.4z"/></svg>
 					<div class="peque" style="margin-top: -6px;">
 						<fmt:message key="login.source_code" />
 					</div>
@@ -308,14 +309,14 @@
 				</div>
 
 				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/ntdb'">
-					<span class="material-icons md-48">outlined_flag</span>
+					<svg class="md-48 icono-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.4 6 14 4H5v17h2v-7h6l.4 2H20V6h-5.6z"/></svg>
 					<div class="peque" style="margin-top: -6px;">
 						NTDB
 					</div>
 				</div>
 
 				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/'">
-					<span class="material-icons md-48">arrow_circle_left</span>
+					<svg class="md-48 icono-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-13-1.41 1.41L13.17 11H6v2h7.17l-2.58 2.59L12 17l5-5-5-5z"/></svg>
 					<div class="peque" style="margin-top: -0.19em;">
 						<fmt:message key="common.back" />
 					</div>
