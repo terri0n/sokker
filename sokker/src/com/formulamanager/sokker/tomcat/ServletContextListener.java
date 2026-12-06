@@ -84,7 +84,9 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 			File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
 			File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
 			SqlitePersistence.initialize(asistenteDirectory, factorxDirectory);
-			System.out.println("Esquemas SQLite preparados; migración pendiente. Invocar /admin/migracion-sqlite para migrar. "
+			System.out.println((SqlitePersistence.isMigrationCompleted()
+					? "Persistencia SQLite inicializada: "
+					: "Esquemas SQLite preparados; migración pendiente. Invocar /admin/migracion-sqlite: ")
 					+ SqlitePersistence.getAsistenteDatabaseFile() + " / "
 					+ SqlitePersistence.getFactorxDatabaseFile());
 		} catch (Exception e) {
