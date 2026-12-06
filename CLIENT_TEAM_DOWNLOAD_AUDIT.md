@@ -83,3 +83,20 @@ Si Sokker no autoriza CORS y credenciales, el requisito de descarga directa desd
 - Mantener la protección de concurrencia existente: `expectedUserUpdatedAt` y snapshots iniciales de `PLAYER`, `PLAYER_HISTORY`, `JUVENILE` y `JUVENILE_HISTORY`.
 - La descarga de informes históricos por jugador puede ser costosa; no se puede omitir para Plus sin demostrar que no cambia el histórico calculado.
 - No inferir campos opcionales ausentes como cero o falso cuando su ausencia tenga significado distinto.
+
+
+## Resultado de la prueba CORS (2026-12-06)
+
+Prueba real ejecutada desde `http://localhost:8080`:
+
+```
+Access to fetch at 'https://sokker.org/api/current' from origin
+'http://localhost:8080' has been blocked by CORS policy:
+No 'Access-Control-Allow-Origin' header is present on the requested resource.
+GET https://sokker.org/api/current net::ERR_FAILED 403 (Forbidden)
+TypeError: Failed to fetch
+```
+
+Conclusión: el navegador no puede leer la API de Sokker desde el origen de la aplicación. El requisito de descargar desde JavaScript directamente de Sokker queda bloqueado por la política CORS del servidor remoto. No es corregible desde el cliente con `mode: no-cors`, cabeceras personalizadas ni opciones de `fetch`; una respuesta opaca no permite leer el JSON.
+
+Decisión: detener la implementación de descarga directa en esta rama. No añadir proxy, endpoint puente ni fallback al descargador servidor, ya que incumplirían el requisito explícito de que el navegador descargue directamente y no existan mecanismos alternativos. La rama conserva únicamente la auditoría y esta evidencia. Para reabrir esta vía se necesita que Sokker habilite CORS para el origen de la aplicación y permita las credenciales necesarias, o que Sokker proporcione un mecanismo oficial equivalente.
