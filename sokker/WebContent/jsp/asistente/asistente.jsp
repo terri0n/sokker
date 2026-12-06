@@ -77,7 +77,9 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
 <c:if test="${pageContext.request.serverName != 'localhost'}">
-	<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7610610063984650" crossorigin="anonymous"></script>
+	<c:if test="${pageContext.request.serverName != 'localhost'}">
+		<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7610610063984650" crossorigin="anonymous"></script>
+	</c:if>
 	</c:if>
 
 	<title><fmt:message key="common.sokker_asistente" /></title>
@@ -1380,17 +1382,19 @@ request.setAttribute("j", new Jugador());
 			<br />
 			
 <c:if test="${pageContext.request.serverName != 'localhost'}">
-			<div style="width:280px;height:800px;" class="solo_pc">
-				<!-- Display-columna -->
-				<ins class="adsbygoogle"
-				     style="display:block"
-				     data-ad-client="ca-pub-7610610063984650"
-				     data-ad-slot="1565843826"
-				     data-ad-format="auto"></ins>
-				<script>
-				     (adsbygoogle = window.adsbygoogle || []).push({});
-				</script>
-			</div>
+			<c:if test="${pageContext.request.serverName != 'localhost'}">
+				<div style="width:280px;height:800px;" class="solo_pc">
+					<!-- Display-columna -->
+					<ins class="adsbygoogle"
+					     style="display:block"
+					     data-ad-client="ca-pub-7610610063984650"
+					     data-ad-slot="1565843826"
+					     data-ad-format="auto"></ins>
+					<script>
+					     (adsbygoogle = window.adsbygoogle || []).push({});
+					</script>
+				</div>
+			</c:if>
 			</c:if>
 		</div>
 		
@@ -1430,16 +1434,18 @@ request.setAttribute("j", new Jugador());
 			<br />
 			
 <c:if test="${pageContext.request.serverName != 'localhost'}">
-			<!--  InArticle -->
-			<ins class="adsbygoogle"
-			     style="display:block; text-align:center;"
-			     data-ad-layout="in-article"
-			     data-ad-format="fluid"
-			     data-ad-client="ca-pub-7610610063984650"
-			     data-ad-slot="7009191822"></ins>
-			<script>
-			     (adsbygoogle = window.adsbygoogle || []).push({});
-			</script>
+			<c:if test="${pageContext.request.serverName != 'localhost'}">
+				<!--  InArticle -->
+				<ins class="adsbygoogle"
+				     style="display:block; text-align:center;"
+				     data-ad-layout="in-article"
+				     data-ad-format="fluid"
+				     data-ad-client="ca-pub-7610610063984650"
+				     data-ad-slot="7009191822"></ins>
+				<script>
+				     (adsbygoogle = window.adsbygoogle || []).push({});
+				</script>
+			</c:if>
 			</c:if>
 		</div>
 	</div>
