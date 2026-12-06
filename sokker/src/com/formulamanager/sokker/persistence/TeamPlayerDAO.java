@@ -202,10 +202,7 @@ public final class TeamPlayerDAO {
                 throw new SQLException("Team player migration failed",e);
             } finally {c.setAutoCommit(true);}
         }
-        for(String path:documents) {
-            File source=new File(root,path.replace('/',File.separatorChar));
-            legacy.retireImportedSource(source,path);
-        }
+        // Keep the original properties files as a recoverable backup.
     }
 
     private void migrateDocument(Connection c,String path,Properties properties,long updatedAt) throws SQLException {
