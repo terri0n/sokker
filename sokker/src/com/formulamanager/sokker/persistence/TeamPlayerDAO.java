@@ -189,7 +189,7 @@ public final class TeamPlayerDAO {
                     try(ResultSet r=q.executeQuery()){done=r.next();}
                 }
                 for(String path:documents) {
-                    if(!done)migrateDocument(c,path,legacy.load(path),legacy.lastModified(path));
+                    if(!done)migrateDocument(c,path,legacy.load(c,path),legacy.lastModified(c,path));
                 }
                 if(!done)try(PreparedStatement i=c.prepareStatement("INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
                     i.setString(1,"team_players_legacy_imported");i.setLong(2,System.currentTimeMillis());i.executeUpdate();
