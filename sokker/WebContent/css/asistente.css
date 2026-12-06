@@ -567,12 +567,6 @@ ins.adsbygoogle iframe {
 	}
 }
 
-/* Oculta los anuncios ancla automáticos de AdSense; los bloques manuales siguen visibles. */
-.adsbygoogle-noablate {
-	display: none !important;
-}
-
-
 /* Alinear todas las banderas locales con la línea base del texto. */
 img[src*="/img/banderas/"] {
 	vertical-align: -3px;
