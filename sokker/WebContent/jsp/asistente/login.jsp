@@ -273,14 +273,14 @@
 			</div>
 
 			<div style="opacity: 0.7; width: 100%; line-height: 1.1; margin-top: 10px; vertical-align: bottom;">
-				<div style="display: inline-block; color: white; margin: 2px;" title="<%= HttpSessionListener.getActiveSessions() %> <fmt:message key="login.connected" />">
+				<div class="login-menu-button" title="<%= HttpSessionListener.getActiveSessions() %> <fmt:message key="login.connected" />">
 					<span class="material-icons md-48">groups</span>
-					<div class="peque" style="margin-top: -6px;">
+					<div class="peque">
 						<%= UsuarioBO.contar_usuarios() %> <fmt:message key="login.users" />
 					</div>
 				</div>
 				
-				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/estadisticasForma'">
+				<div class="boton_menu login-menu-button" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/estadisticasForma'">
 					<span class="material-icons md-48">signal_cellular_alt</span>
 					<div class="peque" style="margin-top: -6px;">
 						<fmt:message key="login.statistics" />
@@ -294,7 +294,7 @@
 					</div>
 				</div>
 
-				<div class="boton_menu" role="link" tabindex="0" onclick="window.open('https://play.google.com/store/apps/details?id=com.raqueto.sokkerasistente', '_blank', 'noopener')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.open('https://play.google.com/store/apps/details?id=com.raqueto.sokkerasistente', '_blank', 'noopener')}">
+				<div class="boton_menu login-menu-button" role="link" tabindex="0" onclick="window.open('https://play.google.com/store/apps/details?id=com.raqueto.sokkerasistente', '_blank', 'noopener')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.open('https://play.google.com/store/apps/details?id=com.raqueto.sokkerasistente', '_blank', 'noopener')}">
 					<svg class="md-48" style="width:48px;height:48px;vertical-align:middle;display:inline-block;" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 						<!-- Google Play mark: official four-part geometry, recolored with one hue. -->
 						<path fill="#FFFFFF" fill-opacity="0.85" d="M3.5 2.5C3.2 2.7 3 3.1 3 3.7v16.6c0 .6.2 1 .5 1.2l.1.1L13 12v-.2L3.6 2.5h-.1z"/>
@@ -302,7 +302,7 @@
 						<path fill="#FFFFFF" fill-opacity="0.39" d="M16.3 15.1L13 12 3.5 21.5c.4.4 1 .5 1.6.2l11.2-6.6z"/>
 						<path fill="#FFFFFF" fill-opacity="1" d="M16.3 8.9L5.1 2.3c-.6-.4-1.2-.2-1.6.2L13 12l3.3-3.1z"/>
 					</svg>
-					<div class="peque" style="margin-top: -0.195em;">
+					<div class="peque">
 						Google Play
 					</div>
 				</div>
@@ -316,7 +316,7 @@
 
 				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/'">
 					<span class="material-icons md-48">arrow_circle_left</span>
-					<div class="peque" style="margin-top: -0.19em;">
+					<div class="peque">
 						<fmt:message key="common.back" />
 					</div>
 				</div>
