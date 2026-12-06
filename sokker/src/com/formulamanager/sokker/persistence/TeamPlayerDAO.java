@@ -176,7 +176,7 @@ public final class TeamPlayerDAO {
         }
     }
 
-    /** Imports every existing team player/junior file and removes it only after commit. */
+    /** Imports every existing team player/junior file while retaining the source files as backups. */
     public void migrateLegacy(SqlitePropertiesStore legacy,File root) throws IOException,SQLException {
         List<String> documents=new ArrayList<String>();
         for(String path:legacy.list(null,null))if(isManagedPath(path))documents.add(path);
