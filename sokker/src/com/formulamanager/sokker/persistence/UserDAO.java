@@ -247,7 +247,7 @@ public final class UserDAO {
 
     /**
      * Moves imported legacy user documents into normalized user tables. Source
-     * files are removed only after the SQLite transaction has committed.
+     * files are retained as recoverable backups.
      */
     public void migrateLegacy(SqlitePropertiesStore legacy, File root) throws IOException, SQLException {
         List<String> paths = new ArrayList<String>();
