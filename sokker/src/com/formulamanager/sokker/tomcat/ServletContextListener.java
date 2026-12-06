@@ -84,7 +84,7 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 			File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
 			File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
 			SqlitePersistence.initialize(asistenteDirectory, factorxDirectory);
-			System.out.println("Persistencia SQLite inicializada: "
+			System.out.println("Esquemas SQLite preparados; migración pendiente. Invocar /admin/migracion-sqlite para migrar. "
 					+ SqlitePersistence.getAsistenteDatabaseFile() + " / "
 					+ SqlitePersistence.getFactorxDatabaseFile());
 		} catch (Exception e) {
@@ -111,11 +111,15 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 	    				Thread.sleep(milis);
 	    				
 	    				try {
-	    					// Ejecutar primero el backup para que un fallo de otra tarea diaria no lo omita.
-	    					tareas_miercoles();
-	    					borrar_backups_y_logs_antiguos();
-	    					actualizar_seleccionadores();
-	    					actualizar_factor_x();
+	    					if (SqlitePersistence.isMigrationCompleted()) {
+						// Ejecutar primero el backup para que un fallo de otra tarea diaria no lo omita.
+						tareas_miercoles();
+						borrar_backups_y_logs_antiguos();
+						actualizar_seleccionadores();
+						actualizar_factor_x();
+						} else {
+						System.out.println("Tareas diarias omitidas: la migración SQLite aún no se ha completado.");
+						}
 	    				} catch (RuntimeException e) {
 	    					// Una excepción no debe matar el trabajador: volverá a intentarlo en la siguiente ejecución.
 	    					e.printStackTrace();
