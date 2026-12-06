@@ -70,6 +70,14 @@ public final class SqlitePersistence {
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
         asistenteMigrationSource = newAsistenteSource;
         factorxMigrationSource = newFactorxSource;
+
+        // A previously completed migration is recognized on every restart;
+        // startup still performs no import or source-file modification.
+        if (migrationCompleted(newAsistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                && migrationCompleted(newFactorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+            asistente = newAsistenteSource;
+            factorxRoot = factorxDataRoot;
+        }
     }
 
     /**
