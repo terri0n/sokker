@@ -147,7 +147,8 @@ public class NtdbBO {
 	 * Los IDs de Sokker no son códigos ISO; se mantiene aquí la correspondencia
 	 * con los ficheros de WebContent/img/banderas.
 	 */
-	private static final String[] BANDERAS = {
+	public static final String[] BANDERAS = {
+			"_unknown",
 			"PL",
 			"NZ",
 			"_england",
@@ -257,10 +258,10 @@ public class NtdbBO {
 	};
 
 	public static String getBandera(int idPais) {
-		if (idPais < 1 || idPais > BANDERAS.length || BANDERAS[idPais - 1].isEmpty()) {
+		if (idPais < 1 || idPais >= BANDERAS.length || BANDERAS[idPais].isEmpty()) {
 			return "_unknown";
 		}
-		return BANDERAS[idPais - 1];
+		return BANDERAS[idPais];
 	}
 
 	public static void actualizar_jugador_remoto(WebClient navegador, Jugador j, URL url, Usuario usuario) throws FailingHttpStatusCodeException, IOException {
