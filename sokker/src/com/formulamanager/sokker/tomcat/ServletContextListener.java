@@ -112,13 +112,13 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 	    				
 	    				try {
 	    					if (SqlitePersistence.isMigrationCompleted()) {
-						// Ejecutar primero el backup para que un fallo de otra tarea diaria no lo omita.
-						tareas_miercoles();
-						borrar_backups_y_logs_antiguos();
-						actualizar_seleccionadores();
-						actualizar_factor_x();
+							// Ejecutar primero el backup para que un fallo de otra tarea diaria no lo omita.
+							tareas_miercoles();
+							borrar_backups_y_logs_antiguos();
+							actualizar_seleccionadores();
+							actualizar_factor_x();
 						} else {
-						System.out.println("Tareas diarias omitidas: la migración SQLite aún no se ha completado.");
+							System.out.println("Tareas diarias omitidas: la migración SQLite aún no se ha completado.");
 						}
 	    				} catch (RuntimeException e) {
 	    					// Una excepción no debe matar el trabajador: volverá a intentarlo en la siguiente ejecución.
