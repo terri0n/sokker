@@ -1090,7 +1090,7 @@ request.setAttribute("j", new Jugador());
 							<a href="${pageContext.request.contextPath}/asistente/cambiar_equipo?coach=${entry.key}">
 								<fmt:message key="menu.change_to" /> <c:out value="${entry.value.equipo_nt}" />
 							</a>
-							<img src="https://files.sokker.org/pic/flags/${entry.value.tid_nt < 400 ? entry.value.tid_nt : entry.value.tid_nt - 400}.png" />
+							<img src="${pageContext.request.contextPath}/img/banderas/${banderas[entry.value.tid_nt < 400 ? entry.value.tid_nt : entry.value.tid_nt - 400]}.png" />
 							<br />
 						</c:forEach>
 				</div>
