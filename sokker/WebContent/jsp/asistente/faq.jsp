@@ -3,6 +3,8 @@
 <%@page import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@ page language="java" contentType="text/html; UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- Tabla de banderas locales indexada por ID de país Sokker --%>
+<c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <!DOCTYPE html>
 <html>
@@ -147,7 +149,7 @@
 				<c:forEach begin="1" end="<%= NtdbBO.paises.length %>" var="i">
 					<c:if test="${not empty urls[\"NT_\".concat(i)]}">
 						<tr>
-							<td align="center"><img src="https://files.sokker.org/pic/flags/<c:out value="${i}" />.png" /></td>
+							<td align="center"><img src="${pageContext.request.contextPath}/img/banderas/${banderas[i]}.png" /></td>
 							<td>
 								<c:out value="${urls[\"NT_\".concat(i)]}" />
 								<c:if test="${not empty urls[\"U21_\".concat(i)]}">
