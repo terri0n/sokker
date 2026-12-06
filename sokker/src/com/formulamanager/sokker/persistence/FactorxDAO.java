@@ -120,7 +120,13 @@ public final class FactorxDAO {
                 throw new SQLException("Factor X migration failed",e);
             } finally { connection.setAutoCommit(true); }
         }
-        // Keep the original properties files as a recoverable backup.
+        // Only retire verified source files after the complete normalized import committed.
+        for (String path : documents) {
+            if (isFactorxDocument(path)) {
+                File source = new File(root, path.replace('/', File.separatorChar));
+                legacy.retireImportedSource(source, path);
+            }
+        }
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties) throws SQLException {
