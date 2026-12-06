@@ -76,7 +76,9 @@
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?10">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
+<c:if test="${pageContext.request.serverName != 'localhost'}">
 	<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7610610063984650" crossorigin="anonymous"></script>
+	</c:if>
 
 	<title><fmt:message key="common.sokker_asistente" /></title>
 	<c:if test="${empty sessionScope.usuario}">
@@ -1377,6 +1379,7 @@ request.setAttribute("j", new Jugador());
 
 			<br />
 			
+<c:if test="${pageContext.request.serverName != 'localhost'}">
 			<div style="width:280px;height:800px;" class="solo_pc">
 				<!-- Display-columna -->
 				<ins class="adsbygoogle"
@@ -1388,6 +1391,7 @@ request.setAttribute("j", new Jugador());
 				     (adsbygoogle = window.adsbygoogle || []).push({});
 				</script>
 			</div>
+			</c:if>
 		</div>
 		
 		<div id="desplegar_menu" title="<fmt:message key="menu.show_menu" />" class="borde flecha" style="display: none; float: left; color: #e2eff8;" onclick="desplegar_menu_click()">▶</div>
@@ -1425,6 +1429,7 @@ request.setAttribute("j", new Jugador());
 			</table>
 			<br />
 			
+<c:if test="${pageContext.request.serverName != 'localhost'}">
 			<!--  InArticle -->
 			<ins class="adsbygoogle"
 			     style="display:block; text-align:center;"
@@ -1435,6 +1440,7 @@ request.setAttribute("j", new Jugador());
 			<script>
 			     (adsbygoogle = window.adsbygoogle || []).push({});
 			</script>
+			</c:if>
 		</div>
 	</div>
 
