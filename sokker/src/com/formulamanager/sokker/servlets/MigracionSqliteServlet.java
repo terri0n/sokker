@@ -11,10 +11,13 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
+import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.UserDAO;
 
 /**
  * Explicit, administrator-authenticated entry point for the legacy properties
@@ -86,8 +89,8 @@ public class MigracionSqliteServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        if (!Boolean.TRUE.equals(request.getSession(false) == null ? null
-                : request.getSession(false).getAttribute(SESSION_AUTHORIZED))) {
+        HttpSession session = request.getSession(false);
+        if (session == null || !Boolean.TRUE.equals(session.getAttribute(SESSION_AUTHORIZED))) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
@@ -111,16 +114,32 @@ public class MigracionSqliteServlet extends HttpServlet {
         String configuredAdmin = SystemUtil.getVar(SystemUtil.LOGIN);
         if (configuredAdmin == null || !configuredAdmin.equalsIgnoreCase(login)) return false;
 
-        File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
-                "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
-        if (!accountFile.isFile()) return false;
+        String serializedUser = null;
 
-        Properties account = new Properties();
-        try (FileInputStream input = new FileInputStream(accountFile)) {
-            account.load(input);
+        // A previous interrupted migration may already have normalized the
+        // administrator account and retired its source file.
+        File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
+        if (databaseFile != null && databaseFile.isFile()) {
+            try {
+                UserDAO.UserRecord record = new UserDAO(new SqliteDatabase(databaseFile, true)).load(configuredAdmin);
+                if (record != null) serializedUser = record.getSerialized();
+            } catch (Exception ignored) {
+                // Fall back to the original account file if the DB has no usable user record yet.
+            }
         }
 
-        String serializedUser = account.getProperty("usuario");
+        if (serializedUser == null) {
+            File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
+                    "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
+            if (!accountFile.isFile()) return false;
+
+            Properties account = new Properties();
+            try (FileInputStream input = new FileInputStream(accountFile)) {
+                account.load(input);
+            }
+            serializedUser = account.getProperty("usuario");
+        }
+
         if (serializedUser == null) return false;
         String[] fields = serializedUser.split(",", -1);
         return fields.length > 1 && Util.getMD5(password).equals(fields[1]);
