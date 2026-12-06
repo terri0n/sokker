@@ -234,6 +234,10 @@ public final class SqlitePersistence {
         return asistente != null && factorxRoot != null;
     }
 
+    public static boolean isMigrationCompleted() {
+        return asistente != null && factorxRoot != null;
+    }
+
     public static boolean isConfigured() {
         return asistenteDatabase != null && factorxDatabase != null;
     }
