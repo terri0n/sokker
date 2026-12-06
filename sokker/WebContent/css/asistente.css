@@ -420,10 +420,12 @@ tfoot, .peque {
 	align-items: center;
 	justify-content: flex-start;
 	vertical-align: top;
-	height: 82px;
-	min-height: 82px;
-	padding: 4px 3px;
+	height: 66px;
+	min-height: 66px;
+	padding: 1px;
+	padding-bottom: 5px;
 	text-align: center;
+	color: white;
 }
 .login-menu-button > .material-icons,
 .login-menu-button > svg {
@@ -435,8 +437,7 @@ tfoot, .peque {
 	vertical-align: initial;
 }
 .login-menu-button > .peque {
-	line-height: 14px;
-	margin: 0 !important;
+	line-height: 10px;
 	font-size: small;
 }
 
