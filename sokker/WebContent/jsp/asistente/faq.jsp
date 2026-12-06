@@ -26,8 +26,11 @@
 			color: white;
 		}
 		.columna {
-			max-width: 780px; 
-			column-width: 380px; 
+			width: 100%;
+			max-width: 800px;
+			box-sizing: border-box;
+			column-width: 380px;
+			column-gap: 20px;
 			display: inline-block;
 			vertical-align: top;
 			text-align: justify;
