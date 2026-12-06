@@ -201,7 +201,7 @@
 		<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
 	</div>
 	<div class="ad-main" style="vertical-align: top; padding: 1px; text-align: center; margin: auto; max-width: 840px;">
-		<div id="menu" style="display: inline-block; padding: 10px;">
+		<div id="menu" style="display: inline-block; width: 100%; box-sizing: border-box; padding: 10px;">
 			<%----------%>
 			<%-- LOGO --%>
 			<%----------%>
