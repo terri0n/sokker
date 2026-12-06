@@ -267,7 +267,7 @@ public final class UserDAO {
                     try (ResultSet r = q.executeQuery()) { done = r.next(); }
                 }
                 if (!done) {
-                    for (String path : paths) migrateOne(c, path, legacy.load(path), legacy.lastModified(path));
+                    for (String path : paths) migrateOne(c, path, legacy.load(c, path), legacy.lastModified(c, path));
                     try (PreparedStatement i = c.prepareStatement(
                             "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
                         i.setString(1, "users_legacy_imported"); i.setLong(2, System.currentTimeMillis()); i.executeUpdate();
