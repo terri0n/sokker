@@ -141,7 +141,7 @@ public class MigracionSqliteServlet extends HttpServlet {
                 + "function show(text){box.textContent=text;}"
                 + "function poll(){fetch(endpoint,{cache:'no-store',credentials:'same-origin'}).then(function(r){"
                 + "if(!r.ok)throw new Error('No se pudo consultar el estado ('+r.status+')');return r.text();"
-                + "}).then(function(t){show(t.replace(/\\n/g,'\n'));if(t.indexOf('COMPLETED')===0||t.indexOf('FAILED')===0){"
+                + "}).then(function(t){show(t.replace(/\\n/g,'\\n'));if(t.indexOf('COMPLETED')===0||t.indexOf('FAILED')===0){"
                 + "clearInterval(timer);button.disabled=false;} }).catch(function(e){show(e.message);});}"
                 + "document.getElementById('migrationForm').addEventListener('submit',function(e){e.preventDefault();"
                 + "button.disabled=true;show('Preparando la migración...');var data=new URLSearchParams(new FormData(this));"
