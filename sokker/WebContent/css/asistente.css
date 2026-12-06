@@ -527,7 +527,7 @@ ins.adsbygoogle iframe {
 .ad-main {
 	grid-area: main;
 	box-sizing: border-box;
-	width: fit-content;
+	width: 100%;
 	max-width: 840px;
 	min-width: 0;
 	justify-self: center;
