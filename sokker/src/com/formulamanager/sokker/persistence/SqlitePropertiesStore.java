@@ -41,27 +41,31 @@ public final class SqlitePropertiesStore {
     }
 
     public Properties load(String relativePath) throws IOException, SQLException {
-        String path = normalize(relativePath);
         try (Connection connection = database.openConnection()) {
-            try (PreparedStatement exists = connection.prepareStatement(
-                    "SELECT 1 FROM legacy_properties_file WHERE path=?")) {
-                exists.setString(1, path);
-                try (ResultSet result = exists.executeQuery()) {
-                    if (!result.next()) return null;
-                }
-            }
-            Properties properties = new Properties();
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT property_key,property_value FROM legacy_properties_entry WHERE path=?")) {
-                statement.setString(1, path);
-                try (ResultSet result = statement.executeQuery()) {
-                    while (result.next()) {
-                        properties.setProperty(result.getString(1), result.getString(2));
-                    }
-                }
-            }
-            return properties;
+            return load(connection, relativePath);
         }
+    }
+
+    /** Reads through an existing transaction without opening a competing connection. */
+    public Properties load(Connection connection, String relativePath) throws IOException, SQLException {
+        if (connection == null) throw new IllegalArgumentException("connection is required");
+        String path = normalize(relativePath);
+        try (PreparedStatement exists = connection.prepareStatement(
+                "SELECT 1 FROM legacy_properties_file WHERE path=?")) {
+            exists.setString(1, path);
+            try (ResultSet result = exists.executeQuery()) {
+                if (!result.next()) return null;
+            }
+        }
+        Properties properties = new Properties();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT property_key,property_value FROM legacy_properties_entry WHERE path=?")) {
+            statement.setString(1, path);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) properties.setProperty(result.getString(1), result.getString(2));
+            }
+        }
+        return properties;
     }
 
     public void save(String relativePath, Properties properties) throws IOException, SQLException {
@@ -124,10 +128,16 @@ public final class SqlitePropertiesStore {
     }
 
     public long lastModified(String relativePath) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            return lastModified(connection, relativePath);
+        }
+    }
+
+    public long lastModified(Connection connection, String relativePath) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("connection is required");
         String path = normalize(relativePath);
-        try (Connection connection = database.openConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "SELECT imported_at FROM legacy_properties_file WHERE path=?")) {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT imported_at FROM legacy_properties_file WHERE path=?")) {
             statement.setString(1, path);
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? result.getLong(1) : 0L;
