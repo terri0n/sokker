@@ -142,6 +142,127 @@ public class NtdbBO {
 			"Sakartvelo", // 106
 	};
 
+	/**
+	 * Devuelve el nombre del recurso local de la bandera para un ID de país Sokker.
+	 * Los IDs de Sokker no son códigos ISO; se mantiene aquí la correspondencia
+	 * con los ficheros de WebContent/img/banderas.
+	 */
+	private static final String[] BANDERAS = {
+			"PL",
+			"NZ",
+			"_england",
+			"US",
+			"CA",
+			"AU", // 6
+			"_scotland",
+			"HU",
+			"RO",
+			"IT",
+			"JM",
+			"NL", // 12
+			"CZ",
+			"SK",
+			"DE",
+			"FR",
+			"ES",
+			"MX", // 18
+			"AR",
+			"PT",
+			"BR",
+			"ZA",
+			"LT",
+			"CH", // 24
+			"FI",
+			"SI",
+			"NO",
+			"BE",
+			"DK",
+			"AT", // 30
+			"SE",
+			"IE",
+			"EE",
+			"HR",
+			"UY",
+			"CO", // 36
+			"PE",
+			"NG",
+			"RS",
+			"_wales",
+			"TR",
+			"CL", // 42
+			"RU",
+			"VE",
+			"LV",
+			"BY",
+			"BA",
+			"EG", // 48
+			"GR",
+			"GH",
+			"IN",
+			"IL",
+			"AL",
+			"BG", // 54
+			"LU",
+			"MK",
+			"BO",
+			"EC",
+			"MY",
+			"HK", // 60
+			"DO",
+			"JP",
+			"IS",
+			"UA",
+			"ID",
+			"AM", // 66
+			"MT",
+			"HN",
+			"MD",
+			"CR",
+			"AD",
+			"PY", // 72
+			"PA",
+			"",
+			"ME",
+			"KE",
+			"GT",
+			"KR", // 78
+			"AZ",
+			"CM",
+			"SN",
+			"CN",
+			"SG",
+			"VN", // 84
+			"CY",
+			"IR",
+			"TN",
+			"SA",
+			"MA",
+			"TH", // 90
+			"",
+			"SV",
+			"",
+			"",
+			"",
+			"PH", // 96
+			"CU",
+			"",
+			"AE",
+			"NI",
+			"",
+			"", // 102
+			"KZ",
+			"UZ",
+			"DZ",
+			"GE"
+	};
+
+	public static String getBandera(int idPais) {
+		if (idPais < 1 || idPais > BANDERAS.length || BANDERAS[idPais - 1].isEmpty()) {
+			return "_unknown";
+		}
+		return BANDERAS[idPais - 1];
+	}
+
 	public static void actualizar_jugador_remoto(WebClient navegador, Jugador j, URL url, Usuario usuario) throws FailingHttpStatusCodeException, IOException {
 		String parametros;
 		
