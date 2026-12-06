@@ -106,7 +106,7 @@ public final class FactorxDAO {
                 }
                 for(String path:documents) {
                     if(!isFactorxDocument(path)) continue;
-                    if(!done) migrateDocument(connection,path,legacy.load(path));
+                    if(!done) migrateDocument(connection,path,legacy.load(connection,path));
                 }
                 if(!done) try(PreparedStatement insert=connection.prepareStatement(
                         "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {
