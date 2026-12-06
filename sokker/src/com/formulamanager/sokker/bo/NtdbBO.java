@@ -107,7 +107,7 @@ public class NtdbBO {
 			"Andorra", // 71
 			"Paraguay", // 72
 			"Panamá", // 73
-			"", // 74
+			"_unknown", // 74
 			"Crna Gora", // 75
 			"Kenya", // 76
 			"Guatemala", // 77
@@ -124,18 +124,18 @@ public class NtdbBO {
 			"as-Saʻūdiyya", // 88
 			"Al Maghrib", // 89
 			"Prathet Thai", // 90
-			"", // 91
+			"_unknown", // 91
 			"El Salvador", // 92
-			"", // 93
-			"", // 94
-			"", // 95
+			"_unknown", // 93
+			"_unknown", // 94
+			"_unknown", // 95
 			"Pilipinas", // 96
 			"Cuba", // 97
-			"", // 98
+			"_unknown", // 98
 			"U.A.E.", // 99
 			"Nicaragua", // 100
-			"", // 101
-			"", // 102
+			"_unknown", // 101
+			"_unknown", // 102
 			"Kazakhstán", // 103
 			"O‘zbekiston", // 104
 			"al-Jazā’ir", // 105
@@ -222,7 +222,7 @@ public class NtdbBO {
 			"AD",
 			"PY", // 72
 			"PA",
-			"",
+			"_unknown",
 			"ME",
 			"KE",
 			"GT",
@@ -239,18 +239,18 @@ public class NtdbBO {
 			"SA",
 			"MA",
 			"TH", // 90
-			"",
+			"_unknown",
 			"SV",
-			"",
-			"",
-			"",
+			"_unknown",
+			"_unknown",
+			"_unknown",
 			"PH", // 96
 			"CU",
-			"",
+			"_unknown",
 			"AE",
 			"NI",
-			"",
-			"", // 102
+			"_unknown",
+			"_unknown", // 102
 			"KZ",
 			"UZ",
 			"DZ",
@@ -326,18 +326,18 @@ public class NtdbBO {
 			//---------
 			// Francia
 			//---------
-			poner_valor(page, "ID", j.getPid()+"");
-			poner_valor(page, "skillStamina", j.getCondicion()+"");
-			poner_valor(page, "skillKeeper", j.getPorteria()+"");
-			poner_valor(page, "skillPace", j.getRapidez()+"");
-			poner_valor(page, "skillDefending", j.getDefensa()+"");
-			poner_valor(page, "skillTechnique", j.getTecnica()+"");
-			poner_valor(page, "skillPlaymaking", j.getCreacion()+"");
-			poner_valor(page, "skillPassing", j.getPases()+"");
-			poner_valor(page, "skillScoring", j.getAnotacion()+"");
+			poner_valor(page, "ID", j.getPid()+"_unknown");
+			poner_valor(page, "skillStamina", j.getCondicion()+"_unknown");
+			poner_valor(page, "skillKeeper", j.getPorteria()+"_unknown");
+			poner_valor(page, "skillPace", j.getRapidez()+"_unknown");
+			poner_valor(page, "skillDefending", j.getDefensa()+"_unknown");
+			poner_valor(page, "skillTechnique", j.getTecnica()+"_unknown");
+			poner_valor(page, "skillPlaymaking", j.getCreacion()+"_unknown");
+			poner_valor(page, "skillPassing", j.getPases()+"_unknown");
+			poner_valor(page, "skillScoring", j.getAnotacion()+"_unknown");
 			//---------
 		} else {
-			poner_valor(page, "position", j.getDemarcacion() == null ? "" : j.getDemarcacion().name());
+			poner_valor(page, "position", j.getDemarcacion() == null ? "_unknown" : j.getDemarcacion().name());
 		}
 
 		HtmlSubmitInput input = ((HtmlSubmitInput)page.getFirstByXPath("//input[@type='submit']"));
