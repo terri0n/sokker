@@ -287,7 +287,7 @@
 					</div>
 				</div>
 				
-				<div class="boton_menu" onclick="javascript:window.open('http://github.com/terri0n/sokker', '_blank', 'height='+screen.height+', width='+screen.width);">
+				<div class="boton_menu login-menu-button" onclick="javascript:window.open('http://github.com/terri0n/sokker', '_blank', 'height='+screen.height+', width='+screen.width);">
 					<span class="material-icons md-48">code</span>
 					<div class="peque" style="margin-top: -6px;">
 						<fmt:message key="login.source_code" />
@@ -307,14 +307,14 @@
 					</div>
 				</div>
 
-				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/ntdb'">
+				<div class="boton_menu login-menu-button" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/ntdb'">
 					<span class="material-icons md-48">outlined_flag</span>
 					<div class="peque" style="margin-top: -6px;">
 						NTDB
 					</div>
 				</div>
 
-				<div class="boton_menu" onclick="javascript:location.href='${pageContext.request.contextPath}/'">
+				<div class="boton_menu login-menu-button" onclick="javascript:location.href='${pageContext.request.contextPath}/'">
 					<span class="material-icons md-48">arrow_circle_left</span>
 					<div class="peque">
 						<fmt:message key="common.back" />
