@@ -412,6 +412,34 @@ tfoot, .peque {
 	opacity: 0.6;
 }
 
+/* Botones del menú de acceso: misma altura también en pantallas pequeñas. */
+.login-menu-button {
+	box-sizing: border-box;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	vertical-align: top;
+	height: 82px;
+	min-height: 82px;
+	padding: 4px 3px;
+	text-align: center;
+}
+.login-menu-button > .material-icons,
+.login-menu-button > svg {
+	display: block;
+	flex: 0 0 48px;
+	width: 48px;
+	height: 48px;
+	line-height: 48px;
+	vertical-align: initial;
+}
+.login-menu-button > .peque {
+	line-height: 14px;
+	margin: 0 !important;
+	font-size: small;
+}
+
 .boton_minutos {
 	cursor: pointer;
 	color: darkblue;
