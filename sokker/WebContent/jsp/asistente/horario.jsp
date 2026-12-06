@@ -1,3 +1,4 @@
+<%@page import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@page import="java.net.URL"%>
 <%@page import="java.net.URI"%>
 <%@page import="java.util.Map"%>
@@ -25,6 +26,8 @@
 <%@page import="com.gargoylesoftware.htmlunit.WebClient"%>
 <%@ page language="java" contentType="text/html; UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- Tabla de banderas locales indexada por ID de país Sokker --%>
+<c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <!DOCTYPE html>
 <html>
@@ -92,7 +95,7 @@
  					<tr>
  						<td align="right"><c:out value="${var.count}" /></td>
  						<td align="left">
- 							<img src="https://files.sokker.org/pic/flags/${p.local.tid % 400}.png" />
+ 							<img src="${pageContext.request.contextPath}/img/banderas/${banderas[p.local.tid % 400]}.png" />
  							<a target="blank_" href="https://sokker.org/glowna/teamID/${p.local.tid}"><c:out value="${p.local.nombre}" /></a>
  						</td>
  						<td align="left">
