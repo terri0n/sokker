@@ -20,8 +20,8 @@ import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.UserDAO;
 
 /**
- * Explicit, administrator-authenticated entry point for the legacy properties
- * migration. POST starts the work asynchronously; GET reports its status.
+ * Administrator-only migration screen. The POST starts the migration in a
+ * background thread; authenticated GET requests return its current phase.
  */
 @WebServlet("/admin/migracion-sqlite")
 public class MigracionSqliteServlet extends HttpServlet {
@@ -30,12 +30,14 @@ public class MigracionSqliteServlet extends HttpServlet {
     private static final Object LOCK = new Object();
 
     private static volatile String status = "NOT_STARTED";
+    private static volatile String phase = "Esperando a que se inicie la migración";
     private static volatile String error;
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.setContentType("text/plain;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
 
         if (!authenticateConfiguredAdmin(request)) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Credenciales de administrador incorrectas");
@@ -48,19 +50,12 @@ public class MigracionSqliteServlet extends HttpServlet {
                     "Los esquemas SQLite todavía no están inicializados");
             return;
         }
-        if (SqlitePersistence.isMigrationCompleted()) {
-            status = "COMPLETED";
-            error = null;
-            response.setStatus(HttpServletResponse.SC_OK);
-            response.getWriter().write(status);
-            return;
-        }
 
         synchronized (LOCK) {
             if (SqlitePersistence.isMigrationCompleted()) {
                 status = "COMPLETED";
+                phase = "Migración completada correctamente";
                 error = null;
-                response.setStatus(HttpServletResponse.SC_OK);
                 response.getWriter().write(status);
                 return;
             }
@@ -71,16 +66,26 @@ public class MigracionSqliteServlet extends HttpServlet {
             }
 
             status = "RUNNING";
+            phase = "Preparando la migración";
             error = null;
             Thread worker = new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        SqlitePersistence.migrateLegacy();
+                        SqlitePersistence.migrateLegacy(new SqlitePersistence.MigrationProgressListener() {
+                            @Override
+                            public void onPhase(String currentPhase) {
+                                phase = currentPhase;
+                                System.out.println("[Migración SQLite] " + currentPhase);
+                            }
+                        });
+                        phase = "Migración completada correctamente";
                         status = "COMPLETED";
                     } catch (Exception e) {
                         error = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
+                        phase = "La migración ha fallado";
                         status = "FAILED";
+                        System.err.println("[Migración SQLite] " + error);
                         e.printStackTrace();
                     }
                 }
@@ -96,21 +101,55 @@ public class MigracionSqliteServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        response.setHeader("Cache-Control", "no-store");
         HttpSession session = request.getSession(false);
-        if (session == null || !Boolean.TRUE.equals(session.getAttribute(SESSION_AUTHORIZED))) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+        boolean authorized = session != null
+                && Boolean.TRUE.equals(session.getAttribute(SESSION_AUTHORIZED));
+
+        if (!authorized) {
+            response.setContentType("text/html;charset=UTF-8");
+            response.getWriter().write(renderLoginPage());
             return;
         }
 
         response.setContentType("text/plain;charset=UTF-8");
         if (SqlitePersistence.isMigrationCompleted()) {
-            response.getWriter().write("COMPLETED");
+            response.getWriter().write("COMPLETED\nMigración completada correctamente");
         } else {
-            response.getWriter().write(status);
-            if (error != null) {
-                response.getWriter().write("\n" + error);
-            }
+            response.getWriter().write(status + "\n" + phase);
+            if (error != null) response.getWriter().write("\n" + error);
         }
+    }
+
+    private String renderLoginPage() {
+        return "<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<title>Migración a SQLite</title><style>"
+                + "body{font:16px Arial,sans-serif;max-width:680px;margin:40px auto;padding:0 18px;color:#222}"
+                + "label{display:block;margin:14px 0 5px}input{box-sizing:border-box;width:100%;padding:10px}"
+                + "button{margin-top:18px;padding:10px 18px;cursor:pointer}"
+                + "#progress{margin-top:24px;padding:16px;background:#f2f2f2;border-radius:6px;white-space:pre-wrap}"
+                + "</style></head><body><h1>Migración a SQLite</h1>"
+                + "<p>La migración se ejecuta únicamente al solicitarla. No cierres esta página mientras se realiza.</p>"
+                + "<form id='migrationForm'><label>Usuario administrador</label>"
+                + "<input name='alogin' autocomplete='username' required>"
+                + "<label>Contraseña</label><input name='apassword' type='password' autocomplete='current-password' required>"
+                + "<button id='start' type='submit'>Iniciar migración</button></form>"
+                + "<div id='progress' role='status'>Esperando a que se inicie la migración</div>"
+                + "<script>"
+                + "var endpoint=window.location.pathname,box=document.getElementById('progress'),button=document.getElementById('start'),timer=null;"
+                + "function show(text){box.textContent=text;}"
+                + "function poll(){fetch(endpoint,{cache:'no-store',credentials:'same-origin'}).then(function(r){"
+                + "if(!r.ok)throw new Error('No se pudo consultar el estado ('+r.status+')');return r.text();"
+                + "}).then(function(t){show(t.replace(/\\n/g,'\n'));if(t.indexOf('COMPLETED')===0||t.indexOf('FAILED')===0){"
+                + "clearInterval(timer);button.disabled=false;} }).catch(function(e){show(e.message);});}"
+                + "document.getElementById('migrationForm').addEventListener('submit',function(e){e.preventDefault();"
+                + "button.disabled=true;show('Preparando la migración...');var data=new URLSearchParams(new FormData(this));"
+                + "fetch(endpoint,{method:'POST',body:data,credentials:'same-origin'}).then(function(r){"
+                + "if(!r.ok)return r.text().then(function(t){throw new Error(t||'Error HTTP '+r.status);});return r.text();"
+                + "}).then(function(){poll();if(timer)clearInterval(timer);timer=setInterval(poll,1500);})"
+                + ".catch(function(err){show(err.message);button.disabled=false;});});"
+                + "</script></body></html>";
     }
 
     private boolean authenticateConfiguredAdmin(HttpServletRequest request) throws IOException {
@@ -122,16 +161,13 @@ public class MigracionSqliteServlet extends HttpServlet {
         if (configuredAdmin == null || !configuredAdmin.equalsIgnoreCase(login)) return false;
 
         String serializedUser = null;
-
-        // A previous interrupted migration may already have normalized the
-        // administrator account and retired its source file.
         File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
         if (databaseFile != null && databaseFile.isFile()) {
             try {
                 UserDAO.UserRecord record = new UserDAO(new SqliteDatabase(databaseFile, true)).load(configuredAdmin);
                 if (record != null) serializedUser = record.getSerialized();
             } catch (Exception ignored) {
-                // Fall back to the original account file if the DB has no usable user record yet.
+                // Fall back to the legacy account file if no normalized user exists yet.
             }
         }
 
@@ -139,7 +175,6 @@ public class MigracionSqliteServlet extends HttpServlet {
             File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
                     "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
             if (!accountFile.isFile()) return false;
-
             Properties account = new Properties();
             try (FileInputStream input = new FileInputStream(accountFile)) {
                 account.load(input);
