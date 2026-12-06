@@ -281,10 +281,7 @@ public final class UserDAO {
                 throw new SQLException("User migration failed", e);
             } finally { c.setAutoCommit(true); }
         }
-        for (String path : paths) {
-            File source = new File(root, path.replace('/', File.separatorChar));
-            legacy.retireImportedSource(source, path);
-        }
+        // Keep the original properties files as a recoverable backup.
     }
 
     private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
