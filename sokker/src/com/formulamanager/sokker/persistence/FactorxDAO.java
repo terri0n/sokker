@@ -237,13 +237,11 @@ public final class FactorxDAO {
     }
 
     private static boolean isFactorxDocument(String path) {
-        // Import only canonical Factor X documents. Backups such as .bak,
-        // editor temporary files and unrelated suffixes must remain untouched.
-        String suffixes = "(?:_senior|_venezuela|_paraguay|_inter)?";
-        return path.matches("factorx\\.properties" + suffixes)
-                || path.matches("config\\.properties(?:[0-9]+)?" + suffixes)
-                || path.matches("historico\\.properties[0-9]+" + suffixes);
+        // Accept only real Factor X documents. A broad prefix match also picks up
+        // manual backups such as config.properties_paraguay.bak from the legacy store.
+        return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
     }
+
     private static TIPO_FACTORX scope(String suffix) throws SQLException {
         for(TIPO_FACTORX t:TIPO_FACTORX.values()) if(t.getSufijo().equals(suffix)) return t;
         // Older source versions used "_inter" for the Venezuela scope.
