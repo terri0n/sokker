@@ -304,26 +304,34 @@ public final class UserDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                boolean done;
-                try (PreparedStatement q = c.prepareStatement(
-                        "SELECT 1 FROM migration_marker WHERE name=?")) {
+                boolean accountsDone;
+                boolean testUsersDone;
+                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
                     q.setString(1, "users_legacy_imported");
-                    try (ResultSet r = q.executeQuery()) {
-                        done = r.next();
-                    }
+                    try (ResultSet r = q.executeQuery()) { accountsDone = r.next(); }
                 }
-
-                if (!done) {
-                    for (String path : paths) {
+                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
+                    q.setString(1, "test_users_legacy_imported");
+                    try (ResultSet r = q.executeQuery()) { testUsersDone = r.next(); }
+                }
+                for (String path : paths) {
+                    boolean testPath = path.startsWith("prueba/");
+                    if (testPath ? !testUsersDone : !accountsDone) {
                         Properties properties = legacy.load(c, path);
                         migrateOne(c, path, properties, legacy.lastModified(c, path));
                     }
-                    try (PreparedStatement marker = c.prepareStatement(
-                            "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-                        marker.setString(1, "users_legacy_imported");
-                        marker.setLong(2, System.currentTimeMillis());
-                        marker.executeUpdate();
-                    }
+                }
+                if (!accountsDone) try (PreparedStatement marker = c.prepareStatement(
+                        "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
+                    marker.setString(1, "users_legacy_imported");
+                    marker.setLong(2, System.currentTimeMillis());
+                    marker.executeUpdate();
+                }
+                if (!testUsersDone) try (PreparedStatement marker = c.prepareStatement(
+                        "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
+                    marker.setString(1, "test_users_legacy_imported");
+                    marker.setLong(2, System.currentTimeMillis());
+                    marker.executeUpdate();
                 }
                 c.commit();
             } catch (Exception e) {
