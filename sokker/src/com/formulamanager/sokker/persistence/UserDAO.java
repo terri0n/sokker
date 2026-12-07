@@ -250,11 +250,56 @@ public final class UserDAO {
      * files are retained as recoverable backups.
      */
     public void migrateLegacy(SqlitePropertiesStore legacy, File root) throws IOException, SQLException {
-        List<String> paths = new ArrayList<String>();
-        // Keep original production files intact. Import completion is not
-        // sufficient evidence to retire a source; retirement requires a
-        // separate explicit approval after independent verification.
+        if (legacy == null || root == null) {
+            throw new IllegalArgumentException("legacy store and root are required");
+        }
 
+        List<String> paths = new ArrayList<String>();
+        for (String path : legacy.list(null, ".properties")) {
+            String normalized = path.replace('\\\\', '/');
+            if (normalized.matches("_[^/]+\\\\.properties")
+                    || normalized.matches("prueba/[^/]+\\\\.properties")) {
+                paths.add(normalized);
+            }
+        }
+        Collections.sort(paths);
+
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                boolean done;
+                try (PreparedStatement q = c.prepareStatement(
+                        "SELECT 1 FROM migration_marker WHERE name=?")) {
+                    q.setString(1, "users_legacy_imported");
+                    try (ResultSet r = q.executeQuery()) {
+                        done = r.next();
+                    }
+                }
+
+                if (!done) {
+                    for (String path : paths) {
+                        Properties properties = legacy.load(c, path);
+                        migrateOne(c, path, properties, legacy.lastModified(c, path));
+                    }
+                    try (PreparedStatement marker = c.prepareStatement(
+                            "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
+                        marker.setString(1, "users_legacy_imported");
+                        marker.setLong(2, System.currentTimeMillis());
+                        marker.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof IOException) throw (IOException) e;
+                if (e instanceof SQLException) throw (SQLException) e;
+                throw new SQLException("User migration failed", e);
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+
+        // Legacy account files remain untouched as recoverable source copies.
     }
 
     private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
