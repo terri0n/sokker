@@ -50,13 +50,19 @@ public final class AccountDeletionService {
     private static final FileOperations REAL_FILE_OPERATIONS = new FileOperations() {
         @Override
         public void deleteIfExists(File file) throws IOException {
-            if (file.getName().endsWith(".properties")
-                    && (SqlitePersistence.isManagedPlayerFile(file) || SqlitePersistence.forFile(file) != null)) {
-                Util.borrar_properties(file.getPath());
-                Files.deleteIfExists(file.toPath());
-            } else {
-                Files.deleteIfExists(file.toPath());
+            if (file.getName().endsWith(".properties")) {
+                // Player/team documents are already deleted from SQLite through
+                // TeamPlayerDAO above. Their legacy source/backup files are
+                // filesystem artifacts, not Properties-store entries.
+                if (SqlitePersistence.isManagedPlayerFile(file)) {
+                    Files.deleteIfExists(file.toPath());
+                    return;
+                }
+                if (SqlitePersistence.forFile(file) != null) {
+                    Util.borrar_properties(file.getPath());
+                }
             }
+            Files.deleteIfExists(file.toPath());
         }
     };
 
