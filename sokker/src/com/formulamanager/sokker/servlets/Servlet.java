@@ -159,7 +159,7 @@ public class Servlet extends SERVLET_ASISTENTE {
             }
             json.append("]," + '"' + "talento" + '"' + ":").append(Double.toString(jugador.getTalento_medio())).append('}');
             response.getWriter().write(json.toString());
-        } catch (ServletException | IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             e.printStackTrace();
             try {
                 if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
