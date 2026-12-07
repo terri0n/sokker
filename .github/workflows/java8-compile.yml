@@ -165,10 +165,10 @@ jobs:
             .github/harness/TotalSalaryHarness.java \
             .github/harness/ColorAssignmentHarness.java \
             .github/harness/ServletContextLifecycleHarness.java
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PersistenceRoundTrip
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerGroupHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxPlayerModelHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteBackupHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteUserRoundTripHarness
