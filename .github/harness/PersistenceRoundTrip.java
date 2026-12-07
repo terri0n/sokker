@@ -262,12 +262,13 @@ public final class PersistenceRoundTrip {
         try (FileOutputStream output = new FileOutputStream(userFile)) {
             initial.store(output, null);
         }
+        byte[] originalUserBytes = Files.readAllBytes(userFile.toPath());
         initializeSqlite(data);
 
         Usuario loaded = UsuarioBO.leer_usuario("alice", false);
         require(loaded != null, "Usuario could not be read");
         UsuarioBO.grabar_usuario(loaded);
-        assertUserFutureData(userFile);
+        assertUserFutureData(userFile, originalUserBytes);
 
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
@@ -382,13 +383,14 @@ public final class PersistenceRoundTrip {
     private static void initializeSqlite(Path data) throws Exception {
         Path factorx = Files.createTempDirectory("sokker-factorx-user-");
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+        SqlitePersistence.migrateLegacy();
     }
 
     private static UserDAO userDao() throws Exception {
         return new UserDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
     }
 
-    private static void assertUserFutureData(File userFile) throws Exception {
+    private static void assertUserFutureData(File userFile, byte[] originalUserBytes) throws Exception {
         UserDAO.UserRecord saved = userDao().load("alice");
         require(saved != null, "Migrated user row is missing");
         require("future-value".equals(saved.getExtensions().getProperty("future.key")),
@@ -399,7 +401,9 @@ public final class PersistenceRoundTrip {
         String entrenamiento = saved.getTraining().get(1200);
         require(entrenamiento != null && entrenamiento.endsWith(",future-training,*"),
                 "Future entrenamiento fields were lost");
-        require(!userFile.exists(), "Legacy user file was not retired after SQLite migration");
+        require(userFile.isFile(), "Legacy user file was deleted during SQLite migration");
+        require(Arrays.equals(originalUserBytes, Files.readAllBytes(userFile.toPath())),
+                "Legacy user file was modified during SQLite migration");
     }
 
     private static Properties load(File file) throws Exception {
