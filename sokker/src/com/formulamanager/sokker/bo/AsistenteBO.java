@@ -133,7 +133,30 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 		}
 	}
 
-	public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
+    /**
+     * Main-table read: current player data plus at most one previous snapshot
+     * for the comparison indicators. Older training history is loaded only
+     * by the per-player expansion endpoint.
+     */
+    public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
+        List<Jugador> jugadores = new ArrayList<Jugador>();
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        try {
+            for (Entry<Integer, String> record : team_player_dao().loadSummary(tid, tipo, 0).entrySet()) {
+                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                        true, null, null, usuario, null, null, 1);
+                if (equipo != null) jugador.setEquipo(equipo);
+                jugadores.add(jugador);
+            }
+            return jugadores;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Error leyendo el resumen de jugadores del equipo " + tid, e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
+        }
+    }
+
+    public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
 		try {
 			String serialized = team_player_dao().load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
 			if (serialized == null) return null;
@@ -672,8 +695,22 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		} else {
 			jugadores_nuevos = AsistenteDAO.obtener_jugadores(tid, jornada_actual, incrementar_edad, _usuario, navegador);
 		}
-		List<Jugador> jugadores = AsistenteBO.leer_jugadores(tid, _usuario.getDef_equipo(), false, _usuario);
-		List<Jugador> jugadores_historico = AsistenteBO.leer_jugadores(tid, _usuario.getDef_equipo(), true, _usuario);
+        // Reutilizamos las cuatro lecturas iniciales: además de evitar consultas
+        // duplicadas, estos mapas son exactamente los que se validarán al confirmar.
+        List<Jugador> jugadores = new ArrayList<Jugador>();
+        for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
+            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                    true, null, null, _usuario, null, null);
+            jugador.setEquipo(_usuario.getDef_equipo());
+            jugadores.add(jugador);
+        }
+        List<Jugador> jugadores_historico = new ArrayList<Jugador>();
+        for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
+            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                    true, null, null, _usuario, null, null);
+            jugador.setEquipo(_usuario.getDef_equipo());
+            jugadores_historico.add(jugador);
+        }
 
 		// Añado o actualizo jugadores
 		for (Jugador nuevo : jugadores_nuevos) {
@@ -765,8 +802,16 @@ if (nuevo.getLesion() > 0) {
 				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 			}
 		}
-		List<Juvenil> juveniles = leer_juveniles(tid, false, _usuario);
-		List<Juvenil> juveniles_historico = leer_juveniles(tid, true, _usuario);
+        List<Juvenil> juveniles = new ArrayList<Juvenil>();
+        for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
+            juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                    true, null, _usuario));
+        }
+        List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
+        for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
+            juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                    true, null, _usuario));
+        }
 		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
 		
 		// Añado o actualizo juveniles
