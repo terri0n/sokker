@@ -30,15 +30,19 @@ public final class UserDAO {
 
     public static final class SaveData {
         private final String login;
+        private final String parentLogin;
         private final String serialized;
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
         private final Properties extensions;
 
-        public SaveData(String login, String serialized, String notes, Long deletionRequestedAt,
+        public SaveData(String login, String parentLogin, String serialized, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions) {
             this.login = normalizeLogin(login);
+            this.parentLogin = parentLogin == null ? null : normalizeLogin(parentLogin);
+            if (this.login.startsWith("prueba/") != (this.parentLogin != null))
+                throw new IllegalArgumentException("Test users require exactly one principal account reference");
             this.serialized = serialized;
             this.notes = notes == null ? "" : notes;
             this.deletionRequestedAt = deletionRequestedAt;
@@ -48,6 +52,8 @@ public final class UserDAO {
             if (extensions != null) this.extensions.putAll(extensions);
         }
         public String getLogin() { return login; }
+        public String getParentLogin() { return parentLogin; }
+        public String getUserType() { return parentLogin == null ? "ACCOUNT" : "TEST"; }
         public String getSerialized() { return serialized; }
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
@@ -134,7 +140,7 @@ public final class UserDAO {
     public void save(String login, String serialized, String notes,
             Long deletionRequestedAt, Map<Integer, String> training, Properties extensions)
             throws SQLException {
-        SaveData data = new SaveData(login, serialized, notes, deletionRequestedAt, training, extensions);
+        SaveData data = new SaveData(login, null, serialized, notes, deletionRequestedAt, training, extensions);
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
@@ -168,16 +174,18 @@ public final class UserDAO {
             }
         }
         try (PreparedStatement upsert = c.prepareStatement(
-                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at) " +
-                "VALUES(?,?,?,?,?) ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data," +
+                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) " +
+                "VALUES(?,?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data," +
                 "notes=excluded.notes,account_deletion_requested_at=excluded.account_deletion_requested_at," +
-                "updated_at=excluded.updated_at")) {
+                "updated_at=excluded.updated_at,user_type=excluded.user_type,parent_user_id=excluded.parent_user_id")) {
             upsert.setString(1, data.getLogin());
             upsert.setString(2, data.getSerialized());
             upsert.setString(3, data.getNotes());
             if (data.getDeletionRequestedAt() == null) upsert.setNull(4, java.sql.Types.BIGINT);
             else upsert.setLong(4, data.getDeletionRequestedAt().longValue());
             upsert.setLong(5, updatedAt);
+            upsert.setString(6, data.getUserType());
+            upsert.setString(7, data.getParentLogin());
             upsert.executeUpdate();
         }
         try (PreparedStatement q = c.prepareStatement("SELECT user_id FROM app_user WHERE login=?")) {
