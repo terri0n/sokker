@@ -278,7 +278,7 @@ public final class TeamPlayerDAO {
                 int pid=Integer.parseInt(key);
                 if(pid<0)throw new SQLException("Invalid player PID in "+path+": "+key);
                 players.put(pid,properties.getProperty(key));
-            } else if (!path.replace('\\\\','/').startsWith("prueba/")) {
+            } else if (!path.replace('\\','/').startsWith("prueba/")) {
                 try(PreparedStatement extension=c.prepareStatement(
                         "INSERT OR REPLACE INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
                     extension.setInt(1,tid);extension.setString(2,type);extension.setInt(3,round);
