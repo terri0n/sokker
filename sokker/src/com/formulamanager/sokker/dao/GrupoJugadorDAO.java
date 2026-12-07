@@ -182,22 +182,24 @@ public final class GrupoJugadorDAO {
                     }
                 }
             }
+            Map<Integer, GrupoJugador> explicitAssignments = new LinkedHashMap<Integer, GrupoJugador>();
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setInt(1, tid);
                 if (userId != null) statement.setInt(2, userId.intValue());
                 try (ResultSet result = statement.executeQuery()) {
                     while (result.next()) {
                         int pid = result.getInt(1);
-                        if (!groups.containsKey(Integer.valueOf(pid))) {
+                        if (!explicitAssignments.containsKey(Integer.valueOf(pid))) {
                             int groupId = result.getInt(2);
                             int owner = result.getInt(3);
                             Integer ownerId = result.wasNull() ? null : Integer.valueOf(owner);
-                            groups.put(Integer.valueOf(pid), new GrupoJugador(groupId, ownerId,
+                            explicitAssignments.put(Integer.valueOf(pid), new GrupoJugador(groupId, ownerId,
                                     result.getString(4), result.getString(5), result.getInt(6)));
                         }
                     }
                 }
             }
+            groups.putAll(explicitAssignments);
             return groups;
         }
     }
