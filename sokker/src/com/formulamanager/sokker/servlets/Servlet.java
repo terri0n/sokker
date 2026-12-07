@@ -152,12 +152,12 @@ public class Servlet extends SERVLET_ASISTENTE {
 
             String[] extra = jugador.getEntrenamientoExtra().split(",");
             if (extra.length != 8) throw new IllegalStateException("Invalid training projection data for player " + pid);
-            StringBuilder json = new StringBuilder("{\\"extra\\":[");
+            StringBuilder json = new StringBuilder("{" + '"' + "extra" + '"' + ":[");
             for (int i = 0; i < extra.length; i++) {
                 if (i > 0) json.append(',');
                 json.append(Float.toString(Float.parseFloat(extra[i])));
             }
-            json.append("],\\"talento\\":").append(Double.toString(jugador.getTalento_medio())).append('}');
+            json.append("]," + '"' + "talento" + '"' + ":").append(Double.toString(jugador.getTalento_medio())).append('}');
             response.getWriter().write(json.toString());
         } catch (ServletException | IOException | RuntimeException e) {
             e.printStackTrace();
