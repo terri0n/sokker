@@ -314,7 +314,9 @@ Use an explicit ownership/transfer interval relation, provisionally `player_owne
 - whether the former club authorized sharing its training history with the destination club;
 - transfer/source metadata needed to audit how the interval was established.
 
-The effective boundary is the first round whose training belongs to the destination club (the round of the new club's training configuration). For a queried round before that boundary, resolve the former owner; from that boundary onward, resolve the current owner. With multiple transfers, resolve the interval for each round, not merely the immediately previous owner.
+The effective boundary is `jornada_traspaso`: it is the first round whose training belongs to the destination club (the round of the new club's training configuration). The boundary is inclusive for the destination: for a queried round strictly before it, resolve the former owner; from that round onward, resolve the current owner. This must match the dormant legacy condition in `Jugador.getUsuario_jornada()` (`jornada < jornada_traspaso`). With multiple transfers, resolve the interval for each round, not merely the immediately previous owner.
+
+The user's functional requirement is that the former club must have allowed its training to be shared. A repository-wide source search has not yet identified an implemented sharing-preference field or consent flow. Do not assume that `usuario2` implies permission. Before enabling this feature, trace whether consent is represented in Sokker/SA account settings or add an explicit persisted consent decision to the transfer record; absent affirmative permission, expose no former-club training.
 
 Training configuration remains owned by the account and round in `user_training`; it must not be copied into the destination account. For each player/round, the training-history resolver:
 1. finds the owner interval effective for that round;
