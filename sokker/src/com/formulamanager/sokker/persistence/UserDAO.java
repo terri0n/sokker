@@ -137,6 +137,24 @@ public final class UserDAO {
         }
     }
 
+    public void save(SaveData data) throws SQLException {
+        if (data == null) throw new IllegalArgumentException("user data is required");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveWithinTransaction(c, data);
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException)e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
+                throw new SQLException("Cannot save user " + data.getLogin(), e);
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     public void save(String login, String serialized, String notes,
             Long deletionRequestedAt, Map<Integer, String> training, Properties extensions)
             throws SQLException {
