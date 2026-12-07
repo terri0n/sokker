@@ -209,15 +209,26 @@ public final class TeamPlayerDAO {
             c.setAutoCommit(false);
             try {
                 boolean done;
+                boolean testPlayersDone;
                 try(PreparedStatement q=c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
                     q.setString(1,"team_players_legacy_imported");
                     try(ResultSet r=q.executeQuery()){done=r.next();}
                 }
+                try(PreparedStatement q=c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
+                    q.setString(1,"test_players_legacy_imported");
+                    try(ResultSet r=q.executeQuery()){testPlayersDone=r.next();}
+                }
                 for(String path:documents) {
-                    if(!done)migrateDocument(c,path,legacy.load(c,path),legacy.lastModified(c,path));
+                    boolean testPlayerPath = path.replace('\\\\','/').startsWith("prueba/");
+                    if(testPlayerPath ? !testPlayersDone : !done) {
+                        migrateDocument(c,path,legacy.load(c,path),legacy.lastModified(c,path));
+                    }
                 }
                 if(!done)try(PreparedStatement i=c.prepareStatement("INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
                     i.setString(1,"team_players_legacy_imported");i.setLong(2,System.currentTimeMillis());i.executeUpdate();
+                }
+                if(!testPlayersDone)try(PreparedStatement i=c.prepareStatement("INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
+                    i.setString(1,"test_players_legacy_imported");i.setLong(2,System.currentTimeMillis());i.executeUpdate();
                 }
                 c.commit();
             } catch(Exception e) {
