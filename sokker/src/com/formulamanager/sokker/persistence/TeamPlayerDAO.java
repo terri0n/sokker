@@ -83,6 +83,36 @@ public final class TeamPlayerDAO {
         }
     }
 
+    /**
+     * Loads only the current and immediately previous player snapshots.
+     * Older training history is fetched separately when the user expands it.
+     * The recursive query caps the returned serialized fields, avoiding the
+     * transfer and parsing of the complete historical chain on the main page.
+     */
+    public Map<Integer,String> loadSummary(int tid,String recordType,int snapshotRound) throws SQLException {
+        validate(tid,recordType,snapshotRound);
+        Map<Integer,String> result=new LinkedHashMap<Integer,String>();
+        final int maxFields=78;
+        String sql =
+            "WITH RECURSIVE fields(pid,rest,n,prefix) AS (" +
+            " SELECT pid,serialized_data || ',',0,'' FROM team_player" +
+            " WHERE tid=? AND record_type=? AND snapshot_round=?" +
+            " UNION ALL" +
+            " SELECT pid,substr(rest,instr(rest,',')+1),n+1," +
+            " CASE WHEN n=0 THEN substr(rest,1,instr(rest,',')-1)" +
+            " ELSE prefix || ',' || substr(rest,1,instr(rest,',')-1) END" +
+            " FROM fields WHERE instr(rest,',')>0 AND n<" + maxFields +
+            ") SELECT pid,prefix FROM fields" +
+            " WHERE n=" + maxFields + " OR instr(rest,',')=0 ORDER BY pid";
+        try(PreparedStatement q=database.openConnection().prepareStatement(sql)) {
+            q.setInt(1,tid); q.setString(2,recordType); q.setInt(3,snapshotRound);
+            try(ResultSet r=q.executeQuery()) {
+                while(r.next()) result.put(r.getInt(1),r.getString(2));
+            }
+        }
+        return result;
+    }
+
     public Map<Integer,String> loadWithinTransaction(Connection c,int tid,String recordType,int snapshotRound)
             throws SQLException {
         validate(tid,recordType,snapshotRound);
