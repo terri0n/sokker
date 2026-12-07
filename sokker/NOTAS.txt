@@ -82,7 +82,7 @@ HISTORIAL CAMBIOS
 	https://raw.githubusercontent.com/RWAP/jquery-ui-touch-punch/master/jquery.ui.touch-punch.js
 - 05/02/2023 Login a la nueva api: es necesario mandar login/password en formato json. No compatible con la interfaz XML
 - 30/05/2023 Añado Usuario2 al jugador
-	Jugador de prueba: se creará un usuario diferente en ("prueba/" + tid) para que la información del entrenamiento sea independiente
+	Jugador de prueba (PID 0): el fichero legacy prueba/<tid>.properties contiene el jugador. Usuario2 es solo un contexto auxiliar en memoria, construido desde el usuario propietario; no se guarda como cuenta. En SQLite el jugador se almacena en team_player.
 	Cuando el jugador sea traspasado desde otra cuenta de SA, aquí se guardará el usuario original mientras que en "jornada_traspaso" se guardará la jornada hasta la que se tendrá en cuenta el usuario2 para calcular el entrenamiento
 - 28/01/2024 Leo variables de server.xml a mano -> mismo WAR para local, servidor y descarga
 
