@@ -28,7 +28,7 @@ Persistent candidate fields currently declared in the entity include:
 
 `nombre, pid, equipo, tid, edad, valor, jornada, jornada_traspaso, color, demarcacion, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, forma, pais, fecha, tarjetas, nt, lesion, en_venta, minutos, demarcacion_entrenamiento, entrenamiento_avanzado, notas, icono, edicion, original, actualizado, talento_min, talento_max, talento, destacar, bot, juvenil, disciplina_tactica, salario, experiencia, trabajo_en_equipo, altura, peso, IMC`.
 
-The final column set must be checked against all constructors, accessors, serialization logic, historical snapshots, and the actual legacy importer before DDL is authored. Transient/session-only fields and derived values must not be persisted merely because they are declared.
+The current CSV layout is not a flat player row: the first record includes identity/display metadata, followed by a current skill/training block, optionally followed by recursively serialized previous snapshots, and finally unknown trailing fields retained by `campos_extra_serializacion`. The target schema must represent previous snapshots as rows/relations, not nested serialized payloads. Unknown trailing fields are a legacy import concern only; they must be diagnosed during import, not carried into runtime persistence. The final column set must be checked against all constructors, accessors, serialization logic, historical snapshots, and the actual legacy importer before DDL is authored. Transient/session-only fields and derived values must not be persisted merely because they are declared.
 
 ### Juvenil
 
@@ -36,13 +36,13 @@ Specific declared fields include:
 
 `nivel, semanas, jugador_campo, nivel_min, nivel_max, m, n`.
 
-Their persistence semantics and relationship to the base player record must be checked against the juvenile serialization and historical code.
+Their current CSV layout is much smaller than `Jugador`: name and field-player flag appear only in the first record, followed by round, age, level and weeks. Previous rounds are recursively serialized. Their persistence semantics and relationship to the base player record must be checked against the juvenile serialization and historical code.
 
 ### Usuario
 
 Declared fields include account identity and Sokker credentials, team identifiers, current rounds, locale/country, account flags, training-by-round configuration, coach and assistant levels, skill projection factors, display preferences, sum-skill thresholds, scout relationships, notes, and automatic-update credentials.
 
-The training maps and coach references must become normalized child rows. Sensitive credentials need an explicit storage decision; automatic-update plaintext must not be carried forward by default.
+The existing user CSV includes many optional/versioned sections and uses `*` as a format boundary. Training maps are currently separately stored as another comma-separated payload per round, with formation variants and a serialized coach. They must become normalized child rows. Scout membership is currently stored through the generic `NTDB` properties document and must be mapped to a relational relationship. Sensitive credentials need an explicit storage decision; automatic-update plaintext must not be carried forward by default.
 
 ## Target model (to be finalized from source semantics)
 
