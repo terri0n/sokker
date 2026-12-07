@@ -115,6 +115,7 @@ public class UsuarioBO {
 			if (record == null) return null;
 			Usuario usuario = new Usuario(Arrays.asList(record.getSerialized().split(",", -1)));
 			usuario.setNotas(record.getNotes());
+			usuario.setUsuario_principal(record.getParentLogin());
 
 			for (Entry<Integer, String> e : record.getTraining().entrySet()) {
 				int jornada = e.getKey().intValue();
@@ -239,15 +240,14 @@ public class UsuarioBO {
 			String old = previous == null ? null : previous.getTraining().get(jornada);
 			training.put(jornada, conservar_valores_usuario_desconocidos(old, value));
 		}
-		return new UserDAO.SaveData(login, serialized, Util.nvl(usuario.getNotas()),
+		return new UserDAO.SaveData(login, usuario.getUsuario_principal(), serialized, Util.nvl(usuario.getNotas()),
 			previous == null ? null : previous.getDeletionRequestedAt(), training, extensions);
 	}
 
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
 		UserDAO.SaveData data = preparar_guardado(usuario);
 		try {
-			user_dao().save(data.getLogin(), data.getSerialized(), data.getNotes(),
-				data.getDeletionRequestedAt(), data.getTraining(), data.getExtensions());
+			user_dao().save(data);
 		} catch (java.sql.SQLException e) {
 			throw new IOException("Error guardando usuario " + data.getLogin() + " en SQLite", e);
 		}
