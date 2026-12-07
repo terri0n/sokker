@@ -240,7 +240,9 @@ public class UsuarioBO {
 			String old = previous == null ? null : previous.getTraining().get(jornada);
 			training.put(jornada, conservar_valores_usuario_desconocidos(old, value));
 		}
-		return new UserDAO.SaveData(login, usuario.getUsuario_principal(), serialized, Util.nvl(usuario.getNotas()),
+		String principalLogin = usuario.getUsuario_principal();
+		if (principalLogin == null && previous != null) principalLogin = previous.getParentLogin();
+		return new UserDAO.SaveData(login, principalLogin, serialized, Util.nvl(usuario.getNotas()),
 			previous == null ? null : previous.getDeletionRequestedAt(), training, extensions);
 	}
 
