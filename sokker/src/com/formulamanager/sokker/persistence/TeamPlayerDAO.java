@@ -168,6 +168,16 @@ public final class TeamPlayerDAO {
         return Collections.unmodifiableList(paths);
     }
 
+    public void deleteTestPlayer(int tid) throws SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        try (Connection c = database.openConnection();
+             PreparedStatement d = c.prepareStatement(
+                 "DELETE FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
+            d.setInt(1, tid);
+            d.executeUpdate();
+        }
+    }
+
     public void deleteTeam(int tid) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         try (Connection c = database.openConnection()) {
