@@ -219,7 +219,7 @@ public final class TeamPlayerDAO {
                     try(ResultSet r=q.executeQuery()){testPlayersDone=r.next();}
                 }
                 for(String path:documents) {
-                    boolean testPlayerPath = path.replace('\\\\','/').startsWith("prueba/");
+                    boolean testPlayerPath = path.replace('\\','/').startsWith("prueba/");
                     if(testPlayerPath ? !testPlayersDone : !done) {
                         migrateDocument(c,path,legacy.load(c,path),legacy.lastModified(c,path));
                     }
