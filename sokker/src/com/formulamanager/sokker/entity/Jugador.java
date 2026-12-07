@@ -346,16 +346,22 @@ public class Jugador implements Comparable<Jugador> {
 	 * @param edad_anterior Edad de la jornada anterior, para corregir los casos en los que se actualizó el equipo el jueves antes de cumplir años
 	 */
 	public Jugador(Integer pid, List<String> valores, boolean primero, String nombre, DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2, Integer edad_anterior) {
-        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, Integer.MAX_VALUE);
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, Integer.MAX_VALUE, false);
     }
 
     /**
-     * @param maxOriginales Number of historical snapshots to parse. Zero keeps
-     *                      the remaining serialized tail opaque for read-only summaries.
+     * Read-only summary constructor. It parses at most one previous snapshot
+     * and skips its training minutes/formation fields.
      */
     public Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
             DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
             Integer edad_anterior, int maxOriginales) {
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, maxOriginales, true);
+    }
+
+    private Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
+            DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
+            Integer edad_anterior, int maxOriginales, boolean resumen) {
         try {
 			this.pid = pid;
 			this.usuario = usuario;
@@ -438,8 +444,15 @@ public class Jugador implements Comparable<Jugador> {
 			}
 			forma = Util.stringToInteger(valores.get(i++));
 	//System.out.println(this.nombre + " " + jornada);
-			demarcacion_entrenamiento = valores.get(i++).equals("") ? null : DEMARCACION.valueOf(valores.get(i-1));
-			minutos = Float.valueOf(valores.get(i++));
+            if (resumen) {
+                // Not displayed in the main table; do not materialize training state.
+                i += 2;
+                demarcacion_entrenamiento = null;
+                minutos = 0F;
+            } else {
+                demarcacion_entrenamiento = valores.get(i++).equals("") ? null : DEMARCACION.valueOf(valores.get(i-1));
+                minutos = Float.valueOf(valores.get(i++));
+            }
 	
 			aux = i >= valores.size() ? "" : Util.nvl(valores.get(i));
 			if (aux.length() > 0 && aux.charAt(0) == '-') {
@@ -463,7 +476,8 @@ public class Jugador implements Comparable<Jugador> {
                 } else {
                     try {
                         Jugador anterior = new Jugador(pid, valores.subList(i, valores.size()), false,
-                                this.nombre, this.demarcacion, usuario, this.usuario2, edad, maxOriginales - 1);
+                                this.nombre, this.demarcacion, usuario, this.usuario2, edad,
+                                maxOriginales - 1, resumen);
                         if (Objects.equals(anterior.getJornada(), jornada)) campos_extra_serializacion = sublista;
                         else original = anterior;
                     } catch (RuntimeException formato_desconocido) {
