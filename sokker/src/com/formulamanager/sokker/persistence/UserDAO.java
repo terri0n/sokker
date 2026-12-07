@@ -66,16 +66,22 @@ public final class UserDAO {
         private final Map<Integer, String> training;
         private final Properties extensions;
         private final long updatedAt;
+        private final String userType;
+        private final String parentLogin;
 
         private UserRecord(String serialized, String notes, Long deletionRequestedAt,
-                Map<Integer, String> training, Properties extensions, long updatedAt) {
+                Map<Integer, String> training, Properties extensions, long updatedAt, String userType, String parentLogin) {
             this.serialized = serialized;
             this.notes = notes;
             this.deletionRequestedAt = deletionRequestedAt;
             this.training = Collections.unmodifiableMap(training);
             this.extensions = extensions;
             this.updatedAt = updatedAt;
+            this.userType = userType;
+            this.parentLogin = parentLogin;
         }
+        public String getUserType() { return userType; }
+        public String getParentLogin() { return parentLogin; }
         public String getSerialized() { return serialized; }
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
@@ -88,7 +94,7 @@ public final class UserDAO {
         String normalized = normalizeLogin(login);
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT user_id,serialized_data,notes,account_deletion_requested_at,updated_at FROM app_user WHERE login=?")) {
+                 "SELECT user_id,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id FROM app_user WHERE login=?")) {
             q.setString(1, normalized);
             try (ResultSet r = q.executeQuery()) {
                 if (!r.next()) return null;
@@ -113,8 +119,14 @@ public final class UserDAO {
                 }
                 String serialized = r.getString("serialized_data");
                 if (serialized == null) return null;
+                String parentLogin = null;
+                long parentId = r.getLong("parent_user_id");
+                if (!r.wasNull()) try (PreparedStatement parent = c.prepareStatement("SELECT login FROM app_user WHERE user_id=?")) {
+                    parent.setLong(1, parentId);
+                    try (ResultSet pr = parent.executeQuery()) { if (pr.next()) parentLogin = pr.getString(1); }
+                }
                 return new UserRecord(serialized, r.getString("notes"),
-                        deletion, training, extensions, r.getLong("updated_at"));
+                        deletion, training, extensions, r.getLong("updated_at"), r.getString("user_type"), parentLogin);
             }
         }
     }
@@ -221,7 +233,7 @@ public final class UserDAO {
     public List<String> listLogins() throws SQLException {
         List<String> logins = new ArrayList<String>();
         try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement("SELECT login FROM app_user WHERE serialized_data IS NOT NULL AND login NOT LIKE 'prueba/%' ORDER BY login");
+             PreparedStatement q = c.prepareStatement("SELECT login FROM app_user WHERE serialized_data IS NOT NULL AND user_type='ACCOUNT' ORDER BY login");
              ResultSet r = q.executeQuery()) {
             while (r.next()) logins.add(r.getString(1));
         }
@@ -257,7 +269,7 @@ public final class UserDAO {
         List<String> paths = new ArrayList<String>();
         for (String path : legacy.list(null, ".properties")) {
             String normalized = path.replace('\\', '/');
-            if (normalized.matches("_[^/]+\\.properties")) {
+            if (normalized.matches("_[^/]+\\.properties") || normalized.matches("prueba/[0-9]+\\.properties")) {
                 paths.add(normalized);
             }
         }
@@ -287,19 +299,6 @@ public final class UserDAO {
                         marker.executeUpdate();
                     }
                 }
-                // Remove pseudo-users created by the old implementation. Their
-                // player records are migrated through TeamPlayerDAO, not app_user.
-                try (PreparedStatement d = c.prepareStatement(
-                        "DELETE FROM user_training WHERE user_id IN (SELECT user_id FROM app_user WHERE login LIKE 'prueba/%')")) {
-                    d.executeUpdate();
-                }
-                try (PreparedStatement d = c.prepareStatement(
-                        "DELETE FROM user_property_extension WHERE user_id IN (SELECT user_id FROM app_user WHERE login LIKE 'prueba/%')")) {
-                    d.executeUpdate();
-                }
-                try (PreparedStatement d = c.prepareStatement("DELETE FROM app_user WHERE login LIKE 'prueba/%'")) {
-                    d.executeUpdate();
-                }
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
@@ -317,7 +316,13 @@ public final class UserDAO {
     private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
         if (p == null || p.getProperty("usuario") == null)
             throw new SQLException("Invalid legacy user document: " + path);
-        String login = normalizeLogin(path.substring(1, path.length() - ".properties".length()));
+        boolean testUser = path.startsWith("prueba/");
+        String login = normalizeLogin(testUser
+                ? path.substring(0, path.length() - ".properties".length())
+                : path.substring(1, path.length() - ".properties".length()));
+        String parentLogin = testUser ? findParentLogin(c, p) : null;
+        if (testUser && parentLogin == null)
+            throw new SQLException("Cannot identify principal account for test user " + login);
         Long deletion = null;
         String deletionValue = p.getProperty("account_deletion_requested_at");
         if (deletionValue != null) try { deletion = Long.valueOf(deletionValue); } catch (NumberFormatException e) {
@@ -325,12 +330,13 @@ public final class UserDAO {
         }
         long id;
         try (PreparedStatement i = c.prepareStatement(
-                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at) VALUES(?,?,?,?,?) " +
+                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) VALUES(?,?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) " +
                 "ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data,notes=excluded.notes," +
-                "account_deletion_requested_at=excluded.account_deletion_requested_at,updated_at=excluded.updated_at")) {
+                "account_deletion_requested_at=excluded.account_deletion_requested_at,updated_at=excluded.updated_at," +
+                "user_type=excluded.user_type,parent_user_id=excluded.parent_user_id")) {
             i.setString(1, login); i.setString(2, purgeLegacyAutomaticUpdateSecrets(p.getProperty("usuario"))); i.setString(3, p.getProperty("notas", ""));
             if (deletion == null) i.setNull(4, java.sql.Types.BIGINT); else i.setLong(4, deletion.longValue());
-            i.setLong(5, updatedAt); i.executeUpdate();
+            i.setLong(5, updatedAt); i.setString(6, testUser ? "TEST" : "ACCOUNT"); i.setString(7, parentLogin); i.executeUpdate();
         }
         try (PreparedStatement q = c.prepareStatement("SELECT user_id FROM app_user WHERE login=?")) {
             q.setString(1, login); try (ResultSet r = q.executeQuery()) { r.next(); id = r.getLong(1); }
@@ -347,6 +353,27 @@ public final class UserDAO {
             }
             t.executeBatch(); e.executeBatch();
         }
+    }
+
+    private String findParentLogin(Connection c, Properties testProperties) throws SQLException {
+        String serialized = testProperties.getProperty("usuario");
+        if (serialized == null) return null;
+        String[] fields = serialized.split(",", -1);
+        if (fields.length <= 3) return null;
+        String tid = fields[3];
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT login,serialized_data FROM app_user WHERE user_type='ACCOUNT' ORDER BY login")) {
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    String accountData = r.getString("serialized_data");
+                    if (accountData == null) continue;
+                    String[] accountFields = accountData.split(",", -1);
+                    if (accountFields.length > 3 && tid.equals(accountFields[3]))
+                        return r.getString("login");
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -373,7 +400,7 @@ public final class UserDAO {
     private static String normalizeLogin(String login) {
         if (login == null || login.trim().isEmpty()) throw new IllegalArgumentException("login is required");
         String value = login.toLowerCase(java.util.Locale.ROOT);
-        if (value.indexOf('/') >= 0)
+        if (value.indexOf('/') >= 0 && !value.matches("prueba/[0-9]+"))
             throw new IllegalArgumentException("Invalid login: " + login);
         return value;
     }
