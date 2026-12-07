@@ -18,6 +18,7 @@ import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
+import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.dao.AsistenteDAO;
 import com.formulamanager.sokker.entity.Jugador;
@@ -92,6 +93,7 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									// Contexto auxiliar en memoria; el registro persistido es el Jugador PID 0.
 									Usuario usuario2 = new Usuario("prueba/" + _usuario.getTid(), _usuario);
 									j_nuevo.setUsuario2(usuario2);
+									UsuarioBO.grabar_usuario(usuario2);
 									j_nuevo.setJornada(jornada_actual);
 									j_nuevo.setPais(_usuario.getCountryID());
 									j_nuevo.setPeso(0);
