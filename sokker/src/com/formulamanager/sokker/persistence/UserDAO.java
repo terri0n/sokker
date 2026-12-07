@@ -256,9 +256,9 @@ public final class UserDAO {
 
         List<String> paths = new ArrayList<String>();
         for (String path : legacy.list(null, ".properties")) {
-            String normalized = path.replace('\\\\', '/');
-            if (normalized.matches("_[^/]+\\\\.properties")
-                    || normalized.matches("prueba/[^/]+\\\\.properties")) {
+            String normalized = path.replace('\\', '/');
+            if (normalized.matches("_[^/]+\\.properties")
+                    || normalized.matches("prueba/[^/]+\\.properties")) {
                 paths.add(normalized);
             }
         }
