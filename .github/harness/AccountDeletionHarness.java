@@ -3,6 +3,8 @@ package com.formulamanager.sokker.bo;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -289,7 +291,17 @@ public final class AccountDeletionHarness {
         }
     }
 
+    private static void resetSqlitePersistenceForNextScenario() throws Exception {
+        for (Field field : SqlitePersistence.class.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) && !Modifier.isFinal(field.getModifiers())) {
+                field.setAccessible(true);
+                field.set(null, null);
+            }
+        }
+    }
+
     private static Path configure(String prefix, String adminLogin) throws Exception {
+        resetSqlitePersistenceForNextScenario();
         Path tomcat = Files.createTempDirectory(prefix);
         Path webapp = tomcat.resolve("webapps/sokker");
         Path data = tomcat.resolve("data");
