@@ -350,10 +350,14 @@ public final class AccountDeletionHarness {
         touch(data.resolve(tid + "_juveniles_historico.properties"));
         Properties testProperties = new Properties();
         Usuario owner = new Usuario(Integer.valueOf(tid), "Team " + tid);
+        // The legacy Usuario serializer is positional and requires a real
+        // round value; the minimal team constructor intentionally leaves it null.
+        owner.setJornada(Integer.valueOf(0));
         Usuario testContext = new Usuario("prueba/" + tid, owner);
         Jugador testPlayer = new Jugador(0, "Test player", Integer.valueOf(20), 0, tid, owner);
         testPlayer.setJornada(Integer.valueOf(0));
         testPlayer.setPais(Integer.valueOf(0));
+        testPlayer.setFecha(new java.util.Date(0L));
         testPlayer.setUsuario2(testContext);
         testProperties.setProperty("0", testPlayer.serializar(true));
         testProperties.setProperty("usuario", testContext.serializar());
