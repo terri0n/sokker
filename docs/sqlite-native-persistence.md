@@ -8,7 +8,7 @@ Los documentos legacy `prueba/<tid>.properties` contienen dos tipos de datos del
 
 El usuario de prueba no es una cuenta de acceso ni aparece en los listados de cuentas. Es una entidad de entrenamiento vinculada mediante `parent_user_id` a la cuenta principal que la creó. La relación es obligatoria y usa borrado en cascada: al eliminar la cuenta propietaria se elimina su configuración de prueba. Si el equipo es compartido, el PID 0 se elimina por separado sin borrar el resto de los jugadores del equipo.
 
-El importador obtiene la cuenta propietaria comparando el TID del usuario de prueba con el TID de las cuentas principales. Si no existe una coincidencia única, aborta la migración para evitar asociar la configuración a una cuenta incorrecta. La configuración de entrenamiento y sus propiedades se conservan en las tablas de usuario; no se duplican como extensiones del documento de jugadores.
+El importador obtiene la cuenta propietaria comparando el TID del usuario de prueba con el TID de las cuentas principales. Si varias cuentas comparten ese TID, cualquiera es válida como propietaria; el importador elige de forma determinista la primera por login. Solo aborta si no existe ninguna cuenta principal con ese TID. La configuración de entrenamiento y sus propiedades se conservan en las tablas de usuario; no se duplican como extensiones del documento de jugadores.
  
 ## Objective
 
