@@ -161,7 +161,7 @@ public final class AccountDeletionHarness {
         Properties principalProperties = load(data.resolve("_alice.properties").toFile());
         try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement account = connection.prepareStatement(
-                 "INSERT INTO app_user(login,serialized_data,notes,updated_at,user_type) VALUES(?,?,?,?,?)")) {
+                 "INSERT OR IGNORE INTO app_user(login,serialized_data,notes,updated_at,user_type) VALUES(?,?,?,?,?)")) {
             account.setString(1, "alice");
             account.setString(2, principalProperties.getProperty("usuario"));
             account.setString(3, principalProperties.getProperty("notas", ""));
