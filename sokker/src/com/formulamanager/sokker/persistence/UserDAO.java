@@ -360,9 +360,7 @@ public final class UserDAO {
     private static String normalizeLogin(String login) {
         if (login == null || login.trim().isEmpty()) throw new IllegalArgumentException("login is required");
         String value = login.toLowerCase(java.util.Locale.ROOT);
-        if (value.indexOf('/') >= 0 && !value.startsWith("prueba/"))
-            throw new IllegalArgumentException("Invalid login: " + login);
-        if (value.startsWith("prueba/") && value.length() == "prueba/".length())
+        if (value.indexOf('/') >= 0)
             throw new IllegalArgumentException("Invalid login: " + login);
         return value;
     }
