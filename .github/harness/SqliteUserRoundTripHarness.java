@@ -23,6 +23,7 @@ public final class SqliteUserRoundTripHarness {
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
         legacy.setProperty("future_user_field", "keep-me");
         try (FileOutputStream out = new FileOutputStream(source)) { legacy.store(out, null); }
+        byte[] originalSource = Files.readAllBytes(source.toPath());
 
         SqliteDatabase database = new SqliteDatabase(databaseFile);
         new LegacyPropertiesImporter(database, root).importAll();
@@ -30,7 +31,9 @@ public final class SqliteUserRoundTripHarness {
         UserDAO dao = new UserDAO(database);
         dao.migrateLegacy(legacyStore, root);
 
-        if (source.exists()) throw new AssertionError("Legacy user file was not retired after commit");
+        if (!source.isFile()) throw new AssertionError("Legacy user source must remain available after import");
+        if (!java.util.Arrays.equals(originalSource, Files.readAllBytes(source.toPath())))
+            throw new AssertionError("Legacy user source was modified during import");
         UserDAO.UserRecord record = dao.load("LEVI");
         if (record == null) throw new AssertionError("Migrated user missing");
         if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
