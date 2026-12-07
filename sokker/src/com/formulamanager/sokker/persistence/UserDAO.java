@@ -257,8 +257,7 @@ public final class UserDAO {
         List<String> paths = new ArrayList<String>();
         for (String path : legacy.list(null, ".properties")) {
             String normalized = path.replace('\\', '/');
-            if (normalized.matches("_[^/]+\\.properties")
-                    || normalized.matches("prueba/[^/]+\\.properties")) {
+            if (normalized.matches("_[^/]+\\.properties")) {
                 paths.add(normalized);
             }
         }
@@ -305,9 +304,7 @@ public final class UserDAO {
     private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
         if (p == null || p.getProperty("usuario") == null)
             throw new SQLException("Invalid legacy user document: " + path);
-        String login = path.startsWith("prueba/") ? path.substring("prueba/".length(), path.length() - ".properties".length())
-                : path.substring(1, path.length() - ".properties".length());
-        login = normalizeLogin(path.startsWith("prueba/") ? "prueba/" + login : login);
+        String login = normalizeLogin(path.substring(1, path.length() - ".properties".length()));
         Long deletion = null;
         String deletionValue = p.getProperty("account_deletion_requested_at");
         if (deletionValue != null) try { deletion = Long.valueOf(deletionValue); } catch (NumberFormatException e) {
