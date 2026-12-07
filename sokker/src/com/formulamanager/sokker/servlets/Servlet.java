@@ -135,8 +135,8 @@ public class Servlet extends SERVLET_ASISTENTE {
             try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignorado) {}
             return null;
         }
-        if (usuario == null || usuario.getDef_tid() <= NtdbBO.MAX_ID_SELECCION) {
-            try { response.sendError(HttpServletResponse.SC_FORBIDDEN); } catch (IOException ignorado) {}
+        if (usuario == null) {
+            try { response.sendError(HttpServletResponse.SC_UNAUTHORIZED); } catch (IOException ignorado) {}
             return null;
         }
 
