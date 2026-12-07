@@ -14,6 +14,8 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Usuario;
 
 public final class AccountDeletionHarness {
     private AccountDeletionHarness() {}
@@ -244,7 +246,11 @@ public final class AccountDeletionHarness {
         touch(data.resolve(tid + "_juveniles.properties"));
         touch(data.resolve(tid + "_juveniles_historico.properties"));
         Properties testProperties = new Properties();
-        testProperties.setProperty("0", "Test player serialized fixture");
+        Usuario owner = new Usuario(Integer.valueOf(tid), "Team " + tid);
+        Usuario testContext = new Usuario("prueba/" + tid, owner);
+        Jugador testPlayer = new Jugador(0, "Test player", Integer.valueOf(20), 0, tid, owner);
+        testPlayer.setUsuario2(testContext);
+        testProperties.setProperty("0", testPlayer.serializar(true));
         File testPlayerFile = data.resolve("prueba/" + tid + ".properties").toFile();
         Files.createDirectories(testPlayerFile.toPath().getParent());
         try (FileOutputStream output = new FileOutputStream(testPlayerFile)) {
