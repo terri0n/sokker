@@ -63,6 +63,13 @@ public final class AccountDeletionHarness {
                 "Test user's independent training configuration was not restored");
         require(owner.getTipo_entrenamiento(0).get(1) == null,
                 "Test training configuration leaked into the principal account");
+        UsuarioBO.grabar_usuario(loadedTestPlayer.getUsuario2());
+        Usuario savedTestUser = UsuarioBO.leer_usuario("prueba/123", false);
+        require(savedTestUser != null && "alice".equals(savedTestUser.getUsuario_principal()),
+                "Saving the test user lost its principal-account relationship");
+        require(savedTestUser.getTipo_entrenamiento(0).get(1)
+                        == com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez,
+                "Saving the test user lost its independent training data");
         List<Jugador> playersWithoutSession = AsistenteBO.leer_jugadores(123, null, false, null);
         Jugador testPlayerWithoutSession = null;
         for (Jugador player : playersWithoutSession) if (player.getPid() == 0) testPlayerWithoutSession = player;
