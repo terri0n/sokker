@@ -49,7 +49,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("alice", false) == null, "Account row still exists in SQLite");
         require(!Files.exists(data.getParent().resolve("asistente-logs/_alice.log")), "Personal log still exists");
         require(!hasTeamData(123), "Team-owned SQLite data still exists");
-        require(!hasTestUser(123), "Team-scoped test account still exists");
+        require(!hasTestPlayerFile(data, 123), "Team-scoped test account still exists");
         require(!Files.exists(data.resolve("backup/123_1199.properties")), "Team backup still exists");
         require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup still exists");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
@@ -75,7 +75,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("alice", false) == null, "Deleted account remains in SQLite");
         require(UsuarioBO.leer_usuario("other", false) != null, "Other account was deleted");
         require(hasTeamData(123), "Shared team data or backup was deleted");
-        require(hasTestUser(123), "Shared team-scoped test account was deleted");
+        require(hasTestPlayerFile(data, 123), "Shared team-scoped test account was deleted");
     }
 
     private static void nationalTeamReferencePreservesTeamData() throws Exception {
@@ -164,8 +164,8 @@ public final class AccountDeletionHarness {
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
     }
 
-    private static boolean hasTestUser(int tid) {
-        return UsuarioBO.leer_usuario("prueba/" + tid, false) != null;
+    private static boolean hasTestPlayerFile(Path data, int tid) {
+        return Files.isRegularFile(data.resolve("prueba").resolve(tid + ".properties"));
     }
 
     private static boolean hasTeamData(int tid) throws Exception {
@@ -218,8 +218,7 @@ public final class AccountDeletionHarness {
         touch(data.resolve(tid + "_juveniles.properties"));
         touch(data.resolve(tid + "_juveniles_historico.properties"));
         Properties testProperties = new Properties();
-        testProperties.setProperty("usuario", "prueba/" + tid + ",pw,sokker-prueba-" + tid + "," +
-                tid + ",," + tid + ",Team " + tid + ",,1200,,0,*");
+        testProperties.setProperty("0", "Test player serialized fixture");
         File testAccount = data.resolve("prueba/" + tid + ".properties").toFile();
         Files.createDirectories(testAccount.toPath().getParent());
         try (FileOutputStream output = new FileOutputStream(testAccount)) {
