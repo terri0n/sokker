@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 /** Team-owned Asistente player and junior records. Player identity is (tid,pid). */
 public final class TeamPlayerDAO {
-    private static final Pattern PATH = Pattern.compile("^(?:backup/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
+    private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
     private static final Pattern PID = Pattern.compile("[0-9]+");
     private final SqliteDatabase database;
 
