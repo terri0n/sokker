@@ -19,7 +19,7 @@ public final class SqliteUserRoundTripHarness {
         Properties legacy = new Properties();
         String serializedUser = "levi,md5,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,*";
         String[] userFields = serializedUser.split(",", -1);
-        if (userFields.length <= 70 || !"*".equals(userFields[70]))
+        if (userFields.length <= 70 || !"*".equals(userFields[userFields.length - 1]))
             throw new AssertionError("Legacy Usuario fixture does not match the audited serialization layout");
         userFields[67] = "obsolete-plaintext-secret";
         userFields[69] = "bGVnYWN5LXNlY3JldA==";
