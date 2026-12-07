@@ -36,6 +36,15 @@ public final class AccountDeletionService {
                 throw new IOException("No se pudieron borrar los datos del equipo " + tid, e);
             }
         }
+
+        default void deleteTestPlayer(int tid) throws IOException {
+            if (!SqlitePersistence.isInitialized()) return;
+            try {
+                new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true)).deleteTestPlayer(tid);
+            } catch (java.sql.SQLException e) {
+                throw new IOException("No se pudo borrar el jugador de prueba del equipo " + tid, e);
+            }
+        }
     }
 
     private static final FileOperations REAL_FILE_OPERATIONS = new FileOperations() {
@@ -246,6 +255,11 @@ public final class AccountDeletionService {
 
         if (manifest.deleteTeamData && manifest.tid != null) {
             files.deleteTeamData(manifest.tid.intValue());
+        }
+        else if (manifest.tid != null) {
+            // The PID 0 player and its training profile belong to the account
+            // being deleted, even when the rest of the team is shared.
+            files.deleteTestPlayer(manifest.tid.intValue());
         }
         for (File file : manifest.teamFiles) {
             files.deleteIfExists(file);
