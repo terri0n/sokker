@@ -117,6 +117,7 @@ public final class PersistenceRoundTrip {
             generic.store(output, null);
         }
 
+        byte[] genericBytes = Files.readAllBytes(genericProperties.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             Path outsideProperties = Files.createTempFile(data.getParent(), "outside-properties-", ".properties");
@@ -142,7 +143,7 @@ public final class PersistenceRoundTrip {
             require(genericProperties.exists(), "Generic properties source was deleted during import");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
-            require("alice=bob".equals(readPropertyEntry(genericProperties)),
+            require(Arrays.equals(genericBytes, Files.readAllBytes(genericProperties.toPath())),
                     "Generic properties source content changed during import");
             Usuario usuario = new Usuario(123, "Team");
             List<Jugador> loaded = AsistenteBO.leer_jugadores(123, "Team", false, usuario);
@@ -348,13 +349,6 @@ public final class PersistenceRoundTrip {
         require("future-value".equals(userDao().load("alice").getExtensions().getProperty("future.key")), "Unknown property was lost while purging retired secret");
     }
 
-    private static String readPropertyEntry(File file) throws Exception {
-        Properties properties = new Properties();
-        try (FileInputStream input = new FileInputStream(file)) {
-            properties.load(input);
-        }
-        return properties.getProperty("alice") == null ? "" : "alice=" + properties.getProperty("alice");
-    }
 
     private static Path configureTempDataPath(String prefix) throws Exception {
         Path tomcat = Files.createTempDirectory(prefix);
