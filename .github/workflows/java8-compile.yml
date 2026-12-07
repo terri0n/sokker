@@ -135,6 +135,7 @@ jobs:
             .github/harness/PersistenceRoundTrip.java \
             .github/harness/SqliteLegacyImportHarness.java \
             .github/harness/SqlitePlayerGroupHarness.java \
+            .github/harness/SqlitePlayerSummaryHarness.java \
             .github/harness/FactorxPlayerModelHarness.java \
             .github/harness/SqliteBackupHarness.java \
             .github/harness/SqliteUserRoundTripHarness.java \
@@ -167,6 +168,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PersistenceRoundTrip
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerGroupHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxPlayerModelHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteBackupHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteUserRoundTripHarness
