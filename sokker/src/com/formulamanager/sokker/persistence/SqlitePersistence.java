@@ -103,19 +103,27 @@ public final class SqlitePersistence {
         File asistenteRoot = asistenteMigrationSource.getRoot();
         File currentFactorxRoot = factorxMigrationSource.getRoot();
 
-        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")) {
+        boolean asistenteLegacyImported =
+                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
+        if (!asistenteLegacyImported) {
             reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
                     new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
             File legacyIberica = new File(JugadorBO.PATH_BASE, "iberica.properties");
             importer.importExternal(legacyIberica, "iberica.properties");
             importer.importAll();
+        }
 
-            reportPhase(progress, "Migrando jugadores, juveniles y equipos");
-            new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        // These domain migrations have their own markers. Run them even when
+        // the general import was completed by an earlier application version:
+        // this allows new, separately managed legacy documents to be imported.
+        reportPhase(progress, "Migrando jugadores, juveniles y equipos");
+        new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
 
-            reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
-            new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
+        new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+
+        if (!asistenteLegacyImported) {
             reportPhase(progress, "Confirmando migración de Sokker Asistente");
             markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         }
