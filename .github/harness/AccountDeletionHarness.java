@@ -15,6 +15,7 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -25,6 +26,7 @@ public final class AccountDeletionHarness {
         uniqueUserDeletesOwnedData();
         sharedTidPreservesTeamData();
         nationalTeamReferencePreservesTeamData();
+        testPlayerMigrationRunsAfterPreviousImport();
         nationalTeamDataIsPreserved();
         configuredAdminCannotBeDeleted();
         deletionIsIdempotent();
@@ -107,6 +109,35 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(manifest);
         require(hasTeamData(123), "Team data referenced through tid_nt was deleted");
         require(hasTestPlayer(123), "Test player referenced through tid_nt was deleted");
+    }
+
+    private static void testPlayerMigrationRunsAfterPreviousImport() throws Exception {
+        Path data = configure("sokker-delete-test-player-upgrade-", "admin");
+        seedUser(data, "alice", 123, null, false);
+        seedTeamFiles(data, 123);
+        Path factorx = Files.createTempDirectory("sokker-delete-test-player-factorx-");
+        SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+
+        // Simulate an installation whose general and normal-player imports
+        // completed before the dedicated test-player migration existed.
+        SqliteDatabase assistantDatabase =
+                new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
+        new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
+        try (java.sql.Connection connection = assistantDatabase.openConnection();
+             java.sql.PreparedStatement marker = connection.prepareStatement(
+                 "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
+            marker.setString(1, "legacy_properties_migrated");
+            marker.setLong(2, System.currentTimeMillis());
+            marker.executeUpdate();
+            marker.setString(1, "team_players_legacy_imported");
+            marker.setLong(2, System.currentTimeMillis());
+            marker.executeUpdate();
+        }
+
+        SqlitePersistence.migrateLegacy();
+        require(hasTestPlayer(123),
+                "Test player was not imported when the previous player migration marker already existed");
+        require(!hasTestAccount(123), "Test player upgrade created an application account");
     }
 
     private static void nationalTeamDataIsPreserved() throws Exception {
