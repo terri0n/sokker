@@ -37,6 +37,7 @@ public final class FactorxPlayerModelHarness {
                 }
             }
             SqlitePersistence.initialize(assistant.toFile(),factorxDirectory.toFile());
+            SqlitePersistence.migrateLegacy();
             for(TIPO_FACTORX type:TIPO_FACTORX.values()) {
                 JugadorFactorX player=new JugadorFactorX();
                 player.setPid(7000+type.ordinal()); player.setNombre("Player "+type.name());
