@@ -122,6 +122,25 @@ Important semantic distinctions:
 
 Training is not fully represented in the main user payload. `UsuarioBO` persists one row per round with legacy values for the four training formations, demarcation (old format), coach skills, assistant level and junior level. It currently unions round keys from all four formation maps; the normalized representation must not lose a round merely because formation 0 is empty.
 
+### Player parser compatibility details verified against the constructor
+
+The legacy player parser is not a single fixed-width CSV schema. The importer must reuse or faithfully isolate the constructor's compatibility rules:
+
+- The first record starts with the 20 metadata slots listed above; historical records omit that metadata and inherit name/demarcation/user context.
+- The optional injury field is recognized by a leading minus sign before the form field.
+- The optional NTDB block is recognized by a leading minus sign before experience, followed by discipline and teamwork.
+- Training demarcation and minutes are present in full reads but intentionally skipped by the summary constructor.
+- The advanced-training flag is present only for rounds at or after `JORNADA_NUEVO_ENTRENO`.
+- The recursive history terminates with `*`; unknown trailing values are captured in `campos_extra_serializacion`, and malformed historical tails are tolerated by retaining the unparsed tail rather than rejecting the current player.
+- Metadata values such as salary and talent use leading-minus sentinels to distinguish newer layouts from older ones. Empty and null-like values have field-specific defaults (`tarjetas` defaults to zero, while several other fields remain nullable).
+
+Therefore the one-way importer must first parse each legacy document with the exact legacy grammar and only then map the resulting object graph to typed rows. It must not implement a positional `split` with a guessed fixed column count. The importer should report malformed optional blocks and unknown tail fields with `(source_path,pid,round,index)` diagnostics, while preserving the original source file unchanged.
+
+### Runtime transaction boundary verified
+
+`AsistenteBO.actualizar_jugadores` currently builds four complete datasets (current players, player history, current juniors, junior history) and calls `AsistenteUpdateDAO.save`. That DAO performs optimistic concurrency checks against all four current datasets and the user's `updated_at`, then commits the four replacements and the user's new jornada marker in one SQLite transaction.
+
+The native cutover must preserve this atomicity and optimistic concurrency contract with typed row sets. Comparing serialized maps is not an acceptable substitute after the cutover; compare canonical typed records (including nullable fields and ordered snapshots) and reject the entire update if any dataset or the account changed concurrently. Summary reads must use a typed projection and remain lazy for older snapshots; per-player expansion may load the full snapshot chain.
 ### Current schema/DAO blockers
 
 - `team_player.serialized_data` is `NOT NULL`; `TeamPlayerDAO.save/load/loadSummary` operate exclusively on CSV strings. `loadSummary` uses a recursive SQL CTE to cut the serialized payload to 78 fields. Replace this with a typed projection query, not a string-parsing equivalent.
