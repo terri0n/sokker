@@ -117,6 +117,16 @@ public final class PersistenceRoundTrip {
             generic.store(output, null);
         }
 
+        Map<File, byte[]> originalSources = new HashMap<File, byte[]>();
+        File[] sourceFiles = {
+            playerFile, data.resolve("124.properties").toFile(),
+            data.resolve("123_historico.properties").toFile(),
+            data.resolve("123_juveniles.properties").toFile(),
+            data.resolve("123_historico_juveniles.properties").toFile(),
+            backup.resolve("123_1200.properties").toFile(), genericProperties
+        };
+        for (File source : sourceFiles) originalSources.put(source, Files.readAllBytes(source.toPath()));
+
         byte[] genericBytes = Files.readAllBytes(genericProperties.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
@@ -153,7 +163,11 @@ public final class PersistenceRoundTrip {
                     "Synthetic test player was not preserved");
 
             AsistenteBO.grabar_jugadores(loaded, 123, 1200, false);
-            require(!playerFile.exists(), "Legacy player file was not retired after migration");
+            for (Map.Entry<File, byte[]> source : originalSources.entrySet()) {
+                require(source.getKey().isFile(), "Legacy source file was deleted: " + source.getKey());
+                require(Arrays.equals(source.getValue(), Files.readAllBytes(source.getKey().toPath())),
+                        "Legacy source file was modified: " + source.getKey());
+            }
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             require(dao.load(123, "PLAYER", 0).size() == 2 && dao.load(123, "PLAYER", 0).containsKey(0),
                     "Managed player rows, including the synthetic test player, were not persisted in SQLite");
@@ -170,11 +184,6 @@ public final class PersistenceRoundTrip {
             require(AsistenteBO.leer_juveniles(123, false, usuario).get(0).serializar(true).endsWith(","),
                     "Trailing empty juvenile serialization field was lost");
             require(AsistenteBO.leer_juveniles(123, true, usuario).size() == 1, "Historical juvenile DAO read failed");
-            require(!data.resolve("124.properties").toFile().exists(), "Second legacy team file was not retired");
-            require(!data.resolve("123_historico.properties").toFile().exists(), "Legacy player history was not retired");
-            require(!data.resolve("123_juveniles.properties").toFile().exists(), "Legacy juvenile file was not retired");
-            require(!data.resolve("123_historico_juveniles.properties").toFile().exists(), "Legacy juvenile history was not retired");
-            require(!backup.resolve("123_1200.properties").toFile().exists(), "Legacy player snapshot was not retired");
             try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
                  java.sql.PreparedStatement query = connection.prepareStatement(
