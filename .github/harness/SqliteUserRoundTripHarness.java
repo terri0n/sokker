@@ -17,7 +17,13 @@ public final class SqliteUserRoundTripHarness {
         File databaseFile = new File(root, "asistente.db");
         File source = new File(root, "_levi.properties");
         Properties legacy = new Properties();
-        legacy.setProperty("usuario", "levi,md5,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,*");
+        String serializedUser = "levi,md5,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,*";
+        String[] userFields = serializedUser.split(",", -1);
+        if (userFields.length <= 70 || !"*".equals(userFields[70]))
+            throw new AssertionError("Legacy Usuario fixture does not match the audited serialization layout");
+        userFields[67] = "obsolete-plaintext-secret";
+        userFields[69] = "bGVnYWN5LXNlY3JldA==";
+        legacy.setProperty("usuario", String.join(",", userFields));
         legacy.setProperty("notas", "nota original");
         legacy.setProperty("entrenamiento88", "Porteria-Defensa---,,coach,5.5,4.5,*");
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
@@ -37,6 +43,9 @@ public final class SqliteUserRoundTripHarness {
         UserDAO.UserRecord record = dao.load("LEVI");
         if (record == null) throw new AssertionError("Migrated user missing");
         if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
+        if (record.getSerialized().contains("obsolete-plaintext-secret")
+                || record.getSerialized().contains("bGVnYWN5LXNlY3JldA=="))
+            throw new AssertionError("Retired auto-update credentials survived legacy import");
         if (!Long.valueOf(1700000000000L).equals(record.getDeletionRequestedAt()))
             throw new AssertionError("Deletion timestamp was lost");
         if (!"Porteria-Defensa---,,coach,5.5,4.5,*".equals(record.getTraining().get(88)))
