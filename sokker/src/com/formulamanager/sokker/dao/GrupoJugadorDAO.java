@@ -159,6 +159,29 @@ public final class GrupoJugadorDAO {
                     "WHERE a.tid=? AND (a.user_id IS NULL" + (userId == null ? "" : " OR a.user_id=?") + ") " +
                     "ORDER BY a.pid, CASE WHEN a.user_id IS NULL THEN 1 ELSE 0 END";
             Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
+            // Built-in groups are positional defaults rather than persisted
+            // per-player assignments. Resolve them from each current player
+            // record, then let explicit shared/user assignments override them.
+            Map<String, GrupoJugador> defaults = new LinkedHashMap<String, GrupoJugador>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT group_id,user_id,code,name,sort_order FROM player_group WHERE user_id IS NULL");
+                 ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    GrupoJugador group = readGroup(result);
+                    defaults.put(group.getCode(), group);
+                }
+            }
+            try (PreparedStatement players = connection.prepareStatement(
+                    "SELECT pid,serialized_data FROM team_player " +
+                    "WHERE tid=? AND record_type='PLAYER' AND snapshot_round=0 ORDER BY pid")) {
+                players.setInt(1, tid);
+                try (ResultSet result = players.executeQuery()) {
+                    while (result.next()) {
+                        GrupoJugador group = defaults.get(playerPositionCode(result.getString(2)));
+                        if (group != null) groups.put(Integer.valueOf(result.getInt(1)), group);
+                    }
+                }
+            }
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setInt(1, tid);
                 if (userId != null) statement.setInt(2, userId.intValue());
@@ -236,6 +259,23 @@ public final class GrupoJugadorDAO {
         Integer userId = result.wasNull() ? null : Integer.valueOf(owner);
         return new GrupoJugador(result.getInt(1), userId, result.getString(3),
                 result.getString(4), result.getInt(5));
+    }
+
+    private static String playerPositionCode(String serializedPlayer) {
+        if (serializedPlayer == null) return null;
+        int first = serializedPlayer.indexOf(',');
+        if (first < 0) return null;
+        int second = serializedPlayer.indexOf(',', first + 1);
+        if (second < 0) return null;
+        int third = serializedPlayer.indexOf(',', second + 1);
+        String position = (third < 0
+                ? serializedPlayer.substring(second + 1)
+                : serializedPlayer.substring(second + 1, third)).trim();
+        if ("GK".equals(position) || "DEF".equals(position) || "MID".equals(position)
+                || "ATT".equals(position) || "BANQUILLO".equals(position) || "OTRA".equals(position)) {
+            return position;
+        }
+        return null;
     }
 
     private static String normalizeLogin(String login) {
