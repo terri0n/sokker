@@ -209,6 +209,8 @@ public final class SqliteDatabase {
             addColumn(connection, "app_user", "notes", "TEXT");
             addColumn(connection, "app_user", "account_deletion_requested_at", "INTEGER");
             addColumn(connection, "app_user", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+            addColumn(connection, "app_user", "user_type", "TEXT NOT NULL DEFAULT 'ACCOUNT'");
+            addColumn(connection, "app_user", "parent_user_id", "INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE");
             statement.execute("CREATE TABLE IF NOT EXISTS user_training (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "round_no INTEGER NOT NULL, serialized_data TEXT NOT NULL, PRIMARY KEY(user_id,round_no))");
