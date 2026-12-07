@@ -123,3 +123,35 @@ Training is not fully represented in the main user payload. `UsuarioBO` persists
 ### Next implementation boundary
 
 Do not add a partially normalized v8 schema while the current runtime still reads/writes the v7 CSV columns. First finish the call-site audit for all player/user fields absent from the serializers, identify all remaining Properties-backed operational data, then implement the new schema and DAO cutover as a coordinated change. This branch remains documentation/audit-only at this point.
+## Runtime call-site audit
+
+### Asistente player/junior paths
+
+`AsistenteBO` is the central cutover point. The inspected paths currently:
+- Load full players and juniors by splitting `TeamPlayerDAO` payloads and invoking the legacy list constructors.
+- Load the main-page summary through `TeamPlayerDAO.loadSummary`, then parse the truncated CSV into summary `Jugador` instances.
+- Load individual player history by splitting the payload and invoking the full constructor.
+- Save current and historical players/juniors by calling `serializar(true)` and passing maps of strings to `TeamPlayerDAO`.
+- In the atomic Sokker update path, load the expected pre-update datasets, parse all four collections, apply updates, serialize all four collections again, and commit them with `AsistenteUpdateDAO` in one transaction.
+- Load individual juniors by splitting the stored string.
+
+The update transaction is an important invariant: replacing the DAO must keep current players, player history, current juniors, junior history, and user state atomic. A typed DAO must expose transaction-scoped methods so this remains one commit.
+
+### Importer and Properties-backed documents
+
+`LegacyPropertiesImporter` currently parses legacy files into `legacy_properties_entry`; it also contains a separate player-file path that splits property values into fields and feeds `TeamPlayerDAO`. This is the natural one-way import boundary, but it must be extended to populate typed rows directly rather than writing CSV into the runtime DAO.
+
+`SqlitePropertiesStore` is not merely a read-only import adapter: it has public load/save/delete/list operations over generic key/value rows. All callers must be enumerated before restricting it. `FactorxDAO.migrateLegacy` consumes this facade to migrate FactorX documents, and `FactorxDAO` preserves unknown keys in `factorx_property_extension`; FactorX's relational player rows already provide a partial typed mapping. The extension table must be reconciled with a finite, documented allowlist of still-supported operational keys before deletion.
+
+`AsistenteBO` also accesses filesystem paths for attachments and legacy file-oriented administration. Those paths must be classified individually: uploaded attachments or temporary exports are not necessarily application persistence and should not be removed merely because the main data store moves to SQLite.
+
+### Atomic update boundary
+
+`AsistenteUpdateDAO.save` coordinates `TeamPlayerDAO` and `UserDAO` through a shared JDBC connection/transaction. The replacement design must retain this transaction boundary and must not introduce independent DAO commits for each entity family.
+
+### Implementation consequences
+
+- Implement entity mapping at the persistence boundary (for example `PlayerRow`/`PlayerSnapshotRow`, `JuniorRow`, `UserRow`, and typed training rows) rather than continuing to pass `Map<Integer,String>` between BO and DAO layers.
+- Keep summary reads as explicit SQL projections over only the columns needed by the player list. Training and older snapshots should remain separately loadable.
+- Convert the importer so it parses legacy CSV exactly once, validates all rows and references, and inserts typed rows in one transaction per source dataset. Preserve the original source files until independent verification succeeds.
+- Preserve atomic team/user updates by changing `AsistenteUpdateDAO` and all participant DAOs together.
