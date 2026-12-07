@@ -556,6 +556,8 @@
 		}
 		
         function proyectar_jugador_click(elem, pid, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion) {
+            if (elem.data('loading')) return;
+            elem.data('loading', true);
             $.ajax({
                 url: "${pageContext.request.contextPath}/servlet/proyeccion_jugador?pid=" + encodeURIComponent(pid),
                 dataType: "json"
@@ -576,6 +578,8 @@
                     alert("No se pudieron cargar los datos de proyección del jugador.");
                     console.log(error);
                 }
+            }).always(function() {
+                elem.removeData('loading');
             });
         }
 
