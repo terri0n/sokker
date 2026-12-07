@@ -122,6 +122,52 @@ public class Servlet extends SERVLET_ASISTENTE {
 	 * Devuelve bajo demanda el historial de entrenamiento de un único jugador.
 	 * El PID se resuelve exclusivamente dentro del fichero del equipo de la sesión.
 	 */
+    /**
+     * Returns the training-derived projection inputs only when the user opens
+     * the projection dialog. The main players table does not need this history.
+     */
+    public String proyeccion_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
+        response.setContentType("application/json;charset=UTF-8");
+        final int pid;
+        try {
+            pid = Integer.parseInt(request.getParameter("pid"));
+        } catch (Exception e) {
+            try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignorado) {}
+            return null;
+        }
+        if (usuario == null || usuario.getDef_tid() <= NtdbBO.MAX_ID_SELECCION) {
+            try { response.sendError(HttpServletResponse.SC_FORBIDDEN); } catch (IOException ignorado) {}
+            return null;
+        }
+
+        boolean historico = Util.getInt(request.getSession(), "historico") > 0;
+        try {
+            Jugador jugador = AsistenteBO.leer_jugador(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
+            if (jugador == null) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return null;
+            }
+            jugador.calcular_entrenamiento2();
+            jugador.calcular_talento2();
+
+            String[] extra = jugador.getEntrenamientoExtra().split(",");
+            if (extra.length != 8) throw new IllegalStateException("Invalid training projection data for player " + pid);
+            StringBuilder json = new StringBuilder("{\\"extra\\":[");
+            for (int i = 0; i < extra.length; i++) {
+                if (i > 0) json.append(',');
+                json.append(Float.toString(Float.parseFloat(extra[i])));
+            }
+            json.append("],\\"talento\\":").append(Double.toString(jugador.getTalento_medio())).append('}');
+            response.getWriter().write(json.toString());
+        } catch (ServletException | IOException | RuntimeException e) {
+            e.printStackTrace();
+            try {
+                if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            } catch (IOException ignorado) {}
+        }
+        return null;
+    }
+
 	public String entrenamiento(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
 		response.setContentType("text/html;charset=UTF-8");
 		int pid;
