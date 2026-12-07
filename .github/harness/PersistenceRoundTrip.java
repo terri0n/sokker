@@ -120,6 +120,7 @@ public final class PersistenceRoundTrip {
         byte[] genericBytes = Files.readAllBytes(genericProperties.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
             Path outsideProperties = Files.createTempFile(data.getParent(), "outside-properties-", ".properties");
             byte[] outsideBytes = "legacy=must-not-be-read\n".getBytes(StandardCharsets.ISO_8859_1);
             Files.write(outsideProperties, outsideBytes);
@@ -207,6 +208,7 @@ public final class PersistenceRoundTrip {
         byte[] initialBytes = Files.readAllBytes(initial.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
             require(initial.exists(), "Initial legacy source was deleted during import");
             require(Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
                     "Initial legacy source was modified during import");
@@ -221,6 +223,7 @@ public final class PersistenceRoundTrip {
             }
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
             require(initial.exists() && Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
                     "Repeated initialization changed or deleted the original source");
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
