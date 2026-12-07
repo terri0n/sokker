@@ -78,3 +78,48 @@ Names and exact columns are provisional until the full field and behavior audit 
 - All multi-table writes are transactional.
 - Migration can be safely re-run or detects completion without duplicating records.
 - Original production files are not deleted as part of import; retirement is an explicit operational step after verification.
+
+## Detailed serialization audit (source inspection)
+
+This pass inspected the actual entity constructors/serializers and the schema/DAO implementation, rather than inferring the model from the earlier summary.
+
+### Player CSV contract
+
+Jugador.serializar(true) writes first-row metadata in this order:
+
+`nombre,tid,demarcacion,pais,fecha,actualizado,tarjetas,nt,lesion,en_venta,notas,salario,altura,peso,IMC,talento,destacar,color,usuario2,bot`.
+
+Each snapshot then writes:
+
+`jornada,edad,valor,condicion,rapidez,tecnica,pases,porteria,defensa,creacion,anotacion,lesion,forma,demarcacion_entrenamiento,minutos,experiencia,disciplina_tactica,trabajo_en_equipo`.
+
+`entrenamiento_avanzado` is appended only from `JORNADA_NUEVO_ENTRENO`. Historical snapshots are recursively appended. The terminal `*` is part of the legacy format. The summary constructor deliberately skips training position/minutes and limits previous snapshots; the relational DAO must preserve this read-performance behavior without parsing a string.
+
+Important semantic distinctions:
+- `usuario` and `usuario2` are object references/session context, not both simple player columns. Transfer ownership history must be modelled explicitly only where behavior requires it.
+- `original` is a historical snapshot chain, not a scalar attribute.
+- `campos_extra_serializacion` preserves unknown legacy tail fields; it belongs in import diagnostics and must not silently become runtime extension storage.
+- `puntos`, `total_entrenamientos2`, `login_duenyo` and other derived/transient runtime state must not be blindly persisted.
+- `equipo`, `jornada_traspaso`, `icono`, `edicion`, `talento_min/max`, and `juvenil` do not appear in the current serializer's fixed field sequence. Their source of truth and persistence lifecycle must be traced before deciding columns.
+
+### Junior CSV contract
+
+`Juvenil.serializar(true)` writes `nombre,jugador_campo` once, then each snapshot stores `jornada,edad,nivel,semanas`. Previous snapshots are recursive. `nivel_min,nivel_max,m,n` are declared model fields but are not emitted by this serializer; determine whether they are computed, imported elsewhere, or genuinely persisted before adding columns.
+
+### User CSV contract
+
+`Usuario.serializar()` writes a fixed ordered set of account/configuration values and ends with `*`. The current source includes login/password/Sokker login, team IDs/names, round numbers, failed attempts, NTDB flags, locale/country, display flags, projection factors, per-position skill sum thresholds, player display preferences, an obsolete plaintext-password slot, age-speed factor, and a Base64-encoded automatic-update credential. This is a versioned positional format; the importer must parse by the exact legacy constructor rules, not by a newly invented mapping.
+
+Training is not fully represented in the main user payload. `UsuarioBO` persists one row per round with legacy values for the four training formations, demarcation (old format), coach skills, assistant level and junior level. It currently unions round keys from all four formation maps; the normalized representation must not lose a round merely because formation 0 is empty.
+
+### Current schema/DAO blockers
+
+- `team_player.serialized_data` is `NOT NULL`; `TeamPlayerDAO.save/load/loadSummary` operate exclusively on CSV strings. `loadSummary` uses a recursive SQL CTE to cut the serialized payload to 78 fields. Replace this with a typed projection query, not a string-parsing equivalent.
+- `app_user.serialized_data` is nullable, but `UserDAO` treats it as the account payload. `user_training.serialized_data` is `NOT NULL`.
+- `UsuarioBO.leer_usuario` still splits both user and training CSV strings; `preparar_guardado` still calls `Usuario.serializar()` and preserves unknown trailing fields by positional merge.
+- `SqliteDatabase` is schema version 7. Existing `team_player_extension` and `user_property_extension` are separate from the serialized entity payload; their import/usage semantics must be traced before removal.
+- `player_group_assignment` keys player assignment by `(tid,pid)` and enforces user ownership with triggers. A new canonical player identity must preserve default/shared groups and per-user groups without weakening those constraints.
+
+### Next implementation boundary
+
+Do not add a partially normalized v8 schema while the current runtime still reads/writes the v7 CSV columns. First finish the call-site audit for all player/user fields absent from the serializers, identify all remaining Properties-backed operational data, then implement the new schema and DAO cutover as a coordinated change. This branch remains documentation/audit-only at this point.
