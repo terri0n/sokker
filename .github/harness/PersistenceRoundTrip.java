@@ -139,9 +139,11 @@ public final class PersistenceRoundTrip {
             require(Arrays.equals(outsideBytes, Files.readAllBytes(outsideProperties)),
                     "Rejected legacy properties access modified the external file");
             Files.deleteIfExists(outsideProperties);
-            require(!genericProperties.exists(), "Imported generic properties source was not retired");
+            require(genericProperties.exists(), "Generic properties source was deleted during import");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
+            require("alice=bob".equals(readPropertyEntry(genericProperties)),
+                    "Generic properties source content changed during import");
             Usuario usuario = new Usuario(123, "Team");
             List<Jugador> loaded = AsistenteBO.leer_jugadores(123, "Team", false, usuario);
             require(loaded.size() == 2, "Test player PID zero was not loaded");
@@ -201,9 +203,14 @@ public final class PersistenceRoundTrip {
             properties.store(output, null);
         }
 
+        byte[] initialBytes = Files.readAllBytes(initial.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
-            require(!initial.exists(), "Initial legacy source was not retired");
+            require(initial.exists(), "Initial legacy source was deleted during import");
+            require(Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
+                    "Initial legacy source was modified during import");
+            require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
+                    "Initial legacy source was not imported into SQLite");
 
             File late = data.resolve("late.properties").toFile();
             Properties lateProperties = new Properties();
@@ -213,6 +220,8 @@ public final class PersistenceRoundTrip {
             }
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+            require(initial.exists() && Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
+                    "Repeated initialization changed or deleted the original source");
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
             require(!SqlitePersistence.exists(late),
                     "A post-migration .properties file was imported into the SQLite store");
@@ -337,6 +346,14 @@ public final class PersistenceRoundTrip {
         require(!savedUsuario.contains("bGVnYWN5LXNlY3JldA=="), "Retired automatic-update secret survived save");
         require(savedUsuario.endsWith(",future-one,future-two,*"), "Future usuario fields were lost while purging secret");
         require("future-value".equals(userDao().load("alice").getExtensions().getProperty("future.key")), "Unknown property was lost while purging retired secret");
+    }
+
+    private static String readPropertyEntry(File file) throws Exception {
+        Properties properties = new Properties();
+        try (FileInputStream input = new FileInputStream(file)) {
+            properties.load(input);
+        }
+        return properties.getProperty("alice") == null ? "" : "alice=" + properties.getProperty("alice");
     }
 
     private static Path configureTempDataPath(String prefix) throws Exception {
