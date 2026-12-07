@@ -75,9 +75,10 @@ public class Asistente extends SERVLET_ASISTENTE {
 //}
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
-				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores(tid, usuario.getDef_equipo(), historico, usuario);
-				Collections.sort(lista_jugadores, Jugador.getComparator());
-				AsistenteBO.calcular(lista_jugadores, usuario);
+				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores_resumen(tid, usuario.getDef_equipo(), historico, usuario);
+                Collections.sort(lista_jugadores, Jugador.getComparator());
+                // El histórico de entrenamiento se calcula solo al desplegar el jugador
+                // o solicitar su proyección.
 
 				if (tid > NtdbBO.MAX_ID_SELECCION) {
 					// Solo reconstruimos el historial de juveniles que corresponde a jugadores actuales.
