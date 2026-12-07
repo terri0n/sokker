@@ -251,40 +251,10 @@ public final class UserDAO {
      */
     public void migrateLegacy(SqlitePropertiesStore legacy, File root) throws IOException, SQLException {
         List<String> paths = new ArrayList<String>();
-        for (String path : legacy.list(null, ".properties")) {
-            if (!path.matches("_[^/]+\\.properties") && !path.matches("prueba/[^/]+\\.properties")) continue;
-            Properties candidate = legacy.load(path);
-            // The prueba directory also contains test-team/player documents.
-            // Only a document with the account payload is a serialized user.
-            if (candidate != null && candidate.getProperty("usuario") != null) paths.add(path);
-        }
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                boolean done;
-                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
-                    q.setString(1, "users_legacy_imported");
-                    try (ResultSet r = q.executeQuery()) { done = r.next(); }
-                }
-                if (!done) {
-                    for (String path : paths) migrateOne(c, path, legacy.load(c, path), legacy.lastModified(c, path));
-                    try (PreparedStatement i = c.prepareStatement(
-                            "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-                        i.setString(1, "users_legacy_imported"); i.setLong(2, System.currentTimeMillis()); i.executeUpdate();
-                    }
-                }
-                c.commit();
-            } catch (Exception e) {
-                c.rollback();
-                if (e instanceof IOException) throw (IOException)e;
-                if (e instanceof SQLException) throw (SQLException)e;
-                throw new SQLException("User migration failed", e);
-            } finally { c.setAutoCommit(true); }
-        }
-        for (String path : paths) {
-            File source = new File(root, path.replace('/', File.separatorChar));
-            legacy.retireImportedSource(source, path);
-        }
+        // Keep original production files intact. Import completion is not
+        // sufficient evidence to retire a source; retirement requires a
+        // separate explicit approval after independent verification.
+
     }
 
     private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
