@@ -158,7 +158,18 @@ public final class UserDAO {
     public void save(String login, String serialized, String notes,
             Long deletionRequestedAt, Map<Integer, String> training, Properties extensions)
             throws SQLException {
-        SaveData data = new SaveData(login, null, serialized, notes, deletionRequestedAt, training, extensions);
+        String parentLogin = null;
+        String normalized = normalizeLogin(login);
+        if (normalized.startsWith("prueba/")) {
+            try (Connection c = database.openConnection();
+                 PreparedStatement q = c.prepareStatement(
+                     "SELECT parent.login FROM app_user test JOIN app_user parent ON parent.user_id=test.parent_user_id " +
+                     "WHERE test.login=? AND test.user_type='TEST'")) {
+                q.setString(1, normalized);
+                try (ResultSet r = q.executeQuery()) { if (r.next()) parentLogin = r.getString(1); }
+            }
+        }
+        SaveData data = new SaveData(login, parentLogin, serialized, notes, deletionRequestedAt, training, extensions);
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
@@ -180,6 +191,15 @@ public final class UserDAO {
         if (data == null || data.getSerialized() == null)
             throw new IllegalArgumentException("serialized user is required");
         long id;
+        if ("TEST".equals(data.getUserType())) {
+            try (PreparedStatement parent = c.prepareStatement(
+                    "SELECT user_id FROM app_user WHERE login=? AND user_type='ACCOUNT'")) {
+                parent.setString(1, data.getParentLogin());
+                try (ResultSet result = parent.executeQuery()) {
+                    if (!result.next()) throw new SQLException("Principal account not found for test user " + data.getLogin());
+                }
+            }
+        }
         long updatedAt = System.currentTimeMillis();
         try (PreparedStatement previous = c.prepareStatement("SELECT updated_at FROM app_user WHERE login=?")) {
             previous.setString(1, data.getLogin());
@@ -395,6 +415,7 @@ public final class UserDAO {
         String[] fields = serialized.split(",", -1);
         if (fields.length <= 3) return null;
         String tid = fields[3];
+        String match = null;
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT login,serialized_data FROM app_user WHERE user_type='ACCOUNT' ORDER BY login")) {
             try (ResultSet r = q.executeQuery()) {
@@ -402,12 +423,15 @@ public final class UserDAO {
                     String accountData = r.getString("serialized_data");
                     if (accountData == null) continue;
                     String[] accountFields = accountData.split(",", -1);
-                    if (accountFields.length > 3 && tid.equals(accountFields[3]))
-                        return r.getString("login");
+                    if (accountFields.length > 3 && tid.equals(accountFields[3])) {
+                        if (match != null && !match.equalsIgnoreCase(r.getString("login")))
+                            throw new SQLException("Ambiguous principal account for test user TID " + tid);
+                        match = r.getString("login");
+                    }
                 }
             }
         }
-        return null;
+        return match;
     }
 
     /**
