@@ -37,6 +37,11 @@ public final class UserDAO {
         private final Map<Integer, String> training;
         private final Properties extensions;
 
+        public SaveData(String login, String serialized, String notes, Long deletionRequestedAt,
+                Map<Integer, String> training, Properties extensions) {
+            this(login, null, serialized, notes, deletionRequestedAt, training, extensions);
+        }
+
         public SaveData(String login, String parentLogin, String serialized, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions) {
             this.login = normalizeLogin(login);
