@@ -280,3 +280,5 @@ The current user and team-player importers previously called `retireImportedSour
 
 This is a safety fix to the existing staged migration, not yet the native relational user cutover. `app_user.serialized_data` and `user_training.serialized_data` are still present and remain the next implementation target.
 
+The same source-retention correction also covers Factor X: `FactorxDAO.migrateLegacy` no longer retires current, historical, snapshot or formation files after import. `FactorxPlayerModelHarness` now asserts that all four source document types remain present. Thus none of the three entity import paths (users, team players, Factor X) deletes production source files as a side effect of migration.
+
