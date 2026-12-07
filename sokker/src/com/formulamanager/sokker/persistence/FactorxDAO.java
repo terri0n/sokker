@@ -120,13 +120,10 @@ public final class FactorxDAO {
                 throw new SQLException("Factor X migration failed",e);
             } finally { connection.setAutoCommit(true); }
         }
-        // Only retire verified source files after the complete normalized import committed.
-        for (String path : documents) {
-            if (isFactorxDocument(path)) {
-                File source = new File(root, path.replace('/', File.separatorChar));
-                legacy.retireImportedSource(source, path);
-            }
-        }
+        // Keep original Factor X files intact. Import completion is not
+        // sufficient evidence to retire a source; retirement requires a
+        // separate explicit approval after independent verification.
+
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties) throws SQLException {
