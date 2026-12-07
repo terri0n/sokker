@@ -404,10 +404,12 @@ public class Jugador implements Comparable<Jugador> {
 						
 						if (valores.get(i).startsWith("-")) {
 							String login2 = Util.nnvl(valores.get(i++).substring(1));
-							if (login2.startsWith("prueba/")) {
-								this.usuario2 = usuario == null ? null : new Usuario(login2, usuario);
-							} else {
-								this.usuario2 = UsuarioBO.leer_usuario(login2, false);
+							if (login2 != null) {
+								if (login2.startsWith("prueba/")) {
+									this.usuario2 = usuario == null ? null : new Usuario(login2, usuario);
+								} else {
+									this.usuario2 = UsuarioBO.leer_usuario(login2, false);
+								}
 							}
 						}
 
