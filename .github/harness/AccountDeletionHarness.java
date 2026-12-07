@@ -140,11 +140,22 @@ public final class AccountDeletionHarness {
         Path factorx = Files.createTempDirectory("sokker-delete-test-player-factorx-");
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
 
-        // Simulate an installation whose general and normal-player imports
-        // completed before the dedicated test-player migration existed.
+        // Simulate an installation whose general, account and normal-player
+        // imports completed before the dedicated test-user migration existed.
         SqliteDatabase assistantDatabase =
                 new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
+        Properties principalProperties = load(data.resolve("_alice.properties").toFile());
+        try (java.sql.Connection connection = assistantDatabase.openConnection();
+             java.sql.PreparedStatement account = connection.prepareStatement(
+                 "INSERT INTO app_user(login,serialized_data,notes,updated_at,user_type) VALUES(?,?,?,?,?)")) {
+            account.setString(1, "alice");
+            account.setString(2, principalProperties.getProperty("usuario"));
+            account.setString(3, principalProperties.getProperty("notas", ""));
+            account.setLong(4, System.currentTimeMillis());
+            account.setString(5, "ACCOUNT");
+            account.executeUpdate();
+        }
         try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement marker = connection.prepareStatement(
                  "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
@@ -152,6 +163,9 @@ public final class AccountDeletionHarness {
             marker.setLong(2, System.currentTimeMillis());
             marker.executeUpdate();
             marker.setString(1, "team_players_legacy_imported");
+            marker.setLong(2, System.currentTimeMillis());
+            marker.executeUpdate();
+            marker.setString(1, "users_legacy_imported");
             marker.setLong(2, System.currentTimeMillis());
             marker.executeUpdate();
         }
