@@ -170,11 +170,21 @@ public final class TeamPlayerDAO {
 
     public void deleteTestPlayer(int tid) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
-        try (Connection c = database.openConnection();
-             PreparedStatement d = c.prepareStatement(
-                 "DELETE FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
-            d.setInt(1, tid);
-            d.executeUpdate();
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM team_player_document WHERE tid=? AND source_path LIKE 'prueba/%'")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            c.commit();
+        } catch (SQLException e) {
+            throw e;
         }
     }
 
@@ -268,7 +278,7 @@ public final class TeamPlayerDAO {
                 int pid=Integer.parseInt(key);
                 if(pid<0)throw new SQLException("Invalid player PID in "+path+": "+key);
                 players.put(pid,properties.getProperty(key));
-            } else {
+            } else if (!path.replace('\\\\','/').startsWith("prueba/")) {
                 try(PreparedStatement extension=c.prepareStatement(
                         "INSERT OR REPLACE INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
                     extension.setInt(1,tid);extension.setString(2,type);extension.setInt(3,round);
