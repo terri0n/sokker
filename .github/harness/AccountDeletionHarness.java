@@ -39,6 +39,8 @@ public final class AccountDeletionHarness {
         ntdb.put("owner", "alice,bob");
         ntdb.put("owner2", "malice,ALICE,charlie");
         initializeSqlite(data);
+        require(!hasTestAccount(123), "Test player was imported as an application account");
+        require(hasTestPlayer(123), "Test player PID 0 was not imported into team_player");
         Util.guardar_hashmap(ntdb, "NTDB");
 
         AccountDeletionService.DeletionManifest manifest = AccountDeletionService.buildManifest("alice");
@@ -170,6 +172,17 @@ public final class AccountDeletionHarness {
         return Files.isRegularFile(data.resolve("prueba").resolve(tid + ".properties"));
     }
 
+    private static boolean hasTestAccount(int tid) throws Exception {
+        try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                 "SELECT COUNT(*) FROM app_user WHERE login=?")) {
+            query.setString(1, "prueba/" + tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                return result.next() && result.getInt(1) > 0;
+            }
+        }
+    }
+
     private static boolean hasTestPlayer(int tid) throws Exception {
         try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
              java.sql.PreparedStatement query = connection.prepareStatement(
@@ -232,9 +245,9 @@ public final class AccountDeletionHarness {
         touch(data.resolve(tid + "_juveniles_historico.properties"));
         Properties testProperties = new Properties();
         testProperties.setProperty("0", "Test player serialized fixture");
-        File testAccount = data.resolve("prueba/" + tid + ".properties").toFile();
-        Files.createDirectories(testAccount.toPath().getParent());
-        try (FileOutputStream output = new FileOutputStream(testAccount)) {
+        File testPlayerFile = data.resolve("prueba/" + tid + ".properties").toFile();
+        Files.createDirectories(testPlayerFile.toPath().getParent());
+        try (FileOutputStream output = new FileOutputStream(testPlayerFile)) {
             testProperties.store(output, null);
         }
         touch(data.resolve("backup/" + tid + "_1199.properties"));
