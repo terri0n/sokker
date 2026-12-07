@@ -555,6 +555,30 @@
 			proyeccion_change();
 		}
 		
+        function proyectar_jugador_click(elem, pid, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion) {
+            $.ajax({
+                url: "${pageContext.request.contextPath}/servlet/proyeccion_jugador?pid=" + encodeURIComponent(pid),
+                dataType: "json"
+            }).done(function(data) {
+                if (!data || !data.extra || data.extra.length != 8) {
+                    alert("No se pudieron calcular los datos de entrenamiento del jugador.");
+                    return;
+                }
+                proyectar_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria,
+                    defensa, creacion, anotacion,
+                    data.extra[0], data.extra[1], data.extra[2], data.extra[3],
+                    data.extra[4], data.extra[5], data.extra[6], data.extra[7],
+                    String(data.talento), false);
+            }).fail(function(error) {
+                if (error.status == 401) {
+                    location.href = "${pageContext.request.contextPath}/asistente?mensaje=session_expired";
+                } else {
+                    alert("No se pudieron cargar los datos de proyección del jugador.");
+                    console.log(error);
+                }
+            });
+        }
+
 		function proyectar_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, condicionE, rapidezE, tecnicaE, pasesE, porteriaE, defensaE, creacionE, anotacionE, talento, nuevo) {
 			// Valores originales
 			$('#pr_edad0').val(edad);
