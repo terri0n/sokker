@@ -426,7 +426,8 @@ public final class UserDAO {
         String[] fields = serialized.split(",", -1);
         if (fields.length <= 3) return null;
         String tid = fields[3];
-        String match = null;
+        // Several real accounts may legitimately share a TID. They represent
+        // the same team for this relationship, so choose one deterministically.
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT login,serialized_data FROM app_user WHERE user_type='ACCOUNT' ORDER BY login")) {
             try (ResultSet r = q.executeQuery()) {
@@ -434,15 +435,12 @@ public final class UserDAO {
                     String accountData = r.getString("serialized_data");
                     if (accountData == null) continue;
                     String[] accountFields = accountData.split(",", -1);
-                    if (accountFields.length > 3 && tid.equals(accountFields[3])) {
-                        if (match != null && !match.equalsIgnoreCase(r.getString("login")))
-                            throw new SQLException("Ambiguous principal account for test user TID " + tid);
-                        match = r.getString("login");
-                    }
+                    if (accountFields.length > 3 && tid.equals(accountFields[3]))
+                        return r.getString("login");
                 }
             }
         }
-        return match;
+        return null;
     }
 
     /**
