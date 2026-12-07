@@ -26,6 +26,7 @@ public final class AccountDeletionHarness {
 
     public static void main(String[] args) throws Exception {
         uniqueUserDeletesOwnedData();
+        testUserMigrationAllowsMultiplePrincipalAccounts();
         sharedTidPreservesTeamData();
         nationalTeamReferencePreservesTeamData();
         testPlayerMigrationRunsAfterPreviousImport();
@@ -98,6 +99,16 @@ public final class AccountDeletionHarness {
         require(!saved.containsKey("alice"), "Deleted user's NTDB entry remains");
         require("bob".equals(saved.get("owner")), "Scout list was not cleaned exactly");
         require("malice,charlie".equals(saved.get("owner2")), "Scout cleanup removed a partial login or missed case-insensitive exact token");
+    }
+
+    private static void testUserMigrationAllowsMultiplePrincipalAccounts() throws Exception {
+        Path data = configure("sokker-test-user-multiple-owners-", "admin");
+        seedUser(data, "alice", 456, null, false);
+        seedUser(data, "bob", 456, null, false);
+        seedTeamFiles(data, 456);
+        initializeSqlite(data);
+        require(hasTestUser(456, "alice"),
+                "Test user migration should select a deterministic owner when accounts share a TID");
     }
 
     private static void sharedTidPreservesTeamData() throws Exception {
