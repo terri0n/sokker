@@ -299,3 +299,53 @@ A final call-site check confirms that the test-user configuration is already del
 The transfer context has a different status. `Jugador.serializar(true)` stores the previous account login (`usuario2`) but does not store `jornada_traspaso`. A repository-wide source search finds no assignment or setter call for `jornada_traspaso`; its only executable use is the conditional in `getUsuario_jornada()`. The field is therefore dormant in the current source tree, but it is retained in the target model as nullable transfer metadata so that the native schema does not foreclose the documented historical behavior. No value can be reconstructed from the current serialized player documents alone. Import must leave it NULL and report that the legacy source did not contain a transfer boundary; it must not infer a round.
 
 This closes the source-call-site audit for the test-player/transfer distinction. It does not close the production-data inventory for unknown non-numeric team property keys or FactorX extension keys; those still require inspection of representative production files before generic extension tables can be retired.
+
+
+## Transfer training continuity (planned feature; legacy development was incomplete)
+
+The intended behavior is feasible, but it is not a simple copy of the previous club's training configuration. Training history is interpreted in the context of the club that owned the player in each round. The player page should expose one chronological, concatenated training history while retaining the provenance and editability boundary internally.
+
+### Domain model
+
+Use an explicit ownership/transfer interval relation, provisionally `player_owner_history`, keyed by player identity and effective round. Each interval records:
+- player identity (`tid,pid`, or the final canonical player FK);
+- owning account/team for that interval;
+- `valid_from_round` inclusive and `valid_to_round` exclusive (NULL for the current interval);
+- whether the former club authorized sharing its training history with the destination club;
+- transfer/source metadata needed to audit how the interval was established.
+
+The effective boundary is the first round whose training belongs to the destination club (the round of the new club's training configuration). For a queried round before that boundary, resolve the former owner; from that boundary onward, resolve the current owner. With multiple transfers, resolve the interval for each round, not merely the immediately previous owner.
+
+Training configuration remains owned by the account and round in `user_training`; it must not be copied into the destination account. For each player/round, the training-history resolver:
+1. finds the owner interval effective for that round;
+2. checks the sharing authorization for historical intervals;
+3. loads that owner's training configuration for the same round;
+4. evaluates/displays the player's training using that configuration and the relevant player snapshot;
+5. returns a unified chronological sequence with provenance (owner/club and source round) retained.
+
+The UI may render the result as a seamless single history. The provenance is still required so that editing can be enforced correctly: rounds owned by a previous club are read-only; only rounds in the current club's interval may be edited. Attempts to save a historical round must be rejected in the service/DAO layer too, not merely hidden or disabled in the JSP.
+
+### Privacy and missing-data rules
+
+- If the former club did not authorize sharing, its training must not be exposed to the destination club. Do not fall back to the destination club's configuration for those rounds, as that would fabricate history.
+- If authorization exists but a historical training round/configuration is missing, represent a genuine gap and report it; do not synthesize a training result.
+- Preserve the former account's training rows while they are referenced by a shared player history. Account deletion and retention rules must explicitly handle these references; cascading deletion must not silently erase training that is still legitimately shared.
+- Revoke/withdrawal behavior must be defined: whether authorization is a transfer-time immutable consent or can be revoked later, and what happens to already displayed history.
+- Multiple transfers require non-overlapping ownership intervals and deterministic boundary semantics.
+
+### Legacy compatibility and migration
+
+The current source tree has a dormant `jornada_traspaso` conditional in `Jugador.getUsuario_jornada()`, and the player serializer retains `usuario2` but does not persist `jornada_traspaso`. There is no source assignment to that field. Therefore the intended behavior cannot be reconstructed reliably from the existing serialized player payload alone. The importer must not infer a transfer boundary or sharing consent from the presence of `usuario2`. It should preserve any independently verified transfer evidence, otherwise mark the history as unresolved and leave the feature inactive for that player until its ownership boundary and authorization can be established.
+
+### Implementation and acceptance gates
+
+Implement this after the native player and user/training schemas are in place, because the resolver depends on typed player snapshots, ownership intervals, and normalized training rows. Before enabling it:
+1. finish tracing transfer creation/update flows and locate any real production source for transfer round and sharing permission;
+2. finalize whether consent is immutable per transfer or revocable, and define account-deletion retention;
+3. implement an interval resolver that handles zero, one, and multiple transfers without overlapping intervals;
+4. test the exact boundary: previous-owner training before the effective round, destination-owner training from that round onward;
+5. test that previous-owner rounds render but cannot be modified, including direct save requests;
+6. test denied sharing, missing historical configuration, missing player snapshots, and multiple transfers;
+7. verify that the concatenated view is chronologically identical to the independently resolved per-owner segments and does not duplicate or skip a round.
+
+This is a planned enhancement, not existing working behavior. It must not block the initial relational persistence cutover, but the target schema should reserve the ownership-history relation and must not discard `usuario2` or the nullable transfer-boundary concept.
