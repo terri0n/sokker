@@ -8,6 +8,7 @@
 	<tr id="tr${j.pid}_${edad}" style="background-color: rgba(240, 240, 240, ${edad == j.edad ? 1 : 0.7}); opacity: 0.8; display: ${edad < j.edad - 2 ? 'none' : ''}">
 		<td nowrap>
 			<c:if test="${edad == j.edad}">
+                <input type="hidden" id="talento${j.pid}" value="${j.talento_medio}" />
 				<div style="display: inline-block; text-align: left">
 					<span class="material-icons boton_minutos" title="<fmt:message key="training.training_intensity_this_week" />">schedule</span> <span class="minutos"><fmt:formatNumber value="${j.minutos}" maxFractionDigits="0"/></span>% ${j.demarcacion_entrenamiento}
 					<br/>
