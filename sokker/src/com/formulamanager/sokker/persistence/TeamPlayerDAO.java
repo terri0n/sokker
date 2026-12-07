@@ -104,7 +104,8 @@ public final class TeamPlayerDAO {
             " FROM fields WHERE instr(rest,',')>0 AND n<" + maxFields +
             ") SELECT pid,prefix FROM fields" +
             " WHERE n=" + maxFields + " OR instr(rest,',')=0 ORDER BY pid";
-        try(PreparedStatement q=database.openConnection().prepareStatement(sql)) {
+        try(Connection c=database.openConnection();
+            PreparedStatement q=c.prepareStatement(sql)) {
             q.setInt(1,tid); q.setString(2,recordType); q.setInt(3,snapshotRound);
             try(ResultSet r=q.executeQuery()) {
                 while(r.next()) result.put(r.getInt(1),r.getString(2));
