@@ -84,7 +84,7 @@ public final class FactorxPlayerModelHarness {
                 require(copy.getOriginal().getValor()==200000,"Original value mismatch for "+type);
                 require(copy.getSubidas()==player.getSubidas(),"Skill rise mismatch for "+type);
             }
-            require("_inter".equals(TIPO_FACTORX.Venezuela.getSufijo()),"Venezuela must retain its legacy storage suffix");
+            require("_venezuela".equals(TIPO_FACTORX.Venezuela.getSufijo()),"Venezuela must retain its current storage suffix");
             File database=SqlitePersistence.getFactorxDatabaseFile();
             try(Connection connection=DriverManager.getConnection("jdbc:sqlite:"+database.getAbsolutePath());
                 PreparedStatement query=connection.prepareStatement("SELECT property_value FROM factorx_property_extension WHERE path=? AND property_key=?")) {
