@@ -237,17 +237,6 @@ public final class AccountDeletionHarness {
         }
     }
 
-
-        try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
-             java.sql.PreparedStatement query = connection.prepareStatement(
-                 "SELECT COUNT(*) FROM app_user WHERE login=?")) {
-            query.setString(1, "prueba/" + tid);
-            try (java.sql.ResultSet result = query.executeQuery()) {
-                return result.next() && result.getInt(1) > 0;
-            }
-        }
-    }
-
     private static boolean hasTestPlayer(int tid) throws Exception {
         try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
              java.sql.PreparedStatement query = connection.prepareStatement(
