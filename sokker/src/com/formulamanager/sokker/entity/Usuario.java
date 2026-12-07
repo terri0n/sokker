@@ -14,6 +14,7 @@ import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 
 public class Usuario {
 	private String login;
+	private String usuario_principal;
 	private String password;
 	private String login_sokker;
 	private Integer tid;
@@ -131,6 +132,7 @@ public class Usuario {
 	public Usuario(String login, Usuario usuario) {
 		this((Integer)null, (String)null);
 		this.login = login;
+		this.usuario_principal = usuario.getLogin();
 		countryID = usuario.getCountryID();
 		tid = usuario.getTid();
 		def_tid = tid;
@@ -478,6 +480,9 @@ public class Usuario {
 	 * G&S
 	 ******/
 	
+	public String getUsuario_principal() { return usuario_principal; }
+	public void setUsuario_principal(String login) { this.usuario_principal = login; }
+
 	public String getLogin() {
 		return login;
 	}
