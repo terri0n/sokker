@@ -11,6 +11,7 @@ public final class SqlitePlayerSummaryHarness {
         Path root = Files.createTempDirectory("sokker-player-summary-");
         try {
             SqliteDatabase database = new SqliteDatabase(root.resolve("asistente.db").toFile());
+            database.initialize();
             TeamPlayerDAO dao = new TeamPlayerDAO(database);
             StringBuilder serialized = new StringBuilder();
             for (int i = 0; i < 140; i++) {
