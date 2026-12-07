@@ -44,7 +44,7 @@ public final class AccountDeletionHarness {
         ntdb.put("owner", "alice,bob");
         ntdb.put("owner2", "malice,ALICE,charlie");
         initializeSqlite(data);
-        require(!hasTestAccount(123), "Test player was imported as an application account");
+        require(hasTestUser(123, "alice"), "Test training user was not imported with its principal account");
         require(hasTestPlayer(123), "Test player PID 0 was not imported into team_player");
         Usuario owner = UsuarioBO.leer_usuario("alice", false);
         List<Jugador> loadedPlayers = AsistenteBO.leer_jugadores(123, null, false, owner);
@@ -73,6 +73,7 @@ public final class AccountDeletionHarness {
         require(!hasTeamData(123), "Team-owned SQLite data still exists");
         require(hasTestPlayerFile(data, 123), "Legacy test-player source was not retained as a backup");
         require(!hasTestPlayer(123), "Deleted team test player still exists in SQLite");
+        require(!hasTestUser(123, "alice"), "Deleting the principal account retained its test training user");
         require(!Files.exists(data.resolve("backup/123_1199.properties")), "Team backup still exists");
         require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup still exists");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
@@ -99,6 +100,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("other", false) != null, "Other account was deleted");
         require(hasTeamData(123), "Shared team data or backup was deleted");
         require(hasTestPlayer(123), "Shared team test player was deleted");
+        require(hasTestUser(123, "alice"), "Shared team test user was deleted with its principal account");
     }
 
     private static void nationalTeamReferencePreservesTeamData() throws Exception {
@@ -114,6 +116,7 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(manifest);
         require(hasTeamData(123), "Team data referenced through tid_nt was deleted");
         require(hasTestPlayer(123), "Test player referenced through tid_nt was deleted");
+        require(hasTestUser(123, "alice"), "Test training user referenced through tid_nt was deleted");
     }
 
     private static void testPlayerMigrationRunsAfterPreviousImport() throws Exception {
@@ -142,7 +145,7 @@ public final class AccountDeletionHarness {
         SqlitePersistence.migrateLegacy();
         require(hasTestPlayer(123),
                 "Test player was not imported when the previous player migration marker already existed");
-        require(!hasTestAccount(123), "Test player upgrade created an application account");
+        require(hasTestUser(123, "alice"), "Test user upgrade did not retain its principal account");
     }
 
     private static void nationalTeamDataIsPreserved() throws Exception {
@@ -221,7 +224,20 @@ public final class AccountDeletionHarness {
         return Files.isRegularFile(data.resolve("prueba").resolve(tid + ".properties"));
     }
 
-    private static boolean hasTestAccount(int tid) throws Exception {
+    private static boolean hasTestUser(int tid, String parentLogin) throws Exception {
+        try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                 "SELECT COUNT(*) FROM app_user test JOIN app_user parent ON parent.user_id=test.parent_user_id " +
+                 "WHERE test.login=? AND test.user_type='TEST' AND parent.login=? AND parent.user_type='ACCOUNT'")) {
+            query.setString(1, "prueba/" + tid);
+            query.setString(2, parentLogin);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                return result.next() && result.getInt(1) == 1;
+            }
+        }
+    }
+
+
         try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
              java.sql.PreparedStatement query = connection.prepareStatement(
                  "SELECT COUNT(*) FROM app_user WHERE login=?")) {
@@ -298,6 +314,8 @@ public final class AccountDeletionHarness {
         Jugador testPlayer = new Jugador(0, "Test player", Integer.valueOf(20), 0, tid, owner);
         testPlayer.setUsuario2(testContext);
         testProperties.setProperty("0", testPlayer.serializar(true));
+        testProperties.setProperty("usuario", testContext.serializar());
+        testProperties.setProperty("notas", "");
         File testPlayerFile = data.resolve("prueba/" + tid + ".properties").toFile();
         Files.createDirectories(testPlayerFile.toPath().getParent());
         try (FileOutputStream output = new FileOutputStream(testPlayerFile)) {
