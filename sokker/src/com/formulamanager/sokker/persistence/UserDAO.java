@@ -287,6 +287,19 @@ public final class UserDAO {
                         marker.executeUpdate();
                     }
                 }
+                // Remove pseudo-users created by the old implementation. Their
+                // player records are migrated through TeamPlayerDAO, not app_user.
+                try (PreparedStatement d = c.prepareStatement(
+                        "DELETE FROM user_training WHERE user_id IN (SELECT user_id FROM app_user WHERE login LIKE 'prueba/%')")) {
+                    d.executeUpdate();
+                }
+                try (PreparedStatement d = c.prepareStatement(
+                        "DELETE FROM user_property_extension WHERE user_id IN (SELECT user_id FROM app_user WHERE login LIKE 'prueba/%')")) {
+                    d.executeUpdate();
+                }
+                try (PreparedStatement d = c.prepareStatement("DELETE FROM app_user WHERE login LIKE 'prueba/%'")) {
+                    d.executeUpdate();
+                }
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
