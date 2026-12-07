@@ -107,7 +107,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("other", false) != null, "Other account was deleted");
         require(hasTeamData(123), "Shared team data or backup was deleted");
         require(hasTestPlayer(123), "Shared team test player was deleted");
-        require(hasTestUser(123, "alice"), "Shared team test user was deleted with its principal account");
+        require(!hasTestUser(123, "alice"), "Deleting the principal account retained its private test user");
     }
 
     private static void nationalTeamReferencePreservesTeamData() throws Exception {
@@ -123,7 +123,7 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(manifest);
         require(hasTeamData(123), "Team data referenced through tid_nt was deleted");
         require(hasTestPlayer(123), "Test player referenced through tid_nt was deleted");
-        require(hasTestUser(123, "alice"), "Test training user referenced through tid_nt was deleted");
+        require(!hasTestUser(123, "alice"), "Deleting the principal account retained its test training user");
     }
 
     private static void testPlayerMigrationRunsAfterPreviousImport() throws Exception {
