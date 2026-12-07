@@ -272,3 +272,11 @@ The IP penalty decrement is not a generic periodic task: `ServletContextListener
 
 Although `SqlitePersistence.migrateLegacy` describes legacy files as retained, `SqlitePropertiesStore.retireImportedSource` verifies the source checksum and then deletes the original file. Both `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` call it after import. This is a real destructive behavior, not merely stale documentation. The native migration must bypass these methods and retain original files until an explicit, separately invoked retirement operation.
 
+## First migration-safety correction implemented
+
+The current user and team-player importers previously called `retireImportedSource` after committing their imported rows. That deletion has now been removed from both import paths. The source files remain byte-for-byte intact after migration; retirement remains available only as an explicit operation and is not part of normal migration.
+
+`.github/harness/SqliteUserRoundTripHarness.java` now verifies that the original account properties file still exists and that its bytes are unchanged after import. The Java 8 workflow was triggered for this change (run 1145); its result is pending at the time of this documentation update.
+
+This is a safety fix to the existing staged migration, not yet the native relational user cutover. `app_user.serialized_data` and `user_training.serialized_data` are still present and remain the next implementation target.
+
