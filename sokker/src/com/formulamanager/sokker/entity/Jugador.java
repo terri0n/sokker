@@ -346,7 +346,17 @@ public class Jugador implements Comparable<Jugador> {
 	 * @param edad_anterior Edad de la jornada anterior, para corregir los casos en los que se actualizó el equipo el jueves antes de cumplir años
 	 */
 	public Jugador(Integer pid, List<String> valores, boolean primero, String nombre, DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2, Integer edad_anterior) {
-		try {
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, Integer.MAX_VALUE);
+    }
+
+    /**
+     * @param maxOriginales Number of historical snapshots to parse. Zero keeps
+     *                      the remaining serialized tail opaque for read-only summaries.
+     */
+    public Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
+            DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
+            Integer edad_anterior, int maxOriginales) {
+        try {
 			this.pid = pid;
 			this.usuario = usuario;
 			this.usuario2 = usuario2;
@@ -447,13 +457,18 @@ public class Jugador implements Comparable<Jugador> {
                 if (!sublista.isEmpty() && "*".equals(sublista.get(sublista.size() - 1))) {
                     sublista.remove(sublista.size() - 1);
                 }
-                try {
-                    Jugador anterior = new Jugador(pid, valores.subList(i, valores.size()), false,
-                            this.nombre, this.demarcacion, usuario, this.usuario2, edad);
-                    if (Objects.equals(anterior.getJornada(), jornada)) campos_extra_serializacion = sublista;
-                    else original = anterior;
-                } catch (RuntimeException formato_desconocido) {
+                if (maxOriginales <= 0) {
+                    // Summary instances are read-only; keep the older history opaque.
                     campos_extra_serializacion = sublista;
+                } else {
+                    try {
+                        Jugador anterior = new Jugador(pid, valores.subList(i, valores.size()), false,
+                                this.nombre, this.demarcacion, usuario, this.usuario2, edad, maxOriginales - 1);
+                        if (Objects.equals(anterior.getJornada(), jornada)) campos_extra_serializacion = sublista;
+                        else original = anterior;
+                    } catch (RuntimeException formato_desconocido) {
+                        campos_extra_serializacion = sublista;
+                    }
                 }
             }
 		} catch (Exception e) {
