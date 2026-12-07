@@ -106,7 +106,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("alice", false) == null, "Deleted account remains in SQLite");
         require(UsuarioBO.leer_usuario("other", false) != null, "Other account was deleted");
         require(hasTeamData(123), "Shared team data or backup was deleted");
-        require(hasTestPlayer(123), "Shared team test player was deleted");
+        require(!hasTestPlayer(123), "Private test player was retained after deleting its owner");
         require(!hasTestUser(123, "alice"), "Deleting the principal account retained its private test user");
     }
 
@@ -122,7 +122,7 @@ public final class AccountDeletionHarness {
                 "A team referenced as another account's national team was treated as exclusive");
         AccountDeletionService.execute(manifest);
         require(hasTeamData(123), "Team data referenced through tid_nt was deleted");
-        require(hasTestPlayer(123), "Test player referenced through tid_nt was deleted");
+        require(!hasTestPlayer(123), "Private test player was retained after deleting its owner");
         require(!hasTestUser(123, "alice"), "Deleting the principal account retained its test training user");
     }
 
