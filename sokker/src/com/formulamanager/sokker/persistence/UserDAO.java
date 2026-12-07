@@ -136,8 +136,13 @@ public final class UserDAO {
                     parent.setLong(1, parentId);
                     try (ResultSet pr = parent.executeQuery()) { if (pr.next()) parentLogin = pr.getString(1); }
                 }
+                String userType = r.getString("user_type");
+                if ("TEST".equals(userType) && parentLogin == null)
+                    throw new SQLException("Test user has no principal account: " + normalized);
+                if ("ACCOUNT".equals(userType) && parentLogin != null)
+                    throw new SQLException("Principal account cannot have a parent: " + normalized);
                 return new UserRecord(serialized, r.getString("notes"),
-                        deletion, training, extensions, r.getLong("updated_at"), r.getString("user_type"), parentLogin);
+                        deletion, training, extensions, r.getLong("updated_at"), userType, parentLogin);
             }
         }
     }
