@@ -405,17 +405,7 @@ public class Jugador implements Comparable<Jugador> {
 						if (valores.get(i).startsWith("-")) {
 							String login2 = Util.nnvl(valores.get(i++).substring(1));
 							if (login2 != null) {
-								if (login2.startsWith("prueba/")) {
-									Usuario propietario = usuario;
-									if (propietario == null) {
-										propietario = new Usuario(this.tid, null);
-										propietario.setCountryID(this.pais);
-										propietario.setJornada(this.jornada);
-									}
-									this.usuario2 = new Usuario(login2, propietario);
-								} else {
-									this.usuario2 = UsuarioBO.leer_usuario(login2, false);
-								}
+								this.usuario2 = UsuarioBO.leer_usuario(login2, false);
 							}
 						}
 
