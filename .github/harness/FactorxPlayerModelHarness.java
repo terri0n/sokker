@@ -56,10 +56,10 @@ public final class FactorxPlayerModelHarness {
                 List<JugadorFactorX> importedHistory=FactorxJugadorBO.leer_jugadores(type,30,false);
                 require(importedHistory.size()==1,"Legacy history was not migrated for "+type);
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);
-                require(!Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Legacy snapshot file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Legacy formation file was not retired for "+type);
+                require(Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Legacy snapshot source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Legacy formation source was not retained for "+type);
                 try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
                         + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
                      PreparedStatement snapshot = connection.prepareStatement(
