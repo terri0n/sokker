@@ -155,3 +155,67 @@ The update transaction is an important invariant: replacing the DAO must keep cu
 - Keep summary reads as explicit SQL projections over only the columns needed by the player list. Training and older snapshots should remain separately loadable.
 - Convert the importer so it parses legacy CSV exactly once, validates all rows and references, and inserts typed rows in one transaction per source dataset. Preserve the original source files until independent verification succeeds.
 - Preserve atomic team/user updates by changing `AsistenteUpdateDAO` and all participant DAOs together.
+## User and operational-property mapping
+
+### User main record: exact known fields
+
+The current Usuario constructor/serializer pair establishes this typed field inventory (names below are semantic, not final SQL identifiers):
+
+- Identity/authentication: `login`, `password`, `login_sokker`.
+- Team selection: `tid`, `tid_nt`, `def_tid`, `equipo`, `equipo_nt`.
+- Update state: `jornada`, `jornada_nt`, `intentos_fallidos`, `ntdb`, `recibir_ntdb`.
+- Locale: `locale`, `countryID`.
+- Projection factors: `factor_edad`, `factor_edad_rapidez`, `factor_habilidad`, `factor_talento`, `factor_residual`, `factor_formacion`, `factor_rapidez`, `factor_tecnica`, `factor_pases`, `factor_porteria`, `factor_defensa`, `factor_creacion`, `factor_anotacion`.
+- Sum-skill thresholds: 28 values, the Cartesian product of positions `gk/def/mid/att` and skills `rapidez/tecnica/pases/porteria/defensa/creacion/anotacion`.
+- Player display preferences: `mostrar_salario`, `mostrar_experiencia`, `mostrar_disciplina_tactica`, `mostrar_trabajo_en_equipo`, `mostrar_altura`, `mostrar_peso`, `mostrar_IMC`, `mostrar_banquillo`, `mostrar_suma_habilidades`.
+- Additional persisted account data outside the positional serializer: `notas`, `account_deletion_requested_at`.
+
+The constructor supports older shorter payloads with conditional sections and defaults. Import must invoke the legacy constructor or an equivalent parser preserving its version gates and defaults. The current writer purges the automatic-update secret from the persisted CSV, even though the entity has an `actualizacion_automatica` field; the old encoded value can still exist in production files. Import must explicitly detect and report it, not silently persist plaintext or accidentally resurrect it.
+
+The serializer writes the obsolete empty plaintext-password slot and Base64-encodes the automatic-update secret slot. The new model must not retain obsolete plaintext fields. Authentication credentials and any Sokker credential need a documented secret-storage decision; at minimum they must not appear in diagnostics, migration reports or logs.
+
+### Training normalization
+
+The legacy training row is keyed by `(login,round_no)` and represents:
+- Four independent `TIPO_ENTRENAMIENTO` values (the newer format stores all four as a hyphen-delimited group).
+- Legacy `DEMARCACION` for pre-new-training rounds.
+- Eight coach skills (the eight values emitted by `Jugador.serializar_entrenador()`).
+- Assistant level and junior level (`BigDecimal`).
+
+Recommended relational shape: `user_training(user_id,round_no,training_type_0..3,legacy_demarcacion,coach_pid_or_inline_skills,assistant_level,junior_level)` with nullable fields where a round predates or does not use a value. If coaches are not Sokker team players and have no stable PID, store their eight typed skills in a dedicated `user_training_coach` row rather than inventing a player FK. Preserve the union of rounds from all four training maps.
+
+### Scout relationship
+
+The `NTDB.properties` document is not an opaque configuration blob: each key is an owner login and its comma-separated value is the list of scout logins. It is read by `UsuarioBO.cargar_scouts`, written by `ActualizarConfiguracion`, and cleaned by `AccountDeletionService`. Replace it with `user_scout(owner_user_id,scout_user_id)` with a unique composite key and FKs to `app_user`. Account deletion must delete outgoing and incoming links transactionally. Lazy loading can remain, but it should query this table rather than parse a Properties map.
+
+### Other general Properties documents in the Asistente domain
+
+Call-site search found these remaining named documents and their concrete semantics:
+
+- `IPs.properties`: per-IP failed-login penalty counters. Read/modified by login/error handling, decremented periodically by `ServletContextListener`, and cleared by `LimpiarIPs`. Replace with `login_ip_penalty(ip PRIMARY KEY,penalty,updated_at)`; use atomic SQL increments/decrements to avoid lost updates between requests.
+- `URLs.properties`: lookup URLs consumed by `faq.jsp` and `ntdb_menu.jsp`. This is application configuration, not entity persistence. Put supported keys in typed application configuration (or a deliberately small `app_setting` table) and keep deployment defaults separate from mutable user data.
+- `NTDB.properties`: scout membership only, as described above.
+- Account `.properties`: `usuario`, `notas`, `account_deletion_requested_at`, `entreno_<round>` and possibly unknown extension keys. The first three and training belong in typed account tables. Unknown keys must be inventoried from real production copies before the importer drops generic extension storage.
+- Team `.properties`: numeric PID keys are player/junior records; non-numeric keys include player-group assignments and potentially other metadata. The current importer stores every non-PID key in `team_player_extension`; classify all observed keys and map supported ones explicitly. The group value is currently the third comma-separated player field, and group assignments are already normalized into `player_group_assignment`.
+- FactorX `.properties`: handled by `FactorxDAO` into `factorx_player` and `factorx_formation`; unknown keys are copied to `factorx_property_extension`. Complete its key inventory and either map each live key or fail import with an actionable diagnostic before removing the extension table.
+- External `iberica.properties`: explicitly imported from `JugadorBO.PATH_BASE`; its key semantics and lifecycle must be inspected separately because it is outside the Asistente root.
+
+`Util.cargar_properties/guardar_properties` route generic file-shaped APIs to `SqlitePropertiesStore`; replacing this facade requires changing all of the above callers, not only the entity BOs.
+
+### Source-retirement risk discovered
+
+`TeamPlayerDAO.migrateLegacy` calls `legacy.retireImportedSource` after its migration loop. `SqlitePersistence.migrateLegacy` imports generic documents, then invokes the team and user migrations before setting the global completion markers. The final native-relational importer must not delete or overwrite original production files as part of the import transaction. Retain immutable source copies until the relational import report has been independently verified and an explicit retirement step is approved. A migration marker alone is not proof of data equivalence.
+
+## Proposed relational schema boundaries
+
+1. `app_user`: typed account columns listed above, plus `notes`, deletion timestamp and audit timestamps. Store passwords/credentials only according to the security decision; never duplicate legacy automatic-update plaintext.
+2. `user_training`: one row per account and round; four independent training type columns and legacy formation where applicable.
+3. `user_training_coach`: one row per account and round with the eight coach skill values when the coach is an inline trainer rather than a canonical team player.
+4. `user_scout`: normalized owner/scout account relation.
+5. `team_player`: canonical current player attributes, keyed by `(tid,pid)`; separate `player_history` keyed by `(tid,pid,round_no)` (or a stable snapshot ID if multiple snapshots can share a round).
+6. `team_junior`: current junior fields and `junior_history` for dated snapshots. Keep junior-only fields separate from player skills; do not fabricate skill values for juveniles.
+7. Team ownership/transfer history: model only after tracing `usuario`, `usuario2`, `jornada_traspaso`, `equipo` and account-transfer behavior. Current CSV metadata alone does not prove a complete ownership history.
+8. `login_ip_penalty` and a narrowly scoped application configuration table replace `IPs` and supported `URLs` keys.
+9. FactorX remains its own database domain, with a completed typed mapping for every supported legacy property key.
+
+Keys, nullable/default semantics, check constraints and indexes are still to be validated against production data before the DDL migration is written.
