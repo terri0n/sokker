@@ -89,6 +89,7 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								Jugador j_nuevo;
 								if (pid == null) {
 									j_nuevo = new Jugador(0, Util.getTexto(request.getLocale().getLanguage(), "menu.test_player"), edad, 0, tid, _usuario);
+									// Contexto auxiliar en memoria; el registro persistido es el Jugador PID 0.
 									Usuario usuario2 = new Usuario("prueba/" + _usuario.getTid(), _usuario);
 									j_nuevo.setUsuario2(usuario2);
 									j_nuevo.setJornada(jornada_actual);
