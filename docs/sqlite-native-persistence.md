@@ -264,3 +264,11 @@ The existing `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` paths cal
 
 The user DAO cannot be safely converted by adding typed columns while continuing to use `UsuarioBO.preparar_guardado`'s CSV preservation logic. The cutover must replace the account payload and training payload together, add typed scout edges, and update account deletion/IP penalty consumers as part of the same coherent migration. Existing v7 rows remain readable by the legacy importer during this transition; do not drop or rewrite source columns before validation.
 
+### Scheduled IP cleanup timing
+
+The IP penalty decrement is not a generic periodic task: `ServletContextListener.borrar_backups_y_logs_antiguos()` runs in the daily 08:00 worker and subtracts exactly one from every penalty, deleting entries that reach zero. Preserve that once-per-day cadence and decrement semantics in the SQL implementation. The cleanup is currently coupled to log pruning and a Sokker browser session; decouple only the IP SQL operation, without changing the unrelated daily maintenance schedule.
+
+### Source retention behavior verified
+
+Although `SqlitePersistence.migrateLegacy` describes legacy files as retained, `SqlitePropertiesStore.retireImportedSource` verifies the source checksum and then deletes the original file. Both `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` call it after import. This is a real destructive behavior, not merely stale documentation. The native migration must bypass these methods and retain original files until an explicit, separately invoked retirement operation.
+
