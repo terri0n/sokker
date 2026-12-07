@@ -56,6 +56,13 @@ public final class AccountDeletionHarness {
                 "Test player auxiliary user has the wrong login");
         require(owner.getTid().equals(loadedTestPlayer.getUsuario2().getTid()),
                 "Test player auxiliary user was not based on the owning user");
+        require("alice".equals(loadedTestPlayer.getUsuario2().getUsuario_principal()),
+                "Test user did not retain its principal login");
+        require(loadedTestPlayer.getUsuario2().getTipo_entrenamiento(0).get(1)
+                        == com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez,
+                "Test user's independent training configuration was not restored");
+        require(owner.getTipo_entrenamiento(0).get(1) == null,
+                "Test training configuration leaked into the principal account");
         List<Jugador> playersWithoutSession = AsistenteBO.leer_jugadores(123, null, false, null);
         Jugador testPlayerWithoutSession = null;
         for (Jugador player : playersWithoutSession) if (player.getPid() == 0) testPlayerWithoutSession = player;
@@ -305,6 +312,7 @@ public final class AccountDeletionHarness {
         testProperties.setProperty("0", testPlayer.serializar(true));
         testProperties.setProperty("usuario", testContext.serializar());
         testProperties.setProperty("notas", "");
+        testProperties.setProperty("entrenamiento1", "Rapidez,,1;2;3;4;5;6;7;8,90,70,*");
         File testPlayerFile = data.resolve("prueba/" + tid + ".properties").toFile();
         Files.createDirectories(testPlayerFile.toPath().getParent());
         try (FileOutputStream output = new FileOutputStream(testPlayerFile)) {
