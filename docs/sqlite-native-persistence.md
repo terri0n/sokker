@@ -219,3 +219,21 @@ Call-site search found these remaining named documents and their concrete semant
 9. FactorX remains its own database domain, with a completed typed mapping for every supported legacy property key.
 
 Keys, nullable/default semantics, check constraints and indexes are still to be validated against production data before the DDL migration is written.
+## Resolution of model fields absent from the legacy serializers
+
+Cross-reference of declarations, call sites and the actual CSV writer gives the following classification. This prevents treating every Java field as persisted state:
+
+| Field(s) | Observed lifecycle | Persistence decision |
+|---|---|---|
+| `equipo` | Assigned from the team/user context during player loading and refresh; not emitted by `Jugador.serializar`. | Canonical team display/name belongs to team/account metadata or a team snapshot, not an assumed player-owned field. Confirm whether historical display names are required. |
+| `jornada_traspaso`, `usuario2` | Transfer-specific calculation context. `NOTAS.txt` documents that the former user is retained in `usuario2` and the round boundary determines which user supplies training history. | Requires explicit transfer/ownership interval data, likely `player_owner_history(tid,pid,owner_user_id,valid_from_round,valid_to_round)`. Do not drop these because the fixed player CSV omits the round boundary. |
+| `talento_min`, `talento_max` | Calculated by `calcular_talento2`; rendered in training UI when exact talent is unavailable. | Derived/cache state, not a base player column unless calculation cost proves a need. |
+| `icono` | Set by `JugadorBO` for current lineup/bench display. | UI-derived; do not persist. |
+| `edicion` | Set while loading FactorX edition data. | FactorX scope/edition key, not an ordinary Sokker player property. |
+| `juvenil` | Attached in `Asistente` by matching a player's name to a loaded junior and calculating junior levels. | Derived association; keep junior source record separately, do not duplicate it inside player persistence. |
+| `nivel_min`, `nivel_max`, `m`, `n` on `Juvenil` | Used by junior level/talent calculations and derived from history. | Derived values unless a dedicated calculation audit proves otherwise; the historical snapshots are the durable input. |
+| `puntos`, `total_entrenamientos2`, `login_duenyo` | Calculation/session context; `login_duenyo` is explicitly transient. | Not part of core persistence. Training data should be recomputed or stored in a separate normalized training-history table only if it is durable source data. |
+
+`jornada_traspaso` is the critical exception: although not present in the fixed serializer, it changes which account's training data is used by `getUsuario_jornada()`. The transfer interval must be found in the real production data and/or other legacy properties before migration. If production files do not contain it, migration cannot reconstruct that behavior and must report the affected players rather than silently defaulting.
+
+Likewise, FactorX has its own player snapshot model and must not be conflated with the ordinary team-player entity. FactorX's `edicion` is represented by its relational key `(scope,record_type,edition,snapshot_round,pid)`.
