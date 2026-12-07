@@ -1,5 +1,15 @@
 # Native SQLite persistence migration
 
+## Usuarios de entrenamiento de prueba
+
+Los documentos legacy `prueba/<tid>.properties` contienen dos tipos de datos del mismo ámbito:
+- El jugador de prueba, PID 0, que se migra a `team_player`.
+- Una configuración de entrenamiento independiente, que se migra a `app_user` con `user_type='TEST'`.
+
+El usuario de prueba no es una cuenta de acceso ni aparece en los listados de cuentas. Es una entidad de entrenamiento vinculada mediante `parent_user_id` a la cuenta principal que la creó. La relación es obligatoria y usa borrado en cascada: al eliminar la cuenta propietaria se elimina su configuración de prueba. Si el equipo es compartido, el PID 0 se elimina por separado sin borrar el resto de los jugadores del equipo.
+
+El importador obtiene la cuenta propietaria comparando el TID del usuario de prueba con el TID de las cuentas principales. Si no existe una coincidencia única, aborta la migración para evitar asociar la configuración a una cuenta incorrecta. La configuración de entrenamiento y sus propiedades se conservan en las tablas de usuario; no se duplican como extensiones del documento de jugadores.
+ 
 ## Objective
 
 Make SQLite the only runtime persistence layer. Runtime entities are loaded from and written to typed relational columns. The legacy Properties/CSV formats remain supported only by a one-way importer for existing installations. No runtime code may serialize entities into CSV, store entity payloads in `serialized_data`, or write operational data to external data files.
