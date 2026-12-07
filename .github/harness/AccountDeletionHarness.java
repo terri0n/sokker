@@ -49,7 +49,8 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("alice", false) == null, "Account row still exists in SQLite");
         require(!Files.exists(data.getParent().resolve("asistente-logs/_alice.log")), "Personal log still exists");
         require(!hasTeamData(123), "Team-owned SQLite data still exists");
-        require(!hasTestPlayerFile(data, 123), "Team-scoped test account still exists");
+        require(hasTestPlayerFile(data, 123), "Legacy test-player source was not retained as a backup");
+        require(!hasTestPlayer(123), "Deleted team test player still exists in SQLite");
         require(!Files.exists(data.resolve("backup/123_1199.properties")), "Team backup still exists");
         require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup still exists");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
@@ -75,7 +76,7 @@ public final class AccountDeletionHarness {
         require(UsuarioBO.leer_usuario("alice", false) == null, "Deleted account remains in SQLite");
         require(UsuarioBO.leer_usuario("other", false) != null, "Other account was deleted");
         require(hasTeamData(123), "Shared team data or backup was deleted");
-        require(hasTestPlayerFile(data, 123), "Shared team-scoped test account was deleted");
+        require(hasTestPlayer(123), "Shared team test player was deleted");
     }
 
     private static void nationalTeamReferencePreservesTeamData() throws Exception {
@@ -90,7 +91,7 @@ public final class AccountDeletionHarness {
                 "A team referenced as another account's national team was treated as exclusive");
         AccountDeletionService.execute(manifest);
         require(hasTeamData(123), "Team data referenced through tid_nt was deleted");
-        require(hasTestUser(123), "Team-scoped test account referenced through tid_nt was deleted");
+        require(hasTestPlayer(123), "Test player referenced through tid_nt was deleted");
     }
 
     private static void nationalTeamDataIsPreserved() throws Exception {
@@ -104,7 +105,7 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(AccountDeletionService.buildManifest("alice"));
 
         require(hasTeamData(34), "National-team data was deleted");
-        require(!hasTestUser(123), "Deleted team's test account was retained");
+        require(!hasTestPlayer(123), "Deleted team's test player was retained");
     }
 
     private static void configuredAdminCannotBeDeleted() throws Exception {
@@ -156,7 +157,7 @@ public final class AccountDeletionHarness {
         require(failed, "Injected deletion failure did not propagate");
         require(UsuarioBO.obtener_fecha_solicitud_borrado("alice") != null,
                 "Pending deletion marker disappeared after a prior failure");
-        require(hasTestUser(123), "Test account was deleted despite team-data deletion failure");
+        require(hasTestPlayer(123), "Test player was deleted despite team-data deletion failure");
     }
 
     private static void initializeSqlite(Path data) throws Exception {
@@ -166,6 +167,17 @@ public final class AccountDeletionHarness {
 
     private static boolean hasTestPlayerFile(Path data, int tid) {
         return Files.isRegularFile(data.resolve("prueba").resolve(tid + ".properties"));
+    }
+
+    private static boolean hasTestPlayer(int tid) throws Exception {
+        try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                 "SELECT COUNT(*) FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER' AND snapshot_round=0")) {
+            query.setInt(1, tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                return result.next() && result.getInt(1) > 0;
+            }
+        }
     }
 
     private static boolean hasTeamData(int tid) throws Exception {
