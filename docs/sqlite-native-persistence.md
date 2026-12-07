@@ -237,3 +237,30 @@ Cross-reference of declarations, call sites and the actual CSV writer gives the 
 `jornada_traspaso` is the critical exception: although not present in the fixed serializer, it changes which account's training data is used by `getUsuario_jornada()`. The transfer interval must be found in the real production data and/or other legacy properties before migration. If production files do not contain it, migration cannot reconstruct that behavior and must report the affected players rather than silently defaulting.
 
 Likewise, FactorX has its own player snapshot model and must not be conflated with the ordinary team-player entity. FactorX's `edicion` is represented by its relational key `(scope,record_type,edition,snapshot_round,pid)`.
+
+## Additional user/operational call-site verification
+
+The user/training path has now been checked against the actual source methods:
+
+- `UsuarioBO.leer_usuario` reconstructs the legacy account with `new Usuario(Arrays.asList(serialized.split(",", -1)))`. It parses training rounds separately. Old rounds use `training_type_0` plus `DEMARCACION`; new rounds encode four independent training types.
+- `UsuarioBO.preparar_guardado` takes the union of the keys from all four training maps. A round with only formation 2/3 populated is valid and must survive normalization.
+- `Jugador.serializar_entrenador()` emits **eight semicolon-separated integers** in this exact order: condition, speed, technique, passing, goalkeeping, defending, playmaking, scoring. It is not a player CSV row and should be mapped to eight nullable integer columns.
+- Assistant and junior levels are decimal values. Preserve their decimal precision; do not coerce them to integer/float.
+- The current account writer deliberately clears the retired automatic-update secret slot. A separate historical compliance design in the repository confirms the automatic-update feature is retired. The relational importer should discard that secret after recording a non-sensitive diagnostic count; it must never log or persist the decoded value. The normal Sokker login credential is a different concern and remains subject to its existing authentication contract.
+
+### IP penalty call sites
+
+IP penalties are updated in both `SERVLET_ASISTENTE.doPost` and `SERVLET_SETE.doPost`, with different increments (1 for an assistant login attempt, 4 for other Sokker authentication failures in Asistente; 4 in SETE). Both use a servlet-context monitor around a read/modify/write of `IPs.properties`. The replacement must preserve these distinct increments and the threshold behavior, but use a single atomic SQL update/upsert so multiple Tomcat requests cannot overwrite each other's increments. The scheduled decrement and administrative clear paths are in `com.formulamanager.sokker.tomcat.ServletContextListener` and `com.formulamanager.sokker.acciones.asistente.LimpiarIPs`; both must be migrated before the file facade is removed.
+
+### Account deletion and scout updates
+
+`ActualizarConfiguracion` currently updates the user's scout list in `NTDB.properties`; `UsuarioBO.cargar_scouts` reads both outgoing and incoming scout relationships; `AccountDeletionService` removes both directions before deleting the account. The relational operation must update the scout edges and account row in one transaction. The existing deletion manifest also reasons about whether a team is shared by other accounts; this check must query typed account team IDs and must not infer ownership only from the presence of legacy filenames.
+
+### Import safety correction
+
+The existing `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` paths call `retireImportedSource` after migration. That behavior is incompatible with the new migration requirement: original production files must remain untouched until a separate verification and explicit retirement operation. The native importer must not reuse this source-retirement side effect. A completed migration marker alone is insufficient evidence to delete source files.
+
+### Implementation boundary
+
+The user DAO cannot be safely converted by adding typed columns while continuing to use `UsuarioBO.preparar_guardado`'s CSV preservation logic. The cutover must replace the account payload and training payload together, add typed scout edges, and update account deletion/IP penalty consumers as part of the same coherent migration. Existing v7 rows remain readable by the legacy importer during this transition; do not drop or rewrite source columns before validation.
+
