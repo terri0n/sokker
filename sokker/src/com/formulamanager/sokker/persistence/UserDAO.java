@@ -318,7 +318,7 @@ public final class UserDAO {
                 "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at) VALUES(?,?,?,?,?) " +
                 "ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data,notes=excluded.notes," +
                 "account_deletion_requested_at=excluded.account_deletion_requested_at,updated_at=excluded.updated_at")) {
-            i.setString(1, login); i.setString(2, p.getProperty("usuario")); i.setString(3, p.getProperty("notas", ""));
+            i.setString(1, login); i.setString(2, purgeLegacyAutomaticUpdateSecrets(p.getProperty("usuario"))); i.setString(3, p.getProperty("notas", ""));
             if (deletion == null) i.setNull(4, java.sql.Types.BIGINT); else i.setLong(4, deletion.longValue());
             i.setLong(5, updatedAt); i.executeUpdate();
         }
@@ -337,6 +337,25 @@ public final class UserDAO {
             }
             t.executeBatch(); e.executeBatch();
         }
+    }
+
+    /**
+     * The two historical auto-update credential slots are no longer used.
+     * Clear them during import, but leave any unknown trailing fields intact.
+     */
+    private static String purgeLegacyAutomaticUpdateSecrets(String serialized) {
+        if (serialized == null) return null;
+        String[] values = serialized.split(",", -1);
+        int end = -1;
+        for (int i = 0; i < values.length; i++) {
+            if ("*".equals(values[i])) {
+                end = i;
+                break;
+            }
+        }
+        if (end > 67) values[67] = ""; // Obsolete plaintext credential slot.
+        if (end > 69) values[69] = ""; // Retired Base64 auto-update credential.
+        return String.join(",", values);
     }
 
     private static final String ACCOUNT_DELETION_KEY = "account_deletion_requested_at";
