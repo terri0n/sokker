@@ -316,6 +316,7 @@ public final class AccountDeletionHarness {
         Usuario testContext = new Usuario("prueba/" + tid, owner);
         Jugador testPlayer = new Jugador(0, "Test player", Integer.valueOf(20), 0, tid, owner);
         testPlayer.setJornada(Integer.valueOf(0));
+        testPlayer.setPais(Integer.valueOf(0));
         testPlayer.setUsuario2(testContext);
         testProperties.setProperty("0", testPlayer.serializar(true));
         testProperties.setProperty("usuario", testContext.serializar());
