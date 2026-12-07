@@ -56,6 +56,11 @@ public final class AccountDeletionHarness {
                 "Test player auxiliary user has the wrong login");
         require(owner.getTid().equals(loadedTestPlayer.getUsuario2().getTid()),
                 "Test player auxiliary user was not based on the owning user");
+        List<Jugador> playersWithoutSession = AsistenteBO.leer_jugadores(123, null, false, null);
+        Jugador testPlayerWithoutSession = null;
+        for (Jugador player : playersWithoutSession) if (player.getPid() == 0) testPlayerWithoutSession = player;
+        require(testPlayerWithoutSession != null && testPlayerWithoutSession.getUsuario2() != null,
+                "Test player auxiliary user was not rebuilt without a session user");
         Util.guardar_hashmap(ntdb, "NTDB");
 
         AccountDeletionService.DeletionManifest manifest = AccountDeletionService.buildManifest("alice");
