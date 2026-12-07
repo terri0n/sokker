@@ -225,7 +225,11 @@
 						if ($('#span' + pid).html() == '▼') {
 							tbody.show();
 						}
-					}).fail(function() {
+					}).fail(function(error) {
+						if (error.status == 401) {
+							location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
+							return;
+						}
 						if ($('#span' + pid).html() == '▼') {
 							$('#span' + pid).html('▶');
 						}
