@@ -406,7 +406,8 @@ public final class UserDAO {
                 if (key.matches("entrenamiento[0-9]+")) {
                     t.setLong(1, id); t.setInt(2, Integer.parseInt(key.substring("entrenamiento".length())));
                     t.setString(3, p.getProperty(key)); t.addBatch();
-                } else if (!"usuario".equals(key) && !"notas".equals(key) && !ACCOUNT_DELETION_KEY.equals(key)) {
+                } else if (!"usuario".equals(key) && !"notas".equals(key) && !ACCOUNT_DELETION_KEY.equals(key)
+                        && !(testUser && key.matches("[0-9]+"))) {
                     e.setLong(1, id); e.setString(2, key); e.setString(3, p.getProperty(key)); e.addBatch();
                 }
             }
