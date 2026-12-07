@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Properties;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
@@ -43,6 +44,16 @@ public final class AccountDeletionHarness {
         initializeSqlite(data);
         require(!hasTestAccount(123), "Test player was imported as an application account");
         require(hasTestPlayer(123), "Test player PID 0 was not imported into team_player");
+        Usuario owner = UsuarioBO.leer_usuario("alice", false);
+        List<Jugador> loadedPlayers = AsistenteBO.leer_jugadores(123, null, false, owner);
+        Jugador loadedTestPlayer = null;
+        for (Jugador player : loadedPlayers) if (player.getPid() == 0) loadedTestPlayer = player;
+        require(loadedTestPlayer != null, "Test player PID 0 could not be loaded");
+        require(loadedTestPlayer.getUsuario2() != null, "Test player auxiliary user was not rebuilt in memory");
+        require(("prueba/" + 123).equals(loadedTestPlayer.getUsuario2().getLogin()),
+                "Test player auxiliary user has the wrong login");
+        require(owner.getTid().equals(loadedTestPlayer.getUsuario2().getTid()),
+                "Test player auxiliary user was not based on the owning user");
         Util.guardar_hashmap(ntdb, "NTDB");
 
         AccountDeletionService.DeletionManifest manifest = AccountDeletionService.buildManifest("alice");
