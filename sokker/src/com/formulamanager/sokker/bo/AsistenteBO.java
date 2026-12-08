@@ -446,14 +446,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			}
 		}
 		
-		// Solo los jugadores sin etiqueta previa reciben la formación de su último partido.
-		for (Jugador jugador : jugadores) {
-			if (jugador.getDemarcacion() == null) {
-				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
-				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
-			}
-		}
-		
 		// Selecciones
 		if (tid > NtdbBO.MAX_ID_SELECCION) {
 			// Comprobamos si el jugador ha jugado un partido internacional
@@ -544,6 +536,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 						}
 					}
 				}
+			}
+		}
+		
+		// Solo los jugadores sin etiqueta previa reciben la formación de su último partido.
+		for (Jugador jugador : jugadores) {
+			if (jugador.getDemarcacion() == null) {
+				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
+				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
 			}
 		}
 		
