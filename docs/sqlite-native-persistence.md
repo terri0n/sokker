@@ -74,7 +74,7 @@ The field audit is now sufficiently specific to define the player side of the ta
 
 ### Canonical player row
 
-`team_player` is the identity and current descriptive record, keyed by `(tid,pid)`. It owns the fields emitted once by `serializar(true)`:
+`team_player` is the player record for one Asistente roster dataset, keyed by `(tid,pid,record_type)`, where `record_type` distinguishes `PLAYER` (current roster) from `PLAYER_HISTORY` (players archived after leaving the current roster). This distinction is not the player's recursive skill history: a row in either dataset owns its own ordered snapshots. Keeping `record_type` in the key also avoids assuming that a player PID can never appear in both datasets during a transition. The row owns the fields emitted once by `serializar(true)`:
 
 | Column | Java source | Null/default semantics |
 |---|---|---|
@@ -100,7 +100,7 @@ Additional nullable `transfer_round` is reserved for `jornada_traspaso`, but leg
 
 ### Ordered player snapshots
 
-Use `team_player_snapshot`, keyed by `(tid,pid,snapshot_index)`; the explicit index preserves chain order and avoids assuming that round is unique. The table has a foreign key to `team_player` and a unique lookup index on `(tid,pid,round_no,snapshot_index)`.
+Use `team_player_snapshot`, keyed by `(tid,pid,record_type,snapshot_index)` with a composite foreign key to the matching `team_player` roster row. The explicit index preserves chain order and avoids assuming that round is unique. Add a lookup index on `(tid,pid,record_type,round_no,snapshot_index)`.
 
 Typed snapshot columns:
 
@@ -121,7 +121,7 @@ The parser must first apply the exact `Jugador` constructor compatibility gramma
 
 ### Dataset ownership
 
-Current players and `PLAYER_HISTORY` are not independent player identities. They are two source datasets in the existing Asistente update contract. The final schema must define how a history document is reconciled with the canonical player row and snapshot rows without duplicating identity metadata. Likewise, the four-way update transaction must replace current players, player snapshots/history, current juniors and junior history atomically. This mapping is a prerequisite to removing the current `record_type/snapshot_round/serialized_data` design.
+`PLAYER` and `PLAYER_HISTORY` are two roster datasets in the existing Asistente update contract: the latter contains archived/departed players, each with its own current state and recursive skill snapshots. They must remain distinguishable in the relational key. Do not reinterpret `PLAYER_HISTORY` as the snapshot table. The four-way update transaction must replace current players, archived players, current juniors and archived juniors atomically. Likewise, the four-way update transaction must replace current players, player snapshots/history, current juniors and junior history atomically. This mapping is a prerequisite to removing the current `record_type/snapshot_round/serialized_data` design.
 
 ## Implementation sequence and gates
 
@@ -425,3 +425,8 @@ Implement this after the native player and user/training schemas are in place, b
 7. verify that the concatenated view is chronologically identical to the independently resolved per-owner segments and does not duplicate or skip a round.
 
 This is a planned enhancement, not existing working behavior. It must not block the initial relational persistence cutover, but the target schema should reserve the ownership-history relation and must not discard `usuario2` or the nullable transfer-boundary concept.
+
+
+### Roster history distinction verified in AsistenteBO
+
+A direct call-site inspection of `leer_jugadores` and `grabar_jugadores` confirms that the `historico` boolean selects `PLAYER_HISTORY` as a separate collection of archived players. When a player leaves the active team, the whole `Jugador` object (including its own `original` chain) is moved into that collection. The `original` chain is the chronological skill history for that archived player. Therefore the schema needs both a roster classification (`PLAYER`/`PLAYER_HISTORY`) and child snapshot rows; these concepts must not be conflated. The same distinction exists for `JUVENILE` and `JUVENILE_HISTORY`.
