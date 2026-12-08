@@ -579,3 +579,45 @@ The final account cutover must load and save the account row, training rounds, o
 - account deletion request timestamp and updated_at behavior.
 
 No DDL or DAO cutover should begin until the account-field mapping and the opaque extension round-trip harness are implemented together; otherwise a partial native schema would simply add a second persistence format beside the existing serialized one.
+
+
+### Player fields outside the legacy CSV: runtime ownership audit
+
+The player model contains fields that are not part of `Jugador.serializar(true)`. They must not be silently omitted from the relational cutover, but neither should every Java field become a database column. Their actual lifecycle is:
+
+| Field | Observed behavior | Persistence decision |
+|---|---|---|
+| `usuario` | Runtime reference to the account whose player dataset is being loaded. | Resolve from the owning account at read time; do not duplicate an account payload on every player. |
+| `usuario2` | The player serializer stores only the other account's login (with a leading `-` marker). The constructor resolves it through `UsuarioBO.leer_usuario(login,false)`. It is used as the training configuration owner for test players and, conditionally, for transferred players. | Model as an explicit nullable account reference on the player/ownership relation. Resolve to `app_user.user_id`; do not retain only a login string in the runtime schema. |
+| `jornada_traspaso` | `getUsuario_jornada()` selects `usuario2` when the snapshot's round is before this boundary. The field is nullable and is not written by `serializar(true)`. No assignment site was found in the current source branch. | Must be a nullable typed value on the player ownership/training-source relation. Never infer it from the player round, the other account login, or the date of a roster refresh. Existing records cannot recover it from the current CSV alone. |
+| `equipo` | Set by Asistente loading from the selected account's current team name; also refreshed from the player profile in unrelated profile flows. It is not in the player CSV. | Treat as display/runtime context unless a separate durable business rule is demonstrated. Do not store it in the canonical player row by default. |
+| `icono` | Set by lineup/formation presentation logic (e.g. starter/substitute markers). | Derived presentation value; do not persist. |
+| `edicion` | Assigned by FactorX season/edition processing and consumed by FactorX workflows. | Belongs to the FactorX dataset/edition model, not the Asistente team-player row. Keep its persistence in the FactorX scope. |
+| `talento_min`, `talento_max` | Recomputed by `calcular_talento2()` from training history. | Derived values; calculate after the relevant history is loaded. Do not persist as canonical player attributes. |
+| `puntos`, `total_entrenamientos2` | Training/projection calculation state. | Derived/transient; do not persist. |
+| `login_duenyo` | Explicitly transient and used for messaging. | Never persist. |
+| `juvenil` | A juvenile-history object associated to a senior player by Asistente loading, currently matched by name in the relevant flow. | Keep as a relation/projection assembled from junior history; do not nest a serialized juvenile inside the player row. |
+| `campos_extra_serializacion` | Retains unrecognized legacy CSV tail tokens. | Import diagnostics only, as specified above; never runtime persistence. |
+
+#### Transfer training ownership is a separate domain relation
+
+The current source has the beginnings of transfer-aware training selection, but not a complete persisted implementation:
+
+1. The serialized player metadata stores `usuario2` as a login, so the former account identity can be resolved.
+2. `Jugador.getUsuario_jornada()` selects the former account only when `jornada_traspaso` is non-null and the snapshot round is earlier than that boundary. Test players (PID <= 0) use `usuario2` independently of this boundary.
+3. `jornada_traspaso` is not serialized, and no setter call/assignment site exists in the inspected branch. Thus the transfer boundary cannot survive the current save/load cycle.
+4. The inspected code does not establish a persisted origin-club consent flag or a complete rule for when the former account's training may be shared. Do not assume that the mere presence of `usuario2` proves consent.
+
+The final schema must represent the training source independently of the player's current team identity. A suitable normalized relation should identify at least the player identity, source account, effective-from round (the transfer boundary), and any verified consent/provenance needed by the actual product rule. The round comparison must preserve the existing semantics: rounds before the transfer boundary use the origin account's training configuration; the boundary round and later use the destination account. The source account's training rows must remain independently owned and must not be copied into the destination account.
+
+Before implementing this relation, trace the historical `usuario2`/test-player creation and sharing-consent workflows, and establish where consent is stored or obtained. If there is no durable consent source in the current application, record that as a missing feature rather than inventing one or treating all former accounts as shareable. Existing legacy CSV data can supply the origin login but cannot supply the missing transfer boundary; those records must remain explicitly unresolved until an authoritative source provides it.
+
+Required transfer regression cases:
+- a test player (PID <= 0) continues to use its test user's training configuration;
+- a transferred player uses the origin account for every snapshot round strictly before the boundary;
+- the boundary round and later use the destination account;
+- changing the origin account's training later does not rewrite/copy that training into the destination account;
+- no origin account or consent reference is inferred from a matching team ID alone;
+- a missing/deleted origin account or unresolved boundary fails safely and is visible as a diagnostic, not silently treated as destination-owned history.
+
+This audit is a prerequisite to the typed player DAO. It intentionally does not add DDL: the transfer relation and its consent provenance must be specified before schema versioning or a runtime cutover.
