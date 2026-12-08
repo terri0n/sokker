@@ -22,7 +22,6 @@ import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
-import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Usuario;
 
 /**
