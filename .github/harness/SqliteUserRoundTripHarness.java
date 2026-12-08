@@ -9,6 +9,7 @@ import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
+import com.formulamanager.sokker.entity.Usuario;
 
 /** Exercises the complete legacy-account migration and SQLite round trip. */
 public final class SqliteUserRoundTripHarness {
@@ -55,7 +56,9 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
-        if (Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
+        Usuario defaultUser = new Usuario(Integer.valueOf(123), "Club");
+        if (defaultUser.isCompartir_entrenamiento_traspasados()
+                || Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
             throw new AssertionError("Missing account preferences must default to false");
 
         Map<Integer, String> training = new HashMap<Integer, String>(record.getTraining());
@@ -73,6 +76,8 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown extension properties were not round-tripped");
         if (!"false".equals(reloaded.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was not updated in SQLite");
+        if (!record.getSerialized().equals(reloaded.getSerialized()))
+            throw new AssertionError("Changing the preference must not alter positional Usuario serialization");
         if (dao.count() != 1 || !dao.listLogins().contains("levi"))
             throw new AssertionError("User listing/count is inconsistent");
         dao.setUpdatedAt("levi", 1234L);
