@@ -835,7 +835,7 @@ public class Jugador implements Comparable<Jugador> {
 							edad_resto = entrenamiento.jornadas.get(0).getEdad();
 						}
 					}
-					int extra = (int)(suma + resto * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - edad_resto));
+					int extra = (int)(suma + resto * Math.pow(getUsuario_jornada().getFactor_edad(habilidad), edad - edad_resto));
 					
 					if (prediccion - extra < 100) {
 						return " cerca";
