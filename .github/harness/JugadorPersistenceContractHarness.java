@@ -185,6 +185,14 @@ public final class JugadorPersistenceContractHarness {
         originNew.setFactor_formacion(0.25f);
         destinationNew.setFactor_residual(0f);
         destinationNew.setFactor_formacion(1f);
+        Jugador originNewCoach = new Jugador();
+        originNewCoach.setRapidez(Integer.valueOf(8));
+        Jugador destinationNewCoach = new Jugador();
+        destinationNewCoach.setRapidez(Integer.valueOf(16));
+        originNew.getEntrenador_principal().put(Integer.valueOf(newTrainingRound), originNewCoach);
+        destinationNew.getEntrenador_principal().put(Integer.valueOf(newTrainingRound), destinationNewCoach);
+        originNew.getNivel_asistentes().put(Integer.valueOf(newTrainingRound), new java.math.BigDecimal("10"));
+        destinationNew.getNivel_asistentes().put(Integer.valueOf(newTrainingRound), new java.math.BigDecimal("16.25"));
 
         Jugador newFormat = new Jugador();
         newFormat.setPid(Integer.valueOf(9302));
@@ -193,8 +201,12 @@ public final class JugadorPersistenceContractHarness {
         newFormat.setJornada(Integer.valueOf(newTrainingRound));
         newFormat.setJornada_traspaso(Integer.valueOf(newTrainingRound + 1));
         newFormat.setMinutos(Float.valueOf(100f));
-        requireClose(newFormat.getMinutos_entrenamiento(pace), 62.5f, 0.001f,
-                "New-format residual and formation factors must come from the former club");
+        float coachFactor = (8f + 0.5f) / 16.5f;
+        float assistantFactor = 10f / 16.25f;
+        float expectedNew = 100f * coachFactor * 0.25f * (1f - 0.5f)
+                + 100f * (0.5f * (coachFactor + assistantFactor) / 2f);
+        requireClose(newFormat.getMinutos_entrenamiento(pace), expectedNew, 0.001f,
+                "New-format coach, assistant, residual and formation settings must come from the former club");
 
         com.formulamanager.sokker.entity.Usuario originOld =
                 new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(305), "OriginOld");
@@ -205,6 +217,14 @@ public final class JugadorPersistenceContractHarness {
         int oldRound = newTrainingRound - 1;
         originOld.setFactor_residual(0.5f);
         destinationOld.setFactor_residual(0f);
+        Jugador originOldCoach = new Jugador();
+        originOldCoach.setDefensa(Integer.valueOf(8));
+        Jugador destinationOldCoach = new Jugador();
+        destinationOldCoach.setDefensa(Integer.valueOf(16));
+        originOld.getEntrenador_principal().put(Integer.valueOf(oldRound), originOldCoach);
+        destinationOld.getEntrenador_principal().put(Integer.valueOf(oldRound), destinationOldCoach);
+        originOld.getNivel_asistentes().put(Integer.valueOf(oldRound), new java.math.BigDecimal("10"));
+        destinationOld.getNivel_asistentes().put(Integer.valueOf(oldRound), new java.math.BigDecimal("16.25"));
         originOld.getTipo_entrenamiento(0).put(Integer.valueOf(oldRound),
                 com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez);
         destinationOld.getTipo_entrenamiento(0).put(Integer.valueOf(oldRound),
@@ -220,7 +240,8 @@ public final class JugadorPersistenceContractHarness {
         oldFormat.setJornada_traspaso(Integer.valueOf(newTrainingRound));
         oldFormat.setMinutos(Float.valueOf(100f));
         oldFormat.setDemarcacion_entrenamiento(Jugador.DEMARCACION.DEF);
-        float oldExpected = 100f * (0.5f * 10f * (1f + 1f) / 2f) / 9.45f;
+        float oldResidualFactor = 0.5f * 10f * (coachFactor + assistantFactor) / 2f;
+        float oldExpected = 100f * oldResidualFactor / 9.45f;
         requireClose(oldFormat.getMinutos_entrenamiento(
                 com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Defensa), oldExpected, 0.001f,
                 "Old-format training type and residual factor must come from the former club");
