@@ -403,11 +403,11 @@ The UI may render the result as a seamless single history. The provenance is sti
 
 ### Privacy and missing-data rules
 
-- If the former club did not authorize sharing, its training must not be exposed to the destination club. Do not fall back to the destination club's configuration for those rounds, as that would fabricate history.
-- If authorization exists but a historical training round/configuration is missing, represent a genuine gap and report it; do not synthesize a training result.
+- The current account-level preference is revocable and is checked whenever the training source is resolved. If either club opts out, the resolver selects the destination account for every snapshot round; it does not expose the former account's training. The transfer provenance is retained so that re-enabling both preferences can restore the pre-transfer source without rediscovering the transfer.
+- When both clubs authorize sharing, a missing historical training round/configuration remains a genuine gap and must be reported; do not synthesize a result from another round or silently copy training data.
 - Preserve the former account's training rows while they are referenced by a shared player history. Account deletion and retention rules must explicitly handle these references; cascading deletion must not silently erase training that is still legitimately shared.
-- Revoke/withdrawal behavior must be defined: whether authorization is a transfer-time immutable consent or can be revoked later, and what happens to already displayed history.
-- Multiple transfers require non-overlapping ownership intervals and deterministic boundary semantics.
+- Preference changes affect newly resolved histories immediately. Any long-lived in-memory player/history cache must be invalidated or rebuilt when either account changes this preference; cross-session cache invalidation remains to be verified.
+- Multiple transfers require non-overlapping ownership intervals and deterministic boundary semantics; the current implementation and tests cover only a single former-club boundary.
 
 ### Legacy compatibility and migration
 
