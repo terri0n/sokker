@@ -1252,10 +1252,14 @@ public class Jugador implements Comparable<Jugador> {
 			int edad_resto = 0;
 			for (Entrenamiento entrenamiento : entrenamientos) {
 				try {
+					Usuario usuarioEntrenamiento = entrenamiento.jornadas.get(0).getUsuario_jornada();
 					float suma = entrenamiento.getPuntos(edad, habilidad);
 					float exponente_edad = edad - 16;
-					float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuario);
-					int prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio() * Math.pow(usuario.getFactor_edad(habilidad), exponente_edad) * Math.pow(usuario.getFactor_habilidad(), exponente_habilidad) * FACTOR_TALENTO * usuario.getFactor_talento());
+					float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+					int prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio()
+							* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), exponente_edad)
+							* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), exponente_habilidad)
+							* FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento());
 					
 					if (entrenamiento.jornadas.get(0).getEdad() >= edad && entrenamiento.jornadas.get(entrenamiento.jornadas.size() - 1).getEdad() <= edad) {
 						String valor = Util.getTexto(usuario.getLocale(), "skills.skill" + entrenamiento.valor_habilidad + gender);
@@ -1292,15 +1296,15 @@ public class Jugador implements Comparable<Jugador> {
 							}
 						}
 
-						salida += "</div><br/>(" + (int)(suma + resto * Math.pow(usuario.getFactor_edad(habilidad), edad - edad_resto)) + " / " + prediccion + ")</div>";
+						salida += "</div><br/>(" + (int)(suma + resto * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - edad_resto)) + " / " + prediccion + ")</div>";
 					}
 
 					if (habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-						float resto_actual = resto * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+						float resto_actual = resto * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 						resto = suma + resto_actual > prediccion ? suma + resto_actual - prediccion : 0F;
 						// Limito el resto a los puntos de entrenamiento del último entrenamiento
 						// NOTA: como el resto va aumentando en función de los años cumplidos, tengo que hacer lo mismo con los puntos del último entrenamiento
-						float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+						float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 						resto = Math.min(resto, equivalente_ultimo_entrenamiento);
 						edad_resto = entrenamiento.jornadas.get(0).getEdad();
 					}
