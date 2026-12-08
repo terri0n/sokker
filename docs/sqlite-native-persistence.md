@@ -457,6 +457,24 @@ The player-facing "demarcation" is an Assistant-owned classification label, not 
 
 The current `player_group` / `player_group_assignment` schema is a useful starting point, but the target semantics must explicitly distinguish immutable built-in labels, account-owned custom labels, and per-account assignments. In particular, do not derive an account's current classification from the shared team roster's serialized CSV after cutover.
  
+#### Reuse of the existing player-group schema
+
+The existing `GrupoJugador` model and `player_group` tables are the current relational foundation for the Assistant labels described above; they must not be duplicated with a second category catalog. `GrupoJugador` is distinct from the tournament/league `Grupo` entity, but semantically it represents player display labels and is therefore the candidate implementation for customizable Assistant demarcations.
+
+The current DAO already provides account-owned custom labels, case-insensitive name uniqueness, rename/delete, and per-account assignment overrides. Before exposing it in the UI, align these details with the required contract:
+
+- Keep the six built-in labels immutable and always available. Their localized names remain resource keys.
+- Custom labels are owned by the account and assignments to them are account-specific.
+- A built-in label selected manually should also be an account-specific assignment, not a team-wide mutation. The current `asignarGrupo` implementation instead deletes the account override and changes the shared team assignment for built-ins; this is incompatible with the required per-user classification and must be corrected.
+- Resolve each player's effective label as: account-specific explicit assignment first; otherwise the legacy/default label derived from the player's Sokker last-match formation. A custom assignment must never change the Sokker formation or training position.
+- Deleting a custom label should remove only that account's assignments to it. The player remains and falls back to the default Sokker-derived built-in label (or unassigned if no formation can be established).
+- Existing `player_group_assignment` currently supports nullable `user_id` shared assignments and per-account overrides. After migration, stop writing shared assignments for Assistant labels; preserve shared rows only as legacy import evidence until safely migrated, then remove them if no other feature depends on them.
+- Existing `obtenerAsignaciones` still parses the third field of `team_player.serialized_data` to derive built-in defaults. Once the player table is typed, this must read the typed Sokker last-match formation/default-label source. Until that typed source exists, the current parser is a transitional dependency, not a valid final runtime design.
+- Existing `jugadores.tag` and `asistente.jsp` still render six fixed enum-based tables and the bulk action accepts only `DEMARCACION_ASISTENTE`. The UI must instead load the account's ordered labels, render one section per label plus an unassigned section, and pass a validated group ID for individual/bulk assignments. Do not use a free-form label string as the assignment identity.
+- The current player refresh deletes and recreates all `team_player` rows. Label assignments must remain in `player_group_assignment`, independently keyed by `(user_id,tid,pid)`, so refreshes, history rewrites, and temporary player omissions cannot erase them.
+
+The existing DAO currently creates an `app_user` placeholder when queried. This is acceptable only if the login has been authenticated and is normalized consistently; account/team authorization for the supplied TID must be enforced in the DAO before allowing assignment writes. The current DAO does not validate that the caller owns or is authorized for the requested TID.
+
 ### Player-group persistence and account/team ownership audit
 
 The current player-group implementation is a separate domain from the tournament Grupo entity. GrupoJugador represents the six built-in display groups and user-created display groups; do not conflate it with league/competition groups.
