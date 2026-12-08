@@ -96,7 +96,7 @@ The field audit is now sufficiently specific to define the player side of the ta
 | `previous_owner_login` | login encoded in `usuario2` | Nullable reference text only; not proof of consent |
 | `is_bot` | `bot` | Boolean |
 
-Additional nullable `transfer_round` is reserved for `jornada_traspaso`, but legacy player CSV does not contain it. The importer must leave it NULL unless an independently verified source supplies it. Do not infer it from `previous_owner_login`.
+Additional nullable `transfer_round` is reserved for `jornada_traspaso`, but legacy player CSV does not contain it. The importer must leave it NULL unless an independently verified source supplies it. Do not infer it from `previous_owner_login`. Until the full typed player migration, the runtime stores this verified boundary in `player_transfer_provenance(destination_tid,pid,transfer_round)`; this interim relation does not yet replace the planned owner-history model.
 
 ### Ordered player snapshots
 
@@ -611,7 +611,7 @@ The current source has partial transfer-aware selection and account-level consen
 
 The final schema must represent the training source independently of the player's current team identity. A suitable normalized relation should identify at least the player identity, source account, effective-from round (the transfer boundary), and verified transfer provenance. The round comparison must preserve the agreed semantics: when both accounts opt in, rounds before the transfer boundary use the origin account's training configuration; the boundary round and later use the destination account. If either account opts out, all rounds resolve to the destination account. The source account's training rows remain independently owned and must never be copied into the destination account.
 
-The consent storage and runtime gate now exist, but discovery and durable provenance do not. Existing legacy CSV data can supply the former login where present, but cannot supply the missing transfer boundary or prove that a specific roster arrival was a transfer from that account. Those records must remain unresolved until an authoritative Sokker JSON response and an exact date-to-round mapping establish the boundary.
+The consent storage and runtime gate now exist. Discovery of new transfers is still pending an authoritative Sokker JSON contract and exact date-to-round mapping. The runtime now stores any verified `jornada_traspaso` in the separate SQLite `player_transfer_provenance` relation, keyed by destination team and player, and restores it on full-list, summary and single-player reads. Player snapshot writes update that relation in the same SQLite transaction; ordinary writes without transfer metadata do not erase it. The previous-owner login remains in the legacy player record until the typed owner relation is implemented. Existing legacy CSV data can supply the former login where present, but cannot supply the missing transfer boundary or prove that a specific roster arrival was a transfer from that account. Such records must remain unresolved until an authoritative Sokker JSON response and an exact date-to-round mapping establish the boundary.
 
 Required transfer regression cases:
 - a test player (PID <= 0) continues to use its test user's training configuration;
