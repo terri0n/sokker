@@ -47,6 +47,15 @@ public final class GrupoJugadorDAO {
         }
     }
 
+    public static GrupoJugador obtenerGrupo(String login, int tid, int groupId)
+            throws IOException, SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        try (Connection connection = database().openConnection()) {
+            int userId = obtenerOCrearUsuario(connection, login);
+            return obtenerGrupo(connection, groupId, userId);
+        }
+    }
+
     public static GrupoJugador obtenerGrupoPredeterminado(String code) throws IOException, SQLException {
         if (code == null || code.trim().isEmpty()) throw new IllegalArgumentException("Group code is required");
         try (Connection connection = database().openConnection();
