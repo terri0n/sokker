@@ -1978,11 +1978,22 @@ public class Jugador implements Comparable<Jugador> {
 	// Si se trata de un jugador de prueba, el usuario será usuario2
 	// Si se trata de un jugador traspasado, el usuario tras el traspaso será el actual y antes del traspaso será usuario2
 	public Usuario getUsuario_jornada() {
-		if (usuario2 != null && (pid <= 0 || jornada_traspaso != null && jornada < jornada_traspaso)) {
+		// Los jugadores de prueba siguen usando su cuenta auxiliar, sin depender
+		// del consentimiento para compartir entrenamiento entre clubes.
+		if (usuario2 != null && pid != null && pid.intValue() <= 0) {
 			return usuario2;
-		} else {
-			return usuario;
 		}
+
+		// Para jugadores traspasados, el entrenamiento del antiguo club solo
+		// puede consultarse antes de la jornada del traspaso y con opt-in de
+		// ambos clubes. Cualquier dato incompleto falla de forma cerrada.
+		boolean antesDelTraspaso = jornada != null && jornada_traspaso != null
+				&& jornada.intValue() < jornada_traspaso.intValue();
+		boolean consentimientoBilateral = usuario != null && usuario2 != null
+				&& usuario.isCompartir_entrenamiento_traspasados()
+				&& usuario2.isCompartir_entrenamiento_traspasados();
+		return usuario2 != null && antesDelTraspaso && consentimientoBilateral
+				? usuario2 : usuario;
 	}
 
 	public List<Jugador> getLista_originales() {
