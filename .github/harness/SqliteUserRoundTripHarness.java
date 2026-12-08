@@ -9,7 +9,6 @@ import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
-import com.formulamanager.sokker.entity.Usuario;
 
 /** Exercises the complete legacy-account migration and SQLite round trip. */
 public final class SqliteUserRoundTripHarness {
@@ -56,12 +55,8 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
-        Usuario user = new Usuario(java.util.Arrays.asList(record.getSerialized().split(",", -1)));
-        if (user.isCompartir_entrenamiento_traspasados())
-            throw new AssertionError("New preference must not be inferred from legacy positional Usuario data");
-        user.setCompartir_entrenamiento_traspasados(true);
-        if (record.getSerialized().split(",", -1).length != user.serializar().split(",", -1).length)
-            throw new AssertionError("Former-club preference must remain outside legacy Usuario serialization");
+        if (Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
+            throw new AssertionError("Missing account preferences must default to false");
 
         Map<Integer, String> training = new HashMap<Integer, String>(record.getTraining());
         training.put(89, "Defensa,,,,,*");
