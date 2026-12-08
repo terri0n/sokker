@@ -251,7 +251,7 @@ public final class TeamPlayerDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                String[] tables = {"team_player", "team_player_extension", "team_player_document", "player_group_assignment"};
+                String[] tables = {"team_player", "team_player_extension", "team_player_document", "player_group_assignment", "player_transfer_provenance"};
                 for (String table : tables) {
                     try (PreparedStatement d = c.prepareStatement("DELETE FROM " + table + " WHERE tid=?")) {
                         d.setInt(1, tid);
