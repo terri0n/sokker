@@ -817,20 +817,25 @@ public class Jugador implements Comparable<Jugador> {
 					for (Entrenamiento entrenamiento : entrenamientos) {
 						suma = entrenamiento.getPuntos(edad, habilidad);
 						float exponente_edad = edad - 16;
-						float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuario);
-						prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio() * Math.pow(usuario.getFactor_edad(habilidad), exponente_edad) * Math.pow(usuario.getFactor_habilidad(), exponente_habilidad) * FACTOR_TALENTO * usuario.getFactor_talento());
+						Usuario usuarioEntrenamiento = entrenamiento.jornadas.get(0).getUsuario_jornada();
+						float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+						prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio()
+								* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), exponente_edad)
+								* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), exponente_habilidad)
+								* FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento());
 						
 						if (habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-							float resto_actual = resto * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+							float resto_actual = resto * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 							resto = suma + resto_actual > prediccion ? suma + resto_actual - prediccion : 0F;
 							// Limito el resto a los puntos de entrenamiento del �ltimo entrenamiento
 							// NOTA: como el resto va aumentando en funci�n de los a�os cumplidos, tengo que hacer lo mismo con los puntos del último entrenamiento
-							float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+							float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0)
+								* (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 							resto = Math.min(resto, equivalente_ultimo_entrenamiento);
 							edad_resto = entrenamiento.jornadas.get(0).getEdad();
 						}
 					}
-					int extra = (int)(suma + resto * Math.pow(usuario.getFactor_edad(habilidad), edad - edad_resto));
+					int extra = (int)(suma + resto * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - edad_resto));
 					
 					if (prediccion - extra < 100) {
 						return " cerca";
@@ -1139,7 +1144,8 @@ public class Jugador implements Comparable<Jugador> {
 		
 		if (nivel == null || nivel.equals(nivel_actual)) {
 			float puntos_entrenamiento = lesion != null && lesion > 7 ? 0 : getMinutos_entrenamiento(habilidad);
-			puntos_entrenamiento = puntos_entrenamiento / (float)Math.pow(usuario.getFactor_edad(habilidad), this.edad - 16);
+			Usuario usuarioEntrenamiento = getUsuario_jornada();
+			puntos_entrenamiento = puntos_entrenamiento / (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), this.edad - 16);
 
 			// NOTA: al acceder a esta función desde jugadores.tag, en los originales se pierde el usuario. No sé por qué
 			// Lo apaño de esta forma
@@ -1433,13 +1439,16 @@ public class Jugador implements Comparable<Jugador> {
 								// Del primer entrenamiento (i) solo nos interesa la última jornada, la de la subida
 								Entrenamiento e = entrenamientos.get(i);
 								float exponente_edad = e.jornadas.get(0).edad - 16;
-								float exponente_habilidad = e.valor_habilidad - habilidad.getFactor(usuario);
+								Usuario usuarioEntrenamiento = e.jornadas.get(0).getUsuario_jornada();
+								float exponente_habilidad = e.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
 								// El entrenamiento que propicia la subida lo cuento como un valor intermedio entre ambos niveles de la habilidad (este y el siguiente, de ahí el +0.5)
 								// 25/08/2023: lo descarto. En niveles bajos podría causar un error incomprensible para el usuario
 								// En su lugar le sumno 1 ya que lo contamos como que todo lo entrenado cuenta para la siguiente subida
 								//exponente_habilidad += 0.5F;
 								exponente_habilidad += 1F;
-								float pe = (float) (e.puntos_entrenamiento.get(0) * Math.pow(usuario.getFactor_edad(habilidad), -exponente_edad) * Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) / (FACTOR_TALENTO * usuario.getFactor_talento()));	// 180 / 45 = 4
+								float pe = (float) (e.puntos_entrenamiento.get(0) * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), -exponente_edad)
+										* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), -exponente_habilidad)
+										/ (FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento()));	// 180 / 45 = 4
 	
 								for (int k = i + 1; k <= j; k++) {
 									pe += entrenamientos.get(k).getPuntos(habilidad, true);
@@ -1739,7 +1748,9 @@ public class Jugador implements Comparable<Jugador> {
 
 	private String getColor_entrenamiento(TIPO_ENTRENAMIENTO entrenamiento) {
 		// NOTA: Ojo con las selecciones
-		HashMap<Integer, TIPO_ENTRENAMIENTO> hm = demarcacion_entrenamiento == null ? null : usuario.getTipo_entrenamiento(jornada < AsistenteBO.JORNADA_NUEVO_ENTRENO ? 0 : demarcacion_entrenamiento.ordinal());
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
+		HashMap<Integer, TIPO_ENTRENAMIENTO> hm = demarcacion_entrenamiento == null ? null
+				: usuarioEntrenamiento.getTipo_entrenamiento(jornada < AsistenteBO.JORNADA_NUEVO_ENTRENO ? 0 : demarcacion_entrenamiento.ordinal());
 		if (entrenamiento == null || hm == null || lesion != null && lesion > 7 || getMinutos_entrenamiento(entrenamiento) == 0) {
 			return GRAY;
 		} else if (hm.get(jornada) == entrenamiento) {
