@@ -621,3 +621,18 @@ Required transfer regression cases:
 - a missing/deleted origin account or unresolved boundary fails safely and is visible as a diagnostic, not silently treated as destination-owned history.
 
 This audit is a prerequisite to the typed player DAO. It intentionally does not add DDL: the transfer relation and its consent provenance must be specified before schema versioning or a runtime cutover.
+
+
+### Junior entity field lifecycle
+
+The current `Juvenil` source confirms that the persisted junior payload is deliberately smaller than the inherited `Jugador` model:
+
+- Canonical per-snapshot values are `round_no, age, level, weeks`.
+- The first record additionally owns `name` and `field_player`; older snapshots inherit those values.
+- `nivel_min` and `nivel_max` are recalculated by `calcular_niveles()` from the ordered level history and are not serialized.
+- `m` and `n` are the linear-regression coefficients returned by `AsistenteBO.regresion_lineal()` during that same calculation; they are not serialized.
+- The inherited `talento` is a presentation result derived from `m`, `num_jornadas` and the account's decimal preference.
+- The junior history chain is recursively serialized in the same legacy document; its order must become ordered `junior_history` rows, not nested payload text.
+- The junior model inherits many senior-player fields that are not part of the junior serializer. Do not create junior columns for those inherited defaults unless a separate junior workflow demonstrably assigns and persists them.
+
+Therefore the typed junior model should store the junior-specific values plus the shared identity/context required by the roster relation, and recompute level bounds/regression/talent after loading the ordered history. Tests must compare these derived values before and after a full legacy-import -> relational-load conversion, including histories with one observation (where talent remains unavailable) and histories with repeated levels.
