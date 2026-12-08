@@ -1,10 +1,14 @@
 <%@tag import="java.util.List"%>
+<%@tag import="java.util.ArrayList"%>
+<%@tag import="java.util.Map"%>
+<%@tag import="com.formulamanager.sokker.entity.GrupoJugador"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
 <%@tag import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@tag import="com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO"%>
 <%@tag import="com.formulamanager.sokker.entity.Usuario"%>
 <%@tag import="com.formulamanager.sokker.entity.Jugador"%>
 <%@ attribute name="demarcacion" type="com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE" required="false" %>
+<%@ attribute name="grupoId" type="java.lang.Integer" required="false" %>
 <%@ attribute name="titulo" type="java.lang.String" required="true" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%-- Tabla de banderas locales indexada por ID de país Sokker --%>
@@ -17,13 +21,29 @@
 <fmt:setBundle basename="com.formulamanager.sokker.idiomas.ApplicationResources" />
 <c:set var="MAX_ID_SELECCION"><%= NtdbBO.MAX_ID_SELECCION %></c:set>
 
-	<c:set var="lista" value="<%= AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute(\"jugadores\"), demarcacion) %>" />
+	<%
+List<Jugador> lista;
+if (grupoId != null) {
+    Map<Integer, GrupoJugador> asignaciones = (Map<Integer, GrupoJugador>) request.getAttribute("asignaciones_grupos_jugadores");
+    lista = new ArrayList<Jugador>();
+    List<Jugador> jugadores = (List<Jugador>) request.getAttribute("jugadores");
+    if (jugadores != null) {
+        for (Jugador jugador : jugadores) {
+            GrupoJugador grupoAsignado = asignaciones == null ? null : asignaciones.get(Integer.valueOf(jugador.getPid()));
+            if ((grupoId.intValue() == 0 && grupoAsignado == null) || (grupoAsignado != null && grupoAsignado.getId() == grupoId.intValue())) lista.add(jugador);
+        }
+    }
+} else {
+    lista = AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute("jugadores"), demarcacion);
+}
+pageContext.setAttribute("lista", lista);
+%>
 
 	<thead>
 		<tr>
 			<th class="cabecera_jugadores fijo"
 				<c:if test="${empty sessionScope.juveniles}">
-					style="cursor: pointer;" onclick="jugadores_click('${demarcacion}')"
+					style="cursor: pointer;" onclick="jugadores_click('${grupoId != null ? grupoId : demarcacion}')"
 				</c:if>
 			>
 				<c:if test="${empty sessionScope.juveniles}">
@@ -50,7 +70,7 @@
 				<!-- Editar/borrar -->
 			</c:if>
 			<c:if test="${empty sessionScope.juveniles}">
-				<td class="ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.age" /><span class="span_ordenar"></span></td>
+				<td class="ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.age" /><span class="span_ordenar"></span></td>
 				<c:if test="${not empty sessionScope.usuario}">
 					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.value" /><span class="span_ordenar" style="display: inline;">▾</span></td>
 					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.form" /><span class="span_ordenar"></span></td>
@@ -98,7 +118,7 @@
 	</thead>
 	
 	<c:forEach var="j" items="${lista}" varStatus="status">
-		<tr class="${status.count % 2 == 0 ? 'par' : 'impar'}" id="jugadores${demarcacion}">
+		<tr class="${status.count % 2 == 0 ? 'par' : 'impar'}" id="jugadores${grupoId != null ? grupoId : demarcacion}">
 			<c:if test="${empty sessionScope.juveniles}">
 				<td nowrap align="left">
 					<input type="checkbox" id="check${j.pid}" class="nt" />
