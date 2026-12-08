@@ -605,8 +605,9 @@ The current source has partial transfer-aware selection and account-level consen
 
 1. The serialized player metadata stores `usuario2` as a login, so a former account can be resolved when that legacy metadata exists.
 2. `Jugador.getUsuario_jornada()` selects the former account only for a real player (PID > 0), when `jornada_traspaso` is known, the snapshot round is strictly earlier, and both accounts have opted in. Test players (PID <= 0) continue to use `usuario2` independently of transfer consent.
-3. `jornada_traspaso` is not serialized, and no setter call/assignment site exists in the inspected branch. Thus the transfer boundary cannot survive the current save/load cycle and cannot be inferred from the legacy player payload.
+3. `jornada_traspaso` is not serialized and still has no automatic discovery/assignment source. Its setter now propagates the boundary, together with `usuario2`, through the entire `original` snapshot chain, including when history is attached after the player is constructed. This makes the resolver work on historical snapshots rather than only on the latest player object.
 4. The bilateral account preference is persisted in the SQLite account-extension key `training.former_club_sharing`, defaults to false, and is deliberately excluded from the positional `Usuario` serializer. Missing preference data denies sharing.
+5. Historical training calculations now resolve the source account per snapshot. This includes old/new training type and formation settings, coach and assistant levels, residual/formation factors, age and skill factors, talent normalization, and graph coloring. A history spanning a transfer must not apply the destination club's factors to the origin club's snapshots.
 
 The final schema must represent the training source independently of the player's current team identity. A suitable normalized relation should identify at least the player identity, source account, effective-from round (the transfer boundary), and verified transfer provenance. The round comparison must preserve the agreed semantics: when both accounts opt in, rounds before the transfer boundary use the origin account's training configuration; the boundary round and later use the destination account. If either account opts out, all rounds resolve to the destination account. The source account's training rows remain independently owned and must never be copied into the destination account.
 
@@ -665,7 +666,7 @@ Before loading any training configuration from an origin account, enforce both p
 - origin account sharing preference = true;
 - destination/current account receiving preference = true.
 
-The common `Jugador.getUsuario_jornada()` selection now enforces this check for every caller that uses the player's training owner (calculations, history rendering and graph generation). If either side opts out, the selected owner is the destination account for all rounds; the transfer metadata itself is retained. The current implementation reads the preference values on the in-memory account objects, so callers must load fresh account records when rebuilding player histories; a cross-session live-revocation path for already cached player objects still needs explicit validation.
+The common `Jugador.getUsuario_jornada()` selection now enforces this check for every caller that uses the player's training owner (calculations, history rendering and graph generation). Every snapshot in the history chain carries the same former-account reference and transfer boundary, while its own round determines which account supplies the training configuration and calculation factors. If either side opts out, the selected owner is the destination account for all rounds; the transfer metadata itself is retained. The current implementation reads the preference values on the in-memory account objects, so callers must load fresh account records when rebuilding player histories; a cross-session live-revocation path for already cached player objects still needs explicit validation.
 
 usuario2 remains necessary for test players (PID <= 0), whose auxiliary account is not a former club. Test-player behavior must remain independent of this transfer-sharing consent rule.
 
@@ -677,6 +678,8 @@ usuario2 remains necessary for test players (PID <= 0), whose auxiliary account 
 - Missing transfer event, unknown former club account, missing round mapping, and API failure all fail closed.
 - Origin opt-out blocks sharing; destination opt-out blocks consuming; both enabled permits the pre-transfer source.
 - Disabling either preference after initial discovery immediately blocks access.
-- Pre-boundary snapshots use origin training; boundary and later snapshots use destination training.
+- Pre-boundary snapshots use origin training and origin calculation factors; boundary and later snapshots use destination training and factors.
+- Old-format and new-format training calculations use the former club's own training type, formation, coach, assistant, residual/formation factors and skill/age normalization before the boundary.
+- Every historical snapshot receives the same transfer boundary and former-account reference.
 - Test players continue using their auxiliary account independently of both preferences.
 - Origin training remains owned by the origin account and is never copied into destination training rows.
