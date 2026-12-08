@@ -61,7 +61,7 @@ public final class SqlitePlayerSummaryHarness {
             Usuario owner = new Usuario(Integer.valueOf(456), "Transfer Club");
             owner.setLogin("transfer-test");
             owner.setDef_tid(Integer.valueOf(456));
-            owner.setDef_equipo("Transfer Club");
+            owner.setEquipo("Transfer Club");
             Jugador player = new Jugador(Integer.valueOf(124), "Transfer Test", Integer.valueOf(20),
                     Integer.valueOf(100), Integer.valueOf(456), owner);
             player.setJornada(Integer.valueOf(88));
