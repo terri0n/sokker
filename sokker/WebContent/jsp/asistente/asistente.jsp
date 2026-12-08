@@ -1444,22 +1444,15 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.GK %>" titulo="common.goalkeepers" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.DEF %>" titulo="common.defenders" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.MID %>" titulo="common.midfielders" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.ATT %>" titulo="common.forwards" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<c:if test="${sessionScope.usuario.mostrar_banquillo}">
-						<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.BANQUILLO %>" titulo="common.bench" />
+					<c:forEach items="${grupos_jugadores}" var="grupo">
+						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
 						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					</c:if>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.OTRA %>" titulo="common.other_position" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
+					</c:forEach>
+					<xtag:jugadores grupoId="${0}" demarcacion="${null}" titulo="common.not_assigned" />
 				</c:if>
-				<xtag:jugadores demarcacion="${null}" titulo="common.not_assigned" />
+				<c:if test="${not empty sessionScope.juveniles}">
+					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
+				</c:if>
 			</table>
 			<br />
 			
