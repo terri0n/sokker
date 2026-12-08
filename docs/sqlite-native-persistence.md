@@ -601,16 +601,16 @@ The player model contains fields that are not part of `Jugador.serializar(true)`
 
 #### Transfer training ownership is a separate domain relation
 
-The current source has the beginnings of transfer-aware training selection, but not a complete persisted implementation:
+The current source has partial transfer-aware selection and account-level consent, but not a complete persisted transfer implementation:
 
-1. The serialized player metadata stores `usuario2` as a login, so the former account identity can be resolved.
-2. `Jugador.getUsuario_jornada()` selects the former account only when `jornada_traspaso` is non-null and the snapshot round is earlier than that boundary. Test players (PID <= 0) use `usuario2` independently of this boundary.
-3. `jornada_traspaso` is not serialized, and no setter call/assignment site exists in the inspected branch. Thus the transfer boundary cannot survive the current save/load cycle.
-4. The inspected code does not establish a persisted origin-club consent flag or a complete rule for when the former account's training may be shared. Do not assume that the mere presence of `usuario2` proves consent.
+1. The serialized player metadata stores `usuario2` as a login, so a former account can be resolved when that legacy metadata exists.
+2. `Jugador.getUsuario_jornada()` selects the former account only for a real player (PID > 0), when `jornada_traspaso` is known, the snapshot round is strictly earlier, and both accounts have opted in. Test players (PID <= 0) continue to use `usuario2` independently of transfer consent.
+3. `jornada_traspaso` is not serialized, and no setter call/assignment site exists in the inspected branch. Thus the transfer boundary cannot survive the current save/load cycle and cannot be inferred from the legacy player payload.
+4. The bilateral account preference is persisted in the SQLite account-extension key `training.former_club_sharing`, defaults to false, and is deliberately excluded from the positional `Usuario` serializer. Missing preference data denies sharing.
 
-The final schema must represent the training source independently of the player's current team identity. A suitable normalized relation should identify at least the player identity, source account, effective-from round (the transfer boundary), and any verified consent/provenance needed by the actual product rule. The round comparison must preserve the existing semantics: rounds before the transfer boundary use the origin account's training configuration; the boundary round and later use the destination account. The source account's training rows must remain independently owned and must not be copied into the destination account.
+The final schema must represent the training source independently of the player's current team identity. A suitable normalized relation should identify at least the player identity, source account, effective-from round (the transfer boundary), and verified transfer provenance. The round comparison must preserve the agreed semantics: when both accounts opt in, rounds before the transfer boundary use the origin account's training configuration; the boundary round and later use the destination account. If either account opts out, all rounds resolve to the destination account. The source account's training rows remain independently owned and must never be copied into the destination account.
 
-Before implementing this relation, trace the historical `usuario2`/test-player creation and sharing-consent workflows, and establish where consent is stored or obtained. If there is no durable consent source in the current application, record that as a missing feature rather than inventing one or treating all former accounts as shareable. Existing legacy CSV data can supply the origin login but cannot supply the missing transfer boundary; those records must remain explicitly unresolved until an authoritative source provides it.
+The consent storage and runtime gate now exist, but discovery and durable provenance do not. Existing legacy CSV data can supply the former login where present, but cannot supply the missing transfer boundary or prove that a specific roster arrival was a transfer from that account. Those records must remain unresolved until an authoritative Sokker JSON response and an exact date-to-round mapping establish the boundary.
 
 Required transfer regression cases:
 - a test player (PID <= 0) continues to use its test user's training configuration;
