@@ -1999,11 +1999,16 @@ public class Jugador implements Comparable<Jugador> {
 	// G & S
 	//-------
 
-	protected void setCamposExtraSerializacion(List<String> campos) {
+	/**
+	 * Preserves legacy fields not understood by this version of the player model.
+	 * The returned list is detached so persistence adapters cannot mutate the
+	 * entity's retained source data accidentally.
+	 */
+	public void setCamposExtraSerializacion(List<String> campos) {
 		this.campos_extra_serializacion = campos == null ? new ArrayList<String>() : new ArrayList<String>(campos);
 	}
 
-	protected List<String> getCamposExtraSerializacion() {
+	public List<String> getCamposExtraSerializacion() {
 		return new ArrayList<String>(campos_extra_serializacion);
 	}
 
@@ -2123,6 +2128,18 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setJornada(Integer jornada) {
 		this.jornada = jornada;
+	}
+
+	/**
+	 * Optional transfer boundary. It is intentionally nullable: legacy player
+	 * documents do not contain enough information to reconstruct this value.
+	 */
+	public Integer getJornada_traspaso() {
+		return jornada_traspaso;
+	}
+
+	public void setJornada_traspaso(Integer jornada_traspaso) {
+		this.jornada_traspaso = jornada_traspaso;
 	}
 
 	public Integer getValor() {
