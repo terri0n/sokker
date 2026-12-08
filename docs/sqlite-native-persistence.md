@@ -442,3 +442,28 @@ Use a `team_junior` row keyed by `(tid,pid,record_type)`, where `record_type` di
 ### Roster history distinction verified in AsistenteBO
 
 A direct call-site inspection of `leer_jugadores` and `grabar_jugadores` confirms that the `historico` boolean selects `PLAYER_HISTORY` as a separate collection of archived players. When a player leaves the active team, the whole `Jugador` object (including its own `original` chain) is moved into that collection. The `original` chain is the chronological skill history for that archived player. Therefore the schema needs both a roster classification (`PLAYER`/`PLAYER_HISTORY`) and child snapshot rows; these concepts must not be conflated. The same distinction exists for `JUVENILE` and `JUVENILE_HISTORY`.
+
+
+### Player-group persistence and account/team ownership audit
+
+The current player-group implementation is a separate domain from the tournament Grupo entity. GrupoJugador represents the six built-in display groups and user-created display groups; do not conflate it with league/competition groups.
+
+The existing SQLite relations have these observed semantics:
+
+- player_group.user_id IS NULL identifies the six shared built-in groups. code is one of GK, DEF, MID, ATT, BANQUILLO, OTRA; their names are resource keys and their order is fixed.
+- A custom player_group has a non-null user_id, a null code, and a case-insensitive unique name within that account. Deleting the account cascades its custom groups.
+- player_group_assignment identifies a player by (tid,pid). A null user_id is a team-shared assignment; a non-null user_id is an account-specific override. The DAO resolves shared assignments first and then lets the account-specific row override them.
+- The triggers enforce that the assignment owner matches the group owner. Partial unique indexes permit one shared assignment per player and one override per account/player.
+- Removing a custom group cascades its assignments, after which the shared/default positional group becomes visible again. Deleting an account removes its custom groups and account-specific assignments but leaves shared assignments intact. Deleting a team explicitly removes all its assignments.
+- Assignments deliberately have no foreign key to the current player row. Roster refresh replaces player records; coupling assignments to those rows with ON DELETE CASCADE would silently discard classifications on every refresh or temporary roster omission. Keep assignment lifetime independent from roster-row replacement, and define any explicit stale-assignment cleanup separately.
+- PID 0 (the test player) is excluded from group assignments by the positive-PID constraint.
+
+One important remaining dependency is that GrupoJugadorDAO.obtenerAsignaciones derives the six built-in positional defaults by parsing the third CSV field in team_player.serialized_data. This must become a typed read of the canonical player's demarcation/position column as part of the player cutover; retaining this parser would leave a hidden runtime dependency on serialized player rows after the supposed cutover.
+
+Account identity and team identity are distinct. The user serializer currently carries the Sokker TID in its fourth comma-delimited field (zero-based index 3), and multiple principal accounts can legitimately share a TID. Custom group ownership must remain tied to the individual app_user.user_id, while shared assignments remain keyed by the team TID. The native account schema therefore needs a typed team ID and a migration/validation rule that preserves multiple accounts for one team. The group DAO must also validate that a caller is authorized for the requested TID; today its public methods accept an arbitrary TID and validate group ownership, but do not themselves verify the account/team relationship. Do not rely solely on the JSP/session to enforce that boundary.
+
+The existing obtenerOCrearUsuario helper can create an app_user identity row before the account importer has populated its serialized account data. This is currently intentional for group use and must be preserved as an identity-upsert behavior in the native account DAO, not mistaken for a complete account record. Account listing/counting already excludes rows without imported account payload. During the cutover, ensure group references retain the same user_id when the placeholder is enriched, and ensure deletion/cascade semantics continue to distinguish principal accounts from shared team data.
+
+The DAO's default-group assignment path removes the caller's account override and replaces the shared (tid,pid) assignment. This is a team-wide change, unlike assigning a custom group, which is account-local. Preserve this distinction only if confirmed as the intended UI contract; otherwise change the operation semantics and harness together. Add tests for two principal accounts sharing one TID, including one account changing a shared default and the other account's observed result, so that the team-wide effect is explicit rather than accidental.
+
+The existing .github/harness/SqlitePlayerGroupHarness.java covers six shared defaults, login case normalization, a custom-group override isolated to one account, rejection of another account's custom group, fallback after deleting a custom group, and account-deletion cascades. Extend it before the native cutover to cover typed position lookup, arbitrary-TID authorization, two accounts sharing a TID, team deletion, PID 0 exclusion, and assignment survival across roster replacement.
