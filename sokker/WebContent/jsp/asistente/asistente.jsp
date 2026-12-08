@@ -437,7 +437,17 @@
 			}
 		}
 
-		function cambiar_color(span) {
+		function cambiar_grupo(boton, groupId, nombre) {
+			let checked = get_checked();
+			if (checked) {
+				if (confirm('Set ' + (checked.split(',').length - 1) + ' players as ' + nombre + '?')) {
+					location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + checked;
+				}
+			} else {
+				alert('No players selected');
+			}
+		}
+				function cambiar_color(span) {
 		    // Buscar el input de color dentro del mismo div .boton
 		    let colorInput = $(span).closest('.boton').find('input[type="color"]');
 		    let color = colorInput.val(); // tomamos el color ya seleccionado
@@ -1989,36 +1999,15 @@ Thank you!</textarea>
 				<div class="boton" onclick="borrar_jugadores_click($(this))">
 					<fmt:message key="common.remove" />
 				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'GK')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.goalkeepers" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'DEF')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.defenders" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'MID')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.midfielders" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'ATT')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.forwards" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'BANQUILLO')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.bench" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'OTRA')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.other_position" /></fmt:param>
-					</fmt:message>
-				</div>
+				<c:forEach items="${grupos_jugadores}" var="grupo">
+					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id}, '${fn:escapeXml(grupo.name)}')">
+						<fmt:message key="menu.set_as">
+							<fmt:param>
+								<c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose>
+							</fmt:param>
+						</fmt:message>
+					</div>
+				</c:forEach>
 				<div class="boton">
 					<span onclick="cambiar_color($(this))">
 						<fmt:message key="menu.set_color" />
