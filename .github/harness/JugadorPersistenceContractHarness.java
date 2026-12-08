@@ -191,7 +191,7 @@ public final class JugadorPersistenceContractHarness {
         destinationNewCoach.setRapidez(Integer.valueOf(16));
         originNew.getEntrenador_principal().put(Integer.valueOf(newTrainingRound), originNewCoach);
         destinationNew.getEntrenador_principal().put(Integer.valueOf(newTrainingRound), destinationNewCoach);
-        originNew.getNivel_asistentes().put(Integer.valueOf(newTrainingRound), new java.math.BigDecimal("10"));
+        originNew.getNivel_asistentes().put(Integer.valueOf(newTrainingRound), new java.math.BigDecimal("10.00"));
         destinationNew.getNivel_asistentes().put(Integer.valueOf(newTrainingRound), new java.math.BigDecimal("16.25"));
 
         Jugador newFormat = new Jugador();
@@ -206,7 +206,7 @@ public final class JugadorPersistenceContractHarness {
         requireClose(newFormat.getNivel_asistentes(newTrainingRound).floatValue(), 10f, 0.001f,
                 "The former club's assistant level must be resolved for the historical round");
         float coachFactor = (8f + 0.5f) / 16.5f;
-        float assistantFactor = 10f / 16.25f;
+        float assistantFactor = new java.math.BigDecimal("10.00").divide(new java.math.BigDecimal("16.25"), java.math.RoundingMode.HALF_UP).floatValue();
         float expectedNew = 100f * coachFactor * 0.25f * (1f - 0.5f)
                 + 100f * (0.5f * (coachFactor + assistantFactor) / 2f);
         requireClose(newFormat.getMinutos_entrenamiento(pace), expectedNew, 0.001f,
@@ -227,7 +227,7 @@ public final class JugadorPersistenceContractHarness {
         destinationOldCoach.setDefensa(Integer.valueOf(16));
         originOld.getEntrenador_principal().put(Integer.valueOf(oldRound), originOldCoach);
         destinationOld.getEntrenador_principal().put(Integer.valueOf(oldRound), destinationOldCoach);
-        originOld.getNivel_asistentes().put(Integer.valueOf(oldRound), new java.math.BigDecimal("10"));
+        originOld.getNivel_asistentes().put(Integer.valueOf(oldRound), new java.math.BigDecimal("10.00"));
         destinationOld.getNivel_asistentes().put(Integer.valueOf(oldRound), new java.math.BigDecimal("16.25"));
         originOld.getTipo_entrenamiento(0).put(Integer.valueOf(oldRound),
                 com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez);
