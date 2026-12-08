@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.formulamanager.sokker.bo.AsistenteBO;
+import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -90,10 +91,41 @@ public final class SqlitePlayerSummaryHarness {
             player.setPais(Integer.valueOf(1));
             player.setFecha(new java.util.Date());
             player.setJornada_traspaso(Integer.valueOf(87));
+
+            // Persist the former club as a real account, including its own
+            // training configuration and sharing preference. The player header
+            // stores only its login; reading the player must rehydrate that account.
+            Usuario formerOwner = new Usuario(Integer.valueOf(303), "Former Club");
+            formerOwner.setLogin("former-club-test");
+            formerOwner.setTid(Integer.valueOf(303));
+            formerOwner.setDef_tid(Integer.valueOf(303));
+            formerOwner.setCompartir_entrenamiento_traspasados(true);
+            formerOwner.getTipo_entrenamiento(0).put(Integer.valueOf(86),
+                    com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases);
+            UsuarioBO.grabar_usuario(formerOwner);
+            owner.setCompartir_entrenamiento_traspasados(true);
+            UsuarioBO.grabar_usuario(owner);
+            player.setUsuario2(formerOwner);
+
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
             Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
             require(restored != null && Integer.valueOf(87).equals(restored.getJornada_traspaso()),
                     "AsistenteBO did not restore the separately persisted transfer boundary");
+            require(restored.getUsuario2() != null
+                            && "former-club-test".equals(restored.getUsuario2().getLogin())
+                            && Integer.valueOf(303).equals(restored.getUsuario2().getTid()),
+                    "Reading a transferred player did not rehydrate the former-club account");
+            require(restored.getUsuario2().isCompartir_entrenamiento_traspasados(),
+                    "Reading a transferred player did not restore the former club's sharing preference");
+            require(com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases
+                            == restored.getUsuario2().getTipo_entrenamiento(0).get(Integer.valueOf(86)),
+                    "Reading a transferred player did not restore the former club's own training setup");
+            restored.setJornada(Integer.valueOf(86));
+            require(restored.getUsuario_jornada() == restored.getUsuario2(),
+                    "A pre-transfer snapshot did not resolve to the rehydrated former-club account");
+            restored.setJornada(Integer.valueOf(87));
+            require(restored.getUsuario_jornada() == owner,
+                    "The transfer boundary snapshot did not resolve to the destination account");
 
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
