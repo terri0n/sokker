@@ -104,10 +104,12 @@ public final class SqlitePlayerSummaryHarness {
             formerOwner.setLogin("former-club-test");
             formerOwner.setTid(Integer.valueOf(303));
             formerOwner.setDef_tid(Integer.valueOf(303));
+            formerOwner.setJornada(Integer.valueOf(86));
             formerOwner.setCompartir_entrenamiento_traspasados(true);
             formerOwner.getTipo_entrenamiento(0).put(Integer.valueOf(86),
                     com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases);
             UsuarioBO.grabar_usuario(formerOwner);
+            owner.setJornada(Integer.valueOf(88));
             owner.setCompartir_entrenamiento_traspasados(true);
             UsuarioBO.grabar_usuario(owner);
             player.setUsuario2(formerOwner);
