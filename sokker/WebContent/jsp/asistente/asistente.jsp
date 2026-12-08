@@ -2030,8 +2030,8 @@ Thank you!</textarea>
 							</fmt:param>
 						</fmt:message>
 						<c:if test="${empty grupo.code}">
-							<span class="material-icons vertical" title="<fmt:message key="players.groups.rename" />" onclick="event.stopPropagation(); gestionar_grupo('renombrar', ${grupo.id})">edit</span>
-							<span class="material-icons vertical" title="<fmt:message key="players.groups.delete" />" onclick="event.stopPropagation(); gestionar_grupo('eliminar', ${grupo.id})">delete</span>
+							<span class="material-icons vertical" title='<fmt:message key="players.groups.rename" />' onclick="event.stopPropagation(); gestionar_grupo('renombrar', ${grupo.id})">edit</span>
+							<span class="material-icons vertical" title='<fmt:message key="players.groups.delete" />' onclick="event.stopPropagation(); gestionar_grupo('eliminar', ${grupo.id})">delete</span>
 						</c:if>
 					</div>
 				</c:forEach>
