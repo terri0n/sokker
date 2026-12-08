@@ -1989,7 +1989,8 @@ public class Jugador implements Comparable<Jugador> {
 		// ambos clubes. Cualquier dato incompleto falla de forma cerrada.
 		boolean antesDelTraspaso = jornada != null && jornada_traspaso != null
 				&& jornada.intValue() < jornada_traspaso.intValue();
-		boolean consentimientoBilateral = usuario != null && usuario2 != null
+		boolean jugadorReal = pid != null && pid.intValue() > 0;
+		boolean consentimientoBilateral = jugadorReal && usuario != null && usuario2 != null
 				&& usuario.isCompartir_entrenamiento_traspasados()
 				&& usuario2.isCompartir_entrenamiento_traspasados();
 		return usuario2 != null && antesDelTraspaso && consentimientoBilateral
