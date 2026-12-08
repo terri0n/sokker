@@ -484,3 +484,67 @@ Consequently, the native app_user mapping must include separate nullable club_ti
 This also refines the player-group authorization rule: custom groups belong to an app_user identity, but group assignments are scoped to the user's club team TID, not def_tid and not tid_nt. Two principal accounts may share the same club_tid, so the same shared assignment is visible to both while their custom overrides remain isolated. The DAO must authorize the supplied TID against the account's club_tid (and any explicitly supported delegated/shared-account rule); it must not authorize against the currently selected team or national-team ID.
 
 The account's update-round fields (jornada and jornada_nt) are likewise distinct and selected according to def_tid. They must not be collapsed into a single current_round value in the relational model.
+
+
+### User and training normalization: field-level audit
+
+The current implementation is not yet a normalized account model. app_user still stores the entire positional Usuario serializer in serialized_data; user_training stores one comma-delimited payload per round; user_property_extension stores keys not recognized by the importer. These are transitional structures, not acceptable runtime storage for the final cutover.
+
+#### Account scalar fields
+
+The positional Usuario constructor and serializar() define the current canonical field order. The native account row must map each recognized field to a typed column and retain the existing semantics:
+
+- Identity/authentication: login, password, login_sokker. Keep login as the stable app_user identity; do not create a second user_id when a placeholder account row is enriched. Password remains a credential and must not be exposed in diagnostics or migration logs.
+- Team identity and presentation: tid (club_tid), tid_nt (national_team_tid), def_tid (default_team_tid), equipo, equipo_nt.
+- Update state: jornada and jornada_nt, intentos_fallidos, ntdb, locale, countryID, recibir_ntdb.
+- Training/calculation factors: factor_edad, factor_edad_rapidez, factor_habilidad, factor_talento, factor_residual, factor_formacion, and the seven skill factors rapidez/tecnica/pases/porteria/defensa/creacion/anotacion.
+- Skill-sum configuration: all 28 sumskills values (seven skills for each of GK/DEF/MID/ATT).
+- Display preferences: numeros, numero_decimales, mostrar_salario, mostrar_experiencia, mostrar_disciplina_tactica, mostrar_trabajo_en_equipo, mostrar_altura, mostrar_peso, mostrar_IMC, mostrar_banquillo, mostrar_suma_habilidades.
+- Account metadata outside the positional serializer: notes, account_deletion_requested_at, user_type, parent_user_id and updated_at.
+
+The obsolete automatic-update credential slots are intentionally purged by the existing importer. Preserve that security decision; do not migrate those retired secrets into typed columns or extensions. The parser currently tolerates older layouts with missing trailing fields and initializes historical defaults. The native importer must use the same compatibility rules and record malformed input as a migration diagnostic rather than silently substituting unrelated values.
+
+The serialized account's trailing unknown fields are currently preserved by UsuarioBO.conservar_valores_usuario_desconocidos when an account is saved. Once the positional payload is removed, retain these unknown tokens in an ordered account-import extension structure (scoped by user_id and ordinal), until their meaning is known. Do not flatten them into unordered key/value properties because their order is significant.
+
+#### Training configuration by round
+
+A user can have four independent formation training types per round. Before JORNADA_NUEVO_ENTRENO, the legacy row contains one training type plus a team demarcation; from the boundary onward it contains up to four formation-specific training types and the old demarcation slot is empty. The boundary must be applied exactly as the current code does (round_no < JORNADA_NUEVO_ENTRENO versus the new format).
+
+Each round also stores:
+- the main coach's skill vector (serialized by Jugador.serializar_entrenador, not a player roster record);
+- assistant level and junior-coach level as nullable decimal values;
+- any legacy demarcation applicable to the old format.
+
+The target should be a typed user_training_round keyed by (user_id,round_no), with four nullable training-type columns, nullable demarcation, coach skill columns (or a normalized coach-value child row if that avoids duplicating the player skill schema), assistant_level and junior_level as DECIMAL-compatible numeric values. No serialized_data column remains in this table.
+
+Unknown trailing tokens in a legacy training row must be retained in a per-round ordered extension table (user_id, round_no, ordinal, value) and included in migration diagnostics. Existing code only carries those tokens forward when the same round remains in a subsequent save; the relational importer must preserve them at initial import and the runtime save must not erase them merely because the model does not understand them.
+
+A round is a valid training configuration even if formation 0 has no type. The union of all four formation maps determines which rounds exist; do not derive rounds from formation 0 alone. Also audit rounds where only coach/assistant/junior values exist: the current preparation method builds the round set from the four training-type maps, so confirm whether such rows are valid production data before changing that behavior.
+
+#### Scout relationships
+
+Scouts are not a field on the account serializer. UsuarioBO.cargar_scouts reads a global NTDB properties map: key=owner login, value=comma-separated logins being scouted. It also derives the inverse scout_de map by scanning all entries and only exposes accounts with a non-null national-team TID. This is a many-to-many account relationship, not user-owned arbitrary metadata.
+
+The target is a relational account_scout relation with owner_user_id and scouted_user_id (unique pair), with normalized logins resolved to app_user IDs. Preserve the direction exactly: A's NTDB value lists the users A scouts; inverse scout_de for B lists owners whose list contains B. Keep the current lazy-load behavior if needed, but load from this relation rather than a global NTDB properties file. Import must resolve case-insensitive login references after all account identities are present; unresolved logins must be retained as diagnostics/ordered unresolved references, not silently discarded. Account deletion must remove both outgoing and incoming edges without deleting the other account.
+
+The existing NTDB sending/receiving servlet is disabled; that does not remove the in-app scout relationships or the need to preserve them.
+
+#### Account write and placeholder semantics
+
+UserDAO.saveWithinTransaction currently replaces every user_training row and every user_property_extension row on each save. UsuarioBO.preparar_guardado preserves opaque account tokens from the previous serialized payload and opaque per-round tokens from the previous round payload. The native implementation must preserve the same information under typed writes, using the previous persisted opaque-extension rows as the merge source. A save of a partially populated Usuario object must not clear fields it did not load.
+
+Group operations can create an app_user placeholder before account import has supplied serialized account data. This row is an identity anchor for custom player groups. Enrichment must update that same user_id, and account list/count must continue excluding incomplete placeholders. A TEST user is a separate account identity linked to exactly one principal account; it has its own training rows and must not inherit the principal's training configuration.
+
+#### Atomicity and round-trip requirements
+
+The final account cutover must load and save the account row, training rounds, ordered opaque extensions, scout edges and deletion metadata in one transaction where those values are changed together. Required tests include:
+- old and current account serializer layouts, including optional fields and unknown trailing tokens;
+- pre/post training-format boundary, nullable values, each of four formations and coach/assistant/junior values;
+- preservation of unknown per-round trailing tokens after load -> edit one known value -> save -> reload;
+- two principal accounts sharing a club TID, with distinct national-team/default-team IDs;
+- TEST account parent relationship and independent training;
+- scout outgoing/incoming relationships, unresolved login diagnostics and deletion cleanup;
+- placeholder identity enrichment without changing user_id or losing custom groups;
+- account deletion request timestamp and updated_at behavior.
+
+No DDL or DAO cutover should begin until the account-field mapping and the opaque extension round-trip harness are implemented together; otherwise a partial native schema would simply add a second persistence format beside the existing serialized one.
