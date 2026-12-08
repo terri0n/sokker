@@ -240,13 +240,19 @@ public final class SqliteDatabase {
                     "ON player_group_assignment(user_id, tid, pid) WHERE user_id IS NOT NULL");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_group_assignment_group " +
                     "ON player_group_assignment(group_id)");
-            statement.execute("CREATE TRIGGER IF NOT EXISTS trg_player_group_assignment_owner_insert " +
+            // Recreate these triggers so an account may assign one of the
+            // shared built-in groups to itself without changing the shared row.
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_insert");
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_update");
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_insert " +
                     "BEFORE INSERT ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id AND g.user_id IS NEW.user_id) " +
+                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+                    "AND (g.user_id=NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
-            statement.execute("CREATE TRIGGER IF NOT EXISTS trg_player_group_assignment_owner_update " +
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_update " +
                     "BEFORE UPDATE OF user_id, group_id ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id AND g.user_id IS NEW.user_id) " +
+                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+                    "AND (g.user_id=NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
         }
         String[][] defaults = {
