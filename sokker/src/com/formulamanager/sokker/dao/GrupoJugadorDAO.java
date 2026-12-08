@@ -47,6 +47,18 @@ public final class GrupoJugadorDAO {
         }
     }
 
+    public static GrupoJugador obtenerGrupoPredeterminado(String code) throws IOException, SQLException {
+        if (code == null || code.trim().isEmpty()) throw new IllegalArgumentException("Group code is required");
+        try (Connection connection = database().openConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT group_id,user_id,code,name,sort_order FROM player_group WHERE user_id IS NULL AND code=?")) {
+            statement.setString(1, code.trim().toUpperCase(Locale.ROOT));
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? readGroup(result) : null;
+            }
+        }
+    }
+
     public static GrupoJugador crearGrupo(String login, String name) throws IOException, SQLException {
         String cleanName = validateName(name);
         try (Connection connection = database().openConnection()) {
