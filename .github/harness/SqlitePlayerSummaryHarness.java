@@ -136,6 +136,29 @@ public final class SqlitePlayerSummaryHarness {
             require(restored.getUsuario_jornada() == owner,
                     "The transfer boundary snapshot did not resolve to the destination account");
 
+            // Revoking the former club's consent must be visible on the next
+            // player read, without requiring a restart or a roster rewrite.
+            formerOwner.setCompartir_entrenamiento_traspasados(false);
+            UsuarioBO.grabar_usuario(formerOwner);
+            Jugador afterFormerClubRevocation = AsistenteBO.leer_jugador(
+                    Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
+            require(afterFormerClubRevocation != null
+                            && afterFormerClubRevocation.getUsuario2() != null
+                            && !afterFormerClubRevocation.getUsuario2().isCompartir_entrenamiento_traspasados(),
+                    "A former-club consent revocation was not reloaded from SQLite");
+            afterFormerClubRevocation.setJornada(Integer.valueOf(86));
+            require(afterFormerClubRevocation.getUsuario_jornada() == owner,
+                    "A revoked former-club consent still exposed its training");
+
+            // Restoring consent should also take effect on the next read.
+            formerOwner.setCompartir_entrenamiento_traspasados(true);
+            UsuarioBO.grabar_usuario(formerOwner);
+            Jugador afterFormerClubReenable = AsistenteBO.leer_jugador(
+                    Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
+            afterFormerClubReenable.setJornada(Integer.valueOf(86));
+            require(afterFormerClubReenable.getUsuario_jornada() == afterFormerClubReenable.getUsuario2(),
+                    "Re-enabled former-club consent was not applied on the next player read");
+
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
             require(dao.loadTransferRound(456, 123) == null
