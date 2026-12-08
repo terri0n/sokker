@@ -38,8 +38,19 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
             if (tid == null || (!tid.equals(usuario.getTid()) && !tid.equals(usuario.getTid_nt()))) {
                 throw new ServletException("The selected team does not belong to this account");
             }
-            GrupoJugador group = GrupoJugadorDAO.obtenerGrupoPredeterminado(code);
-            if (group == null) throw new ServletException("Unknown built-in player group: " + code);
+            GrupoJugador group;
+            String requestedGroupId = request.getParameter("groupId");
+            if (requestedGroupId != null && !requestedGroupId.trim().isEmpty()) {
+                try {
+                    group = GrupoJugadorDAO.obtenerGrupo(usuario.getLogin(), tid.intValue(),
+                            Integer.parseInt(requestedGroupId.trim()));
+                } catch (NumberFormatException e) {
+                    throw new ServletException("Invalid player group", e);
+                }
+            } else {
+                group = GrupoJugadorDAO.obtenerGrupoPredeterminado(code);
+            }
+            if (group == null) throw new ServletException("Unknown or unauthorized player group");
 
             Set<Integer> selected = new LinkedHashSet<Integer>();
             String rawPids = request.getParameter("pids");
