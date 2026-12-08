@@ -13,6 +13,7 @@ import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 
 public final class SqlitePlayerGroupHarness {
     public static void main(String[] args) throws Exception {
@@ -40,6 +41,15 @@ public final class SqlitePlayerGroupHarness {
             Map<Integer, GrupoJugador> initialBob = GrupoJugadorDAO.obtenerAsignaciones("bob", 123);
             require(initialAlice.get(10).getId() == goalkeeperId, "Legacy GK assignment was not migrated");
             require(initialBob.get(10).getId() == goalkeeperId, "Default assignment was not shared");
+
+            Map<Integer, String> historicalPlayers = new java.util.LinkedHashMap<Integer, String>();
+            historicalPlayers.put(Integer.valueOf(10), "Test Player,123,DEF,1,2026-01-01,true");
+            new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true))
+                    .save(123, "PLAYER_HISTORY", 0, historicalPlayers);
+            require("DEF".equals(GrupoJugadorDAO.obtenerAsignaciones("bob", 123, true).get(10).getCode()),
+                    "Historical roster defaults were resolved from the current roster instead of history");
+            require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
+                    "Loading historical group defaults changed the current roster");
 
             GrupoJugadorDAO.asignarGrupo("alice", 123, 10, customId);
             require(GrupoJugadorDAO.obtenerAsignaciones("alice", 123).get(10).getId() == customId,
