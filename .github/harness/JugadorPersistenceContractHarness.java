@@ -40,25 +40,25 @@ public final class JugadorPersistenceContractHarness {
                 "A pre-transfer snapshot must use the origin account's training after bilateral opt-in");
 
         // The boundary and former account must be propagated to every historical snapshot.
-        Jugador previous = new Jugador();
-        previous.setPid(Integer.valueOf(9001));
-        previous.setUsuario(destination);
-        previous.setJornada(Integer.valueOf(41));
+        Jugador historicalSnapshot = new Jugador();
+        historicalSnapshot.setPid(Integer.valueOf(9001));
+        historicalSnapshot.setUsuario(destination);
+        historicalSnapshot.setJornada(Integer.valueOf(41));
         transferred.setJornada(Integer.valueOf(42));
-        transferred.setOriginal(previous);
+        transferred.setOriginal(historicalSnapshot);
         transferred.setUsuario2(origin);
-        require(Integer.valueOf(42).equals(previous.getJornada_traspaso()),
+        require(Integer.valueOf(42).equals(historicalSnapshot.getJornada_traspaso()),
                 "Attaching history must propagate the transfer boundary");
-        require(previous.getUsuario2() == origin,
+        require(historicalSnapshot.getUsuario2() == origin,
                 "Attaching history must propagate the former-club account");
-        require(previous.getUsuario_jornada() == origin,
+        require(historicalSnapshot.getUsuario_jornada() == origin,
                 "A historical snapshot before the boundary must resolve to the origin account");
 
         transferred.setJornada_traspaso(null);
-        require(previous.getUsuario_jornada() == destination,
+        require(historicalSnapshot.getUsuario_jornada() == destination,
                 "Clearing the boundary must also clear it from historical snapshots");
         transferred.setJornada_traspaso(Integer.valueOf(42));
-        require(previous.getUsuario_jornada() == origin,
+        require(historicalSnapshot.getUsuario_jornada() == origin,
                 "Restoring the boundary must restore origin ownership on historical snapshots");
 
         transferred.setJornada(Integer.valueOf(42));
