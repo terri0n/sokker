@@ -25,7 +25,7 @@ import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 
 public class UsuarioBO {
 	public static final String ACCOUNT_DELETION_REQUESTED_AT = "account_deletion_requested_at";
-	public static final String FORMER_CLUB_SHARING_PROPERTY = FORMER_CLUB_SHARING_PROPERTY;
+	public static final String FORMER_CLUB_SHARING_PROPERTY = "training.former_club_sharing";
 
 	private static UserDAO user_dao() throws IOException {
 		File database = SqlitePersistence.getAsistenteDatabaseFile();
