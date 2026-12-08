@@ -247,7 +247,7 @@ public final class SqliteDatabase {
             statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_insert " +
                     "BEFORE INSERT ON player_group_assignment " +
                     "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
-                    "AND (g.user_id=NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
+                    "AND (g.user_id IS NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
             statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_update " +
                     "BEFORE UPDATE OF user_id, group_id ON player_group_assignment " +
