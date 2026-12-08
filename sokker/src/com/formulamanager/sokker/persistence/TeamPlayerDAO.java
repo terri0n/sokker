@@ -31,10 +31,19 @@ public final class TeamPlayerDAO {
     }
 
     public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players) throws SQLException {
+        save(tid, recordType, snapshotRound, players, null);
+    }
+
+    /**
+     * Saves player snapshots and any known transfer-round metadata atomically.
+     * Missing metadata never deletes an already known transfer boundary.
+     */
+    public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
+            Map<Integer,Integer> transferRounds) throws SQLException {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                saveWithinTransaction(c, tid, recordType, snapshotRound, players);
+                saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds);
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
@@ -49,6 +58,11 @@ public final class TeamPlayerDAO {
 
     public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
             Map<Integer,String> players) throws SQLException {
+        saveWithinTransaction(c, tid, recordType, snapshotRound, players, null);
+    }
+
+    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
+            Map<Integer,String> players, Map<Integer,Integer> transferRounds) throws SQLException {
         validate(tid,recordType,snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         try(PreparedStatement d=c.prepareStatement(
@@ -74,6 +88,50 @@ public final class TeamPlayerDAO {
                 i.setInt(4,snapshotRound); i.setString(5,player.getValue()); i.addBatch();
             }
             i.executeBatch();
+        }
+        if (transferRounds != null && tid > 0) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "INSERT OR REPLACE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)")) {
+                for (Map.Entry<Integer,Integer> transfer : transferRounds.entrySet()) {
+                    if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
+                            || transfer.getValue() == null || transfer.getValue().intValue() < 0) {
+                        throw new IllegalArgumentException("Invalid player transfer provenance");
+                    }
+                    p.setInt(1, tid);
+                    p.setInt(2, transfer.getKey().intValue());
+                    p.setInt(3, transfer.getValue().intValue());
+                    p.setLong(4, System.currentTimeMillis());
+                    p.addBatch();
+                }
+                p.executeBatch();
+            }
+        }
+    }
+
+    public Map<Integer,Integer> loadTransferRounds(int destinationTid) throws SQLException {
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT pid,transfer_round FROM player_transfer_provenance WHERE destination_tid=?")) {
+            q.setInt(1, destinationTid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
+            }
+        }
+        return result;
+    }
+
+    public Integer loadTransferRound(int destinationTid, int pid) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) return null;
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT transfer_round FROM player_transfer_provenance WHERE destination_tid=? AND pid=?")) {
+            q.setInt(1, destinationTid);
+            q.setInt(2, pid);
+            try (ResultSet r = q.executeQuery()) {
+                return r.next() ? Integer.valueOf(r.getInt(1)) : null;
+            }
         }
     }
 
