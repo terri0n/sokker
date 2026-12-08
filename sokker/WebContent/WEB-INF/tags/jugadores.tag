@@ -268,7 +268,13 @@ request.setAttribute("lista", lista);
 										</tr>
 										<tr style="background-color: transparent;">
 											<td colspan="3">
-												<fmt:message key="common.position" />: <c:out value="${j.despDemarcacion_asistente(j.demarcacion, sessionScope.usuario)}" escapeXml="false"/>
+												<fmt:message key="common.position" />: 
+								<select onchange="cambiar_grupo_jugador(${j.pid}, this.value); this.blur();">
+									<c:if test="${empty asignaciones_grupos_jugadores[j.pid]}"><option value="" selected disabled>—</option></c:if>
+									<c:forEach items="${grupos_jugadores}" var="grupo">
+										<option value="${grupo.id}" <c:if test="${asignaciones_grupos_jugadores[j.pid].id == grupo.id}">selected</c:if>><c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose></option>
+									</c:forEach>
+								</select>
 												<fmt:message key="common.color" />: <input type="color" name="color" value="${j.color}" />
 												<label class="nt" for="fiable${j.pid}">
 													<input type="checkbox" <c:out value="${j.actualizado ? 'checked' : ''}" /> id="fiable${j.pid}" name="fiable" /><fmt:message key="players.reliable" />
