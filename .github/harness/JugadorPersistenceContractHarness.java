@@ -30,8 +30,14 @@ public final class JugadorPersistenceContractHarness {
         transferred.setJornada_traspaso(Integer.valueOf(42));
 
         transferred.setJornada(Integer.valueOf(41));
+        require(transferred.getUsuario_jornada() == destination,
+                "Former-club training must be denied unless both clubs opt in");
+        origin.setCompartir_entrenamiento_traspasados(true);
+        require(transferred.getUsuario_jornada() == destination,
+                "The destination club must also opt in before using former-club training");
+        destination.setCompartir_entrenamiento_traspasados(true);
         require(transferred.getUsuario_jornada() == origin,
-                "A pre-transfer snapshot must use the origin account's training");
+                "A pre-transfer snapshot must use the origin account's training after bilateral opt-in");
         transferred.setJornada(Integer.valueOf(42));
         require(transferred.getUsuario_jornada() == destination,
                 "The transfer boundary round must use the destination account");
@@ -39,6 +45,14 @@ public final class JugadorPersistenceContractHarness {
         transferred.setJornada(Integer.valueOf(41));
         require(transferred.getUsuario_jornada() == destination,
                 "An unresolved transfer boundary must not infer origin ownership");
+        transferred.setJornada_traspaso(Integer.valueOf(42));
+        origin.setCompartir_entrenamiento_traspasados(false);
+        require(transferred.getUsuario_jornada() == destination,
+                "Disabling the former club's preference must immediately revoke access");
+        origin.setCompartir_entrenamiento_traspasados(true);
+        destination.setCompartir_entrenamiento_traspasados(false);
+        require(transferred.getUsuario_jornada() == destination,
+                "Disabling the destination club's preference must immediately revoke access");
 
         // PID 0 is the test player and deliberately uses its auxiliary user
         // independently of the transfer boundary.
