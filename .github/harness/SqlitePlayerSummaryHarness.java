@@ -3,13 +3,18 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.formulamanager.sokker.bo.AsistenteBO;
+import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 
 public final class SqlitePlayerSummaryHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("sokker-player-summary-");
+        Path factorxRoot = Files.createTempDirectory("sokker-player-summary-factorx-");
         try {
+            SqlitePersistence.initialize(root.toFile(), factorxRoot.toFile());
             SqliteDatabase database = new SqliteDatabase(root.resolve("asistente.db").toFile());
             database.initialize();
             TeamPlayerDAO dao = new TeamPlayerDAO(database);
@@ -50,8 +55,19 @@ public final class SqlitePlayerSummaryHarness {
                     "A corrected transfer boundary did not replace the previous value");
             require(dao.loadTransferRound(456, 0) == null,
                     "Synthetic PID zero must not have transfer provenance");
+
+            // Exercise the application read/write path, not just the DAO.
+            Jugador player = new Jugador(Integer.valueOf(124), "Transfer Test", Integer.valueOf(20),
+                    Integer.valueOf(100), Integer.valueOf(456), null);
+            player.setJornada(Integer.valueOf(88));
+            player.setJornada_traspaso(Integer.valueOf(87));
+            AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
+            Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, null, Integer.valueOf(124));
+            require(restored != null && Integer.valueOf(87).equals(restored.getJornada_traspaso()),
+                    "AsistenteBO did not restore the separately persisted transfer boundary");
             System.out.println("SqlitePlayerSummaryHarness: OK");
         } finally {
+            SqlitePersistence.shutdown();
             // The temporary database is isolated and removed with the runner workspace.
         }
     }
