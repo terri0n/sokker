@@ -20,7 +20,13 @@ public final class SqlitePlayerSummaryHarness {
             }
             Map<Integer, String> records = new LinkedHashMap<Integer, String>();
             records.put(123, serialized.toString());
-            dao.save(456, "PLAYER", 0, records);
+            Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
+            transferRounds.put(Integer.valueOf(123), Integer.valueOf(87));
+            dao.save(456, "PLAYER", 0, records, transferRounds);
+            require(Integer.valueOf(87).equals(dao.loadTransferRound(456, 123)),
+                    "Transfer boundary was not persisted with the player snapshot");
+            require(Integer.valueOf(87).equals(dao.loadTransferRounds(456).get(Integer.valueOf(123))),
+                    "Team transfer boundary lookup returned incomplete metadata");
 
             Map<Integer, String> summary = dao.loadSummary(456, "PLAYER", 0);
             require(summary.size() == 1, "Summary did not return the player");
@@ -32,6 +38,18 @@ public final class SqlitePlayerSummaryHarness {
             Map<Integer, String> complete = dao.load(456, "PLAYER", 0);
             require(serialized.toString().equals(complete.get(123)),
                     "Summary read modified or truncated the stored player record");
+
+            // Routine UI edits do not pass transfer metadata; they must not erase it.
+            dao.save(456, "PLAYER", 0, records);
+            require(Integer.valueOf(87).equals(dao.loadTransferRound(456, 123)),
+                    "A normal player save erased the separately persisted transfer boundary");
+
+            transferRounds.put(Integer.valueOf(123), Integer.valueOf(88));
+            dao.save(456, "PLAYER", 0, records, transferRounds);
+            require(Integer.valueOf(88).equals(dao.loadTransferRound(456, 123)),
+                    "A corrected transfer boundary did not replace the previous value");
+            require(dao.loadTransferRound(456, 0) == null,
+                    "Synthetic PID zero must not have transfer provenance");
             System.out.println("SqlitePlayerSummaryHarness: OK");
         } finally {
             // The temporary database is isolated and removed with the runner workspace.
