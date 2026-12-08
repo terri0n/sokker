@@ -7,6 +7,8 @@ import java.util.Properties;
 
 import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.entity.Usuario;
@@ -15,6 +17,8 @@ import com.formulamanager.sokker.entity.Usuario;
 public final class SqliteUserRoundTripHarness {
     public static void main(String[] args) throws Exception {
         File root = Files.createTempDirectory("sa-users-").toFile();
+        File factorxRoot = Files.createTempDirectory("sa-factorx-").toFile();
+        SqlitePersistence.initialize(root, factorxRoot);
         File databaseFile = new File(root, "asistente.db");
         File source = new File(root, "_levi.properties");
         Properties legacy = new Properties();
@@ -58,6 +62,12 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
         if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not read the imported value");
+        Usuario sessionUser = new Usuario(Integer.valueOf(123), "Club");
+        sessionUser.setLogin("levi");
+        sessionUser.setCompartir_entrenamiento_traspasados(false);
+        if (!UsuarioBO.refrescar_preferencia_compartir_entrenamiento(sessionUser)
+                || !sessionUser.isCompartir_entrenamiento_traspasados())
+            throw new AssertionError("Request preference refresh did not load persisted opt-in");
         if (dao.loadExtensionProperty("levi", "missing_preference") != null)
             throw new AssertionError("Missing extension lookup must return null");
         Usuario defaultUser = new Usuario(Integer.valueOf(123), "Club");
@@ -82,6 +92,10 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Former-club sharing preference was not updated in SQLite");
         if (!"false".equals(dao.loadExtensionProperty("LEVI", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not observe the updated value");
+        sessionUser.setCompartir_entrenamiento_traspasados(true);
+        if (!UsuarioBO.refrescar_preferencia_compartir_entrenamiento(sessionUser)
+                || sessionUser.isCompartir_entrenamiento_traspasados())
+            throw new AssertionError("A changed preference was not refreshed into an existing session object");
         if (!record.getSerialized().equals(reloaded.getSerialized()))
             throw new AssertionError("Changing the preference must not alter positional Usuario serialization");
         if (dao.count() != 1 || !dao.listLogins().contains("levi"))
@@ -93,7 +107,9 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Restored user activity timestamp is not used by recent-user listing");
         if (!dao.delete("levi") || dao.load("levi") != null)
             throw new AssertionError("User deletion failed");
+        SqlitePersistence.shutdown();
         delete(root);
+        delete(factorxRoot);
     }
 
     private static void delete(File file) {
