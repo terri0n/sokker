@@ -73,45 +73,45 @@ request.setAttribute("lista", lista);
 			<c:if test="${empty sessionScope.juveniles}">
 				<td class="ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.age" /><span class="span_ordenar"></span></td>
 				<c:if test="${not empty sessionScope.usuario}">
-					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.value" /><span class="span_ordenar" style="display: inline;">▾</span></td>
-					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.form" /><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.stamina" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.pace" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.technique" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.passing" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.keeper" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.defender" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.playmaker" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.striker" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar noentr nont" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.talent" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.value" /><span class="span_ordenar" style="display: inline;">▾</span></td>
+					<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.form" /><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.stamina" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.pace" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.technique" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.passing" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.keeper" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.defender" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.playmaker" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.striker" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar noentr nont" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.talent" /></tags:string><span class="span_ordenar"></span></td>
 					<c:if test="${sessionScope.usuario.mostrar_salario}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.wage" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.wage" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_experiencia}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.experience" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.experience" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_disciplina_tactica}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.tactical_discipline" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.tactical_discipline" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_trabajo_en_equipo}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.team_work" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.team_work" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_altura}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.height" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.height" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_peso}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.weight" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.weight" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_IMC}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.BMI" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.BMI" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_suma_habilidades}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.sumskills" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.sumskills" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 				</c:if>
-				<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="common.date" /><span class="span_ordenar"></span></td>
+				<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="common.date" /><span class="span_ordenar"></span></td>
 				<c:if test="${not empty sessionScope.usuario}">
-					<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="players.reliable" /><span class="span_ordenar"></span></td>
+					<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="players.reliable" /><span class="span_ordenar"></span></td>
 					<td style="border-top-right-radius: 5px;">&nbsp;</td><!-- Editar -->
 				</c:if>
 			</c:if>
