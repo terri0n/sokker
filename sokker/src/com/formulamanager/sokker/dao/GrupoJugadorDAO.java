@@ -182,6 +182,12 @@ public final class GrupoJugadorDAO {
 
     public static Map<Integer, GrupoJugador> obtenerAsignaciones(String login, int tid)
             throws IOException, SQLException {
+        return obtenerAsignaciones(login, tid, false);
+    }
+
+    public static Map<Integer, GrupoJugador> obtenerAsignaciones(String login, int tid, boolean historico)
+            throws IOException, SQLException {
+        String recordType = historico ? "PLAYER_HISTORY" : "PLAYER";
         try (Connection connection = database().openConnection()) {
             Integer userId = login == null ? null : obtenerOCrearUsuario(connection, login);
             String sql = "SELECT a.pid,g.group_id,g.user_id,g.code,g.name,g.sort_order " +
@@ -203,8 +209,9 @@ public final class GrupoJugadorDAO {
             }
             try (PreparedStatement players = connection.prepareStatement(
                     "SELECT pid,serialized_data FROM team_player " +
-                    "WHERE tid=? AND record_type='PLAYER' AND snapshot_round=0 ORDER BY pid")) {
+                    "WHERE tid=? AND record_type=? AND snapshot_round=0 ORDER BY pid")) {
                 players.setInt(1, tid);
+                players.setString(2, recordType);
                 try (ResultSet result = players.executeQuery()) {
                     while (result.next()) {
                         GrupoJugador group = defaults.get(playerPositionCode(result.getString(2)));
