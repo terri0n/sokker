@@ -16,6 +16,38 @@ public final class JugadorPersistenceContractHarness {
         require(Integer.valueOf(42).equals(current.getJornada_traspaso()),
                 "Transfer boundary did not round-trip");
 
+
+        // A transfer keeps the origin account's training strictly before the
+        // boundary; the boundary round itself belongs to the destination.
+        com.formulamanager.sokker.entity.Usuario origin =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(101), "Origin");
+        com.formulamanager.sokker.entity.Usuario destination =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(202), "Destination");
+        Jugador transferred = new Jugador();
+        transferred.setPid(Integer.valueOf(9001));
+        transferred.setUsuario(destination);
+        transferred.setUsuario2(origin);
+        transferred.setJornada_traspaso(Integer.valueOf(42));
+
+        transferred.setJornada(Integer.valueOf(41));
+        require(transferred.getUsuario_jornada() == origin,
+                "A pre-transfer snapshot must use the origin account's training");
+        transferred.setJornada(Integer.valueOf(42));
+        require(transferred.getUsuario_jornada() == destination,
+                "The transfer boundary round must use the destination account");
+        transferred.setJornada_traspaso(null);
+        transferred.setJornada(Integer.valueOf(41));
+        require(transferred.getUsuario_jornada() == destination,
+                "An unresolved transfer boundary must not infer origin ownership");
+
+        // PID 0 is the test player and deliberately uses its auxiliary user
+        // independently of the transfer boundary.
+        transferred.setPid(Integer.valueOf(0));
+        transferred.setJornada_traspaso(Integer.valueOf(42));
+        transferred.setJornada(Integer.valueOf(42));
+        require(transferred.getUsuario_jornada() == origin,
+                "The test player must continue using its auxiliary training account");
+
         List<String> source = new ArrayList<String>(Arrays.asList("future-field-a", "future-field-b"));
         current.setCamposExtraSerializacion(source);
         source.clear();
