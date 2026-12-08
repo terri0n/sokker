@@ -29,6 +29,8 @@ public class Usuario {
 	private String locale;
 	private Integer countryID;
 	private boolean recibir_ntdb;
+	// Consentimiento bilateral para compartir y utilizar entrenamiento de exclubes.
+	private boolean compartir_entrenamiento_traspasados;
 	
 	// Entrenamiento por jornada
 	private HashMap<Integer, TIPO_ENTRENAMIENTO> tipo_entrenamiento[];
@@ -480,6 +482,9 @@ public class Usuario {
 	 * G&S
 	 ******/
 	
+	public boolean isCompartir_entrenamiento_traspasados() { return compartir_entrenamiento_traspasados; }
+	public void setCompartir_entrenamiento_traspasados(boolean compartir) { this.compartir_entrenamiento_traspasados = compartir; }
+
 	public String getUsuario_principal() { return usuario_principal; }
 	public void setUsuario_principal(String login) { this.usuario_principal = login; }
 
