@@ -421,7 +421,7 @@
 				    location.href = '${pageContext.request.contextPath}/asistente/borrar_jugadores?pids=' + checked;
 				}
 			} else {
-			    alert('<fmt:message key="players.groups.no_selection" />');
+			    alert('No players selected');
 			}
 		}
 		
@@ -444,7 +444,7 @@
 					location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + checked;
 				}
 			} else {
-				alert('No players selected');
+				alert('<fmt:message key="players.groups.no_selection" />');
 			}
 		}
 				function gestionar_grupo(operacion, groupId) {
