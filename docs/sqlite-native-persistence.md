@@ -525,7 +525,7 @@ A round is a valid training configuration even if formation 0 has no type. The u
 
 Scouts are not a field on the account serializer. UsuarioBO.cargar_scouts reads a global NTDB properties map: key=owner login, value=comma-separated logins being scouted. It also derives the inverse scout_de map by scanning all entries and only exposes accounts with a non-null national-team TID. This is a many-to-many account relationship, not user-owned arbitrary metadata.
 
-The target is a relational account_scout relation with owner_user_id and scouted_user_id (unique pair), with normalized logins resolved to app_user IDs. Preserve the direction exactly: A's NTDB value lists the users A scouts; inverse scout_de for B lists owners whose list contains B. Keep the current lazy-load behavior if needed, but load from this relation rather than a global NTDB properties file. Import must resolve case-insensitive login references after all account identities are present; unresolved logins must be retained as diagnostics/ordered unresolved references, not silently discarded. Account deletion must remove both outgoing and incoming edges without deleting the other account.
+The target is a relational account_scout relation with owner_user_id and scouted_user_id (unique pair), with normalized logins resolved to app_user IDs. Preserve the direction exactly: A's NTDB value lists the users A scouts; inverse scout_de for B lists owners whose list contains B. Keep the current lazy-load behavior if needed, but load from this relation rather than a global NTDB properties file. Import must resolve scout logins against the account identities present at import time, using the same login normalization as the application. If a scout login has no exact match after that normalization, discard that reference; do not persist unresolved names, create placeholder accounts, emit diagnostics, or fail the import. Only resolved pairs become relational edges. Account deletion must remove both outgoing and incoming edges without deleting the other account.
 
 The existing NTDB sending/receiving servlet is disabled; that does not remove the in-app scout relationships or the need to preserve them.
 
@@ -543,7 +543,7 @@ The final account cutover must load and save the account row, training rounds, o
 - preservation of unknown per-round trailing tokens after load -> edit one known value -> save -> reload;
 - two principal accounts sharing a club TID, with distinct national-team/default-team IDs;
 - TEST account parent relationship and independent training;
-- scout outgoing/incoming relationships, unresolved login diagnostics and deletion cleanup;
+- scout outgoing/incoming relationships, silently skipped unmatched scout logins, and deletion cleanup;
 - placeholder identity enrichment without changing user_id or losing custom groups;
 - account deletion request timestamp and updated_at behavior.
 
