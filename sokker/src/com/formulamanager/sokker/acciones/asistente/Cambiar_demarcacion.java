@@ -40,15 +40,20 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
             }
             GrupoJugador group;
             String requestedGroupId = request.getParameter("groupId");
-            if (requestedGroupId != null && !requestedGroupId.trim().isEmpty()) {
-                try {
-                    group = GrupoJugadorDAO.obtenerGrupo(usuario.getLogin(), tid.intValue(),
-                            Integer.parseInt(requestedGroupId.trim()));
-                } catch (NumberFormatException e) {
-                    throw new ServletException("Invalid player group", e);
+            try {
+                if (requestedGroupId != null && !requestedGroupId.trim().isEmpty()) {
+                    int groupId;
+                    try {
+                        groupId = Integer.parseInt(requestedGroupId.trim());
+                    } catch (NumberFormatException e) {
+                        throw new ServletException("Invalid player group", e);
+                    }
+                    group = GrupoJugadorDAO.obtenerGrupo(usuario.getLogin(), tid.intValue(), groupId);
+                } else {
+                    group = GrupoJugadorDAO.obtenerGrupoPredeterminado(code);
                 }
-            } else {
-                group = GrupoJugadorDAO.obtenerGrupoPredeterminado(code);
+            } catch (SQLException e) {
+                throw new ServletException("Cannot load player group", e);
             }
             if (group == null) throw new ServletException("Unknown or unauthorized player group");
 
