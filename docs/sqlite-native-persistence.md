@@ -636,3 +636,47 @@ The current `Juvenil` source confirms that the persisted junior payload is delib
 - The junior model inherits many senior-player fields that are not part of the junior serializer. Do not create junior columns for those inherited defaults unless a separate junior workflow demonstrably assigns and persists them.
 
 Therefore the typed junior model should store the junior-specific values plus the shared identity/context required by the roster relation, and recompute level bounds/regression/talent after loading the ordered history. Tests must compare these derived values before and after a full legacy-import -> relational-load conversion, including histories with one observation (where talent remains unavailable) and histories with repeated levels.
+### Former-club training sharing: functional contract
+
+The transfer-training feature is opt-in and requires consent on both sides. One account preference controls participation in this exchange:
+- The former-club account explicitly permits sharing training configurations for **all** players who leave its club.
+- The destination account must also have the preference enabled to benefit from another account's shared former-club training.
+- The preference is disabled by default for existing and new accounts. A missing preference is false.
+- Turning it off immediately stops both publishing and consuming shared former-club training. It does not delete a player's own training history or the source account's training records.
+
+The setting belongs to the account, not the team-player row. It must be persisted as a typed account preference in the final native account model. Until that cutover, store it in the existing account extension/property mechanism without changing the positional Usuario serializer. The settings UI must clearly describe both effects (sharing with others and using training shared by others), and all five language bundles must contain the same key set.
+
+#### Discovering a transfer during a roster refresh
+
+Only players absent from the previously stored current roster are candidates for transfer discovery. For each candidate:
+1. Query Sokker's authoritative player transfer history using the current JSON API (do not revive the obsolete XML transfer scraper).
+2. Identify the transfer event that brought the player into the currently refreshed club. Do not assume the first event in the response is newest; select by event date/round and verify its destination team ID matches the current club.
+3. Resolve the event's origin team ID to an existing Sokker Asistente principal account by its club TID. Never infer an account from a matching national-team TID, display name, login resemblance, or a test account.
+4. Resolve the transfer date to the exact Sokker training round using an authoritative Sokker calendar/round mapping. Do not approximate with a fixed number of days per round or use the current round as a substitute.
+5. Record the origin account and the transfer boundary as separate provenance on the player/ownership relation. The origin account's training applies only to snapshot rounds strictly before the boundary; the destination account applies on the boundary and afterwards.
+
+If any of the transfer event, origin account, or exact round is unavailable, leave the transfer provenance unresolved and use only the destination account. Never infer consent from account existence or from usuario2.
+
+The lookup must not run for every player on every refresh. It is needed only when a PID first appears in the destination roster (and may be retried later only for explicitly unresolved provenance). API failures must not abort or partially commit the roster refresh; keep the player import atomic and record a retryable diagnostic.
+
+#### Authorization at training-source resolution
+
+Before loading any training configuration from an origin account, enforce both preferences:
+- origin account sharing preference = true;
+- destination/current account receiving preference = true.
+
+Apply this check at the server-side training-source resolver, not only in the UI. It must cover current and historical player views, graph/expansion endpoints, calculations, exports, and any background jobs. If either side opts out, use destination training for all rounds; do not leak origin account training through a secondary endpoint or cached resolved object. Re-evaluate the preferences when resolving data so disabling consent takes effect without requiring the player record to be rewritten.
+
+usuario2 remains necessary for test players (PID <= 0), whose auxiliary account is not a former club. Test-player behavior must remain independent of this transfer-sharing consent rule.
+
+#### Required regression coverage
+
+- New roster player with a verified transfer into the current club and a known former club account.
+- Latest/selected transfer event is chosen by date and destination TID, not response order.
+- No previous roster match means lookup; existing player means no repeated lookup.
+- Missing transfer event, unknown former club account, missing round mapping, and API failure all fail closed.
+- Origin opt-out blocks sharing; destination opt-out blocks consuming; both enabled permits the pre-transfer source.
+- Disabling either preference after initial discovery immediately blocks access.
+- Pre-boundary snapshots use origin training; boundary and later snapshots use destination training.
+- Test players continue using their auxiliary account independently of both preferences.
+- Origin training remains owned by the origin account and is never copied into destination training rows.
