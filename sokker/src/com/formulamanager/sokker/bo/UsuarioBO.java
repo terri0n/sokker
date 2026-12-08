@@ -49,7 +49,11 @@ public class UsuarioBO {
 	 * @return true when the persisted preference was read; false on failure
 	 */
 	public static boolean refrescar_preferencia_compartir_entrenamiento(Usuario usuario) {
-		if (usuario == null || usuario.getLogin() == null) return false;
+		if (usuario == null) return false;
+		if (usuario.getLogin() == null) {
+			usuario.setCompartir_entrenamiento_traspasados(false);
+			return false;
+		}
 		try {
 			String value = user_dao().loadExtensionProperty(usuario.getLogin(), FORMER_CLUB_SHARING_PROPERTY);
 			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(value));
