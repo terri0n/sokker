@@ -56,6 +56,10 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
+        if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
+            throw new AssertionError("Lightweight preference lookup did not read the imported value");
+        if (dao.loadExtensionProperty("levi", "missing_preference") != null)
+            throw new AssertionError("Missing extension lookup must return null");
         Usuario defaultUser = new Usuario(Integer.valueOf(123), "Club");
         if (defaultUser.isCompartir_entrenamiento_traspasados()
                 || Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
@@ -76,6 +80,8 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown extension properties were not round-tripped");
         if (!"false".equals(reloaded.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was not updated in SQLite");
+        if (!"false".equals(dao.loadExtensionProperty("LEVI", "training.former_club_sharing")))
+            throw new AssertionError("Lightweight preference lookup did not observe the updated value");
         if (!record.getSerialized().equals(reloaded.getSerialized()))
             throw new AssertionError("Changing the preference must not alter positional Usuario serialization");
         if (dao.count() != 1 || !dao.listLogins().contains("levi"))
