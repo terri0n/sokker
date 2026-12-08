@@ -44,10 +44,14 @@ public final class SqlitePlayerGroupHarness {
 
             Map<Integer, String> historicalPlayers = new java.util.LinkedHashMap<Integer, String>();
             historicalPlayers.put(Integer.valueOf(10), "Test Player,123,DEF,1,2026-01-01,true");
+            historicalPlayers.put(Integer.valueOf(11), "Historical Player,123,DEF,1,2025-01-01,true");
             new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true))
                     .save(123, "PLAYER_HISTORY", 0, historicalPlayers);
-            require("DEF".equals(GrupoJugadorDAO.obtenerAsignaciones("bob", 123, true).get(10).getCode()),
-                    "Historical roster defaults were resolved from the current roster instead of history");
+            Map<Integer, GrupoJugador> historicalAssignments = GrupoJugadorDAO.obtenerAsignaciones("bob", 123, true);
+            require("DEF".equals(historicalAssignments.get(11).getCode()),
+                    "Historical-only player default was not resolved from the historical roster");
+            require(historicalAssignments.get(10).getId() == goalkeeperId,
+                    "An existing shared player label was incorrectly replaced by a historical positional default");
             require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
                     "Loading historical group defaults changed the current roster");
 
