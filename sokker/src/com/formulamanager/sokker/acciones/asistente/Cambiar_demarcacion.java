@@ -69,7 +69,11 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
             if (selected.isEmpty()) throw new ServletException("No players selected");
 
             List<Integer> pids = new ArrayList<Integer>(selected);
-            GrupoJugadorDAO.asignarGrupo(usuario.getLogin(), tid.intValue(), pids, group.getId());
+            try {
+                GrupoJugadorDAO.asignarGrupo(usuario.getLogin(), tid.intValue(), pids, group.getId());
+            } catch (SQLException e) {
+                throw new ServletException("Cannot save player group assignments", e);
+            }
             mensaje = "changed";
         }
         response.sendRedirect(request.getContextPath() + "/asistente?mensaje=" + mensaje);
