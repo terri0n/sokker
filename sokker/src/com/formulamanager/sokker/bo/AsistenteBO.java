@@ -119,9 +119,13 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 		String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
 		int snapshotRound = jornada == null ? 0 : jornada;
 		try {
-			for (Entry<Integer, String> record : team_player_dao().load(tid, tipo, snapshotRound).entrySet()) {
+			TeamPlayerDAO dao = team_player_dao();
+			Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+			for (Entry<Integer, String> record : dao.load(tid, tipo, snapshotRound).entrySet()) {
 				Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
 						true, null, null, usuario, null, null);
+				Integer transferRound = transferRounds.get(record.getKey());
+				if (transferRound != null) jugador.setJornada_traspaso(transferRound);
 				if (equipo != null) jugador.setEquipo(equipo);
 				jugadores.add(jugador);
 			}
@@ -142,9 +146,13 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
-            for (Entry<Integer, String> record : team_player_dao().loadSummary(tid, tipo, 0).entrySet()) {
+            TeamPlayerDAO dao = team_player_dao();
+            Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+            for (Entry<Integer, String> record : dao.loadSummary(tid, tipo, 0).entrySet()) {
                 Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
                         true, null, null, usuario, null, null, 1);
+                Integer transferRound = transferRounds.get(record.getKey());
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
@@ -158,9 +166,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
     public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
 		try {
-			String serialized = team_player_dao().load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
+			TeamPlayerDAO dao = team_player_dao();
+			String serialized = dao.load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
 			if (serialized == null) return null;
 			Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
+			Integer transferRound = dao.loadTransferRound(tid, pid);
+			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
 			if (equipo != null) jugador.setEquipo(equipo);
 			return jugador;
 		} catch (SQLException e) {
@@ -317,9 +328,15 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 	
 		public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, String> records = new LinkedHashMap<Integer, String>();
-		for (Jugador jugador : jugadores) records.put(jugador.getPid(), jugador.serializar(true));
+		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
+		for (Jugador jugador : jugadores) {
+			records.put(jugador.getPid(), jugador.serializar(true));
+			if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null) {
+				transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+			}
+		}
 		try {
-			team_player_dao().save(tid, historico ? "PLAYER_HISTORY" : "PLAYER", 0, records);
+			team_player_dao().save(tid, historico ? "PLAYER_HISTORY" : "PLAYER", 0, records, transferRounds);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
 		}
