@@ -446,6 +446,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			}
 		}
 		
+		// Solo los jugadores sin etiqueta previa reciben la formación de su último partido.
+		for (Jugador jugador : jugadores) {
+			if (jugador.getDemarcacion() == null) {
+				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
+				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
+			}
+		}
+		
 		// Selecciones
 		if (tid > NtdbBO.MAX_ID_SELECCION) {
 			// Comprobamos si el jugador ha jugado un partido internacional
@@ -463,6 +471,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	
 	public static HashMap<String, String> obtener_entrenamiento(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		HashMap<String, String> minutos = new HashMap<String, String>();
+		Map<Integer, Long> ultima_formacion_orden = new HashMap<Integer, Long>();
+		Map<Integer, DEMARCACION> ultima_formacion = new HashMap<Integer, DEMARCACION>();
 		
 		XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml");
 		ArrayList<DomNode> partidos = (ArrayList<DomNode>) pagina.getByXPath("//match");
@@ -495,9 +505,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 								DEMARCACION demarcacion = DEMARCACION.values()[new Integer(((DomText) nodoJugador.getFirstByXPath("formation/text()")).asText())];
 //								int rating = new Integer(((DomText) nodoJugador.getFirstByXPath("rating/text()")).asText());
 								
-								// Si el jugador aún no tiene una demarcación asignada en el asistente, le ponemos esta por defecto
-								if (j.getDemarcacion() == null) {
-									j.setDemarcacion(demarcacion);
+								// Guardamos la formación más reciente del jugador, sin depender del orden
+								// en el que Sokker devuelva los partidos.
+								long orden_partido = ((long) week) * 7L + dia;
+								Integer pid = Integer.valueOf(j.getPid());
+								Long orden_anterior = ultima_formacion_orden.get(pid);
+								if (orden_anterior == null || orden_partido > orden_anterior.longValue()) {
+									ultima_formacion_orden.put(pid, Long.valueOf(orden_partido));
+									ultima_formacion.put(pid, demarcacion);
 								}
 								
 								if (number <= 11 || timeIn > 0) {
