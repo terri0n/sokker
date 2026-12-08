@@ -147,6 +147,26 @@ public final class UserDAO {
         }
     }
 
+    /**
+     * Reads one unmanaged account extension without loading the serialized user
+     * payload or the account's training history.
+     */
+    public String loadExtensionProperty(String login, String propertyKey) throws SQLException {
+        String normalized = normalizeLogin(login);
+        if (propertyKey == null || propertyKey.trim().length() == 0)
+            throw new IllegalArgumentException("property key is required");
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT e.property_value FROM app_user u LEFT JOIN user_property_extension e "
+                 + "ON e.user_id=u.user_id AND e.property_key=? WHERE u.login=?")) {
+            q.setString(1, propertyKey);
+            q.setString(2, normalized);
+            try (ResultSet r = q.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
+        }
+    }
+
     public void save(SaveData data) throws SQLException {
         if (data == null) throw new IllegalArgumentException("user data is required");
         try (Connection c = database.openConnection()) {
