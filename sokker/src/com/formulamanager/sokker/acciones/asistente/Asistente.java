@@ -19,8 +19,10 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
+import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Usuario;
 
 /**
@@ -56,6 +58,14 @@ public class Asistente extends SERVLET_ASISTENTE {
 			}
 			Integer tid = usuario.getDef_tid();
 			AsistenteBO.setActualizado(request, usuario, null);
+			if (!juveniles) {
+				try {
+					request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue()));
+				} catch (java.sql.SQLException e) {
+					throw new ServletException("No se pudieron cargar las etiquetas de jugadores", e);
+				}
+			}
 
 			if (juveniles) {
 				List<Juvenil> lista_juveniles = AsistenteBO.leer_juveniles(tid, historico, usuario);
