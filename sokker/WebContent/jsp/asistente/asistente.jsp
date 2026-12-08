@@ -1474,9 +1474,6 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-					<div class="boton" onclick="gestionar_grupo('crear')">
-					<fmt:message key="players.groups.create" />
-				</div>
 				<c:forEach items="${grupos_jugadores}" var="grupo">
 						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
 						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
@@ -2021,6 +2018,9 @@ Thank you!</textarea>
 				</c:if>
 				<div class="boton" onclick="borrar_jugadores_click($(this))">
 					<fmt:message key="common.remove" />
+				</div>
+				<div class="boton" onclick="gestionar_grupo('crear')">
+					<fmt:message key="players.groups.create" />
 				</div>
 				<c:forEach items="${grupos_jugadores}" var="grupo">
 					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id})">
