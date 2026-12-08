@@ -37,7 +37,7 @@ if (grupoId != null) {
 } else {
     lista = AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute("jugadores"), demarcacion);
 }
-pageContext.setAttribute("lista", lista);
+request.setAttribute("lista", lista);
 %>
 
 	<thead>
