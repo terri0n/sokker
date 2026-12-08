@@ -427,6 +427,18 @@ Implement this after the native player and user/training schemas are in place, b
 This is a planned enhancement, not existing working behavior. It must not block the initial relational persistence cutover, but the target schema should reserve the ownership-history relation and must not discard `usuario2` or the nullable transfer-boundary concept.
 
 
+### Junior relational mapping confirmed from Juvenil
+
+The source confirms a separate compact model; it must not be represented as a player with empty skills.
+
+- The first row stores `name` and `field_player` once.
+- Each ordered snapshot stores `round_no,age,level,weeks`.
+- The recursive `original` chain is ordered history, just as for players, but its durable attributes are only those four values.
+- The constructor does not use a terminal `*`; if trailing values remain after a valid snapshot, they are currently retained as opaque extra fields. The importer must diagnose and retain those tokens in its import-diagnostics relation.
+- `nivel_min,nivel_max,m,n` are calculated by `calcular_niveles()` from the snapshot chain. They are not serialized and must be recalculated after hydration; do not persist them as source-of-truth columns.
+
+Use a `team_junior` row keyed by `(tid,pid,record_type)`, where `record_type` distinguishes `JUVENILE` from `JUVENILE_HISTORY`, and a child `team_junior_snapshot` keyed by the same identity plus `snapshot_index`. The four collection types remain independently replaceable within the existing single update transaction.
+
 ### Roster history distinction verified in AsistenteBO
 
 A direct call-site inspection of `leer_jugadores` and `grabar_jugadores` confirms that the `historico` boolean selects `PLAYER_HISTORY` as a separate collection of archived players. When a player leaves the active team, the whole `Jugador` object (including its own `original` chain) is moved into that collection. The `original` chain is the chronological skill history for that archived player. Therefore the schema needs both a roster classification (`PLAYER`/`PLAYER_HISTORY`) and child snapshot rows; these concepts must not be conflated. The same distinction exists for `JUVENILE` and `JUVENILE_HISTORY`.
