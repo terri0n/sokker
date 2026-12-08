@@ -437,10 +437,10 @@
 			}
 		}
 
-		function cambiar_grupo(boton, groupId, nombre) {
+		function cambiar_grupo(boton, groupId) {
 			let checked = get_checked();
 			if (checked) {
-				if (confirm('Set ' + (checked.split(',').length - 1) + ' players as ' + nombre + '?')) {
+				if (confirm('Assign ' + (checked.split(',').length - 1) + ' players to the selected group?')) {
 					location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + checked;
 				}
 			} else {
@@ -2000,7 +2000,7 @@ Thank you!</textarea>
 					<fmt:message key="common.remove" />
 				</div>
 				<c:forEach items="${grupos_jugadores}" var="grupo">
-					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id}, '${fn:escapeXml(grupo.name)}')">
+					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id})">
 						<fmt:message key="menu.set_as">
 							<fmt:param>
 								<c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose>
