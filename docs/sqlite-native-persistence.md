@@ -619,7 +619,7 @@ Required transfer regression cases:
 - the boundary round and later use the destination account;
 - changing the origin account's training later does not rewrite/copy that training into the destination account;
 - no origin account or consent reference is inferred from a matching team ID alone;
-- a missing/deleted origin account or unresolved boundary fails safely and is visible as a diagnostic, not silently treated as destination-owned history.
+- when transfer discovery is implemented, a missing/deleted origin account or unresolved boundary must remain explicitly unresolved with a retryable diagnostic; until then, training-source resolution must use only the destination account.
 
 This audit is a prerequisite to the typed player DAO. It intentionally does not add DDL: the transfer relation and its consent provenance must be specified before schema versioning or a runtime cutover.
 
