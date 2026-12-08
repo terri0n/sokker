@@ -467,3 +467,20 @@ The existing obtenerOCrearUsuario helper can create an app_user identity row bef
 The DAO's default-group assignment path removes the caller's account override and replaces the shared (tid,pid) assignment. This is a team-wide change, unlike assigning a custom group, which is account-local. Preserve this distinction only if confirmed as the intended UI contract; otherwise change the operation semantics and harness together. Add tests for two principal accounts sharing one TID, including one account changing a shared default and the other account's observed result, so that the team-wide effect is explicit rather than accidental.
 
 The existing .github/harness/SqlitePlayerGroupHarness.java covers six shared defaults, login case normalization, a custom-group override isolated to one account, rejection of another account's custom group, fallback after deleting a custom group, and account-deletion cascades. Extend it before the native cutover to cover typed position lookup, arbitrary-TID authorization, two accounts sharing a TID, team deletion, PID 0 exclusion, and assignment survival across roster replacement.
+
+
+### Account team references: corrected target mapping
+
+The complete Usuario constructor confirms that account/team identity is not represented by a single team ID:
+
+- tid: the user's main club, serializer field 3 (zero-based).
+- tid_nt: the national-team ID, serializer field 4.
+- def_tid: the currently selected/default team, serializer field 5. It can point to either tid or tid_nt; getDef_jornada() and getDef_equipo() use this distinction to select the matching club/national-team round and display name.
+- equipo and equipo_nt are the corresponding stored display names; they are not identifiers.
+- usuario_principal is the TEST account's parent login relationship, represented by parent_user_id in the current staged schema.
+
+Consequently, the native app_user mapping must include separate nullable club_tid, national_team_tid and default_team_tid fields (or equivalent names), plus the two display-name fields if they remain user-controlled/persisted. A single team_id column would lose the distinction and break national-team selection. Validate that default_team_tid is either club_tid or national_team_tid when both are known, while preserving null/legacy cases and any existing behavior for special accounts.
+
+This also refines the player-group authorization rule: custom groups belong to an app_user identity, but group assignments are scoped to the user's club team TID, not def_tid and not tid_nt. Two principal accounts may share the same club_tid, so the same shared assignment is visible to both while their custom overrides remain isolated. The DAO must authorize the supplied TID against the account's club_tid (and any explicitly supported delegated/shared-account rule); it must not authorize against the currently selected team or national-team ID.
+
+The account's update-round fields (jornada and jornada_nt) are likewise distinct and selected according to def_tid. They must not be collapsed into a single current_round value in the relational model.
