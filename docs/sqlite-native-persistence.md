@@ -444,6 +444,19 @@ Use a `team_junior` row keyed by `(tid,pid,record_type)`, where `record_type` di
 A direct call-site inspection of `leer_jugadores` and `grabar_jugadores` confirms that the `historico` boolean selects `PLAYER_HISTORY` as a separate collection of archived players. When a player leaves the active team, the whole `Jugador` object (including its own `original` chain) is moved into that collection. The `original` chain is the chronological skill history for that archived player. Therefore the schema needs both a roster classification (`PLAYER`/`PLAYER_HISTORY`) and child snapshot rows; these concepts must not be conflated. The same distinction exists for `JUVENILE` and `JUVENILE_HISTORY`.
 
 
+### Assistant player labels (demarcations) versus Sokker positions
+
+The player-facing "demarcation" is an Assistant-owned classification label, not a Sokker training position. The two concepts must remain strictly separate in the native model and UI:
+
+- Sokker position/formation is the source data used for match and training calculations. It remains the fixed four-value domain GK/DEF/MID/ATT (including the separate training-position history).
+- Assistant labels are free-text grouping labels. The six built-in labels (GK, DEF, MID, ATT, BENCH, OTHER) always exist and cannot be deleted. Each account may create, rename, reorder if supported, and delete its own custom labels. Names are plain text; they must never be parsed as Sokker position enums or used by training calculations.
+- A player's Assistant label assignment is an account preference. The native assignment model must preserve per-account independence for custom labels and must not let roster refresh overwrite an existing user's choice. The built-in defaults can continue to provide the fallback grouping when no explicit account assignment exists; custom labels and their assignments belong to that account.
+- When a player first appears and has no Assistant label assignment, initialize the label from the Sokker formation of that player's most recent eligible match, mapped to the corresponding built-in label. Preserve the current update behavior: only initialize when no Assistant label is already assigned; never reset a manually changed label on later match or roster updates. Match ordering/eligibility must follow the existing match traversal logic, not training position or an inferred current formation.
+- The current implementation has this defaulting logic in `AsistenteBO.obtener_entrenamiento` (and the older commented implementation): it reads each player's `playerStats/formation`, converts it to Sokker's `DEMARCACION`, and assigns it only when `Jugador.getDemarcacion()` is null. The same match formation is independently used for training-minute calculations; that training logic must remain unchanged.
+- Existing legacy player payloads only encode the six built-in Assistant enum values. Import those assignments as built-in labels. There is no legacy representation for custom labels, so do not invent any. New custom labels are created after import by their owning account.
+
+The current `player_group` / `player_group_assignment` schema is a useful starting point, but the target semantics must explicitly distinguish immutable built-in labels, account-owned custom labels, and per-account assignments. In particular, do not derive an account's current classification from the shared team roster's serialized CSV after cutover.
+ 
 ### Player-group persistence and account/team ownership audit
 
 The current player-group implementation is a separate domain from the tournament Grupo entity. GrupoJugador represents the six built-in display groups and user-created display groups; do not conflate it with league/competition groups.
