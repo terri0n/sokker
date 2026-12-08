@@ -59,8 +59,21 @@ public final class SqlitePlayerGroupHarness {
             require(GrupoJugadorDAO.obtenerAsignaciones("alice", 123).get(10).getId() == goalkeeperId,
                     "Deleting a custom group did not restore the shared default assignment");
 
+            int midfieldId = findDefault(aliceGroups, "MID").getId();
+            GrupoJugadorDAO.asignarGrupo("alice", 123, 10, midfieldId);
+            require(GrupoJugadorDAO.obtenerAsignaciones("alice", 123).get(10).getId() == midfieldId,
+                    "Account-specific built-in group did not override the positional default");
+            require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
+                    "Alice's built-in group assignment changed Bob's default");
+
             int secondCustomId = GrupoJugadorDAO.crearGrupo("alice", "Private").getId();
-            GrupoJugadorDAO.asignarGrupo("alice", 123, 10, secondCustomId);
+            GrupoJugadorDAO.asignarGrupo("alice", 123,
+                    java.util.Arrays.asList(Integer.valueOf(10), Integer.valueOf(11)), secondCustomId);
+            Map<Integer, GrupoJugador> bulkAlice = GrupoJugadorDAO.obtenerAsignaciones("alice", 123);
+            require(bulkAlice.get(10).getId() == secondCustomId && bulkAlice.get(11).getId() == secondCustomId,
+                    "Bulk assignment did not update every selected player");
+            require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
+                    "Bulk assignment leaked to another account");
             require(SqlitePersistence.delete(asistente.resolve("_alice.properties").toFile()),
                     "Account properties were not deleted");
             try (Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
