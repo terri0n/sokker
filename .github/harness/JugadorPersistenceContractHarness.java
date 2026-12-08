@@ -95,6 +95,8 @@ public final class JugadorPersistenceContractHarness {
         require(transferred.getUsuario_jornada() == origin,
                 "The test player must continue using its auxiliary training account");
 
+        verifyFormerClubTrainingUsesItsOwnConfiguration();
+
         List<String> source = new ArrayList<String>(Arrays.asList("future-field-a", "future-field-b"));
         current.setCamposExtraSerializacion(source);
         source.clear();
@@ -115,6 +117,119 @@ public final class JugadorPersistenceContractHarness {
                 "Opaque fields on historical snapshots are not accessible");
 
         System.out.println("JugadorPersistenceContractHarness: OK");
+    }
+
+    private static void verifyFormerClubTrainingUsesItsOwnConfiguration() {
+        com.formulamanager.sokker.entity.Usuario origin =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(301), "TrainingOrigin");
+        com.formulamanager.sokker.entity.Usuario destination =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(302), "TrainingDestination");
+        origin.setCompartir_entrenamiento_traspasados(true);
+        destination.setCompartir_entrenamiento_traspasados(true);
+        origin.setFactor_edad(1.1f);
+        origin.setFactor_edad_rapidez(1.1f);
+        origin.setFactor_habilidad(1.3f);
+        origin.setFactor_talento(1.1f);
+        origin.setFactor_rapidez(0.9f);
+        destination.setFactor_edad(1.2f);
+        destination.setFactor_edad_rapidez(1.2f);
+        destination.setFactor_habilidad(1.4f);
+        destination.setFactor_talento(1.2f);
+        destination.setFactor_rapidez(1.1f);
+
+        Jugador current = new Jugador();
+        current.setPid(Integer.valueOf(9301));
+        current.setUsuario(destination);
+        current.setUsuario2(origin);
+        current.setJornada_traspaso(Integer.valueOf(42));
+        current.setJornada(Integer.valueOf(42));
+        current.setEdad(Integer.valueOf(17));
+
+        Jugador previous = new Jugador();
+        previous.setPid(Integer.valueOf(9301));
+        previous.setUsuario(destination);
+        previous.setJornada(Integer.valueOf(41));
+        previous.setEdad(Integer.valueOf(16));
+        current.setOriginal(previous);
+
+        Jugador.Entrenamiento block = current.new Entrenamiento(10);
+        block.jornadas.add(previous);
+        block.puntos_entrenamiento.add(Float.valueOf(1f));
+        block.jornadas.add(current);
+        block.puntos_entrenamiento.add(Float.valueOf(1f));
+
+        float ageScaled = block.getPuntos(18, com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez);
+        requireClose(ageScaled, (float)(Math.pow(1.1d, 2) + 1.2d), 0.0001f,
+                "Historical age scaling must use the training-source account for each snapshot");
+
+        com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO pace =
+                com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez;
+        float normalized = block.getPuntos(pace, true);
+        double originNormalized = Math.pow(origin.getFactor_edad(pace), 0)
+                * Math.pow(origin.getFactor_habilidad(), -(10 - pace.getFactor(origin)))
+                / (Jugador.FACTOR_TALENTO * origin.getFactor_talento());
+        double destinationNormalized = Math.pow(destination.getFactor_edad(pace), -1)
+                * Math.pow(destination.getFactor_habilidad(), -(10 - pace.getFactor(destination)))
+                / (Jugador.FACTOR_TALENTO * destination.getFactor_talento());
+        requireClose(normalized, (float)(originNormalized + destinationNormalized), 0.0001f,
+                "Talent normalization must use each snapshot's training-source factors");
+
+        int newTrainingRound = com.formulamanager.sokker.bo.AsistenteBO.JORNADA_NUEVO_ENTRENO;
+        com.formulamanager.sokker.entity.Usuario originNew =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(303), "OriginNew");
+        com.formulamanager.sokker.entity.Usuario destinationNew =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(304), "DestinationNew");
+        originNew.setCompartir_entrenamiento_traspasados(true);
+        destinationNew.setCompartir_entrenamiento_traspasados(true);
+        originNew.setFactor_residual(0.5f);
+        originNew.setFactor_formacion(0.25f);
+        destinationNew.setFactor_residual(0f);
+        destinationNew.setFactor_formacion(1f);
+
+        Jugador newFormat = new Jugador();
+        newFormat.setPid(Integer.valueOf(9302));
+        newFormat.setUsuario(destinationNew);
+        newFormat.setUsuario2(originNew);
+        newFormat.setJornada(Integer.valueOf(newTrainingRound));
+        newFormat.setJornada_traspaso(Integer.valueOf(newTrainingRound + 1));
+        newFormat.setMinutos(Float.valueOf(100f));
+        requireClose(newFormat.getMinutos_entrenamiento(pace), 62.5f, 0.001f,
+                "New-format residual and formation factors must come from the former club");
+
+        com.formulamanager.sokker.entity.Usuario originOld =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(305), "OriginOld");
+        com.formulamanager.sokker.entity.Usuario destinationOld =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(306), "DestinationOld");
+        originOld.setCompartir_entrenamiento_traspasados(true);
+        destinationOld.setCompartir_entrenamiento_traspasados(true);
+        int oldRound = newTrainingRound - 1;
+        originOld.setFactor_residual(0.5f);
+        destinationOld.setFactor_residual(0f);
+        originOld.getTipo_entrenamiento(0).put(Integer.valueOf(oldRound),
+                com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Rapidez);
+        destinationOld.getTipo_entrenamiento(0).put(Integer.valueOf(oldRound),
+                com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Defensa);
+        originOld.getDemarcacion().put(Integer.valueOf(oldRound), Jugador.DEMARCACION.GK);
+        destinationOld.getDemarcacion().put(Integer.valueOf(oldRound), Jugador.DEMARCACION.DEF);
+
+        Jugador oldFormat = new Jugador();
+        oldFormat.setPid(Integer.valueOf(9303));
+        oldFormat.setUsuario(destinationOld);
+        oldFormat.setUsuario2(originOld);
+        oldFormat.setJornada(Integer.valueOf(oldRound));
+        oldFormat.setJornada_traspaso(Integer.valueOf(newTrainingRound));
+        oldFormat.setMinutos(Float.valueOf(100f));
+        oldFormat.setDemarcacion_entrenamiento(Jugador.DEMARCACION.DEF);
+        float oldExpected = 100f * (0.5f * 10f * (1f + 1f) / 2f) / 9.45f;
+        requireClose(oldFormat.getMinutos_entrenamiento(
+                com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Defensa), oldExpected, 0.001f,
+                "Old-format training type and residual factor must come from the former club");
+    }
+
+    private static void requireClose(float actual, float expected, float tolerance, String message) {
+        if (Float.isNaN(actual) || Math.abs(actual - expected) > tolerance) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
     }
 
     private static void require(boolean condition, String message) {
