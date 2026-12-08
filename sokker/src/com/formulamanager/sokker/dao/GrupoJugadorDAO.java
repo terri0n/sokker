@@ -196,8 +196,8 @@ public final class GrupoJugadorDAO {
                     "ORDER BY a.pid, CASE WHEN a.user_id IS NULL THEN 1 ELSE 0 END";
             Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
             // Built-in groups are positional defaults rather than persisted
-            // per-player assignments. Resolve them from each current player
-            // record, then let explicit shared/user assignments override them.
+            // per-player assignments. Resolve them from the selected roster snapshot,
+            // then let explicit shared/user assignments override them.
             Map<String, GrupoJugador> defaults = new LinkedHashMap<String, GrupoJugador>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT group_id,user_id,code,name,sort_order FROM player_group WHERE user_id IS NULL");
