@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
@@ -57,12 +58,16 @@ public final class SqlitePlayerSummaryHarness {
                     "Synthetic PID zero must not have transfer provenance");
 
             // Exercise the application read/write path, not just the DAO.
+            Usuario owner = new Usuario(Integer.valueOf(456), "Transfer Club");
+            owner.setLogin("transfer-test");
+            owner.setDef_tid(Integer.valueOf(456));
+            owner.setDef_equipo("Transfer Club");
             Jugador player = new Jugador(Integer.valueOf(124), "Transfer Test", Integer.valueOf(20),
-                    Integer.valueOf(100), Integer.valueOf(456), null);
+                    Integer.valueOf(100), Integer.valueOf(456), owner);
             player.setJornada(Integer.valueOf(88));
             player.setJornada_traspaso(Integer.valueOf(87));
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
-            Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, null, Integer.valueOf(124));
+            Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
             require(restored != null && Integer.valueOf(87).equals(restored.getJornada_traspaso()),
                     "AsistenteBO did not restore the separately persisted transfer boundary");
             System.out.println("SqlitePlayerSummaryHarness: OK");
