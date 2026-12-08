@@ -270,7 +270,7 @@ Recommended relational shape: `user_training(user_id,round_no,training_type_0..3
 
 ### Scout relationship
 
-The `NTDB.properties` document is not an opaque configuration blob: each key is an owner login and its comma-separated value is the list of scout logins. It is read by `UsuarioBO.cargar_scouts`, written by `ActualizarConfiguracion`, and cleaned by `AccountDeletionService`. Replace it with `user_scout(owner_user_id,scout_user_id)` with a unique composite key and FKs to `app_user`. Account deletion must delete outgoing and incoming links transactionally. Lazy loading can remain, but it should query this table rather than parse a Properties map.
+The `NTDB.properties` document is not an opaque configuration blob: each key is an owner login and its comma-separated value is the list of scout logins. It is read by `UsuarioBO.cargar_scouts`, written by `ActualizarConfiguracion`, and cleaned by `AccountDeletionService`. The update action only changes this list when the selected default team is a national team (`def_tid <= NtdbBO.MAX_ID_SELECCION`) and the request actually includes the `scouts` parameter; saving ordinary club configuration must not erase it. Replace it with `user_scout(owner_user_id,scout_user_id)` with a unique composite key and FKs to `app_user`. Account deletion must delete outgoing and incoming links transactionally. Lazy loading can remain, but it should query this table rather than parse a Properties map.
 
 ### Other general Properties documents in the Asistente domain
 
