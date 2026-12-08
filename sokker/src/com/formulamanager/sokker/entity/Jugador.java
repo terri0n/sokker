@@ -44,8 +44,11 @@ public class Jugador implements Comparable<Jugador> {
 		public float getPuntos(int edad, TIPO_ENTRENAMIENTO habilidad) {
 			float suma = 0F;
 			for (int i = 0; i < jornadas.size(); i++) {
-				if (jornadas.get(i).getEdad() <= edad) {
-					suma += puntos_entrenamiento.get(i) * (habilidad == TIPO_ENTRENAMIENTO.Condicion ? 1 : Math.pow(usuario.getFactor_edad(habilidad), edad - jornadas.get(i).getEdad()));
+				Jugador snapshot = jornadas.get(i);
+				if (snapshot.getEdad() <= edad) {
+					Usuario usuarioEntrenamiento = snapshot.getUsuario_jornada();
+					suma += puntos_entrenamiento.get(i) * (habilidad == TIPO_ENTRENAMIENTO.Condicion ? 1
+							: Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - snapshot.getEdad()));
 				}
 			}
 			return suma;
@@ -54,19 +57,15 @@ public class Jugador implements Comparable<Jugador> {
 		// Devuelve la suma de pe absoluta
 		public float getPuntos(TIPO_ENTRENAMIENTO habilidad, boolean incluir_ultimo) {
 			float suma = 0F;
-
-//System.out.println("-");
 			for (int i = incluir_ultimo ? 0 : 1; i < jornadas.size(); i++) {
-				float exponente_edad = jornadas.get(i).edad - 16;
-				float exponente_habilidad = valor_habilidad - habilidad.getFactor(usuario);
-				// Si el entrenamiento está completo y estamos en la última semana, le sumo 0.5
-				// 25/08/2023: lo descarto. En niveles bajos podría causar un error incomprensible para el usuario
-//				if (i == 0 && !abierto_der) {
-//					exponente_habilidad += 0.5F;
-//				}
-				suma += (float) (puntos_entrenamiento.get(i) * Math.pow(usuario.getFactor_edad(habilidad), -exponente_edad) * Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) / (FACTOR_TALENTO * usuario.getFactor_talento()));	// 180 / 45 = 4
-//System.out.println(suma + " " + puntos_entrenamiento + " " + Math.pow(usuario.getFactor_edad(), -exponente_edad) + " " + Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) + " " + FACTOR_TALENTO * usuario.getFactor_talento());
-//System.out.println(suma + " " + usuario.getFactor_edad() + " "  + exponente_edad);
+				Jugador snapshot = jornadas.get(i);
+				Usuario usuarioEntrenamiento = snapshot.getUsuario_jornada();
+				float exponente_edad = snapshot.edad - 16;
+				float exponente_habilidad = valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+				suma += (float) (puntos_entrenamiento.get(i)
+						* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), -exponente_edad)
+						* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), -exponente_habilidad)
+						/ (FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento()));
 			}
 			return suma;
 		}
@@ -1009,167 +1008,109 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public float getMinutos_entrenamiento_nuevo(TIPO_ENTRENAMIENTO habilidad) {
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
 		BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
-		float factor_entrenamiento_directo = getFactor_entrenamiento_directo(getUsuario_jornada(), jornada, habilidad);
-		float factor_entrenamiento_residual = usuario.getFactor_residual() * (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
-		float factor_entrenamiento_directo_sin_residual = (1f - usuario.getFactor_residual());	// 90%: el resto será el entrenamiento residual
+		float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
+		float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual()
+				* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
+		float factor_entrenamiento_directo_sin_residual = (1f - usuarioEntrenamiento.getFactor_residual());
 
 		float residual = Math.min(100f, this.minutos) * factor_entrenamiento_residual;
 
 		if (!entrenamiento_avanzado) {
-			// Entrenamiento de formación
-			// NOTA: hay que hacerlo después de calcular el residual
-			factor_entrenamiento_directo *= usuario.getFactor_formacion();
+			factor_entrenamiento_directo *= usuarioEntrenamiento.getFactor_formacion();
 		}
 
 		float directo = Math.min(100f, this.minutos) * factor_entrenamiento_directo * factor_entrenamiento_directo_sin_residual;
 
-		// Si no ha jugado entrena normal, por si está con entrenamiento avanzado
-		if (demarcacion_entrenamiento == null || getUsuario_jornada().getTipo_entrenamiento(demarcacion_entrenamiento.ordinal()).get(jornada) == habilidad) {
-			// Directo
+		if (demarcacion_entrenamiento == null
+				|| usuarioEntrenamiento.getTipo_entrenamiento(demarcacion_entrenamiento.ordinal()).get(jornada) == habilidad) {
 			switch (habilidad) {
-				case Condicion: 
+				case Condicion:
 					return 100f * factor_entrenamiento_directo * factor_entrenamiento_directo_sin_residual + residual;
 				case Rapidez:
 				case Tecnica:
 				case Pases:
 					return directo + residual;
 				case Porteria:
-					if (demarcacion_entrenamiento == DEMARCACION.GK) {
-						return directo + residual;
-					} else {
-						return 0f;	// No permitido
-					}
+					return demarcacion_entrenamiento == DEMARCACION.GK ? directo + residual : 0f;
 				case Defensa:
-					if (demarcacion_entrenamiento == DEMARCACION.DEF) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.DEF ? directo + residual : residual;
 				case Creacion:
-					if (demarcacion_entrenamiento == DEMARCACION.MID) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.MID ? directo + residual : residual;
 				case Anotacion:
-					if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.ATT ? directo + residual : residual;
 				default:
 					throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
 			}
 		} else {
-			// Residual
 			switch (habilidad) {
-				case Condicion: 
-					return 100f * factor_entrenamiento_residual - 5f;	// Residual para condici�n menos lo que baja de media por jornada
+				case Condicion:
+					return 100f * factor_entrenamiento_residual - 5f;
 				case Porteria:
-					if (demarcacion_entrenamiento == DEMARCACION.GK) {
-						return residual;
-					} else {
-						return 0f;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.GK ? residual : 0f;
 				case Anotacion:
-					if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-						return residual;
-					} else {
-						return residual;	// El residual de anotaci�n parece ser menor si el jugador no es ATT <- lo quito de momento, a ver c�mo va el nuevo s� de entrenamiento
-					}
-				default: 
+					return residual;
+				default:
 					return residual;
 			}
 		}
 	}
 	
 	public float getMinutos_entrenamiento(TIPO_ENTRENAMIENTO habilidad) {
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
 		if (jornada >= AsistenteBO.JORNADA_NUEVO_ENTRENO) {
 			return Math.min(100f, getMinutos_entrenamiento_nuevo(habilidad));
 		} else {
 			BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
-			float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuario, jornada, habilidad);
-	//		float factor_entrenamiento_residual = (factor_entrenamiento_directo + nivel_asistentes.subtract(new BigDecimal("6.5")).max(BigDecimal.ZERO).divide(BigDecimal.TEN).floatValue()) / 2f;
-			// Multiplico por 10 porque con el nuevo entrenamiento he cambiado el significado del factor residual, pero aqu� se debe seguir usando como antes
-			float factor_entrenamiento_residual = usuario.getFactor_residual() * 10f * (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
-	
+			float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
+			float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual() * 10f
+					* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
+
 			float minutos = Math.min(this.minutos == null ? 0 : this.minutos, 100);
 			float directo = minutos * factor_entrenamiento_directo;
-	//		float residual = minutos * factor_entrenamiento_residual / 9f;	// Máximo: 11,11...
-			float residual = minutos * factor_entrenamiento_residual / 9.45f;	// Máximo: 10.58
-	
+			float residual = minutos * factor_entrenamiento_residual / 9.45f;
+
 			if (demarcacion_entrenamiento == null && habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-				// Si no ha jugado ni se pide la condici�n, no devuelvo nada
 				return 0f;
+			} else if (usuarioEntrenamiento.getTipo_entrenamiento(0).get(jornada) == habilidad) {
+				switch (habilidad) {
+					case Condicion:
+						return 100f * factor_entrenamiento_directo;
+					case Rapidez:
+						return directo;
+					case Anotacion:
+						switch (demarcacion_entrenamiento) {
+							case ATT: return directo;
+							case MID: return directo / 2f;
+							default: return directo * 0.2f;
+						}
+					case Pases:
+					case Creacion:
+						if (usuarioEntrenamiento.getDemarcacion().get(jornada) == DEMARCACION.MID) {
+							return demarcacion_entrenamiento == DEMARCACION.MID ? directo : residual;
+						}
+						return usuarioEntrenamiento.getDemarcacion().get(jornada) == demarcacion_entrenamiento
+								|| demarcacion_entrenamiento == DEMARCACION.MID ? directo / 2f : residual;
+					case Defensa:
+					case Tecnica:
+						return usuarioEntrenamiento.getDemarcacion().get(jornada) == demarcacion_entrenamiento
+								? directo : residual;
+					case Porteria:
+						return demarcacion_entrenamiento == DEMARCACION.GK ? directo : 0f;
+					default:
+						throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
+				}
 			} else {
-				if (usuario.getTipo_entrenamiento(0).get(jornada) == habilidad) {
-					// Directo
-					switch (habilidad) {
-						case Condicion: 
-							return 100f * factor_entrenamiento_directo;
-						case Rapidez:
-							return directo;
-						case Anotacion:
-							switch (demarcacion_entrenamiento) {
-								case ATT:
-									return directo;
-								case MID:
-									return directo / 2f;
-								default:
-									return directo * 0.2f;
-							}
-						case Pases:
-						case Creacion:
-							if (usuario.getDemarcacion().get(jornada) == DEMARCACION.MID) {
-								if (demarcacion_entrenamiento == DEMARCACION.MID) {
-									return directo;
-								} else {
-									return residual;
-								}
-							} else {
-								if (usuario.getDemarcacion().get(jornada) == demarcacion_entrenamiento || demarcacion_entrenamiento == DEMARCACION.MID) {
-									return directo / 2f;			// Mejora la seleccionada y empeora MID (Greg: both formations (DEF/MID) will get half of training.)
-								} else {
-									return residual;
-								}
-							}
-						case Defensa:
-						case Tecnica:
-							if (usuario.getDemarcacion().get(jornada) == demarcacion_entrenamiento) {
-								return directo;
-							} else {
-								return residual;
-							}
-						case Porteria:
-							if (demarcacion_entrenamiento == DEMARCACION.GK) {
-								return directo;
-							} else {
-								return 0f;
-							}
-						default:
-							throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
-					}
-				} else {
-					// Residual
-					switch (habilidad) {
-						case Condicion: 
-							return 100f * factor_entrenamiento_residual / 9f - 5f;	// Residual para condici�n menos lo que baja de media por jornada
-						case Porteria:
-							if (demarcacion_entrenamiento == DEMARCACION.GK) {
-								return residual;
-							} else {
-								return 0f;
-							}
-						case Anotacion:
-							if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-								return residual;
-							} else {
-								return residual / 1.1f;	// El residual de anotaci�n parece ser menor si el jugador no es ATT
-							}
-						default: 
-							return residual;
-					}
+				switch (habilidad) {
+					case Condicion:
+						return 100f * factor_entrenamiento_residual / 9f - 5f;
+					case Porteria:
+						return demarcacion_entrenamiento == DEMARCACION.GK ? residual : 0f;
+					case Anotacion:
+						return demarcacion_entrenamiento == DEMARCACION.ATT ? residual : residual / 1.1f;
+					default:
+						return residual;
 				}
 			}
 		}
