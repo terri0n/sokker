@@ -37,6 +37,7 @@ public class ActualizarConfiguracion extends SERVLET_ASISTENTE {
 		boolean historico = Util.getBoolean(request, "historico");
 		
 		boolean numeros = Util.getBoolean(request, "numeros");
+		boolean compartir_entrenamiento_traspasados = Util.getBoolean(request, "compartir_entrenamiento_traspasados");
 		Float factor_edad = Util.getFloat(request, "factor_edad");
 		Float factor_edad_rapidez = Util.getFloat(request, "factor_edad_rapidez");
 		Float factor_habilidad = Util.getFloat(request, "factor_habilidad");
@@ -105,6 +106,7 @@ _log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilid
 			usuario.inicializar();
 
 			usuario.setNumeros(numeros);
+			usuario.setCompartir_entrenamiento_traspasados(compartir_entrenamiento_traspasados);
 			if (factor_edad != null) usuario.setFactor_edad(factor_edad);
 			if (factor_edad_rapidez != null) usuario.setFactor_edad_rapidez(factor_edad_rapidez);
 			if (factor_habilidad != null) usuario.setFactor_habilidad(factor_habilidad);
