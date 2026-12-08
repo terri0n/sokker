@@ -90,6 +90,11 @@ public final class SqlitePlayerSummaryHarness {
             player.setJornada(Integer.valueOf(88));
             player.setPais(Integer.valueOf(1));
             player.setFecha(new java.util.Date());
+            player.setForma(Integer.valueOf(10));
+            for (com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO skill
+                    : com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.values()) {
+                player.setValor_habilidad(10, skill);
+            }
             player.setJornada_traspaso(Integer.valueOf(87));
 
             // Persist the former club as a real account, including its own
