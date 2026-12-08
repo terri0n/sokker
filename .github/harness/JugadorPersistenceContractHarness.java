@@ -63,7 +63,9 @@ public final class JugadorPersistenceContractHarness {
                 "A missing player ID must not be treated as a test player");
 
         // PID 0 is the test player and deliberately uses its auxiliary user
-        // independently of the transfer boundary.
+        // independently of both clubs' sharing preferences and the transfer boundary.
+        origin.setCompartir_entrenamiento_traspasados(false);
+        destination.setCompartir_entrenamiento_traspasados(false);
         transferred.setPid(Integer.valueOf(0));
         transferred.setJornada_traspaso(Integer.valueOf(42));
         transferred.setJornada(Integer.valueOf(42));
