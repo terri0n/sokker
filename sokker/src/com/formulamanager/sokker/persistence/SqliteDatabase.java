@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 7;
+    private static final int SCHEMA_VERSION = 8;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -202,6 +202,16 @@ public final class SqliteDatabase {
                     "tid INTEGER NOT NULL, record_type TEXT NOT NULL, snapshot_round INTEGER NOT NULL," +
                     "property_key TEXT NOT NULL, property_value TEXT NOT NULL," +
                     "PRIMARY KEY(tid,record_type,snapshot_round,property_key))");
+            // Transfer ownership is a relation of the destination roster entry,
+            // not a property of an individual serialized training snapshot.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_provenance (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
+                    "updated_at INTEGER NOT NULL," +
+                    "PRIMARY KEY(destination_tid,pid))");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
+                    "ON player_transfer_provenance(pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "login TEXT NOT NULL COLLATE NOCASE UNIQUE)");
