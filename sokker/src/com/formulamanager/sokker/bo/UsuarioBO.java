@@ -116,6 +116,8 @@ public class UsuarioBO {
 			Usuario usuario = new Usuario(Arrays.asList(record.getSerialized().split(",", -1)));
 			usuario.setNotas(record.getNotes());
 			usuario.setUsuario_principal(record.getParentLogin());
+			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(
+				record.getExtensions().getProperty("training.former_club_sharing", "false")));
 
 			for (Entry<Integer, String> e : record.getTraining().entrySet()) {
 				int jornada = e.getKey().intValue();
@@ -217,6 +219,7 @@ public class UsuarioBO {
 
 		java.util.Map<Integer, String> training = new java.util.TreeMap<Integer, String>();
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
+		extensions.setProperty("training.former_club_sharing", Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
 		// Sokker stores the four formations independently. A week is valid even
 		// when formation 0 has no training type, so persist the union of all weeks.
 		java.util.Set<Integer> jornadas = new java.util.TreeSet<Integer>();
