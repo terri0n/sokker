@@ -2035,6 +2035,10 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setOriginal(Jugador original) {
 		this.original = original;
+		if (original != null) {
+			original.setUsuario2(usuario2);
+			original.setJornada_traspaso(jornada_traspaso);
+		}
 	}
 
 	public String getNombre() {
@@ -2152,6 +2156,10 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setJornada_traspaso(Integer jornada_traspaso) {
 		this.jornada_traspaso = jornada_traspaso;
+		// The transfer boundary applies to every snapshot in this player's history.
+		if (original != null) {
+			original.setJornada_traspaso(jornada_traspaso);
+		}
 	}
 
 	public Integer getValor() {
@@ -2403,6 +2411,10 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setUsuario2(Usuario usuario2) {
 		this.usuario2 = usuario2;
+		// Keep the former-club account aligned across the complete snapshot chain.
+		if (original != null) {
+			original.setUsuario2(usuario2);
+		}
 	}
 
 	public Usuario getUsuario2() {
