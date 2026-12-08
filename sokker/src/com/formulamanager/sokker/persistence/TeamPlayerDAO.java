@@ -89,6 +89,18 @@ public final class TeamPlayerDAO {
             }
             i.executeBatch();
         }
+        // Transfer provenance belongs to the current roster. Remove entries for
+        // players who have left this destination team, but retain known metadata
+        // for current players whose transfer lookup is temporarily unresolved.
+        if ("PLAYER".equals(recordType) && snapshotRound == 0 && tid > 0) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
+                    "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type='PLAYER' AND snapshot_round=0)")) {
+                p.setInt(1, tid);
+                p.setInt(2, tid);
+                p.executeUpdate();
+            }
+        }
         if (transferRounds != null && tid > 0) {
             try (PreparedStatement p = c.prepareStatement(
                     "INSERT OR REPLACE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)")) {
