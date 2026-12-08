@@ -105,37 +105,46 @@ public final class GrupoJugadorDAO {
     }
 
     public static void asignarGrupo(String login, int tid, int pid, int groupId) throws IOException, SQLException {
-        if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
+        List<Integer> pids = new ArrayList<Integer>();
+        pids.add(Integer.valueOf(pid));
+        asignarGrupo(login, tid, pids, groupId);
+    }
+
+    /**
+     * Assigns a display group to several players atomically. Every assignment,
+     * including one to a built-in group, belongs to the current account.
+     * This deliberately never changes the shared positional defaults.
+     */
+    public static void asignarGrupo(String login, int tid, List<Integer> pids, int groupId)
+            throws IOException, SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        if (pids == null || pids.isEmpty()) throw new IllegalArgumentException("At least one player is required");
+        for (Integer pid : pids) {
+            if (pid == null || pid.intValue() <= 0) throw new IllegalArgumentException("Player ids must be positive");
+        }
         try (Connection connection = database().openConnection()) {
             connection.setAutoCommit(false);
             try {
                 int userId = obtenerOCrearUsuario(connection, login);
                 GrupoJugador group = obtenerGrupo(connection, groupId, userId);
                 if (group == null) throw new IllegalArgumentException("Group does not belong to this user");
-                if (group.isDefault()) {
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?")) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?");
+                     PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO player_group_assignment(user_id,tid,pid,group_id) VALUES(?,?,?,?)")) {
+                    for (Integer pid : pids) {
                         delete.setInt(1, userId);
                         delete.setInt(2, tid);
-                        delete.setInt(3, pid);
-                        delete.executeUpdate();
+                        delete.setInt(3, pid.intValue());
+                        delete.addBatch();
+                        insert.setInt(1, userId);
+                        insert.setInt(2, tid);
+                        insert.setInt(3, pid.intValue());
+                        insert.setInt(4, groupId);
+                        insert.addBatch();
                     }
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id IS NULL AND tid=? AND pid=?")) {
-                        delete.setInt(1, tid);
-                        delete.setInt(2, pid);
-                        delete.executeUpdate();
-                    }
-                    insertAssignment(connection, null, tid, pid, groupId);
-                } else {
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?")) {
-                        delete.setInt(1, userId);
-                        delete.setInt(2, tid);
-                        delete.setInt(3, pid);
-                        delete.executeUpdate();
-                    }
-                    insertAssignment(connection, Integer.valueOf(userId), tid, pid, groupId);
+                    delete.executeBatch();
+                    insert.executeBatch();
                 }
                 connection.commit();
             } catch (Exception e) {
