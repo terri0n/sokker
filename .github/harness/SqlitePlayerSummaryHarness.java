@@ -65,6 +65,7 @@ public final class SqlitePlayerSummaryHarness {
             Jugador player = new Jugador(Integer.valueOf(124), "Transfer Test", Integer.valueOf(20),
                     Integer.valueOf(100), Integer.valueOf(456), owner);
             player.setJornada(Integer.valueOf(88));
+            player.setPais(Integer.valueOf(1));
             player.setJornada_traspaso(Integer.valueOf(87));
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
             Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
