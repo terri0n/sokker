@@ -57,6 +57,28 @@ public final class SqlitePlayerSummaryHarness {
             require(dao.loadTransferRound(456, 0) == null,
                     "Synthetic PID zero must not have transfer provenance");
 
+            // Current roster refreshes retain known provenance for players still
+            // present, but must remove it when a player leaves the destination club.
+            Map<Integer, String> secondPlayer = new LinkedHashMap<Integer, String>();
+            secondPlayer.put(Integer.valueOf(123), serialized.toString());
+            secondPlayer.put(Integer.valueOf(124), "second-player");
+            Map<Integer, Integer> bothTransferRounds = new LinkedHashMap<Integer, Integer>();
+            bothTransferRounds.put(Integer.valueOf(123), Integer.valueOf(88));
+            bothTransferRounds.put(Integer.valueOf(124), Integer.valueOf(89));
+            dao.save(456, "PLAYER", 0, secondPlayer, bothTransferRounds);
+            dao.save(456, "PLAYER", 0, secondPlayer);
+            require(Integer.valueOf(88).equals(dao.loadTransferRound(456, 123))
+                            && Integer.valueOf(89).equals(dao.loadTransferRound(456, 124)),
+                    "Refreshing a roster erased provenance for a current player with unresolved lookup");
+
+            Map<Integer, String> afterDeparture = new LinkedHashMap<Integer, String>();
+            afterDeparture.put(Integer.valueOf(124), "second-player");
+            dao.save(456, "PLAYER", 0, afterDeparture);
+            require(dao.loadTransferRound(456, 123) == null,
+                    "A departed player left stale transfer provenance in the destination team");
+            require(Integer.valueOf(89).equals(dao.loadTransferRound(456, 124)),
+                    "Removing a departed player erased provenance for a remaining player");
+
             // Exercise the application read/write path, not just the DAO.
             Usuario owner = new Usuario(Integer.valueOf(456), "Transfer Club");
             owner.setLogin("transfer-test");
