@@ -9,6 +9,7 @@
 <%@tag import="com.formulamanager.sokker.entity.Jugador"%>
 <%@ attribute name="demarcacion" type="com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE" required="false" %>
 <%@ attribute name="grupoId" type="java.lang.Integer" required="false" %>
+<%@ attribute name="grupoCodigo" type="java.lang.String" required="false" %>
 <%@ attribute name="titulo" type="java.lang.String" required="true" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%-- Tabla de banderas locales indexada por ID de país Sokker --%>
@@ -48,7 +49,7 @@ pageContext.setAttribute("lista", lista);
 			>
 				<c:if test="${empty sessionScope.juveniles}">
 					<span class="material-icons borde nohist" title="<fmt:message key="training.show_training" />" style="opacity: 0.4; color: white;">directions_run</span>
-					<span class="titulo uppercase"><fmt:message key="${titulo}" /> (<c:out value="${lista.size()}" />)</span>
+					<span class="titulo uppercase"><c:choose><c:when test="${grupoId != null and empty grupoCodigo}"><c:out value="${titulo}" /></c:when><c:otherwise><fmt:message key="${titulo}" /></c:otherwise></c:choose> (<c:out value="${lista.size()}" />)</span>
 				</c:if>
 				<c:if test="${not empty sessionScope.juveniles}">
 					<span class="titulo uppercase"><fmt:message key="common.juniors" /> (<c:out value="${jugadores.size()}" />)</span>
