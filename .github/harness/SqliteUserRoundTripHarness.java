@@ -9,6 +9,7 @@ import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
+import com.formulamanager.sokker.entity.Usuario;
 
 /** Exercises the complete legacy-account migration and SQLite round trip. */
 public final class SqliteUserRoundTripHarness {
@@ -28,6 +29,7 @@ public final class SqliteUserRoundTripHarness {
         legacy.setProperty("entrenamiento88", "Porteria-Defensa---,,coach,5.5,4.5,*");
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
         legacy.setProperty("future_user_field", "keep-me");
+        legacy.setProperty("training.former_club_sharing", "true");
         try (FileOutputStream out = new FileOutputStream(source)) { legacy.store(out, null); }
         byte[] originalSource = Files.readAllBytes(source.toPath());
 
@@ -52,11 +54,20 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Training history was lost");
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
+        if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
+            throw new AssertionError("Former-club sharing preference was lost during legacy import");
+        Usuario user = new Usuario(java.util.Arrays.asList(record.getSerialized().split(",", -1)));
+        if (user.isCompartir_entrenamiento_traspasados())
+            throw new AssertionError("New preference must not be inferred from legacy positional Usuario data");
+        user.setCompartir_entrenamiento_traspasados(true);
+        if (!record.getSerialized().equals(user.serializar()))
+            throw new AssertionError("Former-club preference must remain outside legacy Usuario serialization");
 
         Map<Integer, String> training = new HashMap<Integer, String>(record.getTraining());
         training.put(89, "Defensa,,,,,*");
         Properties extensions = record.getExtensions();
         extensions.setProperty("future_second_field", "also-kept");
+        extensions.setProperty("training.former_club_sharing", "false");
         dao.save("levi", record.getSerialized(), "nota modificada", record.getDeletionRequestedAt(), training, extensions);
 
         UserDAO.UserRecord reloaded = dao.load("levi");
@@ -65,6 +76,8 @@ public final class SqliteUserRoundTripHarness {
         if (!"keep-me".equals(reloaded.getExtensions().getProperty("future_user_field"))
                 || !"also-kept".equals(reloaded.getExtensions().getProperty("future_second_field")))
             throw new AssertionError("Unknown extension properties were not round-tripped");
+        if (!"false".equals(reloaded.getExtensions().getProperty("training.former_club_sharing")))
+            throw new AssertionError("Former-club sharing preference was not updated in SQLite");
         if (dao.count() != 1 || !dao.listLogins().contains("levi"))
             throw new AssertionError("User listing/count is inconsistent");
         dao.setUpdatedAt("levi", 1234L);
