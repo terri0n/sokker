@@ -41,7 +41,7 @@ public class Servlet extends SERVLET_ASISTENTE {
 		response.setContentType("text/plain;charset=UTF-8");
 		String accion = request.getPathInfo();
 
-		Usuario usuario = (Usuario) request.getSession().getAttribute("usuario");
+		Usuario usuario = getUsuario(request);
 		if (usuario != null || accion.equals("/ip")) {
 			try {
 				String salida = (String) getClass().getDeclaredMethod(accion.split("/")[1], HttpServletRequest.class, HttpServletResponse.class, Usuario.class).invoke(this, request, response, usuario);
