@@ -71,6 +71,12 @@ public final class SqlitePlayerSummaryHarness {
             Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
             require(restored != null && Integer.valueOf(87).equals(restored.getJornada_traspaso()),
                     "AsistenteBO did not restore the separately persisted transfer boundary");
+
+            // Definitive team deletion must also remove its ownership provenance.
+            dao.deleteTeam(456);
+            require(dao.loadTransferRound(456, 123) == null
+                            && dao.loadTransferRound(456, 124) == null,
+                    "Deleting team data left orphaned transfer provenance");
             System.out.println("SqlitePlayerSummaryHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
