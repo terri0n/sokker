@@ -68,6 +68,61 @@ The existing user CSV includes many optional/versioned sections and uses `*` as 
 
 Names and exact columns are provisional until the full field and behavior audit is complete.
 
+## Player relational mapping: concrete column contract
+
+The field audit is now sufficiently specific to define the player side of the target schema. This is a design contract for the coordinated cutover, not a DDL migration by itself.
+
+### Canonical player row
+
+`team_player` is the identity and current descriptive record, keyed by `(tid,pid)`. It owns the fields emitted once by `serializar(true)`:
+
+| Column | Java source | Null/default semantics |
+|---|---|---|
+| `name` | `nombre` | Required for a parsed current player |
+| `position` | `demarcacion` | Nullable |
+| `country_id` | `pais` | Nullable only if source permits; preserve exact parsed value |
+| `observed_at` | `fecha` | Nullable; parse using the legacy date parser |
+| `skills_updated` | `actualizado` | Boolean |
+| `cards` | `tarjetas` | Legacy parser defaults empty to 0 |
+| `national_team` | `nt` | Nullable |
+| `injury` | metadata `lesion` | Nullable; current snapshot injury remains independently stored |
+| `for_sale` | `en_venta` | Nullable |
+| `notes` | `notas` | Empty/null normalized as the entity currently does; legacy writer replaces commas with dots |
+| `salary` | `salario` | Nullable integer |
+| `height`, `weight`, `bmi` | `altura,peso,IMC` | Nullable integers; retain source units |
+| `talent` | `talento` | Nullable decimal; do not coerce to float |
+| `highlight` | `destacar` | Boolean |
+| `color` | `color` | Nullable; legacy `#` sentinel means no color |
+| `previous_owner_login` | login encoded in `usuario2` | Nullable reference text only; not proof of consent |
+| `is_bot` | `bot` | Boolean |
+
+Additional nullable `transfer_round` is reserved for `jornada_traspaso`, but legacy player CSV does not contain it. The importer must leave it NULL unless an independently verified source supplies it. Do not infer it from `previous_owner_login`.
+
+### Ordered player snapshots
+
+Use `team_player_snapshot`, keyed by `(tid,pid,snapshot_index)`; the explicit index preserves chain order and avoids assuming that round is unique. The table has a foreign key to `team_player` and a unique lookup index on `(tid,pid,round_no,snapshot_index)`.
+
+Typed snapshot columns:
+
+- chronology/value: `round_no, age, value`;
+- skills: `stamina, pace, technique, passing, goalkeeping, defending, playmaking, scoring`;
+- condition/training: `injury, form, training_position, training_minutes, advanced_training`;
+- NTDB: `experience, tactical_discipline, teamwork`.
+
+Use nullable integer/real columns according to the Java type and preserve decimal precision for `training_minutes`. The optional injury and NTDB blocks must be parsed using their legacy leading-minus sentinels; absence is NULL, not zero. `advanced_training` is NULL for rounds before the feature existed, rather than false. Training position/minutes remain present in full rows but are omitted from the main-page projection.
+
+The main-page query should join only `team_player` and the newest one/two `team_player_snapshot` rows required by the current display. It must not fetch the entire history chain. The detail/history query loads all ordered snapshots only when requested. This replaces the existing 78-token CSV CTE with a real typed projection.
+
+### Import diagnostics and opaque tails
+
+Unknown trailing tokens and malformed historical tails are currently retained by `campos_extra_serializacion`. They must not be discarded or reintroduced as a runtime CSV field. During import, store each unrecognized token separately in an import-diagnostics relation keyed by source path, PID, snapshot index and token index, including the original token and a reason code. The source Properties file remains untouched. An import is not marked fully verified while unresolved diagnostics exist; a later importer version can reprocess the original source without data loss.
+
+The parser must first apply the exact `Jugador` constructor compatibility grammar (metadata sentinels, optional injury, optional NTDB block, round-dependent advanced-training flag, duplicate-round handling and terminal `*`). It then maps the parsed object chain into these rows. A guessed fixed-width split is not acceptable.
+
+### Dataset ownership
+
+Current players and `PLAYER_HISTORY` are not independent player identities. They are two source datasets in the existing Asistente update contract. The final schema must define how a history document is reconciled with the canonical player row and snapshot rows without duplicating identity metadata. Likewise, the four-way update transaction must replace current players, player snapshots/history, current juniors and junior history atomically. This mapping is a prerequisite to removing the current `record_type/snapshot_round/serialized_data` design.
+
 ## Implementation sequence and gates
 
 1. Complete the field/behavior inventory. Trace every read/write call site, including Asistente, juveniles, histories, FactorX, account/scout flows, backup, admin and migration endpoints.
