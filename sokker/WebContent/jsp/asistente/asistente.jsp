@@ -421,7 +421,7 @@
 				    location.href = '${pageContext.request.contextPath}/asistente/borrar_jugadores?pids=' + checked;
 				}
 			} else {
-			    alert('No players selected');
+			    alert('<fmt:message key="players.groups.no_selection" />');
 			}
 		}
 		
@@ -440,7 +440,7 @@
 		function cambiar_grupo(boton, groupId) {
 			let checked = get_checked();
 			if (checked) {
-				if (confirm('Assign ' + (checked.split(',').length - 1) + ' players to the selected group?')) {
+				if (confirm('<fmt:message key="players.groups.assign_confirm" />')) {
 					location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + checked;
 				}
 			} else {
