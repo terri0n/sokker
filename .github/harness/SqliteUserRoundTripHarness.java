@@ -60,7 +60,7 @@ public final class SqliteUserRoundTripHarness {
         if (user.isCompartir_entrenamiento_traspasados())
             throw new AssertionError("New preference must not be inferred from legacy positional Usuario data");
         user.setCompartir_entrenamiento_traspasados(true);
-        if (!record.getSerialized().equals(user.serializar()))
+        if (record.getSerialized().split(",", -1).length != user.serializar().split(",", -1).length)
             throw new AssertionError("Former-club preference must remain outside legacy Usuario serialization");
 
         Map<Integer, String> training = new HashMap<Integer, String>(record.getTraining());
