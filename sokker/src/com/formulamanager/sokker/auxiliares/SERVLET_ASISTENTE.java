@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.acciones.asistente.Login;
+import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 
@@ -27,7 +28,12 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	}
 	
 	protected Usuario getUsuario(HttpServletRequest request) {
-		return (Usuario)request.getSession().getAttribute("usuario");
+		Usuario usuario = (Usuario)request.getSession().getAttribute("usuario");
+		if (usuario != null && request.getAttribute("former_club_sharing_preference_refreshed") == null) {
+			request.setAttribute("former_club_sharing_preference_refreshed", Boolean.TRUE);
+			UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+		}
+		return usuario;
 	}
 
 	protected boolean admin(HttpServletRequest request) {
