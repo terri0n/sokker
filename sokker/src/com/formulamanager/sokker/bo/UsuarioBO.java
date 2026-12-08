@@ -25,6 +25,7 @@ import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 
 public class UsuarioBO {
 	public static final String ACCOUNT_DELETION_REQUESTED_AT = "account_deletion_requested_at";
+	public static final String FORMER_CLUB_SHARING_PROPERTY = FORMER_CLUB_SHARING_PROPERTY;
 
 	private static UserDAO user_dao() throws IOException {
 		File database = SqlitePersistence.getAsistenteDatabaseFile();
@@ -37,6 +38,27 @@ public class UsuarioBO {
 			return user_dao().load(login);
 		} catch (java.sql.SQLException e) {
 			throw new IOException("Error leyendo usuario " + login + " desde SQLite", e);
+		}
+	}
+
+	/**
+	 * Refreshes the one revocable preference used by the transfer training
+	 * authorization gate. This avoids keeping stale consent in long-lived
+	 * HTTP sessions without loading the full account and training history.
+	 *
+	 * @return true when the persisted preference was read; false on failure
+	 */
+	public static boolean refrescar_preferencia_compartir_entrenamiento(Usuario usuario) {
+		if (usuario == null || usuario.getLogin() == null) return false;
+		try {
+			String value = user_dao().loadExtensionProperty(usuario.getLogin(), FORMER_CLUB_SHARING_PROPERTY);
+			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(value));
+			return true;
+		} catch (Exception e) {
+			// Consent is privacy-sensitive: a failed refresh must deny sharing.
+			usuario.setCompartir_entrenamiento_traspasados(false);
+			e.printStackTrace();
+			return false;
 		}
 	}
 
@@ -117,7 +139,7 @@ public class UsuarioBO {
 			usuario.setNotas(record.getNotes());
 			usuario.setUsuario_principal(record.getParentLogin());
 			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(
-				record.getExtensions().getProperty("training.former_club_sharing", "false")));
+				record.getExtensions().getProperty(FORMER_CLUB_SHARING_PROPERTY, "false")));
 
 			for (Entry<Integer, String> e : record.getTraining().entrySet()) {
 				int jornada = e.getKey().intValue();
@@ -219,7 +241,7 @@ public class UsuarioBO {
 
 		java.util.Map<Integer, String> training = new java.util.TreeMap<Integer, String>();
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
-		extensions.setProperty("training.former_club_sharing", Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
+		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY, Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
 		// Sokker stores the four formations independently. A week is valid even
 		// when formation 0 has no training type, so persist the union of all weeks.
 		java.util.Set<Integer> jornadas = new java.util.TreeSet<Integer>();
