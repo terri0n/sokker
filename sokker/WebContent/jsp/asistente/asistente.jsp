@@ -447,6 +447,26 @@
 				alert('No players selected');
 			}
 		}
+				function gestionar_grupo(operacion, groupId) {
+			let nombre = null;
+			if (operacion === 'crear' || operacion === 'renombrar') {
+				nombre = prompt('<fmt:message key="players.groups.name" />');
+				if (nombre === null || nombre.trim() === '') return;
+			}
+			if (operacion === 'eliminar' && !confirm('<fmt:message key="players.groups.delete_confirm" />')) return;
+			const form = document.createElement('form');
+			form.method = 'post';
+			form.action = '${pageContext.request.contextPath}/asistente/gestionar_grupo_jugadores';
+			const fields = {operacion: operacion, groupId: groupId, nombre: nombre};
+			Object.keys(fields).forEach(function(key) {
+				if (fields[key] === null || fields[key] === undefined) return;
+				const input = document.createElement('input');
+				input.type = 'hidden'; input.name = key; input.value = fields[key];
+				form.appendChild(input);
+			});
+			document.body.appendChild(form);
+			form.submit();
+		}
 				function cambiar_color(span) {
 		    // Buscar el input de color dentro del mismo div .boton
 		    let colorInput = $(span).closest('.boton').find('input[type="color"]');
@@ -1454,7 +1474,10 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-					<c:forEach items="${grupos_jugadores}" var="grupo">
+					<div class="boton" onclick="gestionar_grupo('crear')">
+					<fmt:message key="players.groups.create" />
+				</div>
+				<c:forEach items="${grupos_jugadores}" var="grupo">
 						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
 						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
 					</c:forEach>
@@ -2006,6 +2029,10 @@ Thank you!</textarea>
 								<c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose>
 							</fmt:param>
 						</fmt:message>
+						<c:if test="${empty grupo.code}">
+							<span class="material-icons vertical" title="<fmt:message key="players.groups.rename" />" onclick="event.stopPropagation(); gestionar_grupo('renombrar', ${grupo.id})">edit</span>
+							<span class="material-icons vertical" title="<fmt:message key="players.groups.delete" />" onclick="event.stopPropagation(); gestionar_grupo('eliminar', ${grupo.id})">delete</span>
+						</c:if>
 					</div>
 				</c:forEach>
 				<div class="boton">
