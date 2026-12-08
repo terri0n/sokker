@@ -993,9 +993,16 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	
 	public BigDecimal getNivel_asistentes(Integer jornada) {
-		BigDecimal nivel_asistentes = getUsuario_jornada().getNivel_asistentes().getOrDefault(jornada, getUsuario_jornada().getNivel_asistentes().get(getUsuario_jornada().getDef_jornada()));
-//		return nivel_asistentes == null ? new BigDecimal(16) : nivel_asistentes;
-		return nivel_asistentes == null ? new BigDecimal(16.25) : nivel_asistentes.min(new BigDecimal("16.25"));
+		return getNivel_asistentes(getUsuario_jornada(), jornada);
+	}
+
+	private BigDecimal getNivel_asistentes(Usuario usuarioEntrenamiento, Integer jornada) {
+		BigDecimal nivel_asistentes = usuarioEntrenamiento == null ? null
+				: usuarioEntrenamiento.getNivel_asistentes().get(jornada);
+		if (nivel_asistentes == null && usuarioEntrenamiento != null) {
+			nivel_asistentes = usuarioEntrenamiento.getNivel_asistentes().get(usuarioEntrenamiento.getDef_jornada());
+		}
+		return nivel_asistentes == null ? new BigDecimal("16.25") : nivel_asistentes.min(new BigDecimal("16.25"));
 	}
 	public static Comparator<Jugador> getComparator_nombre() {
 		return new Comparator<Jugador>() {
@@ -1014,7 +1021,7 @@ public class Jugador implements Comparable<Jugador> {
 
 	public float getMinutos_entrenamiento_nuevo(TIPO_ENTRENAMIENTO habilidad) {
 		Usuario usuarioEntrenamiento = getUsuario_jornada();
-		BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
+		BigDecimal nivel_asistentes = getNivel_asistentes(usuarioEntrenamiento, jornada);
 		float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
 		float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual()
 				* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
@@ -1067,7 +1074,7 @@ public class Jugador implements Comparable<Jugador> {
 		if (jornada >= AsistenteBO.JORNADA_NUEVO_ENTRENO) {
 			return Math.min(100f, getMinutos_entrenamiento_nuevo(habilidad));
 		} else {
-			BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
+			BigDecimal nivel_asistentes = getNivel_asistentes(usuarioEntrenamiento, jornada);
 			float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
 			float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual() * 10f
 					* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
