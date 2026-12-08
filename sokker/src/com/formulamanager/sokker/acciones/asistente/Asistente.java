@@ -60,7 +60,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 			if (!juveniles) {
 				try {
 					request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
-					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue()));
+					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue(), historico));
 				} catch (java.sql.SQLException e) {
 					throw new ServletException("No se pudieron cargar las etiquetas de jugadores", e);
 				}
