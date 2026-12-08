@@ -53,6 +53,14 @@ public final class JugadorPersistenceContractHarness {
         destination.setCompartir_entrenamiento_traspasados(false);
         require(transferred.getUsuario_jornada() == destination,
                 "Disabling the destination club's preference must immediately revoke access");
+        destination.setCompartir_entrenamiento_traspasados(true);
+        transferred.setJornada(null);
+        require(transferred.getUsuario_jornada() == destination,
+                "A missing snapshot round must fail closed to the destination account");
+        transferred.setJornada(Integer.valueOf(41));
+        transferred.setPid(null);
+        require(transferred.getUsuario_jornada() == destination,
+                "A missing player ID must not be treated as a test player");
 
         // PID 0 is the test player and deliberately uses its auxiliary user
         // independently of the transfer boundary.
