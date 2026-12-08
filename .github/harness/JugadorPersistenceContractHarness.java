@@ -201,6 +201,10 @@ public final class JugadorPersistenceContractHarness {
         newFormat.setJornada(Integer.valueOf(newTrainingRound));
         newFormat.setJornada_traspaso(Integer.valueOf(newTrainingRound + 1));
         newFormat.setMinutos(Float.valueOf(100f));
+        require(newFormat.getUsuario_jornada() == originNew,
+                "The new-format test snapshot must resolve to the former club");
+        requireClose(newFormat.getNivel_asistentes(newTrainingRound).floatValue(), 10f, 0.001f,
+                "The former club's assistant level must be resolved for the historical round");
         float coachFactor = (8f + 0.5f) / 16.5f;
         float assistantFactor = 10f / 16.25f;
         float expectedNew = 100f * coachFactor * 0.25f * (1f - 0.5f)
