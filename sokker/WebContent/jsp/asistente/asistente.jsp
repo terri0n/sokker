@@ -1478,7 +1478,7 @@ request.setAttribute("j", new Jugador());
 						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
 						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
 					</c:forEach>
-					<xtag:jugadores grupoId="${0}" demarcacion="${null}" titulo="common.not_assigned" />
+					<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" />
 				</c:if>
 				<c:if test="${not empty sessionScope.juveniles}">
 					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
