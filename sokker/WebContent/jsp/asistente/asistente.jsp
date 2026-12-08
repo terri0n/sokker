@@ -447,7 +447,13 @@
 				alert('<fmt:message key="players.groups.no_selection" />');
 			}
 		}
-				function gestionar_grupo(operacion, groupId) {
+				function cambiar_grupo_jugador(pid, groupId) {
+			if (confirm('<fmt:message key="players.groups.assign_confirm" />')) {
+				location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + encodeURIComponent(pid);
+			}
+		}
+
+		function gestionar_grupo(operacion, groupId) {
 			let nombre = null;
 			if (operacion === 'crear' || operacion === 'renombrar') {
 				nombre = prompt('<fmt:message key="players.groups.name" />');
