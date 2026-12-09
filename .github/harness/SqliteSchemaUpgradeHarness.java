@@ -26,6 +26,13 @@ public final class SqliteSchemaUpgradeHarness {
                     "INSERT INTO team_player(tid,pid,record_type,snapshot_round,serialized_data) VALUES(123,42,'PLAYER',0,'old-player')")) {
                 insert.executeUpdate();
             }
+            statement.execute("DROP TABLE IF EXISTS player_transfer_provenance");
+            statement.execute("CREATE TABLE player_transfer_provenance (" +
+                    "destination_tid INTEGER NOT NULL, pid INTEGER NOT NULL, " +
+                    "transfer_round INTEGER NOT NULL, updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(destination_tid,pid))");
+            statement.execute("INSERT INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) " +
+                    "VALUES(123,42,1210,1)");
             statement.execute("UPDATE schema_version SET version=6");
         }
 
@@ -33,6 +40,14 @@ public final class SqliteSchemaUpgradeHarness {
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         if (!"old-player".equals(dao.load(123, "PLAYER", 0).get(42)))
             throw new AssertionError("Schema upgrade lost an existing player row");
+        if (!Integer.valueOf(1210).equals(dao.loadTransferRound(123, 42)))
+            throw new AssertionError("Schema upgrade lost existing transfer-round provenance");
+        boolean sellerColumnFound = false;
+        try (Connection connection = database.openConnection();
+             java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
+            while (columns.next()) if ("seller_tid".equalsIgnoreCase(columns.getString("name"))) sellerColumnFound = true;
+        }
+        if (!sellerColumnFound) throw new AssertionError("Schema upgrade did not add seller_tid");
         java.util.Map<Integer, String> upgradedPlayers = new java.util.LinkedHashMap<Integer, String>();
         upgradedPlayers.put(Integer.valueOf(42), "old-player");
         upgradedPlayers.put(Integer.valueOf(0), "test-player");
