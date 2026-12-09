@@ -325,7 +325,10 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
         // Without the seller's own transfer boundary, a chain that references
         // another former account cannot be split safely by club ownership.
-        if (vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) return;
+        if (vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) {
+            throw new IOException("Falta la jornada de entrada del jugador " + destino.getPid()
+                    + " en el club anterior; no se puede delimitar su histórico por propietario");
+        }
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
 
         Jugador primeraJornadaVendedor = null;
