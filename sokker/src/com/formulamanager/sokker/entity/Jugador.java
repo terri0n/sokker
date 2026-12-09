@@ -200,7 +200,7 @@ public class Jugador implements Comparable<Jugador> {
 	private Integer valor;
 	private Integer jornada;
 	
-	private Integer jornada_traspaso;	// Jornada en la que el jugador ha sido traspasado. Si se especifica, el usuario que se tendrá en cuenta para calcular los entrenamientos antes de esta jornada será usuario2
+	private Integer jornada_traspaso;	// Primera jornada de entrenamiento en el nuevo club; las anteriores pertenecen al club vendedor
 
 	private String color;
 	private DEMARCACION_ASISTENTE demarcacion;				// La seleccionada por el usuario
@@ -1999,6 +1999,7 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setOriginal(Jugador original) {
 		this.original = original;
+		this.originalCompartido = false;
 		if (original != null) {
 			original.setUsuario2(usuario2);
 			original.setJornada_traspaso(jornada_traspaso);
