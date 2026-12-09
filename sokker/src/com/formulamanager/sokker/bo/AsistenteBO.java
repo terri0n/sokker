@@ -176,7 +176,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 			Integer transferRound = dao.loadTransferRound(tid, pid);
             Integer sellerTid = dao.loadTransferSellerTid(tid, pid);
 			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-            if (sellerTid != null) jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
+            if (sellerTid != null && jugador.getUsuario2() == null) {
+                jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
+            }
 			if (equipo != null) jugador.setEquipo(equipo);
 			cargar_historial_compartido_traspaso(jugador);
 			return jugador;
@@ -248,7 +250,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                     + " en el club anterior " + sellerTid, e);
         }
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
-        if (tidAnteriorVendedor != null) origen.setUsuario2(resolver_cuenta_por_tid(tidAnteriorVendedor));
+        if (tidAnteriorVendedor != null && origen.getUsuario2() == null) {
+            origen.setUsuario2(resolver_cuenta_por_tid(tidAnteriorVendedor));
+        }
 
         enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
                 tidAnteriorVendedor != null);
