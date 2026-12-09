@@ -95,7 +95,9 @@ public final class SqlitePlayerSummaryHarness {
                     : com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.values()) {
                 player.setValor_habilidad(10, skill);
             }
-            player.setJornada_traspaso(Integer.valueOf(87));
+            // This is a later arrival episode for the same PID, not a
+            // correction of the previous episode's transfer boundary.
+            player.setJornada_traspaso(Integer.valueOf(90));
 
             // Persist the former club as a real account, including its own
             // training configuration and sharing preference. The player header
@@ -118,7 +120,7 @@ public final class SqlitePlayerSummaryHarness {
 
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
             Jugador restored = AsistenteBO.leer_jugador(Integer.valueOf(456), null, false, owner, Integer.valueOf(124));
-            require(restored != null && Integer.valueOf(87).equals(restored.getJornada_traspaso()),
+            require(restored != null && Integer.valueOf(90).equals(restored.getJornada_traspaso()),
                     "AsistenteBO did not restore the separately persisted transfer boundary");
             require(restored.getUsuario2() != null
                             && "former-club-test".equals(restored.getUsuario2().getLogin())
