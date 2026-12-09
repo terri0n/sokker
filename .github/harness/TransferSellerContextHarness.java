@@ -1,0 +1,96 @@
+package com.formulamanager.sokker.bo;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Usuario;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
+
+/** Regression coverage for rehydrating seller references from stable TIDs during team refresh. */
+public final class TransferSellerContextHarness {
+    public static void main(String[] args) throws Exception {
+        File assistantRoot = Files.createTempDirectory("sa-seller-context-").toFile();
+        File factorxRoot = Files.createTempDirectory("sa-seller-context-factorx-").toFile();
+        try {
+            SqlitePersistence.initialize(assistantRoot, factorxRoot);
+            Usuario destination = user(5588, "destination-context", "Destination");
+            Usuario seller = user(5661, "seller-context", "Seller");
+            Usuario otherSeller = user(5000, "other-seller-context", "Other Seller");
+            UsuarioBO.grabar_usuario(destination);
+            UsuarioBO.grabar_usuario(seller);
+            UsuarioBO.grabar_usuario(otherSeller);
+
+            List<Jugador> current = new ArrayList<Jugador>();
+            current.add(player(destination, 101));
+            Jugador serializedReference = player(destination, 102);
+            serializedReference.setUsuario2(otherSeller);
+            current.add(serializedReference);
+            current.add(player(destination, 103)); // seller account not configured in SA
+
+            List<Jugador> historical = new ArrayList<Jugador>();
+            historical.add(player(destination, 104));
+
+            Map<Integer, Integer> sellerTids = new HashMap<Integer, Integer>();
+            sellerTids.put(Integer.valueOf(101), Integer.valueOf(5661));
+            sellerTids.put(Integer.valueOf(102), Integer.valueOf(5661));
+            sellerTids.put(Integer.valueOf(103), Integer.valueOf(9999));
+            sellerTids.put(Integer.valueOf(104), Integer.valueOf(5000));
+
+            AsistenteBO.restaurar_cuentas_vendedoras(current, historical, sellerTids);
+
+            require(current.get(0).getUsuario2() != null
+                    && Integer.valueOf(5661).equals(current.get(0).getUsuario2().getTid()),
+                    "Current player seller reference was not restored from stable seller TID");
+            require(current.get(1).getUsuario2() == otherSeller,
+                    "A valid serialized seller reference must not be replaced by the provenance TID");
+            require(current.get(2).getUsuario2() == null,
+                    "An unavailable seller account must remain unresolved without losing its stable TID");
+            require(historical.get(0).getUsuario2() != null
+                    && Integer.valueOf(5000).equals(historical.get(0).getUsuario2().getTid()),
+                    "Archived player seller reference was not restored from stable seller TID");
+        } finally {
+            SqlitePersistence.shutdown();
+            delete(assistantRoot);
+            delete(factorxRoot);
+        }
+        System.out.println("TransferSellerContextHarness: OK");
+    }
+
+    private static Usuario user(int tid, String login, String team) {
+        Usuario user = new Usuario(Integer.valueOf(tid), team);
+        user.setLogin(login);
+        user.setPassword("test");
+        user.setCountryID(Integer.valueOf(34));
+        user.setJornada(Integer.valueOf(1222));
+        user.setIntentos_fallidos(Integer.valueOf(0));
+        return user;
+    }
+
+    private static Jugador player(Usuario owner, int pid) {
+        Jugador player = new Jugador(Integer.valueOf(pid), "Player " + pid, Integer.valueOf(16),
+                Integer.valueOf(1000), owner.getTid(), owner);
+        player.setJornada(Integer.valueOf(1222));
+        player.setPais(Integer.valueOf(34));
+        player.setFecha(new Date(0L));
+        return player;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
+    }
+}
