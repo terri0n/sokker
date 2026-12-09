@@ -117,10 +117,17 @@ public final class FormerClubHistoryPersistenceHarness {
                     "The previous club's own history chain was truncated");
             require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
                     "Reading shared history must not rewrite the destination player record");
+            require(destinationSerialized.equals(loaded.serializar(true)),
+                    "Serializing the read-only view must not leak any former-club snapshots into the buyer record");
             require(dao.load(DESTINATION_TID, PID, "PLAYER_HISTORY") == null,
                     "Former-club snapshots must never be copied into destination history");
             require(sellerSerialized.equals(dao.load(SELLER_TID, PID, "PLAYER_HISTORY")),
                     "Reading shared history must not mutate the seller's persisted record");
+            require(olderSellerSerialized.equals(dao.load(OLDER_SELLER_TID, PID, "PLAYER_HISTORY")),
+                    "Reading recursive history must not mutate the older seller's persisted record");
+            require(Integer.valueOf(1210).equals(dao.loadTransferRound(SELLER_TID, PID))
+                    && Integer.valueOf(OLDER_SELLER_TID).equals(dao.loadTransferSellerTid(SELLER_TID, PID)),
+                    "The seller's own transfer provenance must remain intact during recursive reads");
 
             boolean missingTransferBoundaryRejected = false;
             try {
