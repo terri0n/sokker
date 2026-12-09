@@ -20,18 +20,21 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         int pid = 40426869;
         Map<Integer, String> current = Collections.singletonMap(Integer.valueOf(pid), "player");
         Map<Integer, Integer> rounds = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1210));
+        Map<Integer, Integer> sellerTids = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(5000));
 
         dao.save(tid, "PLAYER", 0, current, rounds);
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             dao.saveWithinTransaction(connection, tid, "PLAYER", 0,
-                    Collections.<Integer, String>emptyMap(), rounds, true);
+                    Collections.<Integer, String>emptyMap(), rounds, sellerTids, true);
             dao.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, current);
             dao.cleanupTransferProvenanceWithinTransaction(connection, tid);
             connection.commit();
         }
         require(Integer.valueOf(1210).equals(dao.loadTransferRound(tid, pid)),
                 "Archiving a player must retain the boundary needed to separate the seller's own weeks");
+        require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
+                "Archiving a player must retain the seller TID needed to resolve its account");
 
         dao.save(tid, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
         dao.save(tid, "PLAYER", 0, Collections.<Integer, String>emptyMap(),
