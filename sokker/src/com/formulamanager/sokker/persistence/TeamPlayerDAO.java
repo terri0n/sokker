@@ -68,10 +68,17 @@ public final class TeamPlayerDAO {
      */
     public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
             Map<Integer,Integer> transferRounds) throws SQLException {
+        save(tid, recordType, snapshotRound, players, transferRounds, null, null);
+    }
+
+    public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
+            Map<Integer,Integer> transferRounds, Map<Integer,Integer> sellerTids,
+            Map<Integer,String> sellerLogins) throws SQLException {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds);
+                saveWithinTransaction(c, tid, recordType, snapshotRound, players,
+                        transferRounds, sellerTids, sellerLogins, false);
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
@@ -103,6 +110,14 @@ public final class TeamPlayerDAO {
     public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
             Map<Integer,String> players, Map<Integer,Integer> transferRounds,
             Map<Integer,Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
+        saveWithinTransaction(c, tid, recordType, snapshotRound, players,
+                transferRounds, sellerTids, null, deferTransferCleanup);
+    }
+
+    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
+            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
+            Map<Integer,Integer> sellerTids, Map<Integer,String> sellerLogins,
+            boolean deferTransferCleanup) throws SQLException {
         validate(tid,recordType,snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         try(PreparedStatement d=c.prepareStatement(
@@ -183,6 +198,29 @@ public final class TeamPlayerDAO {
                 int[] updated = p.executeBatch();
                 for (int count : updated) {
                     if (count == 0) throw new SQLException("Seller provenance has no matching transfer boundary");
+                }
+            }
+        }
+        if (sellerLogins != null && tid > 0) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET seller_login=?,updated_at=? " +
+                    "WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
+                for (Map.Entry<Integer,String> seller : sellerLogins.entrySet()) {
+                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
+                            || seller.getValue() == null || seller.getValue().trim().length() == 0
+                            || transferRounds == null || !transferRounds.containsKey(seller.getKey())) {
+                        throw new IllegalArgumentException("Invalid or incomplete seller account provenance");
+                    }
+                    p.setString(1, seller.getValue());
+                    p.setLong(2, System.currentTimeMillis());
+                    p.setInt(3, tid);
+                    p.setInt(4, seller.getKey().intValue());
+                    p.setInt(5, transferRounds.get(seller.getKey()).intValue());
+                    p.addBatch();
+                }
+                int[] updated = p.executeBatch();
+                for (int count : updated) {
+                    if (count == 0) throw new SQLException("Seller account provenance has no matching transfer boundary");
                 }
             }
         }
