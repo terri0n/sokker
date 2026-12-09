@@ -89,17 +89,11 @@ public final class TeamPlayerDAO {
             }
             i.executeBatch();
         }
-        // Transfer provenance belongs to the current roster. Remove entries for
-        // players who have left this destination team, but retain known metadata
-        // for current players whose transfer lookup is temporarily unresolved.
+        // Transfer provenance is needed while the player remains in either
+        // the current roster or the historical roster. Atomic team updates defer
+        // cleanup until both snapshots have been replaced.
         if ("PLAYER".equals(recordType) && snapshotRound == 0 && tid > 0) {
-            try (PreparedStatement p = c.prepareStatement(
-                    "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
-                    "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type='PLAYER' AND snapshot_round=0)")) {
-                p.setInt(1, tid);
-                p.setInt(2, tid);
-                p.executeUpdate();
-            }
+            cleanupTransferProvenanceWithinTransaction(c, tid);
         }
         if (transferRounds != null && tid > 0) {
             try (PreparedStatement p = c.prepareStatement(
@@ -117,6 +111,18 @@ public final class TeamPlayerDAO {
                 }
                 p.executeBatch();
             }
+        }
+    }
+
+    public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        try (PreparedStatement p = c.prepareStatement(
+                "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
+                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0)")) {
+            p.setInt(1, tid);
+            p.setInt(2, tid);
+            p.executeUpdate();
         }
     }
 
