@@ -1235,11 +1235,10 @@ if (nuevo.getLesion() > 0) {
 			if (jugadores_historico.contains(j)) {
 				Jugador historico = jugadores_historico.get(jugadores_historico.indexOf(j));
 //System.out.println(j.getNombre() + " " + jugadores_historico.indexOf(j));
-				if (historico.getJornada().equals(j.getJornada())) {
-					j.anyadir_original(historico.getOriginal());
-				} else {
-					j.anyadir_original(historico);
-				}
+				// The missing interval belongs to the club(s) where the player
+				// was between tenures. Never synthesize those weeks as training
+				// snapshots of the account to which he has now returned.
+				j.fusionar_historial_sin_rellenar(historico);
 				jugadores_historico.remove(historico);
 			}
 		}
