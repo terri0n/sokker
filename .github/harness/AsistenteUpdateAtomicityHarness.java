@@ -64,7 +64,7 @@ public final class AsistenteUpdateAtomicityHarness {
         boolean teamConflictRejected = false;
         try {
             update.save(123, oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
-                    newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    oldTransferRounds, newTransferRounds, newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", "stale-user,*", "stale", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
         } catch (SQLException expected) {
