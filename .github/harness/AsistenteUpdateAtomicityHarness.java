@@ -121,6 +121,32 @@ public final class AsistenteUpdateAtomicityHarness {
         require("preserved".equals(saved.getExtensions().getProperty("future-field")),
                 "Unknown user fields were not committed");
 
+        // A returned player can have several episodes in the same club. Atomic
+        // updates must compare and refresh only the latest one, preserving older
+        // seller provenance for former-club history reconstruction.
+        Map<Integer, Integer> earlierRound = singletonTransfer(20, 1200);
+        Map<Integer, Integer> earlierSeller = singletonTransfer(20, 5000);
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            players.saveWithinTransaction(connection, 123, "PLAYER", 0, newPlayers,
+                    earlierRound, earlierSeller, true);
+            connection.commit();
+        }
+        Map<Integer, Integer> latestRounds = players.loadTransferRounds(123);
+        Map<Integer, Integer> latestSellers = players.loadTransferSellerTids(123);
+        long currentUserVersion = users.load("atomic").getUpdatedAt();
+        update.save(123, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                latestRounds, latestSellers, newTransferRounds, newTransferSellerTids,
+                newPlayers, newHistory, newJuniors, newJuniorHistory,
+                new UserDAO.SaveData("atomic", "new-user,*", "new-notes", null, training, extensions),
+                currentUserVersion);
+        TeamPlayerDAO.FormerClubPlayerRecord earlierEpisode =
+                players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221));
+        require(earlierEpisode != null
+                        && Integer.valueOf(1200).equals(earlierEpisode.getTransferRound())
+                        && Integer.valueOf(5000).equals(earlierEpisode.getSellerTid()),
+                "Atomic team refresh overwrote the player's earlier club tenure");
+
         SqlitePersistence.shutdown();
         delete(root.toFile());
         delete(factorx.toFile());
