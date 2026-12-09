@@ -24,6 +24,7 @@ public final class FormerClubHistoryPersistenceHarness {
     private static final int PID = 40426869;
     private static final int DESTINATION_TID = 5588;
     private static final int SELLER_TID = 5661;
+    private static final int OLDER_SELLER_TID = 5000;
 
     public static void main(String[] args) throws Exception {
         File assistantRoot = Files.createTempDirectory("sa-former-history-").toFile();
@@ -36,15 +37,36 @@ public final class FormerClubHistoryPersistenceHarness {
 
             Usuario destinationUser = user(DESTINATION_TID, "destination", "Destination");
             Usuario sellerUser = user(SELLER_TID, "seller", "Seller");
+            Usuario olderSellerUser = user(OLDER_SELLER_TID, "older-seller", "Older Seller");
             UsuarioBO.grabar_usuario(destinationUser);
             UsuarioBO.grabar_usuario(sellerUser);
+            UsuarioBO.grabar_usuario(olderSellerUser);
 
             Jugador sellerRoot = player(sellerUser, 1220);
-            Jugador sellerPreviousWeek = player(sellerUser, 1219);
+            Jugador sellerPreviousWeek = player(sellerUser, 1215);
             sellerRoot.setOriginal(sellerPreviousWeek);
+            sellerRoot.setUsuario2(olderSellerUser);
+            sellerRoot.setJornada_traspaso(Integer.valueOf(1210));
             String sellerSerialized = sellerRoot.serializar(true);
             dao.save(SELLER_TID, "PLAYER_HISTORY", 0,
                     Collections.singletonMap(Integer.valueOf(PID), sellerSerialized));
+
+            Jugador olderSellerRoot = player(olderSellerUser, 1209);
+            Jugador olderSellerPreviousWeek = player(olderSellerUser, 1208);
+            olderSellerRoot.setOriginal(olderSellerPreviousWeek);
+            String olderSellerSerialized = olderSellerRoot.serializar(true);
+            dao.save(OLDER_SELLER_TID, "PLAYER_HISTORY", 0,
+                    Collections.singletonMap(Integer.valueOf(PID), olderSellerSerialized));
+            Map<Integer, Integer> sellerEntryRounds =
+                    Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1210));
+            Map<Integer, Integer> olderSellerTids =
+                    Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(OLDER_SELLER_TID));
+            try (Connection connection = database.openConnection()) {
+                connection.setAutoCommit(false);
+                dao.saveWithinTransaction(connection, SELLER_TID, "PLAYER", 0,
+                        Collections.<Integer, String>emptyMap(), sellerEntryRounds, olderSellerTids, false);
+                connection.commit();
+            }
 
             Jugador destinationRoot = player(destinationUser, 1222);
             destinationRoot.setUsuario2(sellerUser);
@@ -69,10 +91,26 @@ public final class FormerClubHistoryPersistenceHarness {
                     false, destinationSession, PID);
             require(loaded != null, "Destination player was not loaded");
             require(loaded.getOriginal() != null
-                    && Integer.valueOf(1220).equals(loaded.getOriginal().getJornada()),
-                    "The former club's historical week was not linked");
-            require(loaded.getOriginal().getUsuario_jornada() == loaded.getUsuario2(),
-                    "Former-club training must use the seller account's training configuration");
+                    && Integer.valueOf(1221).equals(loaded.getOriginal().getJornada()),
+                    "The first destination training week must remain the first snapshot");
+            Jugador sellerSnapshot = loaded.getOriginal().getOriginal();
+            require(sellerSnapshot != null && Integer.valueOf(1220).equals(sellerSnapshot.getJornada()),
+                    "The immediate seller's historical week was not linked");
+            require(sellerSnapshot.getUsuario_jornada() == sellerUser,
+                    "Immediate former-club training must use the seller's training configuration");
+            Jugador sellerPreviousSnapshot = sellerSnapshot.getOriginal();
+            require(sellerPreviousSnapshot != null && Integer.valueOf(1215).equals(sellerPreviousSnapshot.getJornada()),
+                    "The seller's own historical weeks were not preserved");
+            require(sellerPreviousSnapshot.getUsuario_jornada() == sellerUser,
+                    "Weeks during the seller's tenure must use the seller's training configuration");
+            Jugador olderSellerSnapshot = sellerPreviousSnapshot.getOriginal();
+            require(olderSellerSnapshot != null && Integer.valueOf(1209).equals(olderSellerSnapshot.getJornada()),
+                    "The previous club's authorized history was not linked recursively");
+            require(olderSellerSnapshot.getUsuario_jornada() == olderSellerUser,
+                    "Earlier weeks must use the previous seller's training configuration");
+            require(olderSellerSnapshot.getOriginal() != null
+                    && Integer.valueOf(1208).equals(olderSellerSnapshot.getOriginal().getJornada()),
+                    "The previous club's own history chain was truncated");
             require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
                     "Reading shared history must not rewrite the destination player record");
             require(dao.load(DESTINATION_TID, PID, "PLAYER_HISTORY") == null,
@@ -80,15 +118,30 @@ public final class FormerClubHistoryPersistenceHarness {
             require(sellerSerialized.equals(dao.load(SELLER_TID, PID, "PLAYER_HISTORY")),
                     "Reading shared history must not mutate the seller's persisted record");
 
-            // Revocation must be observed on the next read, even when the
-            // destination session object still has its previous consent value.
+            // Consent is checked independently at each edge in the ownership chain.
+            olderSellerUser.setCompartir_entrenamiento_traspasados(false);
+            UsuarioBO.grabar_usuario(olderSellerUser);
+            Usuario destinationSessionAfterOlderRevocation = UsuarioBO.leer_usuario("destination", false);
+            Jugador afterOlderRevocation = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
+                    false, destinationSessionAfterOlderRevocation, PID);
+            Jugador remainingSellerSnapshot = afterOlderRevocation.getOriginal().getOriginal();
+            require(remainingSellerSnapshot != null
+                    && Integer.valueOf(1220).equals(remainingSellerSnapshot.getJornada()),
+                    "Revoking the older club must not hide the immediate seller's authorized weeks");
+            require(remainingSellerSnapshot.getOriginal() != null
+                    && Integer.valueOf(1215).equals(remainingSellerSnapshot.getOriginal().getJornada())
+                    && remainingSellerSnapshot.getOriginal().getOriginal() == null,
+                    "Revoking the older club must cut the chain at that club's boundary");
+
+            // Revocation at the immediate seller edge must hide all former-club
+            // history on the next read, even if the buyer session was already open.
             sellerUser.setCompartir_entrenamiento_traspasados(false);
             UsuarioBO.grabar_usuario(sellerUser);
             Usuario destinationSessionAfterRevocation = UsuarioBO.leer_usuario("destination", false);
             Jugador afterRevocation = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSessionAfterRevocation, PID);
-            require(afterRevocation.getOriginal() == null,
-                    "Revoked seller consent must remove the shared history from the next read");
+            require(afterRevocation.getOriginal().getOriginal() == null,
+                    "Revoked seller consent must remove all shared seller history from the next read");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
