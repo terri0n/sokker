@@ -52,7 +52,10 @@ public class UsuarioBO {
 	public static boolean refrescar_preferencia_compartir_entrenamiento(Usuario usuario) {
 		if (usuario == null) return false;
 		if (usuario.getLogin() == null) {
-			throw new IllegalStateException("No se puede verificar el consentimiento de una cuenta sin login");
+			// Transient/test accounts have no persisted consent and therefore
+			// cannot participate in former-club sharing.
+			usuario.setCompartir_entrenamiento_traspasados(false);
+			return false;
 		}
 		try {
 			String value = user_dao().loadExtensionProperty(usuario.getLogin(), FORMER_CLUB_SHARING_PROPERTY);
