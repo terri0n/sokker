@@ -49,6 +49,7 @@ public final class AsistenteUpdateDAO {
 
                 players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
+                players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
                 players.saveWithinTransaction(connection, tid, "JUVENILE_HISTORY", 0, historicalJuniors);
                 users.saveWithinTransaction(connection, user);
