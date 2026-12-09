@@ -68,17 +68,16 @@ public final class TeamPlayerDAO {
      */
     public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
             Map<Integer,Integer> transferRounds) throws SQLException {
-        save(tid, recordType, snapshotRound, players, transferRounds, null, null);
+        save(tid, recordType, snapshotRound, players, transferRounds, null);
     }
 
     public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
-            Map<Integer,Integer> transferRounds, Map<Integer,Integer> sellerTids,
-            Map<Integer,String> sellerLogins) throws SQLException {
+            Map<Integer,Integer> transferRounds, Map<Integer,Integer> sellerTids) throws SQLException {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
                 saveWithinTransaction(c, tid, recordType, snapshotRound, players,
-                        transferRounds, sellerTids, sellerLogins, false);
+                        transferRounds, sellerTids, false);
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
@@ -110,14 +109,6 @@ public final class TeamPlayerDAO {
     public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
             Map<Integer,String> players, Map<Integer,Integer> transferRounds,
             Map<Integer,Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
-        saveWithinTransaction(c, tid, recordType, snapshotRound, players,
-                transferRounds, sellerTids, null, deferTransferCleanup);
-    }
-
-    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
-            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
-            Map<Integer,Integer> sellerTids, Map<Integer,String> sellerLogins,
-            boolean deferTransferCleanup) throws SQLException {
         validate(tid,recordType,snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         try(PreparedStatement d=c.prepareStatement(
@@ -201,29 +192,6 @@ public final class TeamPlayerDAO {
                 }
             }
         }
-        if (sellerLogins != null && tid > 0) {
-            try (PreparedStatement p = c.prepareStatement(
-                    "UPDATE player_transfer_provenance SET seller_login=?,updated_at=? " +
-                    "WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
-                for (Map.Entry<Integer,String> seller : sellerLogins.entrySet()) {
-                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
-                            || seller.getValue() == null || seller.getValue().trim().length() == 0
-                            || transferRounds == null || !transferRounds.containsKey(seller.getKey())) {
-                        throw new IllegalArgumentException("Invalid or incomplete seller account provenance");
-                    }
-                    p.setString(1, seller.getValue());
-                    p.setLong(2, System.currentTimeMillis());
-                    p.setInt(3, tid);
-                    p.setInt(4, seller.getKey().intValue());
-                    p.setInt(5, transferRounds.get(seller.getKey()).intValue());
-                    p.addBatch();
-                }
-                int[] updated = p.executeBatch();
-                for (int count : updated) {
-                    if (count == 0) throw new SQLException("Seller account provenance has no matching transfer boundary");
-                }
-            }
-        }
     }
 
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
@@ -265,25 +233,6 @@ public final class TeamPlayerDAO {
             q.setInt(2, destinationTid);
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
-            }
-        }
-        return result;
-    }
-
-    public Map<Integer,String> loadTransferSellerLogins(int destinationTid) throws SQLException {
-        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
-        Map<Integer,String> result = new LinkedHashMap<Integer,String>();
-        try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement(
-                     "SELECT p.pid,p.seller_login FROM player_transfer_provenance p " +
-                     "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
-                     "WHERE destination_tid=? GROUP BY pid) latest " +
-                     "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
-                     "WHERE p.destination_tid=? AND p.seller_login IS NOT NULL")) {
-            q.setInt(1, destinationTid);
-            q.setInt(2, destinationTid);
-            try (ResultSet r = q.executeQuery()) {
-                while (r.next()) result.put(Integer.valueOf(r.getInt(1)), r.getString(2));
             }
         }
         return result;
@@ -464,7 +413,7 @@ public final class TeamPlayerDAO {
         validate(tid, recordType, 0);
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid,p.seller_login " +
+                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid " +
                  "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
                  "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
                  "AND p.transfer_round=(SELECT MAX(p2.transfer_round) FROM player_transfer_provenance p2 " +
@@ -477,7 +426,7 @@ public final class TeamPlayerDAO {
                 Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
                 int sellerValue = r.getInt(3);
                 Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                return new PlayerTransferRecord(r.getString(1), round, seller, r.getString(4));
+                return new PlayerTransferRecord(r.getString(1), round, seller);
             }
         }
     }
@@ -495,8 +444,7 @@ public final class TeamPlayerDAO {
         if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
         String current = null, historical = null;
         Integer round = null, seller = null;
-        String episodeSellerLogin = null;
-        String episodeSql = "SELECT transfer_round,seller_tid,seller_login FROM player_transfer_provenance " +
+        String episodeSql = "SELECT transfer_round,seller_tid FROM player_transfer_provenance " +
                 "WHERE destination_tid=? AND pid=? " +
                 (beforeRound == null ? "ORDER BY transfer_round DESC LIMIT 1" : "AND transfer_round<? ORDER BY transfer_round DESC LIMIT 1");
         try (Connection c = database.openConnection()) {
@@ -508,10 +456,6 @@ public final class TeamPlayerDAO {
                         round = Integer.valueOf(r.getInt(1));
                         int sellerValue = r.getInt(2);
                         seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                        String sellerLogin = r.getString(3);
-                        if (sellerLogin != null && sellerLogin.trim().length() > 0) {
-                            episodeSellerLogin = sellerLogin;
-                        }
                     }
                 }
             }
@@ -550,7 +494,7 @@ public final class TeamPlayerDAO {
             throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
         }
         return current == null && historical == null ? null
-                : new FormerClubPlayerRecord(current, historical, round, seller, episodeSellerLogin);
+                : new FormerClubPlayerRecord(current, historical, round, seller);
     }
 
     public String load(int tid,int pid,String recordType) throws SQLException {
