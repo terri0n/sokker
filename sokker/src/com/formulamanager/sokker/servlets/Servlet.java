@@ -120,7 +120,9 @@ public class Servlet extends SERVLET_ASISTENTE {
 	
 	/**
 	 * Devuelve bajo demanda el historial de entrenamiento de un único jugador.
-	 * El PID se resuelve exclusivamente dentro del fichero del equipo de la sesión.
+	 * El jugador se resuelve en el equipo de la sesión y, si existe consentimiento
+	 * bilateral, se enlazan en memoria las jornadas del club vendedor usando su
+	 * propia configuración. Esos registros no se guardan en el equipo destino.
 	 */
     /**
      * Returns the training-derived projection inputs only when the user opens
