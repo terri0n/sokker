@@ -67,7 +67,38 @@ public final class SqliteSchemaUpgradeHarness {
             if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1)))
                 throw new AssertionError("SQLite integrity check failed after schema upgrade");
         }
+        verifyVersionEightTenureMigration(root);
         delete(root.toFile());
+    }
+
+    private static void verifyVersionEightTenureMigration(Path root) throws Exception {
+        Path oldFile = root.resolve("v8/old.db");
+        Files.createDirectories(oldFile.getParent());
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldFile.toAbsolutePath());
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(8)");
+            statement.execute("CREATE TABLE player_transfer_provenance (" +
+                    "destination_tid INTEGER NOT NULL, pid INTEGER NOT NULL, " +
+                    "transfer_round INTEGER NOT NULL, seller_tid INTEGER, updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(destination_tid,pid))");
+            statement.execute("INSERT INTO player_transfer_provenance(destination_tid,pid,transfer_round,seller_tid,updated_at) " +
+                    "VALUES(456,789,1300,321,10)");
+        }
+        SqliteDatabase upgraded = new SqliteDatabase(oldFile.toFile(), true);
+        upgraded.initialize();
+        TeamPlayerDAO dao = new TeamPlayerDAO(upgraded);
+        if (!Integer.valueOf(1300).equals(dao.loadTransferRound(456, 789))
+                || !Integer.valueOf(321).equals(dao.loadTransferSellerTid(456, 789))) {
+            throw new AssertionError("Schema v8 upgrade lost transfer episode data");
+        }
+        int primaryKeyColumns = 0;
+        try (Connection connection = upgraded.openConnection();
+             java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
+            while (columns.next()) if (columns.getInt("pk") > 0) primaryKeyColumns++;
+        }
+        if (primaryKeyColumns != 3)
+            throw new AssertionError("Schema v8 provenance was not migrated to the per-tenure key");
     }
 
     private static void delete(java.io.File file) {
