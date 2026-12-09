@@ -1112,13 +1112,7 @@ if (nuevo.getLesion() > 0) {
 		for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
 		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>();
 		for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
-		Map<Integer, Integer> currentTransferRounds = new LinkedHashMap<Integer, Integer>();
-		for (Jugador jugador : jugadores_actualizados) {
-			if (jugador.getPid() != null && jugador.getPid().intValue() > 0 && jugador.getJornada_traspaso() != null) {
-				currentTransferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
-			}
-		}
-
+        // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;
 			_usuario.setDef_jornada(jornada_actual);
@@ -1131,7 +1125,7 @@ if (nuevo.getLesion() > 0) {
 				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).save(tid,
 					expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors, expectedHistoricalJuniors,
 					expectedTransferRounds, expectedTransferSellerTids,
-                    currentTransferRounds, transferSellerTids,
+                    transferRounds, transferSellerTids,
 					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
 					userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
