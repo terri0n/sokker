@@ -96,17 +96,17 @@ public final class FormerClubHistoryPersistenceHarness {
             Jugador sellerSnapshot = loaded.getOriginal().getOriginal();
             require(sellerSnapshot != null && Integer.valueOf(1220).equals(sellerSnapshot.getJornada()),
                     "The immediate seller's historical week was not linked");
-            require(sellerSnapshot.getUsuario_jornada() == sellerUser,
+            require(Integer.valueOf(SELLER_TID).equals(sellerSnapshot.getUsuario_jornada().getTid()),
                     "Immediate former-club training must use the seller's training configuration");
             Jugador sellerPreviousSnapshot = sellerSnapshot.getOriginal();
             require(sellerPreviousSnapshot != null && Integer.valueOf(1215).equals(sellerPreviousSnapshot.getJornada()),
                     "The seller's own historical weeks were not preserved");
-            require(sellerPreviousSnapshot.getUsuario_jornada() == sellerUser,
+            require(Integer.valueOf(SELLER_TID).equals(sellerPreviousSnapshot.getUsuario_jornada().getTid()),
                     "Weeks during the seller's tenure must use the seller's training configuration");
             Jugador olderSellerSnapshot = sellerPreviousSnapshot.getOriginal();
             require(olderSellerSnapshot != null && Integer.valueOf(1209).equals(olderSellerSnapshot.getJornada()),
                     "The previous club's authorized history was not linked recursively");
-            require(olderSellerSnapshot.getUsuario_jornada() == olderSellerUser,
+            require(Integer.valueOf(OLDER_SELLER_TID).equals(olderSellerSnapshot.getUsuario_jornada().getTid()),
                     "Earlier weeks must use the previous seller's training configuration");
             require(olderSellerSnapshot.getOriginal() != null
                     && Integer.valueOf(1208).equals(olderSellerSnapshot.getOriginal().getJornada()),
