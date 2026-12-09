@@ -3,7 +3,6 @@ package com.formulamanager.sokker.dao;
 import java.io.File;
 import java.sql.Connection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.formulamanager.sokker.persistence.SqliteDatabase;
