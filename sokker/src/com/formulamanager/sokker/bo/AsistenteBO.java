@@ -259,7 +259,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         try {
             Usuario encontrada = null;
             for (Usuario candidato : UsuarioBO.leer_usuarios()) {
-                if (tid.equals(candidato.getTid())) {
+                if (candidato.getUsuario_principal() == null && tid.equals(candidato.getTid())) {
                     if (encontrada != null) {
                         throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
                     }
@@ -935,7 +935,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
 					Usuario cuentaVendedora = null;
 					for (Usuario candidato : usuariosSA) {
-						if (Integer.valueOf(sellerTid).equals(candidato.getTid())) {
+						if (candidato.getUsuario_principal() == null
+                                && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
 							if (cuentaVendedora != null) {
 								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
 							}
