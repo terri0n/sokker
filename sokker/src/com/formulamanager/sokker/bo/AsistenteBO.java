@@ -255,7 +255,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
 
         enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
-                tidAnteriorVendedor != null);
+                tidAnteriorVendedor != null || origen.getUsuario2() != null);
     }
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
