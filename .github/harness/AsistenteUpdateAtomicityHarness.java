@@ -67,7 +67,8 @@ public final class AsistenteUpdateAtomicityHarness {
         boolean teamConflictRejected = false;
         try {
             update.save(123, oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
-                    oldTransferRounds, newTransferRounds, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
+                    newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", "stale-user,*", "stale", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
         } catch (SQLException expected) {
@@ -85,7 +86,8 @@ public final class AsistenteUpdateAtomicityHarness {
         boolean userConflictRejected = false;
         try {
             update.save(123, expectedCurrentAfterConcurrent, oldHistory, oldJuniors, oldJuniorHistory,
-                    oldTransferRounds, newTransferRounds, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
+                    newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", "stale-user,*", "stale", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), staleUserVersion);
         } catch (SQLException expected) {
@@ -100,7 +102,8 @@ public final class AsistenteUpdateAtomicityHarness {
         Properties extensions = new Properties();
         extensions.setProperty("future-field", "preserved");
         update.save(123, expectedCurrentAfterConcurrent, oldHistory, oldJuniors, oldJuniorHistory,
-                oldTransferRounds, newTransferRounds, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
+                    newPlayers, newHistory, newJuniors, newJuniorHistory,
                 new UserDAO.SaveData("atomic", "new-user,*", "new-notes", null, training, extensions),
                 currentUserVersion);
         require("new-player".equals(players.load(123, "PLAYER", 0).get(20)), "Current players were not committed");
