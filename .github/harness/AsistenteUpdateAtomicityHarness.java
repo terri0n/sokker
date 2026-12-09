@@ -30,7 +30,9 @@ public final class AsistenteUpdateAtomicityHarness {
         Map<Integer, String> oldJuniors = singleton(12, "old-junior");
         Map<Integer, String> oldJuniorHistory = singleton(13, "old-junior-history");
         Map<Integer, Integer> oldTransferRounds = Collections.emptyMap();
+        Map<Integer, Integer> oldTransferSellerTids = Collections.emptyMap();
         Map<Integer, Integer> newTransferRounds = singletonTransfer(20, 1221);
+        Map<Integer, Integer> newTransferSellerTids = singletonTransfer(20, 5661);
         players.save(123, "PLAYER", 0, oldPlayers);
         players.save(123, "PLAYER_HISTORY", 0, oldHistory);
         players.save(123, "JUVENILE", 0, oldJuniors);
@@ -47,7 +49,8 @@ public final class AsistenteUpdateAtomicityHarness {
         boolean failed = false;
         try {
             update.save(123, oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
-                    oldTransferRounds, newTransferRounds, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
+                    newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", null, "must-rollback", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
         } catch (IllegalArgumentException expected) {
@@ -105,7 +108,9 @@ public final class AsistenteUpdateAtomicityHarness {
         require("new-junior".equals(players.load(123, "JUVENILE", 0).get(22)), "Juniors were not committed");
         require("new-junior-history".equals(players.load(123, "JUVENILE_HISTORY", 0).get(23)), "Junior history was not committed");
         require(Integer.valueOf(1221).equals(players.loadTransferRounds(123).get(20)),
-                "Transfer provenance was not committed with the current roster");
+                "Transfer round was not committed with the current roster");
+        require(Integer.valueOf(5661).equals(players.loadTransferSellerTids(123).get(20)),
+                "Seller TID was not committed with the transfer round");
         UserDAO.UserRecord saved = users.load("atomic");
         require("new-user,*".equals(saved.getSerialized()) && "new-notes".equals(saved.getNotes()),
                 "User state was not committed with team data");
