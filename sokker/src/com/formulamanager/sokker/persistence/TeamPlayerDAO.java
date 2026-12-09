@@ -108,20 +108,32 @@ public final class TeamPlayerDAO {
             cleanupTransferProvenanceWithinTransaction(c, tid);
         }
         if (transferRounds != null && tid > 0) {
-            try (PreparedStatement p = c.prepareStatement(
-                    "INSERT OR REPLACE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)")) {
+            // Never REPLACE the row: doing so would erase seller_tid when a
+            // caller only refreshes the transfer round.
+            try (PreparedStatement insert = c.prepareStatement(
+                    "INSERT OR IGNORE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)");
+                 PreparedStatement update = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET transfer_round=?,updated_at=? WHERE destination_tid=? AND pid=?")) {
                 for (Map.Entry<Integer,Integer> transfer : transferRounds.entrySet()) {
                     if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
                             || transfer.getValue() == null || transfer.getValue().intValue() < 0) {
                         throw new IllegalArgumentException("Invalid player transfer provenance");
                     }
-                    p.setInt(1, tid);
-                    p.setInt(2, transfer.getKey().intValue());
-                    p.setInt(3, transfer.getValue().intValue());
-                    p.setLong(4, System.currentTimeMillis());
-                    p.addBatch();
+                    long now = System.currentTimeMillis();
+                    insert.setInt(1, tid);
+                    insert.setInt(2, transfer.getKey().intValue());
+                    insert.setInt(3, transfer.getValue().intValue());
+                    insert.setLong(4, now);
+                    insert.addBatch();
+
+                    update.setInt(1, transfer.getValue().intValue());
+                    update.setLong(2, now);
+                    update.setInt(3, tid);
+                    update.setInt(4, transfer.getKey().intValue());
+                    update.addBatch();
                 }
-                p.executeBatch();
+                insert.executeBatch();
+                update.executeBatch();
             }
         }
         if (sellerTids != null && tid > 0) {
