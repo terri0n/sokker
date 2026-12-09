@@ -215,8 +215,17 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
 
         TeamPlayerDAO dao = team_player_dao();
-        String historico = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER_HISTORY");
-        String actual = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER");
+        String historico;
+        String actual;
+        Integer jornadaEntradaVendedor;
+        try {
+            historico = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER_HISTORY");
+            actual = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER");
+            jornadaEntradaVendedor = dao.loadTransferRound(sellerTid.intValue(), jugador.getPid().intValue());
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el histórico del jugador " + jugador.getPid()
+                    + " en el club anterior " + sellerTid, e);
+        }
         if (historico != null && actual != null) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
@@ -235,7 +244,6 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             throw new IOException("Histórico inválido del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
         }
-        Integer jornadaEntradaVendedor = dao.loadTransferRound(sellerTid.intValue(), jugador.getPid().intValue());
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
 
         enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor);
