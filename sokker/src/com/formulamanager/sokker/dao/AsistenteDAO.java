@@ -18,7 +18,6 @@ import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.bo.NtdbBO;
-import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 import com.formulamanager.sokker.entity.Juvenil;
@@ -416,64 +415,17 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		return jugadores;
 	}
 	
-	static int calcular_limite_entrenamientos(int jornadaActual, int jornadaUsuario, Integer jornadaTraspaso) {
-		int limiteIncremental = jornadaActual - jornadaUsuario + 1;
-		if (jornadaTraspaso == null) return limiteIncremental;
-		long limiteDesdeTraspaso = (long) jornadaActual - jornadaTraspaso.intValue() + 2L;
-		if (limiteDesdeTraspaso > Integer.MAX_VALUE) return Integer.MAX_VALUE;
-		return Math.max(limiteIncremental, (int) limiteDesdeTraspaso);
-	}
-
-	static boolean requiere_historial_completo(Jugador jugador, Set<Integer> pidsNuevos,
-			boolean consentimientoDestino, boolean consentimientoVendedor) {
-		return jugador != null && pidsNuevos != null && pidsNuevos.contains(jugador.getPid())
-				&& jugador.getJornada_traspaso() != null && jugador.getUsuario2() != null
-				&& consentimientoDestino && consentimientoVendedor;
-	}
-
-	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual,
-			List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		obtener_entrenamientos_pasados(tid, usuario, jornada_actual, jugadores,
-				java.util.Collections.<Integer>emptySet(), navegador);
-	}
-
-	/**
-	 * A newly transferred player needs one complete report history so that
-	 * weeks before the transfer can be attributed to the former club's
-	 * training configuration. Existing players remain incremental.
-	 */
-	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual,
-			List<Jugador> jugadores, Set<Integer> pidsNuevos, WebClient navegador)
-			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		/***************************************************************************
 		** NOTA: pido una jornada más para evitar un bug de Sokker que me manda los datos vacíos en la primera jornada al filtrar las jornadas
 		* 17/03/2024: /api/training/[pid]/report es solo para pluses
 		****************************************************************************/
 		int num_jornadas = jornada_actual - usuario.getDef_jornada() + 1;
-		boolean consentimientoDestino = UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario)
-				&& usuario.isCompartir_entrenamiento_traspasados();
+//System.out.println(jornada_actual + " - " + usuario.getDef_jornada() + " = " + num_jornadas);
 
-		for (Jugador j : jugadores) {
-			boolean nuevoTraspasado = pidsNuevos != null && pidsNuevos.contains(j.getPid())
-					&& j.getJornada_traspaso() != null;
-			boolean consentimientoVendedor = false;
-			if (nuevoTraspasado && j.getUsuario2() != null && consentimientoDestino) {
-				Usuario vendedor = j.getUsuario2();
-				consentimientoVendedor = UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
-						&& vendedor.isCompartir_entrenamiento_traspasados();
-			}
-			boolean historialCompleto = requiere_historial_completo(j, pidsNuevos,
-					consentimientoDestino, consentimientoVendedor);
-
-			String url = AsistenteBO.SOKKER_URL + "/api/training/" + j.getPid() + "/report";
-			if (!historialCompleto) {
-				int limite = nuevoTraspasado
-						? calcular_limite_entrenamientos(jornada_actual, usuario.getDef_jornada(), j.getJornada_traspaso())
-						: num_jornadas;
-				if (limite <= 1) continue;
-				url += "?filter[limit]=" + limite;
-			}
-			Object pagina = JSONUtil.getJson(navegador, url);
+		if (num_jornadas > 1) {
+			for (Jugador j : jugadores) {
+				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/training/" + j.getPid() + "/report?filter[limit]=" + num_jornadas);
 SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString());
 				List<LinkedHashMap<String, Object>> entrenamientos = readRequiredObjectList(pagina, "$.reports");
 				
@@ -550,6 +502,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					jug_semana.setAnotacion(requiredSkills(entrenamiento, "striker"));
 				}
 			}
+		}
 	}
 	
 	public static void obtener_datos_NT(WebClient navegador, Usuario usuario) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
