@@ -37,29 +37,6 @@ public final class AsistenteUpdateDAO {
             Map<Integer, String> historicalJuniors,
             UserDAO.SaveData user,
             long expectedUserUpdatedAt) throws SQLException {
-        save(tid, expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors,
-                expectedHistoricalJuniors, expectedTransferRounds, expectedTransferSellerTids,
-                null, transferRounds, transferSellerTids, null, currentPlayers, historicalPlayers,
-                currentJuniors, historicalJuniors, user, expectedUserUpdatedAt);
-    }
-
-    public void save(int tid,
-            Map<Integer, String> expectedCurrentPlayers,
-            Map<Integer, String> expectedHistoricalPlayers,
-            Map<Integer, String> expectedCurrentJuniors,
-            Map<Integer, String> expectedHistoricalJuniors,
-            Map<Integer, Integer> expectedTransferRounds,
-            Map<Integer, Integer> expectedTransferSellerTids,
-            Map<Integer, String> expectedTransferSellerLogins,
-            Map<Integer, Integer> transferRounds,
-            Map<Integer, Integer> transferSellerTids,
-            Map<Integer, String> transferSellerLogins,
-            Map<Integer, String> currentPlayers,
-            Map<Integer, String> historicalPlayers,
-            Map<Integer, String> currentJuniors,
-            Map<Integer, String> historicalJuniors,
-            UserDAO.SaveData user,
-            long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
         try (Connection connection = database.openConnection()) {
@@ -71,13 +48,10 @@ public final class AsistenteUpdateDAO {
                 assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
-                if (expectedTransferSellerLogins != null) {
-                    assertTransferSellerLoginsUnchanged(connection, tid, expectedTransferSellerLogins);
-                }
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
                 players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers,
-                        transferRounds, transferSellerTids, transferSellerLogins, true);
+                        transferRounds, transferSellerTids, true);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
@@ -129,26 +103,6 @@ public final class AsistenteUpdateDAO {
         }
         if (!current.equals(expected)) {
             throw new SQLException("Player seller provenance changed during update: tid=" + tid);
-        }
-    }
-
-    private static void assertTransferSellerLoginsUnchanged(Connection connection, int tid,
-            Map<Integer, String> expected) throws SQLException {
-        Map<Integer, String> current = new java.util.LinkedHashMap<Integer, String>();
-        try (java.sql.PreparedStatement query = connection.prepareStatement(
-                "SELECT p.pid,p.seller_login FROM player_transfer_provenance p " +
-                "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
-                "WHERE destination_tid=? GROUP BY pid) latest " +
-                "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
-                "WHERE p.destination_tid=? AND p.seller_login IS NOT NULL")) {
-            query.setInt(1, tid);
-            query.setInt(2, tid);
-            try (java.sql.ResultSet result = query.executeQuery()) {
-                while (result.next()) current.put(Integer.valueOf(result.getInt(1)), result.getString(2));
-            }
-        }
-        if (!current.equals(expected)) {
-            throw new SQLException("Player seller account provenance changed during update: tid=" + tid);
         }
     }
 
