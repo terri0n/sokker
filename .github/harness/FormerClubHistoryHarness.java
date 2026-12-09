@@ -61,10 +61,14 @@ public final class FormerClubHistoryHarness {
         // A Thursday-after-training transfer can have a current snapshot in
         // week 1221 while the first destination training round is 1222.
         Jugador thursdayDestination = player(destinationUser, 1221);
+        thursdayDestination.setUsuario2(sellerUser);
+        thursdayDestination.setJornada_traspaso(Integer.valueOf(1222));
         Jugador thursdaySellerWeek = player(sellerUser, 1221);
         AsistenteBO.enlazar_historial_traspaso(thursdayDestination, thursdaySellerWeek, 1222, null);
-        require(thursdayDestination.getOriginal() == thursdaySellerWeek,
-                "The seller's completed training in the transfer week must remain visible");
+        require(thursdayDestination.getOriginal() == null,
+                "The destination root already represents the seller's completed training week");
+        require(thursdayDestination.getUsuario_jornada() == sellerUser,
+                "A post-training transfer root must be interpreted with the seller's training settings");
 
         Jugador noSharedHistory = player(destinationUser, 1222);
         noSharedHistory.setOriginal(player(destinationUser, 1221));
