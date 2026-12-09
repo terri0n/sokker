@@ -200,10 +200,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         // Remove any pre-transfer chain accidentally present in the destination
         // record even when sharing is unavailable or has been revoked.
         int jornadaTraspaso = jugador.getJornada_traspaso().intValue();
-        if (!UsuarioBO.refrescar_preferencia_compartir_entrenamiento(destino)
+        if (!destino.isCompartir_entrenamiento_traspasados()
                 || vendedor == null
                 || !UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
-                || !destino.isCompartir_entrenamiento_traspasados()
                 || !vendedor.isCompartir_entrenamiento_traspasados()) {
             enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
             return;
