@@ -451,6 +451,18 @@ public final class TeamPlayerDAO {
                     }
                 }
             }
+            if (beforeRound != null && round == null) {
+                try (PreparedStatement q = c.prepareStatement(
+                        "SELECT 1 FROM player_transfer_provenance WHERE destination_tid=? AND pid=? LIMIT 1")) {
+                    q.setInt(1, tid); q.setInt(2, pid);
+                    try (ResultSet r = q.executeQuery()) {
+                        if (r.next()) {
+                            throw new SQLException("No se conserva la procedencia de una etapa anterior del jugador "
+                                    + pid + " en el club " + tid + " antes de la jornada " + beforeRound);
+                        }
+                    }
+                }
+            }
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT record_type,serialized_data FROM team_player " +
                     "WHERE tid=? AND pid=? AND snapshot_round=0 " +
