@@ -858,16 +858,19 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		Map<Integer, String> expectedCurrentJuniors;
 		Map<Integer, String> expectedHistoricalJuniors;
 		Map<Integer, Integer> expectedTransferRounds;
+        Map<Integer, Integer> expectedTransferSellerTids;
 		try {
 			expectedCurrentPlayers = playerDao.load(tid, "PLAYER", 0);
 			expectedHistoricalPlayers = playerDao.load(tid, "PLAYER_HISTORY", 0);
 			expectedCurrentJuniors = playerDao.load(tid, "JUVENILE", 0);
 			expectedHistoricalJuniors = playerDao.load(tid, "JUVENILE_HISTORY", 0);
 			expectedTransferRounds = playerDao.loadTransferRounds(tid);
+            expectedTransferSellerTids = playerDao.loadTransferSellerTids(tid);
 		} catch (SQLException e) {
 			throw new IOException("No se pudo leer el estado inicial del equipo " + tid, e);
 		}
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>(expectedTransferRounds);
+        Map<Integer, Integer> transferSellerTids = new LinkedHashMap<Integer, Integer>(expectedTransferSellerTids);
 		
 //		List<Jugador> jugadores_nuevos = AsistenteBO.obtener_jugadores(tid, jornada_actual, _usuario, navegador);
 		List<Jugador> jugadores_nuevos;
@@ -894,6 +897,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				int sellerTid = procedencia.getSellerTid();
 				int transferRound = procedencia.getTransferRound();
 				transferRounds.put(nuevo.getPid(), Integer.valueOf(transferRound));
+                transferSellerTids.put(nuevo.getPid(), Integer.valueOf(sellerTid));
 				nuevo.setJornada_traspaso(Integer.valueOf(transferRound));
 
 				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
@@ -1090,7 +1094,8 @@ if (nuevo.getLesion() > 0) {
 			try {
 				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).save(tid,
 					expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors, expectedHistoricalJuniors,
-					expectedTransferRounds, currentTransferRounds,
+					expectedTransferRounds, expectedTransferSellerTids,
+                    currentTransferRounds, transferSellerTids,
 					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
 					userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
