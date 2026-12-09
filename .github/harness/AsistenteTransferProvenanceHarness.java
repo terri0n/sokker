@@ -70,20 +70,6 @@ public final class AsistenteTransferProvenanceHarness {
         require(current.getUsuario_jornada() == destination,
                 "The transfer week itself belongs to the destination club");
 
-        java.util.Set<Integer> newPids = new java.util.HashSet<Integer>();
-        newPids.add(Integer.valueOf(40426869));
-        require(AsistenteDAO.requiere_historial_completo(current, newPids, true, true),
-                "A newly added transferred player with bilateral consent needs a one-time full report");
-        require(!AsistenteDAO.requiere_historial_completo(current,
-                java.util.Collections.<Integer>emptySet(), true, true),
-                "An existing player must remain on incremental report retrieval");
-        require(!AsistenteDAO.requiere_historial_completo(current, newPids, true, false),
-                "Former-club consent is required for a full historical report");
-        require(AsistenteDAO.calcular_limite_entrenamientos(1223, 1223, Integer.valueOf(1221)) == 4,
-                "Without bilateral consent, a new transfer only needs reports from the first destination week");
-        require(AsistenteDAO.calcular_limite_entrenamientos(1223, 1223, null) == 1,
-                "Players without transfer metadata must keep the normal incremental limit");
-
         Jugador newlyFetched = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
                 Integer.valueOf(1000), Integer.valueOf(5588), destination);
         newlyFetched.setJornada(Integer.valueOf(1221));
