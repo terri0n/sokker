@@ -27,6 +27,8 @@ public final class AsistenteUpdateDAO {
             Map<Integer, String> expectedHistoricalPlayers,
             Map<Integer, String> expectedCurrentJuniors,
             Map<Integer, String> expectedHistoricalJuniors,
+            Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> transferRounds,
             Map<Integer, String> currentPlayers,
             Map<Integer, String> historicalPlayers,
             Map<Integer, String> currentJuniors,
@@ -42,9 +44,10 @@ public final class AsistenteUpdateDAO {
                 assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
                 assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
                 assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
+                assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
-                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers);
+                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
                 players.saveWithinTransaction(connection, tid, "JUVENILE_HISTORY", 0, historicalJuniors);
@@ -58,6 +61,22 @@ public final class AsistenteUpdateDAO {
             } finally {
                 connection.setAutoCommit(true);
             }
+        }
+    }
+
+    private static void assertTransferRoundsUnchanged(Connection connection, int tid,
+            Map<Integer, Integer> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected transfer provenance is required");
+        Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
+        try (java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT pid,transfer_round FROM player_transfer_provenance WHERE destination_tid=? ORDER BY pid")) {
+            query.setInt(1, tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
+            }
+        }
+        if (!current.equals(expected)) {
+            throw new SQLException("Player transfer provenance changed during update: tid=" + tid);
         }
     }
 
