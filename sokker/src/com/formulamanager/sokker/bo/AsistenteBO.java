@@ -392,7 +392,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
         if (corteDestino != null) corteDestino.setOriginal(null);
         if (primeraJornadaVendedor != null) {
-            if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
+            // Transfer metadata was applied before recursively attaching the
+            // previous owner's chain. Do not propagate it now: that chain has
+            // its own independent owner boundary.
             if (!incluirHistorialAnteriorAutorizado && ultimaJornadaVendedor.getOriginal() != null) {
                 ultimaJornadaVendedor.setOriginal(null);
             }
