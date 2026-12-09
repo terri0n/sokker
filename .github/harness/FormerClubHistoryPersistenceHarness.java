@@ -4,6 +4,7 @@ import java.io.File;
 import java.sql.Connection;
 import java.nio.file.Files;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -112,6 +113,7 @@ public final class FormerClubHistoryPersistenceHarness {
                 Integer.valueOf(1000), owner.getTid(), owner);
         player.setJornada(Integer.valueOf(round));
         player.setPais(Integer.valueOf(34));
+        player.setFecha(new Date(0L));
         return player;
     }
 
