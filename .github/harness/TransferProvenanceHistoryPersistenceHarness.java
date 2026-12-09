@@ -36,6 +36,12 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
                 "Archiving a player must retain the seller TID needed to resolve its account");
 
+        // A legacy caller that only refreshes transfer rounds must not erase
+        // the separately persisted seller identity.
+        dao.save(tid, "PLAYER_HISTORY", 0, current, rounds);
+        require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
+                "Refreshing a transfer round must preserve the seller TID");
+
         dao.save(tid, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
         dao.save(tid, "PLAYER", 0, Collections.<Integer, String>emptyMap(),
                 Collections.<Integer, Integer>emptyMap());
