@@ -255,8 +255,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
         Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
+        Integer siguienteEntradaVendedor = sellerRecord == null ? null : sellerRecord.getNextTransferRound();
         registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
-                jugador.getPid().intValue());
+                siguienteEntradaVendedor, jugador.getPid().intValue());
         if (historico != null && actual != null) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
@@ -275,11 +276,24 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             throw new IOException("Histórico inválido del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
         }
-        if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
+        // A club may have several tenures, but its account stores one merged
+        // serialized chain. When no incoming episode exists before this
+        // transfer, retain only snapshots preceding the next return to the
+        // same club; otherwise later-tenure snapshots would leak backwards.
+        if (siguienteEntradaVendedor != null) {
+            origen = recortar_historial_antes_de(origen, siguienteEntradaVendedor.intValue(),
+                    jugador.getPid().intValue(), sellerTid.intValue());
+        }
+        if (jornadaEntradaVendedor != null) {
+            origen.setJornada_traspaso(jornadaEntradaVendedor);
+        } else {
+            // No incoming provenance means this is the player's first tenure
+            // in this club, not the seller of a later return.
+            origen.setJornada_traspaso(null);
+            origen.setUsuario2(null);
+        }
 
-        // The serialized root belongs to the latest tenure and may carry a
-        // different seller after the player returned to this club. For a
-        // selected episode, its database provenance is authoritative.
+        // For a selected episode, database provenance is authoritative.
         Integer tidAnterior;
         if (jornadaEntradaVendedor != null) {
             tidAnterior = tidAnteriorVendedor;
@@ -290,7 +304,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 origen.setUsuario2(resolver_cuenta_por_tid(tidAnterior));
             }
         } else {
-            tidAnterior = origen.getUsuario2() == null ? null : origen.getUsuario2().getTid();
+            tidAnterior = null;
         }
 
         boolean tienePropietarioAnterior = tidAnterior != null || origen.getUsuario2() != null;
@@ -313,21 +327,59 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
     }
 
     /**
-     * A repeated TID is valid only when the selected tenure is strictly older
-     * than the tenure previously visited in that account.
+     * Selects the first snapshot of a tenure before its next recorded return
+     * boundary. The source chain is descending and is never modified.
+     */
+    static Jugador recortar_historial_antes_de(Jugador raiz, int limiteSuperior, int pid, int tid)
+            throws IOException {
+        if (raiz == null || limiteSuperior <= 0) {
+            throw new IllegalArgumentException("A player and a valid upper transfer boundary are required");
+        }
+        int jornadaAnterior = Integer.MAX_VALUE;
+        Jugador cursor = raiz;
+        while (cursor != null) {
+            if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnterior) {
+                throw new IOException("Histórico desordenado al separar etapas del jugador " + pid
+                        + " en el club " + tid);
+            }
+            jornadaAnterior = cursor.getJornada().intValue();
+            if (jornadaAnterior < limiteSuperior) return cursor;
+            cursor = cursor.getOriginal();
+        }
+        throw new IOException("No hay snapshots del jugador " + pid + " en el club " + tid
+                + " anteriores a la jornada de retorno " + limiteSuperior);
+    }
+
+    /**
+     * A repeated TID is valid only when the selected tenure is strictly older.
+     * A null incoming round denotes the first tenure; its next-entry boundary
+     * proves that it predates the already visited return to this club.
      */
     static void registrar_etapa_visitada(Map<Integer, Integer> jornadasEntradaVisitadas,
             Integer tid, Integer jornadaEntrada, int pid) throws IOException {
+        registrar_etapa_visitada(jornadasEntradaVisitadas, tid, jornadaEntrada, null, pid);
+    }
+
+    static void registrar_etapa_visitada(Map<Integer, Integer> jornadasEntradaVisitadas,
+            Integer tid, Integer jornadaEntrada, Integer siguienteEntrada, int pid) throws IOException {
         if (jornadasEntradaVisitadas == null || tid == null || tid.intValue() <= 0) {
             throw new IllegalArgumentException("Visit history and a valid club TID are required");
         }
         Integer jornadaAnterior = jornadasEntradaVisitadas.get(tid);
-        if (jornadaAnterior != null
-                && (jornadaEntrada == null || jornadaEntrada.intValue() >= jornadaAnterior.intValue())) {
-            throw new IOException("La cadena de traspasos no retrocede cronológicamente para el jugador "
-                    + pid + " al volver al club " + tid);
+        if (jornadaAnterior != null) {
+            boolean etapaAnterior;
+            if (jornadaEntrada != null) {
+                etapaAnterior = jornadaEntrada.intValue() < jornadaAnterior.intValue();
+            } else {
+                etapaAnterior = jornadaAnterior.intValue() > 0 && siguienteEntrada != null
+                        && siguienteEntrada.intValue() <= jornadaAnterior.intValue();
+            }
+            if (!etapaAnterior) {
+                throw new IOException("La cadena de traspasos no retrocede cronológicamente para el jugador "
+                        + pid + " al volver al club " + tid);
+            }
         }
-        if (jornadaEntrada != null) jornadasEntradaVisitadas.put(tid, jornadaEntrada);
+        jornadasEntradaVisitadas.put(tid, jornadaEntrada == null ? Integer.valueOf(0) : jornadaEntrada);
     }
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
