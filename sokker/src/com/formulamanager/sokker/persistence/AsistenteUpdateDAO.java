@@ -47,7 +47,7 @@ public final class AsistenteUpdateDAO {
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
-                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds);
+                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds, true);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
