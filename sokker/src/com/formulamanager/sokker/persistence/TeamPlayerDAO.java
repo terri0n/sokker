@@ -129,8 +129,9 @@ public final class TeamPlayerDAO {
                     "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? WHERE destination_tid=? AND pid=?")) {
                 for (Map.Entry<Integer,Integer> seller : sellerTids.entrySet()) {
                     if (seller.getKey() == null || seller.getKey().intValue() <= 0
-                            || seller.getValue() == null || seller.getValue().intValue() <= 0) {
-                        throw new IllegalArgumentException("Invalid seller team provenance");
+                            || seller.getValue() == null || seller.getValue().intValue() <= 0
+                            || transferRounds == null || !transferRounds.containsKey(seller.getKey())) {
+                        throw new IllegalArgumentException("Invalid or incomplete seller team provenance");
                     }
                     p.setInt(1, seller.getValue().intValue());
                     p.setLong(2, System.currentTimeMillis());
@@ -138,7 +139,10 @@ public final class TeamPlayerDAO {
                     p.setInt(4, seller.getKey().intValue());
                     p.addBatch();
                 }
-                p.executeBatch();
+                int[] updated = p.executeBatch();
+                for (int count : updated) {
+                    if (count == 0) throw new SQLException("Seller provenance has no matching transfer boundary");
+                }
             }
         }
     }
