@@ -14,6 +14,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         File databaseFile = File.createTempFile("sa-transfer-history", ".db");
         databaseFile.deleteOnExit();
         SqliteDatabase database = new SqliteDatabase(databaseFile, true);
+        database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         int tid = 5661;
         int pid = 40426869;
