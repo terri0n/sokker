@@ -46,23 +46,23 @@ public class UsuarioBO {
 	 * authorization gate. This avoids keeping stale consent in long-lived
 	 * HTTP sessions without loading the full account and training history.
 	 *
-	 * @return true when the persisted preference was read; false on failure
+	 * @return true when the persisted preference was read; operational failures
+	 *         are propagated instead of being treated as a denial with a partial result.
 	 */
 	public static boolean refrescar_preferencia_compartir_entrenamiento(Usuario usuario) {
 		if (usuario == null) return false;
 		if (usuario.getLogin() == null) {
-			usuario.setCompartir_entrenamiento_traspasados(false);
-			return false;
+			throw new IllegalStateException("No se puede verificar el consentimiento de una cuenta sin login");
 		}
 		try {
 			String value = user_dao().loadExtensionProperty(usuario.getLogin(), FORMER_CLUB_SHARING_PROPERTY);
 			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(value));
 			return true;
 		} catch (Exception e) {
-			// Consent is privacy-sensitive: a failed refresh must deny sharing.
-			usuario.setCompartir_entrenamiento_traspasados(false);
-			e.printStackTrace();
-			return false;
+			// A database failure is not equivalent to a user revoking consent:
+			// abort the history read so the caller can report the operational error.
+			throw new IllegalStateException("No se pudo verificar el consentimiento para compartir entrenamiento de "
+					+ usuario.getLogin(), e);
 		}
 	}
 
