@@ -259,10 +259,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (destino == null || jornadaTraspaso <= 0) {
             throw new IllegalArgumentException("Jugador destino y jornada de traspaso válidos son obligatorios");
         }
-        if (destino.getJornada() == null || destino.getJornada().intValue() < jornadaTraspaso) {
-            throw new IOException("La jornada del jugador destino precede a su jornada de traspaso: PID "
-                    + destino.getPid());
-        }
+        // The current roster snapshot may still be in the transfer week when
+        // the player arrived after training (day 5 or later). The boundary is
+        // the first destination training round, not necessarily the root snapshot round.
 
         Jugador colaDestino = destino;
         int jornadaAnterior = destino.getJornada().intValue();
