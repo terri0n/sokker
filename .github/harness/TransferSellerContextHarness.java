@@ -55,6 +55,23 @@ public final class TransferSellerContextHarness {
             require(historical.get(0).getUsuario2() != null
                     && Integer.valueOf(5000).equals(historical.get(0).getUsuario2().getTid()),
                     "Archived player seller reference was not restored from stable seller TID");
+
+            // A -> B -> A is a valid traversal when each repeated account
+            // selects an older tenure; a non-decreasing boundary is a real cycle.
+            Map<Integer, Integer> visited = new HashMap<Integer, Integer>();
+            visited.put(Integer.valueOf(5588), Integer.valueOf(200));
+            AsistenteBO.registrar_etapa_visitada(visited, Integer.valueOf(5661), Integer.valueOf(150), 101);
+            AsistenteBO.registrar_etapa_visitada(visited, Integer.valueOf(5588), Integer.valueOf(100), 101);
+            require(Integer.valueOf(100).equals(visited.get(Integer.valueOf(5588))),
+                    "A -> B -> A was not accepted as an older club tenure");
+            boolean nonChronologicalCycleRejected = false;
+            try {
+                AsistenteBO.registrar_etapa_visitada(visited, Integer.valueOf(5588), Integer.valueOf(120), 101);
+            } catch (java.io.IOException expected) {
+                nonChronologicalCycleRejected = true;
+            }
+            require(nonChronologicalCycleRejected,
+                    "A repeated club tenure without a strictly older boundary was not rejected");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
