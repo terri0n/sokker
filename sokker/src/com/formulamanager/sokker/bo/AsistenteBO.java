@@ -842,10 +842,22 @@ if (nuevo.getLesion() > 0) {
 			}
 		}
 
+		// Solo los PID que no estaban en la plantilla inicial son incorporaciones nuevas.
+		// Su historial completo solo se solicita si se ha identificado un traspaso y
+		// ambas cuentas permiten compartir el entrenamiento.
+		Set<Integer> pidsNuevos = new HashSet<Integer>();
+		for (Jugador jugador : jugadores_nuevos) {
+			if (jugador.getPid() != null && !expectedCurrentPlayers.containsKey(jugador.getPid())) {
+				pidsNuevos.add(jugador.getPid());
+			}
+		}
+
 		// Solo permitida para usuarios plus
 		if (AsistenteDAO.es_plus(navegador)) {
-			// Entrenamientos pasados
-			AsistenteDAO.obtener_entrenamientos_pasados(tid, _usuario, jornada_actual, jugadores_actualizados, navegador);
+			// El historial completo de un traspasado se recupera una sola vez.
+			// Las siguientes actualizaciones siguen usando el límite incremental habitual.
+			AsistenteDAO.obtener_entrenamientos_pasados(tid, _usuario, jornada_actual,
+					jugadores_actualizados, pidsNuevos, navegador);
 		} else {
 			// Esta semana
 			for (Jugador j : jugadores_actualizados) {
