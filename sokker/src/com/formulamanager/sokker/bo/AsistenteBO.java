@@ -255,7 +255,6 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
         Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
-        String loginAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerLogin();
         registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
                 jugador.getPid().intValue());
         if (historico != null && actual != null) {
@@ -284,9 +283,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         Integer tidAnterior;
         if (jornadaEntradaVendedor != null) {
             tidAnterior = tidAnteriorVendedor;
-            if (loginAnteriorVendedor != null) {
-                origen.setUsuario2(UsuarioBO.leer_usuario(loginAnteriorVendedor, false));
-            } else if (tidAnterior == null) {
+            if (tidAnterior == null) {
                 origen.setUsuario2(null);
             } else if (origen.getUsuario2() == null
                     || !tidAnterior.equals(origen.getUsuario2().getTid())) {
