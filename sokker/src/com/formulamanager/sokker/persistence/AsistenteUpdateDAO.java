@@ -73,7 +73,7 @@ public final class AsistenteUpdateDAO {
         if (expected == null) throw new IllegalArgumentException("Expected transfer provenance is required");
         Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
         try (java.sql.PreparedStatement query = connection.prepareStatement(
-                "SELECT pid,transfer_round FROM player_transfer_provenance WHERE destination_tid=? ORDER BY pid")) {
+                "SELECT pid,MAX(transfer_round) FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid")) {
             query.setInt(1, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
                 while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
@@ -89,8 +89,13 @@ public final class AsistenteUpdateDAO {
         if (expected == null) throw new IllegalArgumentException("Expected seller team provenance is required");
         Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
         try (java.sql.PreparedStatement query = connection.prepareStatement(
-                "SELECT pid,seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND seller_tid IS NOT NULL ORDER BY pid")) {
+                "SELECT p.pid,p.seller_tid FROM player_transfer_provenance p " +
+                "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
+                "WHERE destination_tid=? GROUP BY pid) latest " +
+                "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
+                "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL")) {
             query.setInt(1, tid);
+            query.setInt(2, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
                 while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
             }
