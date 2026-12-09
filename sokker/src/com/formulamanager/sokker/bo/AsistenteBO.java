@@ -1022,7 +1022,11 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				nuevo.setDestacar(historico.isDestacar());
 				nuevo.setColor(historico.getColor());
 				nuevo.setTalento(historico.getTalento());
-				nuevo.anyadir_original(historico);
+				if (nuevaEtapa) {
+					nuevo.fusionar_historial_sin_rellenar(historico);
+				} else {
+					nuevo.anyadir_original(historico);
+				}
 				
 				return nuevo;
 			} else {
