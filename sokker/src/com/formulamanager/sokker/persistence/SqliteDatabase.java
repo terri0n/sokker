@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 8;
+    private static final int SCHEMA_VERSION = 9;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -210,8 +210,9 @@ public final class SqliteDatabase {
                     "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
                     "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
                     "updated_at INTEGER NOT NULL," +
-                    "PRIMARY KEY(destination_tid,pid))");
+                    "PRIMARY KEY(destination_tid,pid,transfer_round))");
             addColumn(connection, "player_transfer_provenance", "seller_tid", "INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)");
+            migratePlayerTransferEpisodes(connection);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
                     "ON player_transfer_provenance(pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
@@ -287,6 +288,35 @@ public final class SqliteDatabase {
         }
     }
 
+
+    /**
+     * Upgrades the former one-row-per-player provenance to one row per
+     * destination tenure. Existing data becomes the first known episode.
+     */
+    private static void migratePlayerTransferEpisodes(Connection connection) throws SQLException {
+        int primaryKeyColumns = 0;
+        try (Statement q = connection.createStatement();
+             ResultSet r = q.executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
+            while (r.next()) {
+                if (r.getInt("pk") > 0) primaryKeyColumns++;
+            }
+        }
+        if (primaryKeyColumns == 3) return;
+        try (Statement s = connection.createStatement()) {
+            s.execute("DROP TABLE IF EXISTS player_transfer_provenance_episodes");
+            s.execute("CREATE TABLE player_transfer_provenance_episodes (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
+                    "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
+                    "updated_at INTEGER NOT NULL," +
+                    "PRIMARY KEY(destination_tid,pid,transfer_round))");
+            s.execute("INSERT INTO player_transfer_provenance_episodes(destination_tid,pid,transfer_round,seller_tid,updated_at) " +
+                    "SELECT destination_tid,pid,transfer_round,seller_tid,updated_at FROM player_transfer_provenance");
+            s.execute("DROP TABLE player_transfer_provenance");
+            s.execute("ALTER TABLE player_transfer_provenance_episodes RENAME TO player_transfer_provenance");
+        }
+    }
 
     private static void addColumn(Connection connection,String table,String column,String definition) throws SQLException {
         if(!hasColumn(connection,table,column)) {
