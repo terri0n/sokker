@@ -174,7 +174,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 			if (serialized == null) return null;
 			Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
 			Integer transferRound = dao.loadTransferRound(tid, pid);
+            Integer sellerTid = dao.loadTransferSellerTid(tid, pid);
 			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            if (sellerTid != null) jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
 			if (equipo != null) jugador.setEquipo(equipo);
 			cargar_historial_compartido_traspaso(jugador);
 			return jugador;
@@ -217,10 +219,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String historico;
         String actual;
         Integer jornadaEntradaVendedor;
+        Integer tidAnteriorVendedor;
         try {
             historico = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER_HISTORY");
             actual = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER");
             jornadaEntradaVendedor = dao.loadTransferRound(sellerTid.intValue(), jugador.getPid().intValue());
+            tidAnteriorVendedor = dao.loadTransferSellerTid(sellerTid.intValue(), jugador.getPid().intValue());
         } catch (SQLException e) {
             throw new IOException("Error leyendo el histórico del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
@@ -244,8 +248,28 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                     + " en el club anterior " + sellerTid, e);
         }
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
+        if (tidAnteriorVendedor != null) origen.setUsuario2(resolver_cuenta_por_tid(tidAnteriorVendedor));
 
-        enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor);
+        enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                tidAnteriorVendedor != null);
+    }
+
+    private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
+        if (tid == null || tid.intValue() <= 0) throw new IllegalArgumentException("TID vendedor inválido");
+        try {
+            Usuario encontrada = null;
+            for (Usuario candidato : UsuarioBO.leer_usuarios()) {
+                if (tid.equals(candidato.getTid())) {
+                    if (encontrada != null) {
+                        throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
+                    }
+                    encontrada = candidato;
+                }
+            }
+            return encontrada;
+        } catch (IllegalStateException e) {
+            throw new IOException("No se pudo resolver la cuenta del club vendedor " + tid, e);
+        }
     }
 
     /**
@@ -255,6 +279,13 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      */
     public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
             int jornadaTraspaso, Integer jornadaEntradaVendedor) throws IOException {
+        enlazar_historial_traspaso(destino, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                origen != null && origen.getUsuario2() != null);
+    }
+
+    public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
+            int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior)
+            throws IOException {
         if (destino == null || jornadaTraspaso <= 0) {
             throw new IllegalArgumentException("Jugador destino y jornada de traspaso válidos son obligatorios");
         }
@@ -283,7 +314,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
         // Without the seller's own transfer boundary, a chain that references
         // another former account cannot be split safely by club ownership.
-        if (origen.getUsuario2() != null && jornadaEntradaVendedor == null) return;
+        if (vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) return;
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
 
         Jugador primeraJornadaVendedor = null;
