@@ -208,8 +208,10 @@ public final class SqliteDatabase {
                     "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
                     "pid INTEGER NOT NULL CHECK(pid>0)," +
                     "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
+                    "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
                     "updated_at INTEGER NOT NULL," +
                     "PRIMARY KEY(destination_tid,pid))");
+            addColumn(connection, "player_transfer_provenance", "seller_tid", "INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
                     "ON player_transfer_provenance(pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
