@@ -28,7 +28,9 @@ public final class AsistenteUpdateDAO {
             Map<Integer, String> expectedCurrentJuniors,
             Map<Integer, String> expectedHistoricalJuniors,
             Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> expectedTransferSellerTids,
             Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> transferSellerTids,
             Map<Integer, String> currentPlayers,
             Map<Integer, String> historicalPlayers,
             Map<Integer, String> currentJuniors,
@@ -45,9 +47,10 @@ public final class AsistenteUpdateDAO {
                 assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
                 assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
+                assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
-                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds, true);
+                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers, transferRounds, transferSellerTids, true);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
@@ -78,6 +81,22 @@ public final class AsistenteUpdateDAO {
         }
         if (!current.equals(expected)) {
             throw new SQLException("Player transfer provenance changed during update: tid=" + tid);
+        }
+    }
+
+    private static void assertTransferSellerTidsUnchanged(Connection connection, int tid,
+            Map<Integer, Integer> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected seller team provenance is required");
+        Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
+        try (java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT pid,seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND seller_tid IS NOT NULL ORDER BY pid")) {
+            query.setInt(1, tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
+            }
+        }
+        if (!current.equals(expected)) {
+            throw new SQLException("Player seller provenance changed during update: tid=" + tid);
         }
     }
 
