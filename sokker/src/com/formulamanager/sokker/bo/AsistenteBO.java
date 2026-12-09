@@ -293,67 +293,66 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (destino == null || jornadaTraspaso <= 0) {
             throw new IllegalArgumentException("Jugador destino y jornada de traspaso válidos son obligatorios");
         }
-        // The current roster snapshot may still be in the transfer week when
-        // the player arrived after training (day 5 or later). The boundary is
-        // the first destination training round, not necessarily the root snapshot round.
-
         if (destino.getJornada() == null) {
             throw new IOException("El jugador destino no tiene jornada para delimitar su histórico: PID " + destino.getPid());
         }
-        Jugador colaDestino = destino;
-        int jornadaAnterior = destino.getJornada().intValue();
-        // The destination root can itself represent the seller's final
-        // completed training week after a Thursday transfer. Never append a
-        // second seller snapshot for that same round.
-        int limiteHistorialVendedor = Math.min(jornadaTraspaso, jornadaAnterior);
-        while (colaDestino.getOriginal() != null) {
-            Jugador anterior = colaDestino.getOriginal();
-            if (anterior.getJornada() == null || anterior.getJornada().intValue() >= jornadaAnterior) {
-                throw new IOException("Histórico destino desordenado para el jugador " + destino.getPid());
-            }
-            if (anterior.getJornada().intValue() < jornadaTraspaso) {
-                colaDestino.setOriginal(null);
-                break;
-            }
-            colaDestino = anterior;
-            jornadaAnterior = anterior.getJornada().intValue();
-        }
-
-        if (origen == null) return;
         if (jornadaEntradaVendedor != null && jornadaEntradaVendedor.intValue() <= 0) {
             throw new IOException("Jornada de entrada inválida en el club anterior para el jugador " + destino.getPid());
         }
         // Without the seller's own transfer boundary, a chain that references
         // another former account cannot be split safely by club ownership.
-        if (vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) {
+        if (origen != null && vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) {
             throw new IOException("Falta la jornada de entrada del jugador " + destino.getPid()
                     + " en el club anterior; no se puede delimitar su histórico por propietario");
         }
-        if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
+
+        // Validate and calculate both cuts before mutating either chain. A bad
+        // source or destination history must never leave a partially-pruned view.
+        int jornadaRaizDestino = destino.getJornada().intValue();
+        int limiteHistorialVendedor = Math.min(jornadaTraspaso, jornadaRaizDestino);
+        Jugador colaDestino = destino;
+        Jugador corteDestino = null;
+        int jornadaAnteriorDestino = jornadaRaizDestino;
+        while (colaDestino.getOriginal() != null) {
+            Jugador anterior = colaDestino.getOriginal();
+            if (anterior.getJornada() == null || anterior.getJornada().intValue() >= jornadaAnteriorDestino) {
+                throw new IOException("Histórico destino desordenado para el jugador " + destino.getPid());
+            }
+            if (anterior.getJornada().intValue() < jornadaTraspaso) {
+                corteDestino = colaDestino;
+                break;
+            }
+            colaDestino = anterior;
+            jornadaAnteriorDestino = anterior.getJornada().intValue();
+        }
 
         Jugador primeraJornadaVendedor = null;
         Jugador ultimaJornadaVendedor = null;
-        int jornadaAnteriorOrigen = Integer.MAX_VALUE;
-        Jugador cursor = origen;
-        while (cursor != null) {
-            if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnteriorOrigen) {
-                throw new IOException("Histórico del club anterior desordenado para el jugador " + destino.getPid());
-            }
-            int ronda = cursor.getJornada().intValue();
-            jornadaAnteriorOrigen = ronda;
-
-            if (ronda < limiteHistorialVendedor) {
-                if (jornadaEntradaVendedor != null && ronda < jornadaEntradaVendedor.intValue()) {
-                    if (ultimaJornadaVendedor != null) ultimaJornadaVendedor.setOriginal(null);
-                    break;
+        if (origen != null) {
+            int jornadaAnteriorOrigen = Integer.MAX_VALUE;
+            Jugador cursor = origen;
+            while (cursor != null) {
+                if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnteriorOrigen) {
+                    throw new IOException("Histórico del club anterior desordenado para el jugador " + destino.getPid());
                 }
-                if (primeraJornadaVendedor == null) primeraJornadaVendedor = cursor;
-                ultimaJornadaVendedor = cursor;
+                int ronda = cursor.getJornada().intValue();
+                jornadaAnteriorOrigen = ronda;
+
+                if (ronda < limiteHistorialVendedor) {
+                    if (jornadaEntradaVendedor != null && ronda < jornadaEntradaVendedor.intValue()) {
+                        break;
+                    }
+                    if (primeraJornadaVendedor == null) primeraJornadaVendedor = cursor;
+                    ultimaJornadaVendedor = cursor;
+                }
+                cursor = cursor.getOriginal();
             }
-            cursor = cursor.getOriginal();
         }
 
+        // Commit the in-memory view only after all structural checks succeeded.
+        if (corteDestino != null) corteDestino.setOriginal(null);
         if (primeraJornadaVendedor != null) {
+            if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
             if (ultimaJornadaVendedor.getOriginal() != null) ultimaJornadaVendedor.setOriginal(null);
             colaDestino.setOriginalCompartido(primeraJornadaVendedor);
         }
