@@ -942,12 +942,15 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 	}
 
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
-		// La procedencia pertenece al jugador completo, no solo al snapshot actual.
-		// Priorizamos la metadata recién obtenida y, si falta, recuperamos la persistida.
-		Usuario usuarioAnterior = nuevo.getUsuario2() != null ? nuevo.getUsuario2() : historico.getUsuario2();
+		// A new transfer boundary starts a new tenure. Its seller reference is
+		// authoritative even when the seller account is not configured locally;
+		// never inherit the previous tenure's account in that case.
+		boolean nuevaEtapa = nuevo.getJornada_traspaso() != null;
+		Usuario usuarioAnterior = nuevaEtapa ? nuevo.getUsuario2()
+				: (nuevo.getUsuario2() != null ? nuevo.getUsuario2() : historico.getUsuario2());
 		Integer jornadaTraspaso = nuevo.getJornada_traspaso() != null
 				? nuevo.getJornada_traspaso() : historico.getJornada_traspaso();
-		if (usuarioAnterior != null) {
+		if (nuevaEtapa || usuarioAnterior != null) {
 			nuevo.setUsuario2(usuarioAnterior);
 			historico.setUsuario2(usuarioAnterior);
 		}
