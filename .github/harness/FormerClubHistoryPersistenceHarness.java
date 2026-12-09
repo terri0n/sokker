@@ -71,7 +71,7 @@ public final class FormerClubHistoryPersistenceHarness {
             Jugador destinationRoot = player(destinationUser, 1222);
             destinationRoot.setUsuario2(sellerUser);
             destinationRoot.setJornada_traspaso(Integer.valueOf(1221));
-            destinationRoot.setOriginal(player(destinationUser, 1220));
+            destinationRoot.setOriginal(player(destinationUser, 1221));
             String destinationSerialized = destinationRoot.serializar(true);
             Map<Integer, String> destinationRecord =
                     Collections.singletonMap(Integer.valueOf(PID), destinationSerialized);
