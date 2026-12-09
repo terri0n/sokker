@@ -55,6 +55,14 @@ public final class FormerClubHistoryHarness {
         require(sellerOwnedWeek.getUsuario_jornada() == sellerUser,
                 "Seller-owned weeks must use the seller account even when it has an older owner");
 
+        // A Thursday-after-training transfer can have a current snapshot in
+        // week 1221 while the first destination training round is 1222.
+        Jugador thursdayDestination = player(destinationUser, 1221);
+        Jugador thursdaySellerWeek = player(sellerUser, 1221);
+        AsistenteBO.enlazar_historial_traspaso(thursdayDestination, thursdaySellerWeek, 1222, null);
+        require(thursdayDestination.getOriginal() == thursdaySellerWeek,
+                "The seller's completed training in the transfer week must remain visible");
+
         Jugador noBoundaryDestination = player(destinationUser, 1222);
         noBoundaryDestination.setOriginal(player(destinationUser, 1221));
         Jugador ambiguousSeller = player(sellerUser, 1222);
