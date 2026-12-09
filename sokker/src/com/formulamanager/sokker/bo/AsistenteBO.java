@@ -297,8 +297,15 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         // the player arrived after training (day 5 or later). The boundary is
         // the first destination training round, not necessarily the root snapshot round.
 
+        if (destino.getJornada() == null) {
+            throw new IOException("El jugador destino no tiene jornada para delimitar su histórico: PID " + destino.getPid());
+        }
         Jugador colaDestino = destino;
         int jornadaAnterior = destino.getJornada().intValue();
+        // The destination root can itself represent the seller's final
+        // completed training week after a Thursday transfer. Never append a
+        // second seller snapshot for that same round.
+        int limiteHistorialVendedor = Math.min(jornadaTraspaso, jornadaAnterior);
         while (colaDestino.getOriginal() != null) {
             Jugador anterior = colaDestino.getOriginal();
             if (anterior.getJornada() == null || anterior.getJornada().intValue() >= jornadaAnterior) {
@@ -332,7 +339,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             int ronda = cursor.getJornada().intValue();
             jornadaAnteriorOrigen = ronda;
 
-            if (ronda < jornadaTraspaso) {
+            if (ronda < limiteHistorialVendedor) {
                 if (jornadaEntradaVendedor != null && ronda < jornadaEntradaVendedor.intValue()) {
                     if (ultimaJornadaVendedor != null) ultimaJornadaVendedor.setOriginal(null);
                     break;
