@@ -88,18 +88,20 @@ public final class TransferSellerContextHarness {
 
             Jugador rejoined = player(destination, 105);
             rejoined.setJornada(Integer.valueOf(200));
+            rejoined.setJornada_traspaso(Integer.valueOf(150));
+            rejoined.setCondicion(Integer.valueOf(5));
             rejoined.setOriginal(player(destination, 105));
             rejoined.getOriginal().setJornada(Integer.valueOf(190));
             Jugador archivedTenure = player(destination, 105);
             archivedTenure.setJornada(Integer.valueOf(100));
             archivedTenure.setOriginal(player(destination, 105));
             archivedTenure.getOriginal().setJornada(Integer.valueOf(90));
-            rejoined.fusionar_historial_sin_rellenar(archivedTenure);
-            require(Integer.valueOf(190).equals(rejoined.getOriginal().getJornada())
-                            && Integer.valueOf(100).equals(rejoined.getOriginal().getOriginal().getJornada())
-                            && Integer.valueOf(90).equals(rejoined.getOriginal().getOriginal().getOriginal().getJornada())
-                            && rejoined.getOriginal().getOriginal().getOriginal().getOriginal() == null,
-                    "Returning to a club must preserve both tenures without fabricating snapshots in the gap");
+            Jugador combinedRejoined = AsistenteBO.combinar_jugadores(rejoined, archivedTenure);
+            require(Integer.valueOf(190).equals(combinedRejoined.getOriginal().getJornada())
+                            && Integer.valueOf(100).equals(combinedRejoined.getOriginal().getOriginal().getJornada())
+                            && Integer.valueOf(90).equals(combinedRejoined.getOriginal().getOriginal().getOriginal().getJornada())
+                            && combinedRejoined.getOriginal().getOriginal().getOriginal().getOriginal() == null,
+                    "Combining a returned player must preserve both tenures without fabricating snapshots in the gap");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
