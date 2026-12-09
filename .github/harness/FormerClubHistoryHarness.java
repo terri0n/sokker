@@ -63,6 +63,12 @@ public final class FormerClubHistoryHarness {
         require(thursdayDestination.getOriginal() == thursdaySellerWeek,
                 "The seller's completed training in the transfer week must remain visible");
 
+        Jugador noSharedHistory = player(destinationUser, 1222);
+        noSharedHistory.setOriginal(player(destinationUser, 1221));
+        AsistenteBO.enlazar_historial_traspaso(noSharedHistory, null, 1222, null);
+        require(noSharedHistory.getOriginal() == null,
+                "Without an authorized source record, pre-transfer destination snapshots must be excluded");
+
         Jugador noBoundaryDestination = player(destinationUser, 1222);
         noBoundaryDestination.setOriginal(player(destinationUser, 1221));
         Jugador ambiguousSeller = player(sellerUser, 1222);
