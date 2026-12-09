@@ -231,6 +231,7 @@ public class Jugador implements Comparable<Jugador> {
 	private Integer edicion;
 
 	private Jugador original;
+	private transient boolean originalCompartido;
 	private List<String> campos_extra_serializacion = new ArrayList<String>();
 
 	private boolean actualizado;					// "Fiable" para el asistente
@@ -688,7 +689,7 @@ public class Jugador implements Comparable<Jugador> {
 
 		String serializacion_original = "";
 		// Evito bucles infinitos
-		if (original != null && (!Objects.equals(jornada, original.getJornada()) || original.tiene_campos_extra_serializacion())) {
+		if (original != null && !originalCompartido && (!Objects.equals(jornada, original.getJornada()) || original.tiene_campos_extra_serializacion())) {
             serializacion_original = "," + original.serializar(false);
         }
         if (!campos_extra_serializacion.isEmpty()) {
@@ -2002,6 +2003,16 @@ public class Jugador implements Comparable<Jugador> {
 			original.setUsuario2(usuario2);
 			original.setJornada_traspaso(jornada_traspaso);
 		}
+	}
+
+	/**
+	 * Links former-club snapshots for a read-only calculation. Their owner and
+	 * transfer metadata must remain untouched, and serialization must not copy
+	 * this external history into the destination team's player record.
+	 */
+	public void setOriginalCompartido(Jugador original) {
+		this.original = original;
+		this.originalCompartido = original != null;
 	}
 
 	public String getNombre() {
