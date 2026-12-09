@@ -270,6 +270,25 @@ public final class TeamPlayerDAO {
         return result;
     }
 
+    public Map<Integer,String> loadTransferSellerLogins(int destinationTid) throws SQLException {
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        Map<Integer,String> result = new LinkedHashMap<Integer,String>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT p.pid,p.seller_login FROM player_transfer_provenance p " +
+                     "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
+                     "WHERE destination_tid=? GROUP BY pid) latest " +
+                     "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
+                     "WHERE p.destination_tid=? AND p.seller_login IS NOT NULL")) {
+            q.setInt(1, destinationTid);
+            q.setInt(2, destinationTid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) result.put(Integer.valueOf(r.getInt(1)), r.getString(2));
+            }
+        }
+        return result;
+    }
+
     public Integer loadTransferSellerTid(int destinationTid, int pid) throws SQLException {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
@@ -445,7 +464,7 @@ public final class TeamPlayerDAO {
         validate(tid, recordType, 0);
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid " +
+                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid,p.seller_login " +
                  "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
                  "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
                  "AND p.transfer_round=(SELECT MAX(p2.transfer_round) FROM player_transfer_provenance p2 " +
@@ -458,7 +477,7 @@ public final class TeamPlayerDAO {
                 Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
                 int sellerValue = r.getInt(3);
                 Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                return new PlayerTransferRecord(r.getString(1), round, seller);
+                return new PlayerTransferRecord(r.getString(1), round, seller, r.getString(4));
             }
         }
     }
@@ -476,7 +495,8 @@ public final class TeamPlayerDAO {
         if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
         String current = null, historical = null;
         Integer round = null, seller = null;
-        String episodeSql = "SELECT transfer_round,seller_tid FROM player_transfer_provenance " +
+        String episodeSellerLogin = null;
+        String episodeSql = "SELECT transfer_round,seller_tid,seller_login FROM player_transfer_provenance " +
                 "WHERE destination_tid=? AND pid=? " +
                 (beforeRound == null ? "ORDER BY transfer_round DESC LIMIT 1" : "AND transfer_round<? ORDER BY transfer_round DESC LIMIT 1");
         try (Connection c = database.openConnection()) {
@@ -488,6 +508,10 @@ public final class TeamPlayerDAO {
                         round = Integer.valueOf(r.getInt(1));
                         int sellerValue = r.getInt(2);
                         seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
+                        String sellerLogin = r.getString(3);
+                        if (sellerLogin != null && sellerLogin.trim().length() > 0) {
+                            episodeSellerLogin = sellerLogin;
+                        }
                     }
                 }
             }
@@ -526,7 +550,7 @@ public final class TeamPlayerDAO {
             throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
         }
         return current == null && historical == null ? null
-                : new FormerClubPlayerRecord(current, historical, round, seller);
+                : new FormerClubPlayerRecord(current, historical, round, seller, episodeSellerLogin);
     }
 
     public String load(int tid,int pid,String recordType) throws SQLException {
