@@ -27,6 +27,8 @@ public final class FormerClubHistoryPersistenceHarness {
     private static final int DESTINATION_TID = 5588;
     private static final int SELLER_TID = 5661;
     private static final int OLDER_SELLER_TID = 5000;
+    private static final int RETURN_PID = 40426871;
+    private static final int THIRD_CLUB_TID = 7000;
 
     public static void main(String[] args) throws Exception {
         File assistantRoot = Files.createTempDirectory("sa-former-history-").toFile();
@@ -188,6 +190,70 @@ public final class FormerClubHistoryPersistenceHarness {
                     false, destinationSessionAfterRevocation, PID);
             require(afterRevocation.getOriginal().getOriginal() == null,
                     "Revoked seller consent must remove all shared seller history from the next read");
+
+            // A -> B -> A -> C. A's first tenure has no incoming provenance;
+            // A's second tenure has round 150. Looking up A before round 120
+            // must select only its old snapshot, not the later round-200 root.
+            destinationUser.setCompartir_entrenamiento_traspasados(true);
+            sellerUser.setCompartir_entrenamiento_traspasados(true);
+            Usuario thirdClubUser = user(THIRD_CLUB_TID, "third-club", "Third Club");
+            UsuarioBO.grabar_usuario(destinationUser);
+            UsuarioBO.grabar_usuario(sellerUser);
+            UsuarioBO.grabar_usuario(thirdClubUser);
+
+            Jugador firstATenure = player(destinationUser, 200, RETURN_PID);
+            firstATenure.setOriginal(player(destinationUser, 100, RETURN_PID));
+            firstATenure.setUsuario2(sellerUser);
+            firstATenure.setJornada_traspaso(Integer.valueOf(150));
+            dao.save(DESTINATION_TID, "PLAYER_HISTORY", 0,
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), firstATenure.serializar(true)));
+
+            Jugador bTenure = player(sellerUser, 130, RETURN_PID);
+            bTenure.setUsuario2(destinationUser);
+            bTenure.setJornada_traspaso(Integer.valueOf(120));
+            dao.save(SELLER_TID, "PLAYER_HISTORY", 0,
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), bTenure.serializar(true)));
+
+            Jugador cTenure = player(thirdClubUser, 260, RETURN_PID);
+            cTenure.setUsuario2(destinationUser);
+            cTenure.setJornada_traspaso(Integer.valueOf(250));
+            cTenure.setOriginal(player(thirdClubUser, 250, RETURN_PID));
+            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), cTenure.serializar(true)));
+
+            saveProvenance(dao, database, DESTINATION_TID, RETURN_PID, 150, SELLER_TID);
+            saveProvenance(dao, database, SELLER_TID, RETURN_PID, 120, DESTINATION_TID);
+            saveProvenance(dao, database, THIRD_CLUB_TID, RETURN_PID, 250, DESTINATION_TID);
+
+            TeamPlayerDAO.FormerClubPlayerRecord firstATenureRecord =
+                    dao.loadFormerClubPlayerRecord(DESTINATION_TID, RETURN_PID, Integer.valueOf(120));
+            require(firstATenureRecord != null && firstATenureRecord.getTransferRound() == null
+                    && Integer.valueOf(150).equals(firstATenureRecord.getNextTransferRound()),
+                    "The first tenure must be readable before a later return boundary");
+
+            Jugador returnedChain = AsistenteBO.leer_jugador(THIRD_CLUB_TID, "Third Club", false,
+                    UsuarioBO.leer_usuario("third-club", false), RETURN_PID);
+            Jugador cFirstWeek = returnedChain.getOriginal();
+            Jugador aSecondTenure = cFirstWeek == null ? null : cFirstWeek.getOriginal();
+            Jugador bFirstTenure = aSecondTenure == null ? null : aSecondTenure.getOriginal();
+            Jugador aFirstTenure = bFirstTenure == null ? null : bFirstTenure.getOriginal();
+            require(cFirstWeek != null && Integer.valueOf(250).equals(cFirstWeek.getJornada()),
+                    "The destination's first training week was not retained in A -> B -> A -> C");
+            require(aSecondTenure != null && Integer.valueOf(200).equals(aSecondTenure.getJornada())
+                    && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario_jornada().getTid()),
+                    "The second A tenure was not reconstructed with A's training context");
+            require(bFirstTenure != null && Integer.valueOf(130).equals(bFirstTenure.getJornada())
+                    && Integer.valueOf(SELLER_TID).equals(bFirstTenure.getUsuario_jornada().getTid()),
+                    "The B tenure was not reconstructed with B's training context");
+            require(aFirstTenure != null && Integer.valueOf(100).equals(aFirstTenure.getJornada())
+                    && Integer.valueOf(DESTINATION_TID).equals(aFirstTenure.getUsuario_jornada().getTid()),
+                    "The first A tenure was not isolated from the later return to A");
+            require(aFirstTenure.getOriginal() == null,
+                    "Snapshots from A's second tenure leaked into the first A tenure");
+            require(dao.load(DESTINATION_TID, RETURN_PID, "PLAYER_HISTORY")
+                    .equals(firstATenure.serializar(true))
+                    && dao.load(SELLER_TID, RETURN_PID, "PLAYER_HISTORY").equals(bTenure.serializar(true)),
+                    "Reconstructing repeated club tenures must not rewrite either account's source history");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
@@ -208,12 +274,28 @@ public final class FormerClubHistoryPersistenceHarness {
     }
 
     private static Jugador player(Usuario owner, int round) {
-        Jugador player = new Jugador(Integer.valueOf(PID), "Player", Integer.valueOf(16),
+        return player(owner, round, PID);
+    }
+
+    private static Jugador player(Usuario owner, int round, int pid) {
+        Jugador player = new Jugador(Integer.valueOf(pid), "Player " + pid, Integer.valueOf(16),
                 Integer.valueOf(1000), owner.getTid(), owner);
         player.setJornada(Integer.valueOf(round));
         player.setPais(Integer.valueOf(34));
         player.setFecha(new Date(0L));
         return player;
+    }
+
+    private static void saveProvenance(TeamPlayerDAO dao, SqliteDatabase database,
+            int destinationTid, int pid, int transferRound, int sellerTid) throws Exception {
+        Map<Integer, Integer> rounds = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(transferRound));
+        Map<Integer, Integer> sellers = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(sellerTid));
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            dao.saveWithinTransaction(connection, destinationTid, "PLAYER", 0,
+                    Collections.<Integer, String>emptyMap(), rounds, sellers, false);
+            connection.commit();
+        }
     }
 
     private static void require(boolean condition, String message) {
