@@ -170,11 +170,13 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
 		try {
 			TeamPlayerDAO dao = team_player_dao();
-			String serialized = dao.load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
-			if (serialized == null) return null;
-			Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
-			Integer transferRound = dao.loadTransferRound(tid, pid);
-            Integer sellerTid = dao.loadTransferSellerTid(tid, pid);
+            TeamPlayerDAO.PlayerTransferRecord playerRecord =
+                    dao.loadPlayerTransferRecord(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
+            if (playerRecord == null) return null;
+            String serialized = playerRecord.getSerializedData();
+            Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
+            Integer transferRound = playerRecord.getTransferRound();
+            Integer sellerTid = playerRecord.getSellerTid();
 			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             if (sellerTid != null && jugador.getUsuario2() == null) {
                 jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
@@ -242,19 +244,17 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
 
         TeamPlayerDAO dao = team_player_dao();
-        String historico;
-        String actual;
-        Integer jornadaEntradaVendedor;
-        Integer tidAnteriorVendedor;
+        TeamPlayerDAO.FormerClubPlayerRecord sellerRecord;
         try {
-            historico = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER_HISTORY");
-            actual = dao.load(sellerTid.intValue(), jugador.getPid().intValue(), "PLAYER");
-            jornadaEntradaVendedor = dao.loadTransferRound(sellerTid.intValue(), jugador.getPid().intValue());
-            tidAnteriorVendedor = dao.loadTransferSellerTid(sellerTid.intValue(), jugador.getPid().intValue());
+            sellerRecord = dao.loadFormerClubPlayerRecord(sellerTid.intValue(), jugador.getPid().intValue());
         } catch (SQLException e) {
             throw new IOException("Error leyendo el histórico del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
         }
+        String historico = sellerRecord == null ? null : sellerRecord.getHistorical();
+        String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
+        Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
+        Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
         if (historico != null && actual != null) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
