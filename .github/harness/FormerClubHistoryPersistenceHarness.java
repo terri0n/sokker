@@ -100,6 +100,8 @@ public final class FormerClubHistoryPersistenceHarness {
         Usuario user = new Usuario(Integer.valueOf(tid), team);
         user.setLogin(login);
         user.setPassword("test");
+        user.setCountryID(Integer.valueOf(34));
+        user.setJornada(Integer.valueOf(1222));
         user.setCompartir_entrenamiento_traspasados(true);
         return user;
     }
