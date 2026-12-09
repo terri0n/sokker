@@ -43,11 +43,17 @@ public final class SqliteSchemaUpgradeHarness {
         if (!Integer.valueOf(1210).equals(dao.loadTransferRound(123, 42)))
             throw new AssertionError("Schema upgrade lost existing transfer-round provenance");
         boolean sellerColumnFound = false;
+        int provenancePrimaryKeyColumns = 0;
         try (Connection connection = database.openConnection();
              java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
-            while (columns.next()) if ("seller_tid".equalsIgnoreCase(columns.getString("name"))) sellerColumnFound = true;
+            while (columns.next()) {
+                if ("seller_tid".equalsIgnoreCase(columns.getString("name"))) sellerColumnFound = true;
+                if (columns.getInt("pk") > 0) provenancePrimaryKeyColumns++;
+            }
         }
         if (!sellerColumnFound) throw new AssertionError("Schema upgrade did not add seller_tid");
+        if (provenancePrimaryKeyColumns != 3)
+            throw new AssertionError("Schema upgrade did not migrate provenance to a per-tenure primary key");
         java.util.Map<Integer, String> upgradedPlayers = new java.util.LinkedHashMap<Integer, String>();
         upgradedPlayers.put(Integer.valueOf(42), "old-player");
         upgradedPlayers.put(Integer.valueOf(0), "test-player");
