@@ -21,6 +21,34 @@ public final class TeamPlayerDAO {
     private static final Pattern PID = Pattern.compile("[0-9]+");
     private final SqliteDatabase database;
 
+    /** A player snapshot and its transfer provenance read from one SQLite query. */
+    public static final class PlayerTransferRecord {
+        private final String serializedData;
+        private final Integer transferRound;
+        private final Integer sellerTid;
+        private PlayerTransferRecord(String data, Integer round, Integer seller) {
+            serializedData=data; transferRound=round; sellerTid=seller;
+        }
+        public String getSerializedData() { return serializedData; }
+        public Integer getTransferRound() { return transferRound; }
+        public Integer getSellerTid() { return sellerTid; }
+    }
+
+    /** Both possible seller snapshots plus the seller's incoming-transfer provenance. */
+    public static final class FormerClubPlayerRecord {
+        private final String current;
+        private final String historical;
+        private final Integer transferRound;
+        private final Integer sellerTid;
+        private FormerClubPlayerRecord(String current, String historical, Integer round, Integer seller) {
+            this.current=current; this.historical=historical; transferRound=round; sellerTid=seller;
+        }
+        public String getCurrent() { return current; }
+        public String getHistorical() { return historical; }
+        public Integer getTransferRound() { return transferRound; }
+        public Integer getSellerTid() { return sellerTid; }
+    }
+
     public TeamPlayerDAO(SqliteDatabase database) {
         if(database==null || !database.isPlayerGroupsEnabled()) throw new IllegalArgumentException("Asistente database required");
         this.database=database;
@@ -365,6 +393,71 @@ public final class TeamPlayerDAO {
         }
     }
 
+
+    /**
+     * Loads a player snapshot and transfer metadata in one statement.
+     * Missing provenance remains null for records created before provenance tracking.
+     */
+    public PlayerTransferRecord loadPlayerTransferRecord(int tid, int pid, String recordType) throws SQLException {
+        validate(tid, recordType, 0);
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid " +
+                 "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
+                 "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
+                 "WHERE tp.tid=? AND tp.pid=? AND tp.record_type=? AND tp.snapshot_round=0")) {
+            q.setInt(1, tid); q.setInt(2, pid); q.setString(3, recordType);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) return null;
+                int roundValue = r.getInt(2);
+                Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
+                int sellerValue = r.getInt(3);
+                Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
+                return new PlayerTransferRecord(r.getString(1), round, seller);
+            }
+        }
+    }
+
+    /** Reads both seller snapshot alternatives and incoming provenance in one query. */
+    public FormerClubPlayerRecord loadFormerClubPlayerRecord(int tid, int pid) throws SQLException {
+        if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
+        String current = null, historical = null;
+        Integer round = null, seller = null;
+        boolean provenanceSeen = false;
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT tp.record_type,tp.serialized_data,p.transfer_round,p.seller_tid " +
+                 "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
+                 "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
+                 "WHERE tp.tid=? AND tp.pid=? AND tp.snapshot_round=0 " +
+                 "AND tp.record_type IN ('PLAYER','PLAYER_HISTORY')")) {
+            q.setInt(1, tid); q.setInt(2, pid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    String type = r.getString(1);
+                    if ("PLAYER".equals(type)) {
+                        if (current != null) throw new SQLException("Duplicate current player record for tid " + tid + ", pid " + pid);
+                        current = r.getString(2);
+                    } else if ("PLAYER_HISTORY".equals(type)) {
+                        if (historical != null) throw new SQLException("Duplicate historical player record for tid " + tid + ", pid " + pid);
+                        historical = r.getString(2);
+                    } else throw new SQLException("Unexpected player record type: " + type);
+                    int roundValue = r.getInt(3);
+                    Integer rowRound = r.wasNull() ? null : Integer.valueOf(roundValue);
+                    int sellerValue = r.getInt(4);
+                    Integer rowSeller = r.wasNull() ? null : Integer.valueOf(sellerValue);
+                    if (!provenanceSeen) {
+                        round=rowRound; seller=rowSeller; provenanceSeen=true;
+                    } else if ((round == null ? rowRound != null : !round.equals(rowRound))
+                            || (seller == null ? rowSeller != null : !seller.equals(rowSeller))) {
+                        throw new SQLException("Inconsistent transfer provenance for tid " + tid + ", pid " + pid);
+                    }
+                }
+            }
+        }
+        return current == null && historical == null ? null
+                : new FormerClubPlayerRecord(current, historical, round, seller);
+    }
 
     public String load(int tid,int pid,String recordType) throws SQLException {
         validate(tid,recordType,0);
