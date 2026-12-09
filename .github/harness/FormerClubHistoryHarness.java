@@ -10,6 +10,8 @@ public final class FormerClubHistoryHarness {
         Usuario destinationUser = new Usuario(Integer.valueOf(5588), "Destination");
         Usuario sellerUser = new Usuario(Integer.valueOf(5661), "Seller");
         Usuario olderSeller = new Usuario(Integer.valueOf(5000), "OlderSeller");
+        destinationUser.setCompartir_entrenamiento_traspasados(true);
+        sellerUser.setCompartir_entrenamiento_traspasados(true);
 
         Jugador destination = player(destinationUser, 1222);
         Jugador destinationWeek = player(destinationUser, 1221);
