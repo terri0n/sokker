@@ -91,6 +91,25 @@ public final class FormerClubHistoryPersistenceHarness {
                 connection.commit();
             }
 
+            TeamPlayerDAO.PlayerTransferRecord destinationTransferRecord =
+                    dao.loadPlayerTransferRecord(DESTINATION_TID, PID, "PLAYER");
+            require(destinationTransferRecord != null
+                    && Integer.valueOf(1221).equals(destinationTransferRecord.getTransferRound())
+                    && Integer.valueOf(SELLER_TID).equals(destinationTransferRecord.getSellerTid()),
+                    "A single-query destination read must return the snapshot and its complete transfer provenance");
+            TeamPlayerDAO.FormerClubPlayerRecord sellerTransferRecord =
+                    dao.loadFormerClubPlayerRecord(SELLER_TID, PID);
+            require(sellerTransferRecord != null && sellerTransferRecord.getCurrent() == null
+                    && sellerSerialized.equals(sellerTransferRecord.getHistorical())
+                    && Integer.valueOf(1210).equals(sellerTransferRecord.getTransferRound())
+                    && Integer.valueOf(OLDER_SELLER_TID).equals(sellerTransferRecord.getSellerTid()),
+                    "A single-query seller read must return its unique snapshot and its independent incoming provenance");
+            TeamPlayerDAO.FormerClubPlayerRecord legacySellerRecord =
+                    dao.loadFormerClubPlayerRecord(DESTINATION_TID, INVALID_PID);
+            require(legacySellerRecord != null && legacySellerRecord.getCurrent() != null
+                    && legacySellerRecord.getTransferRound() == null && legacySellerRecord.getSellerTid() == null,
+                    "Legacy snapshots without a provenance row must remain readable with null metadata");
+
             Usuario destinationSession = UsuarioBO.leer_usuario("destination", false);
             Jugador loaded = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, PID);
