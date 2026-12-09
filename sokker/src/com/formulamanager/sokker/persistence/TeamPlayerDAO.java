@@ -69,6 +69,12 @@ public final class TeamPlayerDAO {
     public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
             Map<Integer,String> players, Map<Integer,Integer> transferRounds,
             boolean deferTransferCleanup) throws SQLException {
+        saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, null, deferTransferCleanup);
+    }
+
+    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
+            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
+            Map<Integer,Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
         validate(tid,recordType,snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         try(PreparedStatement d=c.prepareStatement(
@@ -118,6 +124,23 @@ public final class TeamPlayerDAO {
                 p.executeBatch();
             }
         }
+        if (sellerTids != null && tid > 0) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? WHERE destination_tid=? AND pid=?")) {
+                for (Map.Entry<Integer,Integer> seller : sellerTids.entrySet()) {
+                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
+                            || seller.getValue() == null || seller.getValue().intValue() <= 0) {
+                        throw new IllegalArgumentException("Invalid seller team provenance");
+                    }
+                    p.setInt(1, seller.getValue().intValue());
+                    p.setLong(2, System.currentTimeMillis());
+                    p.setInt(3, tid);
+                    p.setInt(4, seller.getKey().intValue());
+                    p.addBatch();
+                }
+                p.executeBatch();
+            }
+        }
     }
 
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
@@ -144,6 +167,35 @@ public final class TeamPlayerDAO {
             }
         }
         return result;
+    }
+
+    public Map<Integer,Integer> loadTransferSellerTids(int destinationTid) throws SQLException {
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT pid,seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND seller_tid IS NOT NULL")) {
+            q.setInt(1, destinationTid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
+            }
+        }
+        return result;
+    }
+
+    public Integer loadTransferSellerTid(int destinationTid, int pid) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) return null;
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND pid=?")) {
+            q.setInt(1, destinationTid);
+            q.setInt(2, pid);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) return null;
+                int sellerTid = r.getInt(1);
+                return r.wasNull() ? null : Integer.valueOf(sellerTid);
+            }
+        }
     }
 
     public Integer loadTransferRound(int destinationTid, int pid) throws SQLException {
