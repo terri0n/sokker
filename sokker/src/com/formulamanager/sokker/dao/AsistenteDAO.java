@@ -449,7 +449,15 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						jug_semana.setJornada(week);
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
-	
+
+					// Nunca atribuimos el entrenamiento anterior al traspaso al club
+					// de destino si falta la cuenta del vendedor o cualquiera de los consentimientos.
+					Usuario usuarioEntrenamiento = jug_semana.getUsuario_jornada();
+					if (j.getJornada_traspaso() != null && week < j.getJornada_traspaso().intValue()
+							&& usuarioEntrenamiento == usuario) {
+						continue;
+					}
+
 					Integer cod_dem = JSONUtil.getInteger(entrenamiento, "formation.code");
 					if (cod_dem != null) {
 						if (cod_dem.intValue() < 0 || cod_dem.intValue() >= DEMARCACION.values().length)
@@ -461,7 +469,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						if (tipoCodigo != null && tipoCodigo.intValue() > 0) {
 							int tipo = tipoCodigo.intValue() - 1;
 						if (tipo >= TIPO_ENTRENAMIENTO.values().length) throw new IOException("Invalid Sokker training type: " + tipoCodigo);
-						usuario.getTipo_entrenamiento(cod_dem).put(week, TIPO_ENTRENAMIENTO.values()[tipo]);
+						usuarioEntrenamiento.getTipo_entrenamiento(cod_dem).put(week, TIPO_ENTRENAMIENTO.values()[tipo]);
 					}
 					}
 					
