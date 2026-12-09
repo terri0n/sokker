@@ -193,28 +193,46 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      * The source records remain stored under the seller's TID and are never
      * copied into the destination roster.
      */
-    private static void cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido) throws IOException {
+    private static void cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido)
+            throws IOException {
+        Set<Integer> cuentasVisitadas = new HashSet<Integer>();
+        if (jugador != null && jugador.getUsuario() != null && jugador.getUsuario().getTid() != null) {
+            cuentasVisitadas.add(jugador.getUsuario().getTid());
+        }
+        cargar_historial_compartido_traspaso(jugador, sellerTidPersistido, cuentasVisitadas);
+    }
+
+    /**
+     * Loads the previous account's own history recursively. Each transfer edge
+     * is independently gated by the bilateral sharing preferences of its two
+     * clubs. The returned flag indicates whether history older than this
+     * account's entry boundary was actually authorized and linked.
+     */
+    private static boolean cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido,
+            Set<Integer> cuentasVisitadas) throws IOException {
         if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0
-                || jugador.getJornada_traspaso() == null) return;
+                || jugador.getJornada_traspaso() == null) return false;
 
         Usuario destino = jugador.getUsuario();
         Usuario vendedor = jugador.getUsuario2();
-        if (destino == null) return;
+        if (destino == null) return false;
 
-        // Remove any pre-transfer chain accidentally present in the destination
-        // record even when sharing is unavailable or has been revoked.
         int jornadaTraspaso = jugador.getJornada_traspaso().intValue();
         if (!destino.isCompartir_entrenamiento_traspasados()
                 || vendedor == null
                 || !UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
                 || !vendedor.isCompartir_entrenamiento_traspasados()) {
             enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
-            return;
+            return false;
         }
 
         Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido : vendedor.getTid();
         if (sellerTid == null || sellerTid.intValue() <= 0) {
             throw new IOException("La cuenta del club anterior no tiene un TID válido para el jugador " + jugador.getPid());
+        }
+        if (!cuentasVisitadas.add(sellerTid)) {
+            throw new IOException("Cadena circular de clubes anteriores para el jugador " + jugador.getPid()
+                    + ": TID " + sellerTid);
         }
 
         TeamPlayerDAO dao = team_player_dao();
@@ -238,7 +256,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String serialized = historico != null ? historico : actual;
         if (serialized == null) {
             enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
-            return;
+            return false;
         }
 
         Jugador origen;
@@ -250,12 +268,31 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                     + " en el club anterior " + sellerTid, e);
         }
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
-        if (tidAnteriorVendedor != null && origen.getUsuario2() == null) {
-            origen.setUsuario2(resolver_cuenta_por_tid(tidAnteriorVendedor));
+
+        Integer tidAnterior = tidAnteriorVendedor;
+        if (tidAnterior == null && origen.getUsuario2() != null) tidAnterior = origen.getUsuario2().getTid();
+        if (tidAnterior != null && origen.getUsuario2() == null) {
+            origen.setUsuario2(resolver_cuenta_por_tid(tidAnterior));
+        }
+
+        boolean tienePropietarioAnterior = tidAnterior != null || origen.getUsuario2() != null;
+        if (tienePropietarioAnterior && jornadaEntradaVendedor == null) {
+            throw new IOException("Falta la jornada de entrada del jugador " + jugador.getPid()
+                    + " en el club anterior " + sellerTid + "; no se puede delimitar su histórico por propietario");
+        }
+
+        boolean historialAnteriorCompartido = false;
+        if (tienePropietarioAnterior && origen.getUsuario2() != null) {
+            historialAnteriorCompartido = cargar_historial_compartido_traspaso(origen, tidAnterior, cuentasVisitadas);
+        } else if (jornadaEntradaVendedor != null) {
+            // The former owner's account is not available in Sokker Asistente;
+            // keep only the weeks that belong to the immediate seller.
+            enlazar_historial_traspaso(origen, null, jornadaEntradaVendedor.intValue(), null);
         }
 
         enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
-                tidAnteriorVendedor != null || origen.getUsuario2() != null);
+                tienePropietarioAnterior, historialAnteriorCompartido);
+        return historialAnteriorCompartido;
     }
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
@@ -284,12 +321,19 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
     public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
             int jornadaTraspaso, Integer jornadaEntradaVendedor) throws IOException {
         enlazar_historial_traspaso(destino, origen, jornadaTraspaso, jornadaEntradaVendedor,
-                origen != null && origen.getUsuario2() != null);
+                origen != null && origen.getUsuario2() != null, false);
     }
 
     public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
             int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior)
             throws IOException {
+        enlazar_historial_traspaso(destino, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                vendedorTienePropietarioAnterior, false);
+    }
+
+    private static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
+            int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior,
+            boolean incluirHistorialAnteriorAutorizado) throws IOException {
         if (destino == null || jornadaTraspaso <= 0) {
             throw new IllegalArgumentException("Jugador destino y jornada de traspaso válidos son obligatorios");
         }
@@ -299,15 +343,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (jornadaEntradaVendedor != null && jornadaEntradaVendedor.intValue() <= 0) {
             throw new IOException("Jornada de entrada inválida en el club anterior para el jugador " + destino.getPid());
         }
-        // Without the seller's own transfer boundary, a chain that references
-        // another former account cannot be split safely by club ownership.
         if (origen != null && vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) {
             throw new IOException("Falta la jornada de entrada del jugador " + destino.getPid()
                     + " en el club anterior; no se puede delimitar su histórico por propietario");
         }
 
-        // Validate and calculate both cuts before mutating either chain. A bad
-        // source or destination history must never leave a partially-pruned view.
+        // Validate and calculate both cuts before mutating either chain.
         int jornadaRaizDestino = destino.getJornada().intValue();
         int limiteHistorialVendedor = Math.min(jornadaTraspaso, jornadaRaizDestino);
         Jugador colaDestino = destino;
@@ -339,7 +380,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 jornadaAnteriorOrigen = ronda;
 
                 if (ronda < limiteHistorialVendedor) {
-                    if (jornadaEntradaVendedor != null && ronda < jornadaEntradaVendedor.intValue()) {
+                    if (!incluirHistorialAnteriorAutorizado && jornadaEntradaVendedor != null
+                            && ronda < jornadaEntradaVendedor.intValue()) {
                         break;
                     }
                     if (primeraJornadaVendedor == null) primeraJornadaVendedor = cursor;
@@ -349,11 +391,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             }
         }
 
-        // Commit the in-memory view only after all structural checks succeeded.
         if (corteDestino != null) corteDestino.setOriginal(null);
         if (primeraJornadaVendedor != null) {
             if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
-            if (ultimaJornadaVendedor.getOriginal() != null) ultimaJornadaVendedor.setOriginal(null);
+            if (!incluirHistorialAnteriorAutorizado && ultimaJornadaVendedor.getOriginal() != null) {
+                ultimaJornadaVendedor.setOriginal(null);
+            }
             colaDestino.setOriginalCompartido(primeraJornadaVendedor);
         }
     }
