@@ -416,6 +416,14 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		return jugadores;
 	}
 	
+	static int calcular_limite_entrenamientos(int jornadaActual, int jornadaUsuario, Integer jornadaTraspaso) {
+		int limiteIncremental = jornadaActual - jornadaUsuario + 1;
+		if (jornadaTraspaso == null) return limiteIncremental;
+		long limiteDesdeTraspaso = (long) jornadaActual - jornadaTraspaso.intValue() + 2L;
+		if (limiteDesdeTraspaso > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+		return Math.max(limiteIncremental, (int) limiteDesdeTraspaso);
+	}
+
 	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual,
 			List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		obtener_entrenamientos_pasados(tid, usuario, jornada_actual, jugadores,
@@ -439,19 +447,24 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 				&& usuario.isCompartir_entrenamiento_traspasados();
 
 		for (Jugador j : jugadores) {
+			boolean nuevoTraspasado = pidsNuevos != null && pidsNuevos.contains(j.getPid())
+					&& j.getJornada_traspaso() != null;
 			boolean historialCompleto = false;
-			if (pidsNuevos != null && pidsNuevos.contains(j.getPid())
-					&& j.getJornada_traspaso() != null && j.getUsuario2() != null
-					&& consentimientoDestino) {
+			if (nuevoTraspasado && j.getUsuario2() != null && consentimientoDestino) {
 				Usuario vendedor = j.getUsuario2();
 				boolean consentimientoVendedor = UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
 						&& vendedor.isCompartir_entrenamiento_traspasados();
 				historialCompleto = consentimientoVendedor;
 			}
-			if (!historialCompleto && num_jornadas <= 1) continue;
 
 			String url = AsistenteBO.SOKKER_URL + "/api/training/" + j.getPid() + "/report";
-			if (!historialCompleto) url += "?filter[limit]=" + num_jornadas;
+			if (!historialCompleto) {
+				int limite = nuevoTraspasado
+						? calcular_limite_entrenamientos(jornada_actual, usuario.getDef_jornada(), j.getJornada_traspaso())
+						: num_jornadas;
+				if (limite <= 1) continue;
+				url += "?filter[limit]=" + limite;
+			}
 			Object pagina = JSONUtil.getJson(navegador, url);
 SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString());
 				List<LinkedHashMap<String, Object>> entrenamientos = readRequiredObjectList(pagina, "$.reports");
