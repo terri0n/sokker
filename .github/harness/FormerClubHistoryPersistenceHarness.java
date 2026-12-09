@@ -111,6 +111,7 @@ public final class FormerClubHistoryPersistenceHarness {
         Jugador player = new Jugador(Integer.valueOf(PID), "Player", Integer.valueOf(16),
                 Integer.valueOf(1000), owner.getTid(), owner);
         player.setJornada(Integer.valueOf(round));
+        player.setPais(Integer.valueOf(34));
         return player;
     }
 
