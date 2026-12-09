@@ -40,13 +40,18 @@ public final class TeamPlayerDAO {
         private final String historical;
         private final Integer transferRound;
         private final Integer sellerTid;
-        private FormerClubPlayerRecord(String current, String historical, Integer round, Integer seller) {
+        private final Integer nextTransferRound;
+        private FormerClubPlayerRecord(String current, String historical, Integer round, Integer seller,
+                Integer nextRound) {
             this.current=current; this.historical=historical; transferRound=round; sellerTid=seller;
+            nextTransferRound=nextRound;
         }
         public String getCurrent() { return current; }
         public String getHistorical() { return historical; }
         public Integer getTransferRound() { return transferRound; }
         public Integer getSellerTid() { return sellerTid; }
+        /** First later tenure boundary, used to exclude snapshots from a return to this club. */
+        public Integer getNextTransferRound() { return nextTransferRound; }
     }
 
     public TeamPlayerDAO(SqliteDatabase database) {
@@ -443,7 +448,7 @@ public final class TeamPlayerDAO {
     public FormerClubPlayerRecord loadFormerClubPlayerRecord(int tid, int pid, Integer beforeRound) throws SQLException {
         if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
         String current = null, historical = null;
-        Integer round = null, seller = null;
+        Integer round = null, seller = null, nextRound = null;
         String episodeSql = "SELECT transfer_round,seller_tid FROM player_transfer_provenance " +
                 "WHERE destination_tid=? AND pid=? " +
                 (beforeRound == null ? "ORDER BY transfer_round DESC LIMIT 1" : "AND transfer_round<? ORDER BY transfer_round DESC LIMIT 1");
@@ -459,14 +464,18 @@ public final class TeamPlayerDAO {
                     }
                 }
             }
-            if (beforeRound != null && round == null) {
+            if (beforeRound != null) {
+                // A null previous round is a legitimate first tenure. The next
+                // entry boundary lets the caller exclude later snapshots that
+                // were joined to this account's serialized player history.
                 try (PreparedStatement q = c.prepareStatement(
-                        "SELECT 1 FROM player_transfer_provenance WHERE destination_tid=? AND pid=? LIMIT 1")) {
-                    q.setInt(1, tid); q.setInt(2, pid);
+                        "SELECT MIN(transfer_round) FROM player_transfer_provenance " +
+                        "WHERE destination_tid=? AND pid=? AND transfer_round>=?")) {
+                    q.setInt(1, tid); q.setInt(2, pid); q.setInt(3, beforeRound.intValue());
                     try (ResultSet r = q.executeQuery()) {
                         if (r.next()) {
-                            throw new SQLException("No se conserva la procedencia de una etapa anterior del jugador "
-                                    + pid + " en el club " + tid + " antes de la jornada " + beforeRound);
+                            int value = r.getInt(1);
+                            if (!r.wasNull()) nextRound = Integer.valueOf(value);
                         }
                     }
                 }
@@ -494,7 +503,7 @@ public final class TeamPlayerDAO {
             throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
         }
         return current == null && historical == null ? null
-                : new FormerClubPlayerRecord(current, historical, round, seller);
+                : new FormerClubPlayerRecord(current, historical, round, seller, nextRound);
     }
 
     public String load(int tid,int pid,String recordType) throws SQLException {
