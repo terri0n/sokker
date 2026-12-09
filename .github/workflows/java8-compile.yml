@@ -143,6 +143,7 @@ jobs:
             .github/harness/AsistenteUpdateAtomicityHarness.java \
             .github/harness/AsistenteTransferProvenanceHarness.java \
             .github/harness/FormerClubHistoryHarness.java \
+            .github/harness/FormerClubHistoryPersistenceHarness.java \
             .github/harness/TransferProvenanceHistoryPersistenceHarness.java \
             .github/harness/SqliteSchemaUpgradeHarness.java \
             .github/harness/AccountDeletionHarness.java \
@@ -181,6 +182,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AsistenteUpdateAtomicityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.AsistenteTransferProvenanceHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryPersistenceHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TransferProvenanceHistoryPersistenceHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteSchemaUpgradeHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.CredentialHygieneHarness
