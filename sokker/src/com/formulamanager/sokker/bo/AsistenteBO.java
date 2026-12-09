@@ -290,9 +290,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             enlazar_historial_traspaso(origen, null, jornadaEntradaVendedor.intValue(), null);
         }
 
-        enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
+        return enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
                 tienePropietarioAnterior, historialAnteriorCompartido);
-        return historialAnteriorCompartido;
     }
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
@@ -331,7 +330,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 vendedorTienePropietarioAnterior, false);
     }
 
-    private static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
+    private static boolean enlazar_historial_traspaso(Jugador destino, Jugador origen,
             int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior,
             boolean incluirHistorialAnteriorAutorizado) throws IOException {
         if (destino == null || jornadaTraspaso <= 0) {
@@ -398,7 +397,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 ultimaJornadaVendedor.setOriginal(null);
             }
             colaDestino.setOriginalCompartido(primeraJornadaVendedor);
+            return true;
         }
+        return false;
     }
 
 public static boolean existe_jugador(Integer pid, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
