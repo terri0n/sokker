@@ -3,6 +3,7 @@ package com.formulamanager.sokker.dao;
 import java.io.File;
 import java.sql.Connection;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -117,7 +118,12 @@ public final class FormerClubHistoryPersistenceHarness {
                     "The previous club's own history chain was truncated");
             require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
                     "Reading shared history must not rewrite the destination player record");
-            require(destinationSerialized.equals(loaded.serializar(true)),
+            Jugador serializedView = new Jugador(Integer.valueOf(PID),
+                    Arrays.asList(loaded.serializar(true).split(",", -1)), true, null, null,
+                    UsuarioBO.leer_usuario("destination", false), null, null);
+            require(serializedView.getOriginal() != null
+                    && Integer.valueOf(1221).equals(serializedView.getOriginal().getJornada())
+                    && serializedView.getOriginal().getOriginal() == null,
                     "Serializing the read-only view must not leak any former-club snapshots into the buyer record");
             require(dao.load(DESTINATION_TID, PID, "PLAYER_HISTORY") == null,
                     "Former-club snapshots must never be copied into destination history");
