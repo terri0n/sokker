@@ -177,8 +177,15 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
             Integer transferRound = playerRecord.getTransferRound();
             Integer sellerTid = playerRecord.getSellerTid();
+            String sellerLogin = playerRecord.getSellerLogin();
 			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-            if (sellerTid != null && jugador.getUsuario2() == null) {
+            if (sellerLogin != null) {
+                Usuario cuentaVendedora = UsuarioBO.leer_usuario(sellerLogin, false);
+                if (jugador.getUsuario2() == null
+                        || !sellerLogin.equals(jugador.getUsuario2().getLogin())) {
+                    jugador.setUsuario2(cuentaVendedora);
+                }
+            } else if (sellerTid != null && jugador.getUsuario2() == null) {
                 jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
             }
 			if (equipo != null) jugador.setEquipo(equipo);
@@ -254,6 +261,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
         Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
+        String loginAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerLogin();
         registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
                 jugador.getPid().intValue());
         if (historico != null && actual != null) {
@@ -282,7 +290,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         Integer tidAnterior;
         if (jornadaEntradaVendedor != null) {
             tidAnterior = tidAnteriorVendedor;
-            if (tidAnterior == null) {
+            if (loginAnteriorVendedor != null) {
+                origen.setUsuario2(UsuarioBO.leer_usuario(loginAnteriorVendedor, false));
+            } else if (tidAnterior == null) {
                 origen.setUsuario2(null);
             } else if (origen.getUsuario2() == null
                     || !tidAnterior.equals(origen.getUsuario2().getTid())) {
