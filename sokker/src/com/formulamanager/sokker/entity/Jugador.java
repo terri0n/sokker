@@ -1350,6 +1350,66 @@ public class Jugador implements Comparable<Jugador> {
 		}
 	}
 
+
+	/**
+	 * Merges two snapshot chains without synthesizing missing weeks. This is
+	 * used when a player returns to an account: the gap belongs to another club
+	 * and must not be represented as training performed by this account.
+	 * When both chains contain the same round, the receiver's snapshot wins.
+	 */
+	public void fusionar_historial_sin_rellenar(Jugador historico) {
+		if (historico == null || historico == this) return;
+		List<Jugador> actuales = recoger_cadena_ordenada(this);
+		List<Jugador> anteriores = recoger_cadena_ordenada(historico);
+		List<Jugador> fusion = new ArrayList<Jugador>(actuales.size() + anteriores.size());
+		int i = 0, j = 0;
+		while (i < actuales.size() || j < anteriores.size()) {
+			if (i >= actuales.size()) {
+				fusion.add(anteriores.get(j++));
+			} else if (j >= anteriores.size()) {
+				fusion.add(actuales.get(i++));
+			} else {
+				Jugador actual = actuales.get(i);
+				Jugador anterior = anteriores.get(j);
+				int rondaActual = actual.getJornada().intValue();
+				int rondaAnterior = anterior.getJornada().intValue();
+				if (rondaActual > rondaAnterior) {
+					fusion.add(actual);
+					i++;
+				} else if (rondaActual < rondaAnterior) {
+					fusion.add(anterior);
+					j++;
+				} else {
+					fusion.add(actual);
+					i++;
+					j++;
+				}
+			}
+		}
+		for (int n = 0; n < fusion.size(); n++) {
+			Jugador siguiente = n + 1 < fusion.size() ? fusion.get(n + 1) : null;
+			fusion.get(n).original = siguiente;
+			fusion.get(n).originalCompartido = false;
+		}
+	}
+
+	private static List<Jugador> recoger_cadena_ordenada(Jugador raiz) {
+		List<Jugador> resultado = new ArrayList<Jugador>();
+		IdentityHashMap<Jugador, Boolean> visitados = new IdentityHashMap<Jugador, Boolean>();
+		int jornadaAnterior = Integer.MAX_VALUE;
+		for (Jugador cursor = raiz; cursor != null; cursor = cursor.original) {
+			if (visitados.put(cursor, Boolean.TRUE) != null) {
+				throw new IllegalStateException("Ciclo en el histórico del jugador " + raiz.getPid());
+			}
+			if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnterior) {
+				throw new IllegalStateException("Histórico desordenado al fusionar el jugador " + raiz.getPid());
+			}
+			jornadaAnterior = cursor.getJornada().intValue();
+			resultado.add(cursor);
+		}
+		return resultado;
+	}
+
 	public Jugador buscar_jornada(int jornada) {
 		if (this.jornada == jornada) {
 			return this;
