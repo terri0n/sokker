@@ -74,14 +74,11 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                         && Integer.valueOf(6000).equals(returnedEpisode.getSellerTid()),
                 "A lookup after the return must recover the returned tenure");
 
-        boolean missingEarlierEpisodeRejected = false;
-        try {
-            dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1100));
-        } catch (java.sql.SQLException expected) {
-            missingEarlierEpisodeRejected = true;
-        }
-        require(missingEarlierEpisodeRejected,
-                "A lookup before all retained episodes must fail instead of exposing an unbounded chain");
+        TeamPlayerDAO.FormerClubPlayerRecord firstTenure =
+                dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1100));
+        require(firstTenure != null && firstTenure.getTransferRound() == null
+                        && Integer.valueOf(1210).equals(firstTenure.getNextTransferRound()),
+                "A lookup before the first known episode must expose its upper boundary so the caller can isolate the initial tenure");
 
         dao.save(tid, "PLAYER", 0, Collections.<Integer, String>emptyMap(),
                 Collections.<Integer, Integer>emptyMap());
