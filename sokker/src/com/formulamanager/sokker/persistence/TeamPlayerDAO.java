@@ -410,6 +410,8 @@ public final class TeamPlayerDAO {
                  "SELECT tp.serialized_data,p.transfer_round,p.seller_tid " +
                  "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
                  "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
+                 "AND p.transfer_round=(SELECT MAX(p2.transfer_round) FROM player_transfer_provenance p2 " +
+                 "WHERE p2.destination_tid=tp.tid AND p2.pid=tp.pid) " +
                  "WHERE tp.tid=? AND tp.pid=? AND tp.record_type=? AND tp.snapshot_round=0")) {
             q.setInt(1, tid); q.setInt(2, pid); q.setString(3, recordType);
             try (ResultSet r = q.executeQuery()) {
