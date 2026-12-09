@@ -134,12 +134,12 @@ public final class AsistenteUpdateAtomicityHarness {
         }
         Map<Integer, Integer> latestRounds = players.loadTransferRounds(123);
         Map<Integer, Integer> latestSellers = players.loadTransferSellerTids(123);
-        long currentUserVersion = users.load("atomic").getUpdatedAt();
+        long versionAfterEpisodeSetup = users.load("atomic").getUpdatedAt();
         update.save(123, newPlayers, newHistory, newJuniors, newJuniorHistory,
                 latestRounds, latestSellers, newTransferRounds, newTransferSellerTids,
                 newPlayers, newHistory, newJuniors, newJuniorHistory,
                 new UserDAO.SaveData("atomic", "new-user,*", "new-notes", null, training, extensions),
-                currentUserVersion);
+                versionAfterEpisodeSetup);
         TeamPlayerDAO.FormerClubPlayerRecord earlierEpisode =
                 players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221));
         require(earlierEpisode != null
