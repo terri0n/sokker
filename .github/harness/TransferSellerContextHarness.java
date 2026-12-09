@@ -72,6 +72,19 @@ public final class TransferSellerContextHarness {
             }
             require(nonChronologicalCycleRejected,
                     "A repeated club tenure without a strictly older boundary was not rejected");
+
+            Jugador returnedPlayer = player(destination, 105);
+            returnedPlayer.setJornada(Integer.valueOf(1223));
+            returnedPlayer.setJornada_traspaso(Integer.valueOf(1223));
+            Jugador archivedPlayer = player(destination, 105);
+            archivedPlayer.setJornada(Integer.valueOf(1222));
+            archivedPlayer.setUsuario2(seller);
+            archivedPlayer.setJornada_traspaso(Integer.valueOf(1100));
+            Jugador returnedCombined = AsistenteBO.combinar_jugadores(returnedPlayer, archivedPlayer);
+            require(returnedCombined.getUsuario2() == null
+                            && returnedCombined.getOriginal() != null
+                            && returnedCombined.getOriginal().getUsuario2() == null,
+                    "A new tenure without a locally configured seller inherited the previous tenure's account");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
