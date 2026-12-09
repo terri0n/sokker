@@ -131,10 +131,10 @@ public final class SqlitePlayerSummaryHarness {
             require(com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases
                             == restored.getUsuario2().getTipo_entrenamiento(0).get(Integer.valueOf(86)),
                     "Reading a transferred player did not restore the former club's own training setup");
-            restored.setJornada(Integer.valueOf(86));
+            restored.setJornada(Integer.valueOf(89));
             require(restored.getUsuario_jornada() == restored.getUsuario2(),
                     "A pre-transfer snapshot did not resolve to the rehydrated former-club account");
-            restored.setJornada(Integer.valueOf(87));
+            restored.setJornada(Integer.valueOf(90));
             require(restored.getUsuario_jornada() == owner,
                     "The transfer boundary snapshot did not resolve to the destination account");
 
@@ -148,7 +148,7 @@ public final class SqlitePlayerSummaryHarness {
                             && afterFormerClubRevocation.getUsuario2() != null
                             && !afterFormerClubRevocation.getUsuario2().isCompartir_entrenamiento_traspasados(),
                     "A former-club consent revocation was not reloaded from SQLite");
-            afterFormerClubRevocation.setJornada(Integer.valueOf(86));
+            afterFormerClubRevocation.setJornada(Integer.valueOf(89));
             require(afterFormerClubRevocation.getUsuario_jornada() == owner,
                     "A revoked former-club consent still exposed its training");
 
