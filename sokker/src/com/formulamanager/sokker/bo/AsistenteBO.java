@@ -180,7 +180,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
             }
 			if (equipo != null) jugador.setEquipo(equipo);
-			cargar_historial_compartido_traspaso(jugador);
+            cargar_historial_compartido_traspaso(jugador, sellerTid);
 			return jugador;
 		} catch (SQLException e) {
 			throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
@@ -193,7 +193,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      * The source records remain stored under the seller's TID and are never
      * copied into the destination roster.
      */
-    private static void cargar_historial_compartido_traspaso(Jugador jugador) throws IOException {
+    private static void cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido) throws IOException {
         if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0
                 || jugador.getJornada_traspaso() == null) return;
 
@@ -212,7 +212,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             return;
         }
 
-        Integer sellerTid = vendedor.getTid();
+        Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido : vendedor.getTid();
         if (sellerTid == null || sellerTid.intValue() <= 0) {
             throw new IOException("La cuenta del club anterior no tiene un TID válido para el jugador " + jugador.getPid());
         }
