@@ -85,6 +85,21 @@ public final class TransferSellerContextHarness {
                             && returnedCombined.getOriginal() != null
                             && returnedCombined.getOriginal().getUsuario2() == null,
                     "A new tenure without a locally configured seller inherited the previous tenure's account");
+
+            Jugador rejoined = player(destination, 105);
+            rejoined.setJornada(Integer.valueOf(200));
+            rejoined.setOriginal(player(destination, 105));
+            rejoined.getOriginal().setJornada(Integer.valueOf(190));
+            Jugador archivedTenure = player(destination, 105);
+            archivedTenure.setJornada(Integer.valueOf(100));
+            archivedTenure.setOriginal(player(destination, 105));
+            archivedTenure.getOriginal().setJornada(Integer.valueOf(90));
+            rejoined.fusionar_historial_sin_rellenar(archivedTenure);
+            require(Integer.valueOf(190).equals(rejoined.getOriginal().getJornada())
+                            && Integer.valueOf(100).equals(rejoined.getOriginal().getOriginal().getJornada())
+                            && Integer.valueOf(90).equals(rejoined.getOriginal().getOriginal().getOriginal().getJornada())
+                            && rejoined.getOriginal().getOriginal().getOriginal().getOriginal() == null,
+                    "Returning to a club must preserve both tenures without fabricating snapshots in the gap");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
