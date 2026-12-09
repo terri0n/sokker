@@ -218,12 +218,16 @@ public final class FormerClubHistoryPersistenceHarness {
             cTenure.setUsuario2(destinationUser);
             cTenure.setJornada_traspaso(Integer.valueOf(250));
             cTenure.setOriginal(player(thirdClubUser, 250, RETURN_PID));
-            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
-                    Collections.singletonMap(Integer.valueOf(RETURN_PID), cTenure.serializar(true)));
 
             saveProvenance(dao, database, DESTINATION_TID, RETURN_PID, 150, SELLER_TID);
             saveProvenance(dao, database, SELLER_TID, RETURN_PID, 120, DESTINATION_TID);
-            saveProvenance(dao, database, THIRD_CLUB_TID, RETURN_PID, 250, DESTINATION_TID);
+            Map<Integer, Integer> cTransferRounds =
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(250));
+            Map<Integer, Integer> cSellerTids =
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(DESTINATION_TID));
+            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), cTenure.serializar(true)),
+                    cTransferRounds, cSellerTids);
 
             TeamPlayerDAO.FormerClubPlayerRecord firstATenureRecord =
                     dao.loadFormerClubPlayerRecord(DESTINATION_TID, RETURN_PID, Integer.valueOf(120));
