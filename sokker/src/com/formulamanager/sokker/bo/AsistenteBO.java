@@ -302,19 +302,65 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
         if (tid == null || tid.intValue() <= 0) throw new IllegalArgumentException("TID vendedor inválido");
+        return resolver_cuentas_por_tid(Collections.singleton(tid)).get(tid);
+    }
+
+    /**
+     * Resolves several former clubs from one account scan. Missing accounts are
+     * intentionally absent from the result; their stable TIDs remain persisted
+     * independently and can be resolved if the account is added later.
+     */
+    private static Map<Integer, Usuario> resolver_cuentas_por_tid(Set<Integer> tids) throws IOException {
+        Map<Integer, Usuario> resultado = new HashMap<Integer, Usuario>();
+        if (tids == null || tids.isEmpty()) return resultado;
         try {
-            Usuario encontrada = null;
             for (Usuario candidato : UsuarioBO.leer_usuarios()) {
-                if (candidato.getUsuario_principal() == null && tid.equals(candidato.getTid())) {
-                    if (encontrada != null) {
-                        throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
-                    }
-                    encontrada = candidato;
+                if (candidato.getUsuario_principal() != null || candidato.getTid() == null
+                        || !tids.contains(candidato.getTid())) continue;
+                Integer tid = candidato.getTid();
+                if (resultado.containsKey(tid)) {
+                    throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
                 }
+                resultado.put(tid, candidato);
             }
-            return encontrada;
+            return resultado;
         } catch (IllegalStateException e) {
-            throw new IOException("No se pudo resolver la cuenta del club vendedor " + tid, e);
+            throw new IOException("No se pudieron resolver las cuentas de los clubes vendedores " + tids, e);
+        }
+    }
+
+    /**
+     * Rehydrates seller account references from stable TIDs after loading player
+     * snapshots from SQLite. Existing serialized references take precedence.
+     */
+    static void restaurar_cuentas_vendedoras(List<Jugador> actuales, List<Jugador> historicos,
+            Map<Integer, Integer> sellerTids) throws IOException {
+        if (sellerTids == null || sellerTids.isEmpty()) return;
+        Set<Integer> necesarios = new HashSet<Integer>();
+        recoger_tids_vendedores(actuales, sellerTids, necesarios);
+        recoger_tids_vendedores(historicos, sellerTids, necesarios);
+        Map<Integer, Usuario> cuentas = resolver_cuentas_por_tid(necesarios);
+        restaurar_cuentas_vendedoras(actuales, sellerTids, cuentas);
+        restaurar_cuentas_vendedoras(historicos, sellerTids, cuentas);
+    }
+
+    private static void recoger_tids_vendedores(List<Jugador> jugadores, Map<Integer, Integer> sellerTids,
+            Set<Integer> necesarios) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.getUsuario2() != null) continue;
+            Integer tid = sellerTids.get(jugador.getPid());
+            if (tid != null) necesarios.add(tid);
+        }
+    }
+
+    private static void restaurar_cuentas_vendedoras(List<Jugador> jugadores, Map<Integer, Integer> sellerTids,
+            Map<Integer, Usuario> cuentas) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.getUsuario2() != null) continue;
+            Usuario vendedor = cuentas.get(sellerTids.get(jugador.getPid()));
+            if (vendedor != null) jugador.setUsuario2(vendedor);
         }
     }
 
@@ -1033,6 +1079,9 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores_historico.add(jugador);
         }
+        // The stable seller TID is stored outside the serialized snapshot. Restore
+        // its account reference before combining current and archived player state.
+        restaurar_cuentas_vendedoras(jugadores, jugadores_historico, transferSellerTids);
 
 		// Añado o actualizo jugadores
 		for (Jugador nuevo : jugadores_nuevos) {
