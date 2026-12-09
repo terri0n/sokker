@@ -166,6 +166,87 @@ public class AsistenteDAO {
 		}
 	}
 		
+
+	/** Provenance of a newly acquired player, obtained from Sokker's experience API. */
+	public static final class TransferProvenance {
+		private final int sellerTid;
+		private final int transferRound;
+
+		private TransferProvenance(int sellerTid, int transferRound) {
+			this.sellerTid = sellerTid;
+			this.transferRound = transferRound;
+		}
+
+		public int getSellerTid() { return sellerTid; }
+		public int getTransferRound() { return transferRound; }
+	}
+
+	@SuppressWarnings("unchecked")
+	private static LinkedHashMap<String, Object> requiredObject(LinkedHashMap<String, Object> object, String path) throws IOException {
+		try {
+			Object value = JsonPath.read(object, path);
+			if (!(value instanceof LinkedHashMap)) throw new IOException("Expected JSON object at " + path);
+			return (LinkedHashMap<String, Object>) value;
+		} catch (PathNotFoundException missing) {
+			throw new IOException("Incomplete Sokker JSON payload: missing " + path, missing);
+		}
+	}
+
+	/**
+	 * Reads transfer provenance only for players absent from the destination's
+	 * previously persisted roster. No transfer/experience request is made for
+	 * players already known to this team.
+	 */
+	public static java.util.Map<Integer, TransferProvenance> obtener_procedencia_traspasos(
+			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador)
+			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		if (jugadores == null || jugadoresExistentes == null || destinationTid <= 0)
+			throw new IllegalArgumentException("Transfer lookup requires a roster, existing PID set and destination team");
+		java.util.Map<Integer, TransferProvenance> result = new java.util.LinkedHashMap<Integer, TransferProvenance>();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0)
+				throw new IOException("Invalid player in destination roster");
+			Integer pid = jugador.getPid();
+			if (jugadoresExistentes.contains(pid)) continue;
+
+			Object document = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid + "/experience");
+			if (!(document instanceof LinkedHashMap))
+				throw new IOException("Incomplete Sokker experience payload for PID " + pid);
+			LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) document;
+			LinkedHashMap<String, Object> currentTeamFrom = requiredObject(root, "$.currentTeamFrom");
+			String source = requiredString(currentTeamFrom, "source");
+			if (!"transfer".equals(source)) {
+				if (!"youth".equals(source) && !"initial".equals(source) && !"other".equals(source))
+					throw new IOException("Unknown currentTeamFrom.source for PID " + pid + ": " + source);
+				continue;
+			}
+
+			LinkedHashMap<String, Object> currentSeller = requiredObject(currentTeamFrom, "$.seller");
+			LinkedHashMap<String, Object> lastTransfer = requiredObject(root, "$.lastTransfer");
+			LinkedHashMap<String, Object> transferSeller = requiredObject(lastTransfer, "$.seller");
+			LinkedHashMap<String, Object> transferBuyer = requiredObject(lastTransfer, "$.buyer");
+			LinkedHashMap<String, Object> transferDay = requiredObject(lastTransfer, "$.day");
+			int sellerTid = requiredInteger(currentSeller, "id").intValue();
+			int historySellerTid = requiredInteger(transferSeller, "id").intValue();
+			int buyerTid = requiredInteger(transferBuyer, "id").intValue();
+			int week = requiredInteger(transferDay, "week").intValue();
+			int day = requiredInteger(transferDay, "day").intValue();
+			if (sellerTid <= 0 || sellerTid != historySellerTid)
+				throw new IOException("Inconsistent seller in Sokker experience payload for PID " + pid);
+			if (buyerTid != destinationTid)
+				throw new IOException("Last transfer buyer does not match destination team for PID " + pid
+						+ ": expected " + destinationTid + ", received " + buyerTid);
+			if (week <= 0 || day < 0 || day > 6 || (day >= 5 && week == Integer.MAX_VALUE))
+				throw new IOException("Invalid transfer game day for PID " + pid + ": week=" + week + ", day=" + day);
+
+			// Sokker day 5 is Thursday after training. A transfer from that
+			// point onward first trains with the new club in the following week.
+			int transferRound = week + (day >= 5 ? 1 : 0);
+			result.put(pid, new TransferProvenance(sellerTid, transferRound));
+		}
+		return result;
+	}
+
 	public static List<Jugador> obtener_jugadores(int tid, int jornada_actual, boolean incrementar_edad, Usuario usuario, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		ArrayList<Jugador> lista = new ArrayList<Jugador>();
 
