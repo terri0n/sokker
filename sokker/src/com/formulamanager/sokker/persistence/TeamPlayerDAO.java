@@ -141,7 +141,7 @@ public final class TeamPlayerDAO {
             try (PreparedStatement insert = c.prepareStatement(
                     "INSERT OR IGNORE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)");
                  PreparedStatement update = c.prepareStatement(
-                    "UPDATE player_transfer_provenance SET transfer_round=?,updated_at=? WHERE destination_tid=? AND pid=?")) {
+                    "UPDATE player_transfer_provenance SET updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
                 for (Map.Entry<Integer,Integer> transfer : transferRounds.entrySet()) {
                     if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
                             || transfer.getValue() == null || transfer.getValue().intValue() < 0) {
@@ -154,10 +154,10 @@ public final class TeamPlayerDAO {
                     insert.setLong(4, now);
                     insert.addBatch();
 
-                    update.setInt(1, transfer.getValue().intValue());
-                    update.setLong(2, now);
-                    update.setInt(3, tid);
-                    update.setInt(4, transfer.getKey().intValue());
+                    update.setLong(1, now);
+                    update.setInt(2, tid);
+                    update.setInt(3, transfer.getKey().intValue());
+                    update.setInt(4, transfer.getValue().intValue());
                     update.addBatch();
                 }
                 insert.executeBatch();
@@ -166,7 +166,7 @@ public final class TeamPlayerDAO {
         }
         if (sellerTids != null && tid > 0) {
             try (PreparedStatement p = c.prepareStatement(
-                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? WHERE destination_tid=? AND pid=?")) {
+                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
                 for (Map.Entry<Integer,Integer> seller : sellerTids.entrySet()) {
                     if (seller.getKey() == null || seller.getKey().intValue() <= 0
                             || seller.getValue() == null || seller.getValue().intValue() <= 0
@@ -177,6 +177,7 @@ public final class TeamPlayerDAO {
                     p.setLong(2, System.currentTimeMillis());
                     p.setInt(3, tid);
                     p.setInt(4, seller.getKey().intValue());
+                    p.setInt(5, transferRounds.get(seller.getKey()).intValue());
                     p.addBatch();
                 }
                 int[] updated = p.executeBatch();
@@ -204,7 +205,7 @@ public final class TeamPlayerDAO {
         Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT pid,transfer_round FROM player_transfer_provenance WHERE destination_tid=?")) {
+                     "SELECT pid,MAX(transfer_round) FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid")) {
             q.setInt(1, destinationTid);
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
@@ -218,8 +219,12 @@ public final class TeamPlayerDAO {
         Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT pid,seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND seller_tid IS NOT NULL")) {
+                     "SELECT p.pid,p.seller_tid FROM player_transfer_provenance p " +
+                     "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid) latest " +
+                     "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
+                     "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL")) {
             q.setInt(1, destinationTid);
+            q.setInt(2, destinationTid);
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
             }
@@ -231,7 +236,7 @@ public final class TeamPlayerDAO {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND pid=?")) {
+                     "SELECT seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND pid=? ORDER BY transfer_round DESC LIMIT 1")) {
             q.setInt(1, destinationTid);
             q.setInt(2, pid);
             try (ResultSet r = q.executeQuery()) {
@@ -246,7 +251,7 @@ public final class TeamPlayerDAO {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT transfer_round FROM player_transfer_provenance WHERE destination_tid=? AND pid=?")) {
+                     "SELECT transfer_round FROM player_transfer_provenance WHERE destination_tid=? AND pid=? ORDER BY transfer_round DESC LIMIT 1")) {
             q.setInt(1, destinationTid);
             q.setInt(2, pid);
             try (ResultSet r = q.executeQuery()) {
@@ -418,42 +423,55 @@ public final class TeamPlayerDAO {
         }
     }
 
-    /** Reads both seller snapshot alternatives and incoming provenance in one query. */
+    /**
+     * Loads the player record and the latest incoming-transfer episode strictly
+     * before the next club's transfer boundary. A null boundary selects the
+     * latest episode and is used only for the current player detail.
+     */
     public FormerClubPlayerRecord loadFormerClubPlayerRecord(int tid, int pid) throws SQLException {
+        return loadFormerClubPlayerRecord(tid, pid, null);
+    }
+
+    public FormerClubPlayerRecord loadFormerClubPlayerRecord(int tid, int pid, Integer beforeRound) throws SQLException {
         if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
         String current = null, historical = null;
         Integer round = null, seller = null;
-        boolean provenanceSeen = false;
-        try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement(
-                 "SELECT tp.record_type,tp.serialized_data,p.transfer_round,p.seller_tid " +
-                 "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
-                 "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
-                 "WHERE tp.tid=? AND tp.pid=? AND tp.snapshot_round=0 " +
-                 "AND tp.record_type IN ('PLAYER','PLAYER_HISTORY')")) {
-            q.setInt(1, tid); q.setInt(2, pid);
-            try (ResultSet r = q.executeQuery()) {
-                while (r.next()) {
-                    String type = r.getString(1);
-                    if ("PLAYER".equals(type)) {
-                        if (current != null) throw new SQLException("Duplicate current player record for tid " + tid + ", pid " + pid);
-                        current = r.getString(2);
-                    } else if ("PLAYER_HISTORY".equals(type)) {
-                        if (historical != null) throw new SQLException("Duplicate historical player record for tid " + tid + ", pid " + pid);
-                        historical = r.getString(2);
-                    } else throw new SQLException("Unexpected player record type: " + type);
-                    int roundValue = r.getInt(3);
-                    Integer rowRound = r.wasNull() ? null : Integer.valueOf(roundValue);
-                    int sellerValue = r.getInt(4);
-                    Integer rowSeller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                    if (!provenanceSeen) {
-                        round=rowRound; seller=rowSeller; provenanceSeen=true;
-                    } else if ((round == null ? rowRound != null : !round.equals(rowRound))
-                            || (seller == null ? rowSeller != null : !seller.equals(rowSeller))) {
-                        throw new SQLException("Inconsistent transfer provenance for tid " + tid + ", pid " + pid);
+        String episodeSql = "SELECT transfer_round,seller_tid FROM player_transfer_provenance " +
+                "WHERE destination_tid=? AND pid=? " +
+                (beforeRound == null ? "ORDER BY transfer_round DESC LIMIT 1" : "AND transfer_round<? ORDER BY transfer_round DESC LIMIT 1");
+        try (Connection c = database.openConnection()) {
+            try (PreparedStatement q = c.prepareStatement(episodeSql)) {
+                q.setInt(1, tid); q.setInt(2, pid);
+                if (beforeRound != null) q.setInt(3, beforeRound.intValue());
+                try (ResultSet r = q.executeQuery()) {
+                    if (r.next()) {
+                        round = Integer.valueOf(r.getInt(1));
+                        int sellerValue = r.getInt(2);
+                        seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
                     }
                 }
             }
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT record_type,serialized_data FROM team_player " +
+                    "WHERE tid=? AND pid=? AND snapshot_round=0 " +
+                    "AND record_type IN ('PLAYER','PLAYER_HISTORY')")) {
+                q.setInt(1, tid); q.setInt(2, pid);
+                try (ResultSet r = q.executeQuery()) {
+                    while (r.next()) {
+                        String type = r.getString(1);
+                        if ("PLAYER".equals(type)) {
+                            if (current != null) throw new SQLException("Duplicate current player record for tid " + tid + ", pid " + pid);
+                            current = r.getString(2);
+                        } else if ("PLAYER_HISTORY".equals(type)) {
+                            if (historical != null) throw new SQLException("Duplicate historical player record for tid " + tid + ", pid " + pid);
+                            historical = r.getString(2);
+                        } else throw new SQLException("Unexpected player record type: " + type);
+                    }
+                }
+            }
+        }
+        if (current != null && historical != null) {
+            throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
         }
         return current == null && historical == null ? null
                 : new FormerClubPlayerRecord(current, historical, round, seller);
