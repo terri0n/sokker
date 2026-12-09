@@ -115,6 +115,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 	}
 
 	public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
+		if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
 		List<Jugador> jugadores = new ArrayList<Jugador>();
 		String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
 		int snapshotRound = jornada == null ? 0 : jornada;
@@ -143,6 +144,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      * by the per-player expansion endpoint.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
@@ -165,6 +167,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
     }
 
     public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
 		try {
 			TeamPlayerDAO dao = team_player_dao();
 			String serialized = dao.load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
