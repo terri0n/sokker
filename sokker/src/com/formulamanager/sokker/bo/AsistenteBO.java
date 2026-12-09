@@ -254,19 +254,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
         Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
-        Integer jornadaEntradaAnterior = jornadasEntradaVisitadas.get(sellerTid);
-        if (jornadaEntradaAnterior != null
-                && (jornadaEntradaVendedor == null
-                        || jornadaEntradaVendedor.intValue() >= jornadaEntradaAnterior.intValue())) {
-            throw new IOException("La cadena de traspasos no retrocede cronológicamente para el jugador "
-                    + jugador.getPid() + " al volver al club " + sellerTid);
-        }
-        if (jornadaEntradaVendedor != null) {
-            jornadasEntradaVisitadas.put(sellerTid, jornadaEntradaVendedor);
-        } else if (jornadaEntradaAnterior != null) {
-            throw new IOException("No se puede identificar la etapa anterior del jugador " + jugador.getPid()
-                    + " en el club " + sellerTid);
-        }
+        registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
+                jugador.getPid().intValue());
         if (historico != null && actual != null) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
@@ -320,6 +309,24 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
         return enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
                 tienePropietarioAnterior, historialAnteriorCompartido);
+    }
+
+    /**
+     * A repeated TID is valid only when the selected tenure is strictly older
+     * than the tenure previously visited in that account.
+     */
+    static void registrar_etapa_visitada(Map<Integer, Integer> jornadasEntradaVisitadas,
+            Integer tid, Integer jornadaEntrada, int pid) throws IOException {
+        if (jornadasEntradaVisitadas == null || tid == null || tid.intValue() <= 0) {
+            throw new IllegalArgumentException("Visit history and a valid club TID are required");
+        }
+        Integer jornadaAnterior = jornadasEntradaVisitadas.get(tid);
+        if (jornadaAnterior != null
+                && (jornadaEntrada == null || jornadaEntrada.intValue() >= jornadaAnterior.intValue())) {
+            throw new IOException("La cadena de traspasos no retrocede cronológicamente para el jugador "
+                    + pid + " al volver al club " + tid);
+        }
+        if (jornadaEntrada != null) jornadasEntradaVisitadas.put(tid, jornadaEntrada);
     }
 
     private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
