@@ -102,6 +102,7 @@ public final class FormerClubHistoryPersistenceHarness {
         user.setPassword("test");
         user.setCountryID(Integer.valueOf(34));
         user.setJornada(Integer.valueOf(1222));
+        user.setIntentos_fallidos(Integer.valueOf(0));
         user.setCompartir_entrenamiento_traspasados(true);
         return user;
     }
