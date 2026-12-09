@@ -210,8 +210,14 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      */
     private static boolean cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido,
             Set<Integer> cuentasVisitadas) throws IOException {
-        if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0
-                || jugador.getJornada_traspaso() == null) return false;
+        if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) return false;
+        if (jugador.getJornada_traspaso() == null) {
+            if (sellerTidPersistido != null || jugador.getUsuario2() != null) {
+                throw new IOException("El jugador " + jugador.getPid()
+                        + " tiene un club anterior asociado pero carece de jornada de traspaso");
+            }
+            return false;
+        }
 
         Usuario destino = jugador.getUsuario();
         Usuario vendedor = jugador.getUsuario2();
