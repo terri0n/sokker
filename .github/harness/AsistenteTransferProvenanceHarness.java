@@ -1,6 +1,9 @@
 package com.formulamanager.sokker.dao;
 
 import java.io.IOException;
+import com.formulamanager.sokker.bo.AsistenteBO;
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Usuario;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -40,6 +43,39 @@ public final class AsistenteTransferProvenanceHarness {
             wrongBuyerRejected = true;
         }
         require(wrongBuyerRejected, "A transfer to a different destination must be rejected");
+
+        Usuario destination = new Usuario(Integer.valueOf(5588), "Destination");
+        Usuario seller = new Usuario(Integer.valueOf(5661), "Seller");
+        destination.setCompartir_entrenamiento_traspasados(true);
+        seller.setCompartir_entrenamiento_traspasados(true);
+        Jugador current = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
+                Integer.valueOf(1000), Integer.valueOf(5588), destination);
+        current.setJornada(Integer.valueOf(1221));
+        current.setUsuario2(seller);
+        current.setJornada_traspaso(Integer.valueOf(1221));
+        Jugador previous = new Jugador(current);
+        previous.setJornada(Integer.valueOf(1220));
+        current.setOriginal(previous);
+        require(previous.getUsuario_jornada() == seller,
+                "A pre-transfer snapshot with bilateral consent must use the seller's training settings");
+
+        seller.setCompartir_entrenamiento_traspasados(false);
+        require(previous.getUsuario_jornada() == destination,
+                "Revoked seller consent must deny former-club training");
+        seller.setCompartir_entrenamiento_traspasados(true);
+        destination.setCompartir_entrenamiento_traspasados(false);
+        require(previous.getUsuario_jornada() == destination,
+                "Destination consent is also required");
+        destination.setCompartir_entrenamiento_traspasados(true);
+        require(current.getUsuario_jornada() == destination,
+                "The transfer week itself belongs to the destination club");
+
+        Jugador newlyFetched = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
+                Integer.valueOf(1000), Integer.valueOf(5588), destination);
+        newlyFetched.setJornada(Integer.valueOf(1221));
+        Jugador merged = AsistenteBO.combinar_jugadores(newlyFetched, previous);
+        require(merged.getUsuario2() == seller && Integer.valueOf(1221).equals(merged.getJornada_traspaso()),
+                "Combining player snapshots must preserve transfer provenance");
     }
 
     private static LinkedHashMap<String, Object> transferPayload(int day) {
