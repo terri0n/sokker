@@ -63,6 +63,12 @@ public final class TeamPlayerDAO {
 
     public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
             Map<Integer,String> players, Map<Integer,Integer> transferRounds) throws SQLException {
+        saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, false);
+    }
+
+    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
+            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
+            boolean deferTransferCleanup) throws SQLException {
         validate(tid,recordType,snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         try(PreparedStatement d=c.prepareStatement(
@@ -92,7 +98,7 @@ public final class TeamPlayerDAO {
         // Transfer provenance is needed while the player remains in either
         // the current roster or the historical roster. Atomic team updates defer
         // cleanup until both snapshots have been replaced.
-        if ("PLAYER".equals(recordType) && snapshotRound == 0 && tid > 0) {
+        if ("PLAYER".equals(recordType) && snapshotRound == 0 && tid > 0 && !deferTransferCleanup) {
             cleanupTransferProvenanceWithinTransaction(c, tid);
         }
         if (transferRounds != null && tid > 0) {
