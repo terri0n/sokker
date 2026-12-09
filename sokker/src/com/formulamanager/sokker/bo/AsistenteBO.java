@@ -636,6 +636,19 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 	}
 
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
+		// La procedencia pertenece al jugador completo, no solo al snapshot actual.
+		// Priorizamos la metadata recién obtenida y, si falta, recuperamos la persistida.
+		Usuario usuarioAnterior = nuevo.getUsuario2() != null ? nuevo.getUsuario2() : historico.getUsuario2();
+		Integer jornadaTraspaso = nuevo.getJornada_traspaso() != null
+				? nuevo.getJornada_traspaso() : historico.getJornada_traspaso();
+		if (usuarioAnterior != null) {
+			nuevo.setUsuario2(usuarioAnterior);
+			historico.setUsuario2(usuarioAnterior);
+		}
+		if (jornadaTraspaso != null) {
+			nuevo.setJornada_traspaso(jornadaTraspaso);
+			historico.setJornada_traspaso(jornadaTraspaso);
+		}
 		if (!nuevo.getJornada().equals(historico.getJornada())) {
 			if (nuevo.getCondicion() != null) {
 				// Si tiene valores y los valores públicos han cambiado, mantengo la demarcación antigua, las notas, etc
@@ -709,14 +722,17 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		Map<Integer, String> expectedHistoricalPlayers;
 		Map<Integer, String> expectedCurrentJuniors;
 		Map<Integer, String> expectedHistoricalJuniors;
+		Map<Integer, Integer> expectedTransferRounds;
 		try {
 			expectedCurrentPlayers = playerDao.load(tid, "PLAYER", 0);
 			expectedHistoricalPlayers = playerDao.load(tid, "PLAYER_HISTORY", 0);
 			expectedCurrentJuniors = playerDao.load(tid, "JUVENILE", 0);
 			expectedHistoricalJuniors = playerDao.load(tid, "JUVENILE_HISTORY", 0);
+			expectedTransferRounds = playerDao.loadTransferRounds(tid);
 		} catch (SQLException e) {
 			throw new IOException("No se pudo leer el estado inicial del equipo " + tid, e);
 		}
+		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>(expectedTransferRounds);
 		
 //		List<Jugador> jugadores_nuevos = AsistenteBO.obtener_jugadores(tid, jornada_actual, _usuario, navegador);
 		List<Jugador> jugadores_nuevos;
@@ -727,12 +743,50 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		} else {
 			jugadores_nuevos = AsistenteDAO.obtener_jugadores(tid, jornada_actual, incrementar_edad, _usuario, navegador);
 		}
+
+		// La experiencia del jugador solo se consulta al incorporarse a la plantilla.
+		// Si no hay PID nuevos, no se realizan peticiones de transferencias.
+		if (tid > NtdbBO.MAX_ID_SELECCION && !jugadores_nuevos.isEmpty()) {
+			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedCurrentPlayers.keySet());
+			Map<Integer, AsistenteDAO.TransferProvenance> procedencias =
+					AsistenteDAO.obtener_procedencia_traspasos(jugadores_nuevos, pidsExistentes, tid, navegador);
+			List<Usuario> usuariosSA = null;
+			Map<Integer, Usuario> cuentasVendedoras = new HashMap<Integer, Usuario>();
+			Set<Integer> vendedoresResueltos = new HashSet<Integer>();
+			for (Jugador nuevo : jugadores_nuevos) {
+				AsistenteDAO.TransferProvenance procedencia = procedencias.get(nuevo.getPid());
+				if (procedencia == null) continue;
+				int sellerTid = procedencia.getSellerTid();
+				int transferRound = procedencia.getTransferRound();
+				transferRounds.put(nuevo.getPid(), Integer.valueOf(transferRound));
+				nuevo.setJornada_traspaso(Integer.valueOf(transferRound));
+
+				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
+					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
+					Usuario cuentaVendedora = null;
+					for (Usuario candidato : usuariosSA) {
+						if (Integer.valueOf(sellerTid).equals(candidato.getTid())) {
+							if (cuentaVendedora != null) {
+								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
+							}
+							cuentaVendedora = candidato;
+						}
+					}
+					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
+				}
+				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
+				if (cuentaVendedora != null) nuevo.setUsuario2(cuentaVendedora);
+			}
+		}
+
         // Reutilizamos las cuatro lecturas iniciales: además de evitar consultas
         // duplicadas, estos mapas son exactamente los que se validarán al confirmar.
         List<Jugador> jugadores = new ArrayList<Jugador>();
         for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
             Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
                     true, null, null, _usuario, null, null);
+            Integer transferRound = transferRounds.get(record.getKey());
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores.add(jugador);
         }
@@ -883,6 +937,12 @@ if (nuevo.getLesion() > 0) {
 		for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
 		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>();
 		for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
+		Map<Integer, Integer> currentTransferRounds = new LinkedHashMap<Integer, Integer>();
+		for (Jugador jugador : jugadores_actualizados) {
+			if (jugador.getPid() != null && jugador.getPid().intValue() > 0 && jugador.getJornada_traspaso() != null) {
+				currentTransferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+			}
+		}
 
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;
@@ -895,6 +955,7 @@ if (nuevo.getLesion() > 0) {
 			try {
 				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).save(tid,
 					expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors, expectedHistoricalJuniors,
+					expectedTransferRounds, currentTransferRounds,
 					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
 					userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
