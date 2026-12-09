@@ -42,7 +42,41 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
                 "Refreshing a transfer round must preserve the seller TID");
 
+        // The same club can receive the player again. Keep both incoming
+        // episodes and select the one that existed before a later transfer.
         dao.save(tid, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
+        Map<Integer, Integer> returnRound = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1300));
+        Map<Integer, Integer> returnSeller = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(6000));
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            dao.saveWithinTransaction(connection, tid, "PLAYER", 0, current,
+                    returnRound, returnSeller, false);
+            connection.commit();
+        }
+        require(Integer.valueOf(1300).equals(dao.loadTransferRound(tid, pid)),
+                "The latest return episode must be the current transfer boundary");
+        require(Integer.valueOf(6000).equals(dao.loadTransferSellerTid(tid, pid)),
+                "The latest return episode must retain its own seller TID");
+        TeamPlayerDAO.FormerClubPlayerRecord firstEpisode =
+                dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1250));
+        require(Integer.valueOf(1210).equals(firstEpisode.getTransferRound())
+                        && Integer.valueOf(5000).equals(firstEpisode.getSellerTid()),
+                "A lookup before the return must recover the earlier tenure, not the latest one");
+        TeamPlayerDAO.FormerClubPlayerRecord returnedEpisode =
+                dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1400));
+        require(Integer.valueOf(1300).equals(returnedEpisode.getTransferRound())
+                        && Integer.valueOf(6000).equals(returnedEpisode.getSellerTid()),
+                "A lookup after the return must recover the returned tenure");
+
+        boolean missingEarlierEpisodeRejected = false;
+        try {
+            dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1100));
+        } catch (java.sql.SQLException expected) {
+            missingEarlierEpisodeRejected = true;
+        }
+        require(missingEarlierEpisodeRejected,
+                "A lookup before all retained episodes must fail instead of exposing an unbounded chain");
+
         dao.save(tid, "PLAYER", 0, Collections.<Integer, String>emptyMap(),
                 Collections.<Integer, Integer>emptyMap());
         require(dao.loadTransferRound(tid, pid) == null,
