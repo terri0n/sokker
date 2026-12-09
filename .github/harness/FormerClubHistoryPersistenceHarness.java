@@ -22,6 +22,7 @@ import com.formulamanager.sokker.persistence.TeamPlayerDAO;
  */
 public final class FormerClubHistoryPersistenceHarness {
     private static final int PID = 40426869;
+    private static final int INVALID_PID = 40426870;
     private static final int DESTINATION_TID = 5588;
     private static final int SELLER_TID = 5661;
     private static final int OLDER_SELLER_TID = 5000;
@@ -73,8 +74,11 @@ public final class FormerClubHistoryPersistenceHarness {
             destinationRoot.setJornada_traspaso(Integer.valueOf(1221));
             destinationRoot.setOriginal(player(destinationUser, 1221));
             String destinationSerialized = destinationRoot.serializar(true);
-            Map<Integer, String> destinationRecord =
-                    Collections.singletonMap(Integer.valueOf(PID), destinationSerialized);
+            Map<Integer, String> destinationRecord = new HashMap<Integer, String>();
+            destinationRecord.put(Integer.valueOf(PID), destinationSerialized);
+            Jugador malformedTransfer = player(destinationUser, 1222);
+            malformedTransfer.setUsuario2(sellerUser);
+            destinationRecord.put(Integer.valueOf(INVALID_PID), malformedTransfer.serializar(true));
             Map<Integer, Integer> transferRounds =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1221));
             Map<Integer, Integer> sellerTids =
@@ -117,6 +121,16 @@ public final class FormerClubHistoryPersistenceHarness {
                     "Former-club snapshots must never be copied into destination history");
             require(sellerSerialized.equals(dao.load(SELLER_TID, PID, "PLAYER_HISTORY")),
                     "Reading shared history must not mutate the seller's persisted record");
+
+            boolean missingTransferBoundaryRejected = false;
+            try {
+                AsistenteBO.leer_jugador(DESTINATION_TID, "Destination", false,
+                        UsuarioBO.leer_usuario("destination", false), INVALID_PID);
+            } catch (java.io.IOException expected) {
+                missingTransferBoundaryRejected = expected.getMessage().contains("carece de jornada de traspaso");
+            }
+            require(missingTransferBoundaryRejected,
+                    "A serialized former-club account without its transfer boundary must be rejected");
 
             // Consent is checked independently at each edge in the ownership chain.
             olderSellerUser.setCompartir_entrenamiento_traspasados(false);
