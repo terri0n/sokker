@@ -79,13 +79,23 @@ public final class FormerClubHistoryHarness {
                 "Without an authorized source record, pre-transfer destination snapshots must be excluded");
 
         Jugador noBoundaryDestination = player(destinationUser, 1222);
-        noBoundaryDestination.setOriginal(player(destinationUser, 1221));
+        Jugador destinationPreTransfer = player(destinationUser, 1221);
+        noBoundaryDestination.setOriginal(destinationPreTransfer);
         Jugador ambiguousSeller = player(sellerUser, 1222);
-        ambiguousSeller.setOriginal(player(sellerUser, 1220));
+        Jugador ambiguousSellerOlderWeek = player(sellerUser, 1220);
+        ambiguousSeller.setOriginal(ambiguousSellerOlderWeek);
         ambiguousSeller.setUsuario2(olderSeller);
-        AsistenteBO.enlazar_historial_traspaso(noBoundaryDestination, ambiguousSeller, 1221, null);
-        require(noBoundaryDestination.getOriginal().getOriginal() == null,
-                "An unknown seller-entry boundary must not expose ambiguous historical ownership");
+        boolean missingBoundaryRejected = false;
+        try {
+            AsistenteBO.enlazar_historial_traspaso(noBoundaryDestination, ambiguousSeller, 1221, null);
+        } catch (java.io.IOException expected) {
+            missingBoundaryRejected = expected.getMessage().contains("Falta la jornada de entrada");
+        }
+        require(missingBoundaryRejected,
+                "An unknown seller-entry boundary must be reported as an explicit data error");
+        require(noBoundaryDestination.getOriginal() == destinationPreTransfer
+                && ambiguousSeller.getOriginal() == ambiguousSellerOlderWeek,
+                "A failed history link must not partially prune either source chain");
     }
 
     private static Jugador player(Usuario owner, int round) {
