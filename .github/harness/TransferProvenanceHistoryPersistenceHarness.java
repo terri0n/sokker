@@ -57,6 +57,12 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                 "The latest return episode must be the current transfer boundary");
         require(Integer.valueOf(6000).equals(dao.loadTransferSellerTid(tid, pid)),
                 "The latest return episode must retain its own seller TID");
+        TeamPlayerDAO.PlayerTransferRecord currentEpisode =
+                dao.loadPlayerTransferRecord(tid, pid, "PLAYER");
+        require(currentEpisode != null
+                        && Integer.valueOf(1300).equals(currentEpisode.getTransferRound())
+                        && Integer.valueOf(6000).equals(currentEpisode.getSellerTid()),
+                "Player detail must load exactly the latest episode after a return");
         TeamPlayerDAO.FormerClubPlayerRecord firstEpisode =
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1250));
         require(Integer.valueOf(1210).equals(firstEpisode.getTransferRound())
