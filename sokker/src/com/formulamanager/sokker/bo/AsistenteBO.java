@@ -287,10 +287,20 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
         if (jornadaEntradaVendedor != null) origen.setJornada_traspaso(jornadaEntradaVendedor);
 
-        Integer tidAnterior = tidAnteriorVendedor;
-        if (tidAnterior == null && origen.getUsuario2() != null) tidAnterior = origen.getUsuario2().getTid();
-        if (tidAnterior != null && origen.getUsuario2() == null) {
-            origen.setUsuario2(resolver_cuenta_por_tid(tidAnterior));
+        // The serialized root belongs to the latest tenure and may carry a
+        // different seller after the player returned to this club. For a
+        // selected episode, its database provenance is authoritative.
+        Integer tidAnterior;
+        if (jornadaEntradaVendedor != null) {
+            tidAnterior = tidAnteriorVendedor;
+            if (tidAnterior == null) {
+                origen.setUsuario2(null);
+            } else if (origen.getUsuario2() == null
+                    || !tidAnterior.equals(origen.getUsuario2().getTid())) {
+                origen.setUsuario2(resolver_cuenta_por_tid(tidAnterior));
+            }
+        } else {
+            tidAnterior = origen.getUsuario2() == null ? null : origen.getUsuario2().getTid();
         }
 
         boolean tienePropietarioAnterior = tidAnterior != null || origen.getUsuario2() != null;
