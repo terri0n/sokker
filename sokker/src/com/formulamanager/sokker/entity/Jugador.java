@@ -2061,10 +2061,14 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public void setOriginal(Jugador original) {
-		// Snapshot ownership and transfer provenance are local to each tenure.
-		// Do not propagate this node's metadata into an older linked snapshot.
+		// Snapshot ownership and transfer provenance are local to each real-player
+		// tenure. Test players (PID <= 0) are synthetic and keep one auxiliary
+		// account across their complete snapshot chain.
 		this.original = original;
 		this.originalCompartido = false;
+		if (original != null && pid != null && pid.intValue() <= 0) {
+			original.setUsuario2(usuario2);
+		}
 	}
 
 	/**
@@ -2447,6 +2451,9 @@ public class Jugador implements Comparable<Jugador> {
 		// The former club belongs to this tenure boundary only. Older snapshots
 		// may represent a previous stay at the same club with different provenance.
 		this.usuario2 = usuario2;
+		if (original != null && pid != null && pid.intValue() <= 0) {
+			original.setUsuario2(usuario2);
+		}
 	}
 
 	public Usuario getUsuario2() {
