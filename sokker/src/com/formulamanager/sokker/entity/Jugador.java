@@ -1158,7 +1158,9 @@ public class Jugador implements Comparable<Jugador> {
 
 			// NOTA: al acceder a esta función desde jugadores.tag, en los originales se pierde el usuario. No sé por qué
 			// Lo apaño de esta forma
-			if (original != null) {
+			// Legacy snapshots may lack an owner, but a shared former-club
+			// snapshot already has its real owner and must not be overwritten.
+			if (original != null && original.getUsuario() == null) {
 				original.setUsuario(usuario);
 			}
 			
