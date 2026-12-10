@@ -447,6 +447,10 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					// En realidad los datos corresponden al momento justo después del entrenamiento, incluida la jornada
 					// Pero nosotros tenemos que asignar los datos del entrenamiento a la semana anterior y a las habilidades restarles las subidas
 					int week = requiredInteger(entrenamiento, "week") - 1;
+					// El informe se obtiene con la sesión del destino. Descarta la semana
+					// antes de crear o enlazar snapshots para no persistir placeholders
+					// del vendedor dentro de la cuenta compradora.
+					if (!pertenece_a_etapa_actual(j, week)) continue;
 //System.out.println(week);
 					// Este es el valor después del entrenamiento -> no hay una forma fácil de saber cuál era el valor antes
 					int valor = usuario.convertir_euros(requiredInteger(entrenamiento, "playerValue.value"));
@@ -460,10 +464,6 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
 
-					// Este informe procede de la sesión del club de destino. Nunca
-					// puede aportar semanas anteriores a su entrada, aunque exista
-					// consentimiento: esas semanas solo se leen en la BD del vendedor.
-					if (!pertenece_a_etapa_actual(j, week)) continue;
 					Usuario usuarioEntrenamiento = jug_semana.getUsuario_jornada();
 
 					Integer cod_dem = JSONUtil.getInteger(entrenamiento, "formation.code");
