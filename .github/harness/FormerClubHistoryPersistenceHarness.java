@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.formulamanager.sokker.bo.AsistenteBO;
+import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
@@ -254,7 +255,7 @@ public final class FormerClubHistoryPersistenceHarness {
                     "The first A tenure was not isolated from the later return to A");
             require(aFirstTenure.getOriginal() == null,
                     "Snapshots from A's second tenure leaked into the first A tenure");
-            returnedChain.getEntrenamientoExtraNivel(Jugador.TIPO_ENTRENAMIENTO.Condicion, null);
+            returnedChain.getEntrenamientoExtraNivel(TIPO_ENTRENAMIENTO.Condicion, null);
             require(aSecondTenure.getUsuario() != null
                             && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario().getTid())
                             && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario_jornada().getTid()),
