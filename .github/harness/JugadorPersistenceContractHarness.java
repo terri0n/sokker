@@ -165,10 +165,10 @@ public final class JugadorPersistenceContractHarness {
 
         Jugador previous = new Jugador();
         previous.setPid(Integer.valueOf(9301));
-        previous.setUsuario(destination);
+        previous.setUsuario(origin);
         previous.setJornada(Integer.valueOf(41));
         previous.setEdad(Integer.valueOf(16));
-        current.setOriginal(previous);
+        current.setOriginalCompartido(previous);
 
         Jugador.Entrenamiento block = current.new Entrenamiento(10);
         block.jornadas.add(previous);
