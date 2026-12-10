@@ -2059,12 +2059,10 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public void setOriginal(Jugador original) {
+		// Snapshot ownership and transfer provenance are local to each tenure.
+		// Do not propagate this node's metadata into an older linked snapshot.
 		this.original = original;
 		this.originalCompartido = false;
-		if (original != null) {
-			original.setUsuario2(usuario2);
-			original.setJornada_traspaso(jornada_traspaso);
-		}
 	}
 
 	/**
@@ -2191,11 +2189,9 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public void setJornada_traspaso(Integer jornada_traspaso) {
+		// This is the entry boundary for this tenure, not for earlier stays
+		// represented by the linked snapshot chain.
 		this.jornada_traspaso = jornada_traspaso;
-		// The transfer boundary applies to every snapshot in this player's history.
-		if (original != null) {
-			original.setJornada_traspaso(jornada_traspaso);
-		}
 	}
 
 	public Integer getValor() {
@@ -2446,11 +2442,9 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public void setUsuario2(Usuario usuario2) {
+		// The former club belongs to this tenure boundary only. Older snapshots
+		// may represent a previous stay at the same club with different provenance.
 		this.usuario2 = usuario2;
-		// Keep the former-club account aligned across the complete snapshot chain.
-		if (original != null) {
-			original.setUsuario2(usuario2);
-		}
 	}
 
 	public Usuario getUsuario2() {
