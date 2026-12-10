@@ -67,9 +67,11 @@ public final class FormerClubHistoryHarness {
                 "Weeks before the seller acquired the player must not be attributed to the seller");
         require(sellerOwnedWeek.getUsuario_jornada() == sellerUser,
                 "Seller-owned weeks must use the seller account even when it has an older owner");
-        require(sellerOwnedWeek.getUsuario2() == olderSeller
-                && Integer.valueOf(1210).equals(sellerOwnedWeek.getJornada_traspaso()),
-                "Linking must preserve the seller snapshot's own former-owner metadata");
+        require(sellerWithPreviousOwner.getUsuario2() == olderSeller
+                && Integer.valueOf(1210).equals(sellerWithPreviousOwner.getJornada_traspaso())
+                && sellerOwnedWeek.getUsuario2() == null
+                && sellerOwnedWeek.getJornada_traspaso() == null,
+                "Transfer metadata must stay on the tenure root and not leak into its training snapshots");
 
         // A Thursday-after-training transfer can have a current snapshot in
         // week 1221 while the first destination training round is 1222.
