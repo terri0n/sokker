@@ -96,12 +96,21 @@ public final class TransferSellerContextHarness {
             archivedTenure.setJornada(Integer.valueOf(100));
             archivedTenure.setOriginal(player(destination, 105));
             archivedTenure.getOriginal().setJornada(Integer.valueOf(90));
+            archivedTenure.setColor("#123456");
+            archivedTenure.setDestacar(true);
+            archivedTenure.setTalento(Double.valueOf(1.25d));
+            archivedTenure.setNotas("Notas del club anterior");
             Jugador combinedRejoined = AsistenteBO.combinar_jugadores(rejoined, archivedTenure);
             require(Integer.valueOf(190).equals(combinedRejoined.getOriginal().getJornada())
                             && Integer.valueOf(100).equals(combinedRejoined.getOriginal().getOriginal().getJornada())
                             && Integer.valueOf(90).equals(combinedRejoined.getOriginal().getOriginal().getOriginal().getJornada())
                             && combinedRejoined.getOriginal().getOriginal().getOriginal().getOriginal() == null,
                     "Combining a returned player must preserve both tenures without fabricating snapshots in the gap");
+            AsistenteBO.copiar_configuracion_personal_jugador(rejoined, archivedTenure);
+            require("#123456".equals(rejoined.getColor()) && rejoined.isDestacar()
+                            && Double.valueOf(1.25d).equals(rejoined.getTalento())
+                            && rejoined.getNotas().contains("Notas del club anterior"),
+                    "Reactivating an archived player must retain club-specific annotations");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
