@@ -13,6 +13,17 @@ public final class FormerClubHistoryHarness {
         destinationUser.setCompartir_entrenamiento_traspasados(true);
         sellerUser.setCompartir_entrenamiento_traspasados(true);
 
+        Jugador transferGuard = player(destinationUser, 160);
+        transferGuard.setJornada_traspaso(Integer.valueOf(150));
+        require(!AsistenteDAO.pertenece_a_etapa_actual(transferGuard, 149),
+                "Destination training reports must not contribute weeks before the transfer boundary");
+        require(AsistenteDAO.pertenece_a_etapa_actual(transferGuard, 150)
+                        && AsistenteDAO.pertenece_a_etapa_actual(transferGuard, 151),
+                "The transfer week and later weeks must remain available to the destination report");
+        Jugador legacyPlayer = player(destinationUser, 160);
+        require(AsistenteDAO.pertenece_a_etapa_actual(legacyPlayer, 149),
+                "Players without transfer provenance must retain their existing training report behavior");
+
         Jugador destination = player(destinationUser, 1222);
         Jugador destinationWeek = player(destinationUser, 1221);
         Jugador contaminatedDestinationWeek = player(destinationUser, 1220);
