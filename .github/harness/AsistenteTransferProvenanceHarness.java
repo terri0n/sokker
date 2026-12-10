@@ -75,6 +75,10 @@ public final class AsistenteTransferProvenanceHarness {
         Jugador merged = AsistenteBO.combinar_jugadores(newlyFetched, previous);
         require(merged.getUsuario2() == seller && Integer.valueOf(1221).equals(merged.getJornada_traspaso()),
                 "Combining player snapshots must preserve transfer provenance");
+        require(merged.getUsuario() == destination,
+                "The promoted tenure root must belong to the destination club");
+        require(merged.getOriginal() != null && merged.getOriginal().getUsuario() == seller,
+                "Promoting the tenure root must not change the seller snapshot owner");
     }
 
     private static LinkedHashMap<String, Object> transferPayload(int day) {
