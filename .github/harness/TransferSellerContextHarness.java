@@ -88,6 +88,7 @@ public final class TransferSellerContextHarness {
 
             Jugador rejoined = player(destination, 105);
             rejoined.setJornada(Integer.valueOf(200));
+            rejoined.setUsuario2(seller);
             rejoined.setJornada_traspaso(Integer.valueOf(150));
             rejoined.setCondicion(Integer.valueOf(5));
             rejoined.setOriginal(player(destination, 105));
@@ -106,6 +107,9 @@ public final class TransferSellerContextHarness {
                             && Integer.valueOf(90).equals(combinedRejoined.getOriginal().getOriginal().getOriginal().getJornada())
                             && combinedRejoined.getOriginal().getOriginal().getOriginal().getOriginal() == null,
                     "Combining a returned player must preserve both tenures without fabricating snapshots in the gap");
+            require(Integer.valueOf(5588).equals(combinedRejoined.getOriginal().getOriginal().getUsuario_jornada().getTid())
+                            && Integer.valueOf(5588).equals(combinedRejoined.getOriginal().getOriginal().getOriginal().getUsuario_jornada().getTid()),
+                    "The earlier A tenure must retain A's training context instead of inheriting the new seller B");
             AsistenteBO.copiar_configuracion_personal_jugador(rejoined, archivedTenure);
             require("#123456".equals(rejoined.getColor()) && rejoined.isDestacar()
                             && Double.valueOf(1.25d).equals(rejoined.getTalento())
