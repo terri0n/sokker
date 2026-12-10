@@ -83,8 +83,9 @@ public final class TransferSellerContextHarness {
             Jugador returnedCombined = AsistenteBO.combinar_jugadores(returnedPlayer, archivedPlayer);
             require(returnedCombined.getUsuario2() == null
                             && returnedCombined.getOriginal() != null
-                            && returnedCombined.getOriginal().getUsuario2() == null,
-                    "A new tenure without a locally configured seller inherited the previous tenure's account");
+                            && returnedCombined.getOriginal().getUsuario2() == seller
+                            && Integer.valueOf(1100).equals(returnedCombined.getOriginal().getJornada_traspaso()),
+                    "A new tenure without a configured seller must not overwrite the previous tenure's provenance");
 
             Jugador rejoined = player(destination, 105);
             rejoined.setJornada(Integer.valueOf(200));
