@@ -1044,6 +1044,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				copia.setOriginal(historico.getOriginal());
 				historico.setOriginal(copia);
 				historico.copiar_valores_publicos(nuevo);
+				if (nuevaEtapa) {
+					// This object becomes the new tenure root. The detached copy
+					// inserted above remains the seller-owned snapshot; only the
+					// promoted root changes owner and receives the new transfer edge.
+					historico.setUsuario(nuevo.getUsuario());
+					historico.setUsuario2(usuarioAnterior);
+					historico.setJornada_traspaso(jornadaTraspaso);
+				}
 
 				return historico;
 			}
