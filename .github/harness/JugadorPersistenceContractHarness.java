@@ -39,27 +39,28 @@ public final class JugadorPersistenceContractHarness {
         require(transferred.getUsuario_jornada() == origin,
                 "A pre-transfer snapshot must use the origin account's training after bilateral opt-in");
 
-        // The boundary and former account must be propagated to every historical snapshot.
+        // Transfer metadata is local to the tenure root. A snapshot linked from
+        // another club already carries its own owner and must remain independent.
         Jugador historicalSnapshot = new Jugador();
         historicalSnapshot.setPid(Integer.valueOf(9001));
-        historicalSnapshot.setUsuario(destination);
+        historicalSnapshot.setUsuario(origin);
         historicalSnapshot.setJornada(Integer.valueOf(41));
         transferred.setJornada(Integer.valueOf(42));
-        transferred.setOriginal(historicalSnapshot);
+        transferred.setOriginalCompartido(historicalSnapshot);
         transferred.setUsuario2(origin);
-        require(Integer.valueOf(42).equals(historicalSnapshot.getJornada_traspaso()),
-                "Attaching history must propagate the transfer boundary");
-        require(historicalSnapshot.getUsuario2() == origin,
-                "Attaching history must propagate the former-club account");
+        require(historicalSnapshot.getJornada_traspaso() == null,
+                "Attaching former-club history must not propagate the destination boundary");
+        require(historicalSnapshot.getUsuario2() == null,
+                "Attaching former-club history must not overwrite its owner metadata");
         require(historicalSnapshot.getUsuario_jornada() == origin,
-                "A historical snapshot before the boundary must resolve to the origin account");
+                "A shared historical snapshot must retain the origin account as its owner");
 
         transferred.setJornada_traspaso(null);
-        require(historicalSnapshot.getUsuario_jornada() == destination,
-                "Clearing the boundary must also clear it from historical snapshots");
+        require(historicalSnapshot.getUsuario_jornada() == origin,
+                "Clearing the destination boundary must not change former-club ownership");
         transferred.setJornada_traspaso(Integer.valueOf(42));
         require(historicalSnapshot.getUsuario_jornada() == origin,
-                "Restoring the boundary must restore origin ownership on historical snapshots");
+                "Restoring the destination boundary must not change former-club ownership");
 
         transferred.setJornada(Integer.valueOf(42));
         require(transferred.getUsuario_jornada() == destination,
