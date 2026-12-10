@@ -305,6 +305,7 @@ public class Jugador implements Comparable<Jugador> {
 		anotacion = j.anotacion;
 		valor = j.valor;
 		jornada = j.jornada;
+		jornada_traspaso = j.jornada_traspaso;
 
 		// Asistente
 		usuario = j.usuario;
