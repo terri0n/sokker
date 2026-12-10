@@ -96,6 +96,23 @@ public final class JugadorPersistenceContractHarness {
         require(transferred.getUsuario_jornada() == origin,
                 "The test player must continue using its auxiliary training account");
 
+        Jugador testRoot = new Jugador();
+        testRoot.setPid(Integer.valueOf(0));
+        testRoot.setUsuario(destination);
+        Jugador testSnapshot = new Jugador();
+        testSnapshot.setPid(Integer.valueOf(0));
+        testSnapshot.setUsuario(destination);
+        testRoot.setOriginal(testSnapshot);
+        testRoot.setUsuario2(origin);
+        require(testSnapshot.getUsuario_jornada() == origin,
+                "Test-player snapshots must retain the auxiliary account across the chain");
+        Jugador laterTestSnapshot = new Jugador();
+        laterTestSnapshot.setPid(Integer.valueOf(0));
+        laterTestSnapshot.setUsuario(destination);
+        testRoot.setOriginal(laterTestSnapshot);
+        require(laterTestSnapshot.getUsuario2() == origin,
+                "New test-player snapshots must inherit the auxiliary account");
+
         verifyFormerClubTrainingUsesItsOwnConfiguration();
 
         List<String> source = new ArrayList<String>(Arrays.asList("future-field-a", "future-field-b"));
