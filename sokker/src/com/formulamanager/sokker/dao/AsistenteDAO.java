@@ -373,22 +373,20 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 	}
 	
 	/**
-	 * La respuesta de /api/training/players no incluye el estado de venta.
-	 * Sokker solo expone transfer.deadline.date en la ficha individual.
+	 * Parses sale status from the team player collection. The Player schema
+	 * includes transfer.deadline, so one roster request replaces one request
+	 * per trained player.
 	 */
-	@SuppressWarnings("unchecked")
-	private static Integer obtener_estado_venta(Integer pid, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		try {
-			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
-			if (!(pagina instanceof LinkedHashMap)) {
-				throw new IOException("Incomplete Sokker player payload for PID " + pid);
-			}
-			LinkedHashMap<String, Object> jugador = (LinkedHashMap<String, Object>) pagina;
-			return JSONUtil.getJSON(jugador, "transfer.deadline.date") == null ? null : Integer.valueOf(1);
-		} catch (FailingHttpStatusCodeException e) {
-			if (e.getStatusCode() == 404) return null;
-			throw e;
+	static Map<Integer, Integer> parseEstadosVenta(Object document) throws IOException {
+		List<LinkedHashMap<String, Object>> roster = readRequiredObjectList(document, "$.players.*");
+		Map<Integer, Integer> result = new LinkedHashMap<Integer, Integer>();
+		for (LinkedHashMap<String, Object> player : roster) {
+			Integer pid = requiredInteger(player, "id");
+			if (result.containsKey(pid)) throw new IOException("Duplicate player in Sokker roster: " + pid);
+			result.put(pid, JSONUtil.getJSON(player, "transfer.deadline.date") == null
+					? null : Integer.valueOf(1));
 		}
+		return result;
 	}
 
 	public static List<Jugador> obtener_entrenamiento(Usuario usuario, int jornada_actual, boolean incrementar_edad, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
@@ -405,11 +403,15 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 			jugadores.add(leer_jugador_entrenamiento(true, jornada_actual, incrementar_edad, usuario, a));
 		}
 
-		// La API de entrenamiento no incluye transfer.deadline.date. Completamos
-		// únicamente ese dato desde la ficha individual, sin reemplazar el resto
-		// de la información de entrenamiento que ya hemos recibido.
+		// La colección de jugadores ya incluye transfer.deadline.date. La leemos
+		// una sola vez para todo el equipo en lugar de hacer una petición por PID.
+		Integer tid = usuario == null ? null : usuario.getDef_tid();
+		if (tid == null || tid.intValue() <= 0) throw new IOException("Invalid team for training roster");
+		Object roster = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
+				+ "/api/player?filter[limit]=200&filter[offset]=0&filter[team]=" + tid);
+		Map<Integer, Integer> estadosVenta = parseEstadosVenta(roster);
 		for (Jugador jugador : jugadores) {
-			jugador.setEn_venta(obtener_estado_venta(jugador.getPid(), navegador));
+			jugador.setEn_venta(estadosVenta.get(jugador.getPid()));
 		}
 
 		return jugadores;
