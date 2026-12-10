@@ -447,63 +447,61 @@ public final class TeamPlayerDAO {
 
     public FormerClubPlayerRecord loadFormerClubPlayerRecord(int tid, int pid, Integer beforeRound) throws SQLException {
         if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
-        String current = null, historical = null;
-        Integer round = null, seller = null, nextRound = null;
-        String episodeSql = "SELECT transfer_round,seller_tid FROM player_transfer_provenance " +
-                "WHERE destination_tid=? AND pid=? " +
-                (beforeRound == null ? "ORDER BY transfer_round DESC LIMIT 1" : "AND transfer_round<? ORDER BY transfer_round DESC LIMIT 1");
-        try (Connection c = database.openConnection()) {
-            try (PreparedStatement q = c.prepareStatement(episodeSql)) {
-                q.setInt(1, tid); q.setInt(2, pid);
-                if (beforeRound != null) q.setInt(3, beforeRound.intValue());
-                try (ResultSet r = q.executeQuery()) {
-                    if (r.next()) {
-                        round = Integer.valueOf(r.getInt(1));
-                        int sellerValue = r.getInt(2);
-                        seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                    }
-                }
+        String sql =
+                "WITH selected_episode AS (" +
+                " SELECT transfer_round,seller_tid FROM player_transfer_provenance" +
+                " WHERE destination_tid=? AND pid=? AND (? IS NULL OR transfer_round<?)" +
+                " ORDER BY transfer_round DESC LIMIT 1)," +
+                " next_episode AS (" +
+                " SELECT MIN(transfer_round) AS next_round FROM player_transfer_provenance" +
+                " WHERE destination_tid=? AND pid=? AND ? IS NOT NULL AND transfer_round>=?)" +
+                " SELECT" +
+                " (SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type='PLAYER' AND snapshot_round=0)," +
+                " (SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type='PLAYER_HISTORY' AND snapshot_round=0)," +
+                " (SELECT transfer_round FROM selected_episode)," +
+                " (SELECT seller_tid FROM selected_episode)," +
+                " (SELECT next_round FROM next_episode)";
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(sql)) {
+            q.setInt(1, tid);
+            q.setInt(2, pid);
+            if (beforeRound == null) {
+                q.setNull(3, java.sql.Types.INTEGER);
+                q.setNull(4, java.sql.Types.INTEGER);
+            } else {
+                q.setInt(3, beforeRound.intValue());
+                q.setInt(4, beforeRound.intValue());
             }
-            if (beforeRound != null) {
-                // A null previous round is a legitimate first tenure. The next
-                // entry boundary lets the caller exclude later snapshots that
-                // were joined to this account's serialized player history.
-                try (PreparedStatement q = c.prepareStatement(
-                        "SELECT MIN(transfer_round) FROM player_transfer_provenance " +
-                        "WHERE destination_tid=? AND pid=? AND transfer_round>=?")) {
-                    q.setInt(1, tid); q.setInt(2, pid); q.setInt(3, beforeRound.intValue());
-                    try (ResultSet r = q.executeQuery()) {
-                        if (r.next()) {
-                            int value = r.getInt(1);
-                            if (!r.wasNull()) nextRound = Integer.valueOf(value);
-                        }
-                    }
-                }
+            q.setInt(5, tid);
+            q.setInt(6, pid);
+            if (beforeRound == null) {
+                q.setNull(7, java.sql.Types.INTEGER);
+                q.setNull(8, java.sql.Types.INTEGER);
+            } else {
+                q.setInt(7, beforeRound.intValue());
+                q.setInt(8, beforeRound.intValue());
             }
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT record_type,serialized_data FROM team_player " +
-                    "WHERE tid=? AND pid=? AND snapshot_round=0 " +
-                    "AND record_type IN ('PLAYER','PLAYER_HISTORY')")) {
-                q.setInt(1, tid); q.setInt(2, pid);
-                try (ResultSet r = q.executeQuery()) {
-                    while (r.next()) {
-                        String type = r.getString(1);
-                        if ("PLAYER".equals(type)) {
-                            if (current != null) throw new SQLException("Duplicate current player record for tid " + tid + ", pid " + pid);
-                            current = r.getString(2);
-                        } else if ("PLAYER_HISTORY".equals(type)) {
-                            if (historical != null) throw new SQLException("Duplicate historical player record for tid " + tid + ", pid " + pid);
-                            historical = r.getString(2);
-                        } else throw new SQLException("Unexpected player record type: " + type);
-                    }
+            q.setInt(9, tid);
+            q.setInt(10, pid);
+            q.setInt(11, tid);
+            q.setInt(12, pid);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) return null;
+                String current = r.getString(1);
+                String historical = r.getString(2);
+                int roundValue = r.getInt(3);
+                Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
+                int sellerValue = r.getInt(4);
+                Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
+                int nextValue = r.getInt(5);
+                Integer nextRound = r.wasNull() ? null : Integer.valueOf(nextValue);
+                if (current != null && historical != null) {
+                    throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
                 }
+                return current == null && historical == null ? null
+                        : new FormerClubPlayerRecord(current, historical, round, seller, nextRound);
             }
         }
-        if (current != null && historical != null) {
-            throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
-        }
-        return current == null && historical == null ? null
-                : new FormerClubPlayerRecord(current, historical, round, seller, nextRound);
     }
 
     public String load(int tid,int pid,String recordType) throws SQLException {
