@@ -994,6 +994,20 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
+	/**
+	 * Keeps club-specific player annotations when a player is refreshed or
+	 * returns from the archive. These fields are not supplied by Sokker.
+	 */
+	static void copiar_configuracion_personal_jugador(Jugador destino, Jugador origen) {
+		if (destino == null || origen == null) return;
+		if (origen.getDemarcacion() != null) destino.setDemarcacion(origen.getDemarcacion());
+		origen.addNotas(destino.getNotas());
+		destino.setNotas(origen.getNotas());
+		destino.setDestacar(origen.isDestacar());
+		destino.setColor(origen.getColor());
+		destino.setTalento(origen.getTalento());
+	}
+
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
 		// A new transfer boundary starts a new tenure. Its seller reference is
 		// authoritative even when the seller account is not configured locally;
@@ -1014,14 +1028,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		if (!nuevo.getJornada().equals(historico.getJornada())) {
 			if (nuevo.getCondicion() != null) {
 				// Si tiene valores y los valores públicos han cambiado, mantengo la demarcación antigua, las notas, etc
-				if (historico.getDemarcacion() != null) {
-					nuevo.setDemarcacion(historico.getDemarcacion());
-				}
-				historico.addNotas(nuevo.getNotas());
-				nuevo.setNotas(historico.getNotas());
-				nuevo.setDestacar(historico.isDestacar());
-				nuevo.setColor(historico.getColor());
-				nuevo.setTalento(historico.getTalento());
+				copiar_configuracion_personal_jugador(nuevo, historico);
 				if (nuevaEtapa) {
 					nuevo.fusionar_historial_sin_rellenar(historico);
 				} else {
@@ -1239,6 +1246,9 @@ if (nuevo.getLesion() > 0) {
 			if (jugadores_historico.contains(j)) {
 				Jugador historico = jugadores_historico.get(jugadores_historico.indexOf(j));
 //System.out.println(j.getNombre() + " " + jugadores_historico.indexOf(j));
+				// Sokker does not return the club's manual player annotations.
+				// Restore them before merging the old tenure's snapshots.
+				copiar_configuracion_personal_jugador(j, historico);
 				// The missing interval belongs to the club(s) where the player
 				// was between tenures. Never synthesize those weeks as training
 				// snapshots of the account to which he has now returned.
