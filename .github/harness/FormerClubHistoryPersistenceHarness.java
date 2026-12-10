@@ -254,6 +254,10 @@ public final class FormerClubHistoryPersistenceHarness {
                     "The first A tenure was not isolated from the later return to A");
             require(aFirstTenure.getOriginal() == null,
                     "Snapshots from A's second tenure leaked into the first A tenure");
+            returnedChain.getEntrenamientoExtraNivel(Jugador.TIPO_ENTRENAMIENTO.Condicion, null);
+            require(aSecondTenure.getUsuario() == destinationUser
+                            && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario_jornada().getTid()),
+                    "Training calculation overwrote the owner of a shared former-club snapshot");
             require(dao.load(DESTINATION_TID, RETURN_PID, "PLAYER_HISTORY")
                     .equals(firstATenure.serializar(true))
                     && dao.load(SELLER_TID, RETURN_PID, "PLAYER_HISTORY").equals(bTenure.serializar(true)),
