@@ -415,6 +415,16 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		return jugadores;
 	}
 	
+	/**
+	 * The training report is fetched with the current club's Sokker session.
+	 * Its weeks before the player's entry boundary must never be persisted as
+	 * destination-owned data, regardless of former-club sharing consent.
+	 */
+	static boolean pertenece_a_etapa_actual(Jugador jugador, int jornada) {
+		return jugador != null && (jugador.getJornada_traspaso() == null
+				|| jornada >= jugador.getJornada_traspaso().intValue());
+	}
+
 	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		/***************************************************************************
 		** NOTA: pido una jornada más para evitar un bug de Sokker que me manda los datos vacíos en la primera jornada al filtrar las jornadas
@@ -450,13 +460,11 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
 
-					// Nunca atribuimos el entrenamiento anterior al traspaso al club
-					// de destino si falta la cuenta del vendedor o cualquiera de los consentimientos.
+					// Este informe procede de la sesión del club de destino. Nunca
+					// puede aportar semanas anteriores a su entrada, aunque exista
+					// consentimiento: esas semanas solo se leen en la BD del vendedor.
+					if (!pertenece_a_etapa_actual(j, week)) continue;
 					Usuario usuarioEntrenamiento = jug_semana.getUsuario_jornada();
-					if (j.getJornada_traspaso() != null && week < j.getJornada_traspaso().intValue()
-							&& usuarioEntrenamiento == usuario) {
-						continue;
-					}
 
 					Integer cod_dem = JSONUtil.getInteger(entrenamiento, "formation.code");
 					if (cod_dem != null) {
