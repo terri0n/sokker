@@ -1018,12 +1018,13 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		Integer jornadaTraspaso = nuevo.getJornada_traspaso() != null
 				? nuevo.getJornada_traspaso() : historico.getJornada_traspaso();
 		if (nuevaEtapa || usuarioAnterior != null) {
+			// Transfer metadata belongs to the new tenure only. The archived chain
+			// may contain snapshots from an earlier stay at this same club; applying
+			// the new seller/boundary recursively would misattribute those weeks.
 			nuevo.setUsuario2(usuarioAnterior);
-			historico.setUsuario2(usuarioAnterior);
 		}
 		if (jornadaTraspaso != null) {
 			nuevo.setJornada_traspaso(jornadaTraspaso);
-			historico.setJornada_traspaso(jornadaTraspaso);
 		}
 		if (!nuevo.getJornada().equals(historico.getJornada())) {
 			if (nuevo.getCondicion() != null) {
