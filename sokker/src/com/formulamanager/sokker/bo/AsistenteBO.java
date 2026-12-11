@@ -122,6 +122,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 		try {
 			TeamPlayerDAO dao = team_player_dao();
 			Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+			Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
 			for (Entry<Integer, String> record : dao.load(tid, tipo, snapshotRound).entrySet()) {
 				Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
 						true, null, null, usuario, null, null);
@@ -130,6 +131,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 				if (equipo != null) jugador.setEquipo(equipo);
 				jugadores.add(jugador);
 			}
+			// The persisted seller TID is authoritative even when the serialized
+			// login is stale or its account was unavailable when this record was saved.
+			restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
 			return jugadores;
 		} catch (SQLException e) {
 			throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
@@ -150,6 +154,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         try {
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+            Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
             for (Entry<Integer, String> record : dao.loadSummary(tid, tipo, 0).entrySet()) {
                 Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
                         true, null, null, usuario, null, null, 1);
@@ -158,6 +163,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
+            // Keep summary and full reads consistent about the authoritative seller.
+            restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
             return jugadores;
         } catch (SQLException e) {
             throw new IllegalStateException("Error leyendo el resumen de jugadores del equipo " + tid, e);
