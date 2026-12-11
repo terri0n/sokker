@@ -65,6 +65,21 @@ public final class TransferSellerContextHarness {
                     && Integer.valueOf(5000).equals(historical.get(0).getUsuario2().getTid()),
                     "Archived player seller reference was not restored from stable seller TID");
 
+            // The map used to persist the update may already contain the new
+            // transfer seller. Existing archived roots must be restored from
+            // the pre-update provenance snapshot instead.
+            Jugador oldTenureRoot = player(destination, 107);
+            Map<Integer, Integer> persistedBeforeUpdate = new HashMap<Integer, Integer>();
+            persistedBeforeUpdate.put(Integer.valueOf(107), Integer.valueOf(5661));
+            Map<Integer, Integer> pendingAfterTransfer = new HashMap<Integer, Integer>(persistedBeforeUpdate);
+            pendingAfterTransfer.put(Integer.valueOf(107), Integer.valueOf(5000));
+            AsistenteBO.restaurar_cuentas_vendedoras(
+                    Arrays.asList(oldTenureRoot), null, persistedBeforeUpdate);
+            require(oldTenureRoot.getUsuario2() != null
+                            && Integer.valueOf(5661).equals(oldTenureRoot.getUsuario2().getTid())
+                            && Integer.valueOf(5000).equals(pendingAfterTransfer.get(Integer.valueOf(107))),
+                    "Restoring an archived root must use pre-update provenance, not the incoming seller");
+
             // A -> B -> A is a valid traversal when each repeated account
             // selects an older tenure; a non-decreasing boundary is a real cycle.
             Map<Integer, Integer> visited = new HashMap<Integer, Integer>();
