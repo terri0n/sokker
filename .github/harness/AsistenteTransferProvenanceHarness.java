@@ -21,6 +21,16 @@ public final class AsistenteTransferProvenanceHarness {
         require(afterTraining != null && afterTraining.getTransferRound() == 1222,
                 "A transfer after Thursday training must begin with the following week");
 
+        AsistenteDAO.TransferProvenance thursdayBeforeTraining = AsistenteDAO.parseTransferProvenance(
+                40426869, 5588, transferPayload(4));
+        require(thursdayBeforeTraining != null && thursdayBeforeTraining.getTransferRound() == 1221,
+                "A transfer on day 4 must still belong to the current training week");
+
+        AsistenteDAO.TransferProvenance sunday = AsistenteDAO.parseTransferProvenance(
+                40426869, 5588, transferPayload(6));
+        require(sunday != null && sunday.getTransferRound() == 1222,
+                "A transfer on day 6 must begin training with the following week");
+
         LinkedHashMap<String, Object> youth = new LinkedHashMap<String, Object>();
         youth.put("currentTeamFrom", map("source", "youth"));
         require(AsistenteDAO.parseTransferProvenance(40426869, 5588, youth) == null,
