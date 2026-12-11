@@ -1071,6 +1071,15 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		} else {
 			// Solo actualizo tarjetas, nt, lesion, en_venta 
 			historico.copiar_valores_publicos(nuevo);
+			if (nuevaEtapa) {
+				// The transfer week belongs to the destination. When the incoming
+				// snapshot has no skills and shares the same round as the archived
+				// root, promote that root in place rather than retaining the seller
+				// as owner or duplicating a same-week snapshot.
+				historico.setUsuario(nuevo.getUsuario());
+				historico.setUsuario2(usuarioAnterior);
+				historico.setJornada_traspaso(jornadaTraspaso);
+			}
 
 			return historico;
 		}
