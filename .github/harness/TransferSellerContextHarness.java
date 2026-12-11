@@ -30,9 +30,14 @@ public final class TransferSellerContextHarness {
             List<Jugador> current = new ArrayList<Jugador>();
             current.add(player(destination, 101));
             Jugador serializedReference = player(destination, 102);
-            serializedReference.setUsuario2(otherSeller);
+            serializedReference.setUsuario2(otherSeller); // stale reference: persisted TID wins
             current.add(serializedReference);
-            current.add(player(destination, 103)); // seller account not configured in SA
+            Jugador unavailableSeller = player(destination, 103);
+            unavailableSeller.setUsuario2(otherSeller); // must not survive if TID 9999 is unavailable
+            current.add(unavailableSeller);
+            Jugador validSerializedReference = player(destination, 106);
+            validSerializedReference.setUsuario2(seller);
+            current.add(validSerializedReference);
 
             List<Jugador> historical = new ArrayList<Jugador>();
             historical.add(player(destination, 104));
@@ -42,16 +47,20 @@ public final class TransferSellerContextHarness {
             sellerTids.put(Integer.valueOf(102), Integer.valueOf(5661));
             sellerTids.put(Integer.valueOf(103), Integer.valueOf(9999));
             sellerTids.put(Integer.valueOf(104), Integer.valueOf(5000));
+            sellerTids.put(Integer.valueOf(106), Integer.valueOf(5661));
 
             AsistenteBO.restaurar_cuentas_vendedoras(current, historical, sellerTids);
 
             require(current.get(0).getUsuario2() != null
                     && Integer.valueOf(5661).equals(current.get(0).getUsuario2().getTid()),
                     "Current player seller reference was not restored from stable seller TID");
-            require(current.get(1).getUsuario2() == otherSeller,
-                    "A valid serialized seller reference must not be replaced by the provenance TID");
+            require(current.get(1).getUsuario2() != null
+                    && Integer.valueOf(5661).equals(current.get(1).getUsuario2().getTid()),
+                    "A stale serialized seller reference must be replaced by the persisted seller TID");
             require(current.get(2).getUsuario2() == null,
-                    "An unavailable seller account must remain unresolved without losing its stable TID");
+                    "An unavailable seller account must clear a stale reference without losing its stable TID");
+            require(current.get(3).getUsuario2() == seller,
+                    "A serialized seller reference matching the persisted TID must be preserved");
             require(historical.get(0).getUsuario2() != null
                     && Integer.valueOf(5000).equals(historical.get(0).getUsuario2().getTid()),
                     "Archived player seller reference was not restored from stable seller TID");
