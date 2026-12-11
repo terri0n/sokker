@@ -112,6 +112,9 @@ public final class AsistenteTransferProvenanceHarness {
                         && sameWeekMerged.getUsuario2() == seller
                         && Integer.valueOf(1221).equals(sameWeekMerged.getJornada_traspaso()),
                 "A same-round transfer must assign destination ownership and preserve its seller boundary");
+        require(sameWeekMerged.getUsuario_jornada() == destination
+                        && sameWeekMerged.getOriginal().getUsuario_jornada() == seller,
+                "Training ownership must switch at the boundary without changing the previous snapshot owner");
         require(sameWeekMerged.getOriginal() == olderSellerSnapshot
                         && sameWeekMerged.getOriginal().getUsuario() == seller,
                 "Promoting a same-round root must retain older seller snapshots without changing ownership");
