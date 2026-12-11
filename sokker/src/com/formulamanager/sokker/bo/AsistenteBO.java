@@ -1214,9 +1214,10 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores_historico.add(jugador);
         }
-        // The stable seller TID is stored outside the serialized snapshot. Restore
-        // its account reference before combining current and archived player state.
-        restaurar_cuentas_vendedoras(jugadores, jugadores_historico, transferSellerTids);
+        // These objects were loaded from the persisted pre-update state. Restore
+        // their seller references from that same snapshot; transferSellerTids may
+        // already contain the incoming tenure and must not rewrite the old root.
+        restaurar_cuentas_vendedoras(jugadores, jugadores_historico, expectedTransferSellerTids);
 
 		// Añado o actualizo jugadores
 		for (Jugador nuevo : jugadores_nuevos) {
