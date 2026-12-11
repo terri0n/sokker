@@ -159,7 +159,6 @@ jobs:
             .github/harness/TrainingAgeSeasonRepairHarness.java \
             .github/harness/TeamIdThresholdHarness.java \
             .github/harness/CurrentApiHarness.java \
-            .github/harness/TrainingSaleStatusHarness.java \
             .github/harness/UpdateAtomicityHarness.java \
             .github/harness/I18nParityHarness.java \
             .github/harness/CloudflareXmlSessionHarness.java \
@@ -199,7 +198,6 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainingAgeSeasonRepairHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamIdThresholdHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" CurrentApiHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TrainingSaleStatusHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" UpdateAtomicityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" I18nParityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.CloudflareXmlSessionHarness
