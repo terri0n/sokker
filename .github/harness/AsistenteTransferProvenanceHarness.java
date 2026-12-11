@@ -79,6 +79,32 @@ public final class AsistenteTransferProvenanceHarness {
                 "The promoted tenure root must belong to the destination club");
         require(merged.getOriginal() != null && merged.getOriginal().getUsuario() == seller,
                 "Promoting the tenure root must not change the seller snapshot owner");
+
+        // Same-round return: the current training week belongs to the buyer.
+        // With no skills in the incoming payload, the old root is promoted in
+        // place, but its older seller-owned snapshots remain linked unchanged.
+        Jugador sameWeekPrevious = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
+                Integer.valueOf(1000), Integer.valueOf(5661), seller);
+        sameWeekPrevious.setJornada(Integer.valueOf(1221));
+        Jugador olderSellerSnapshot = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
+                Integer.valueOf(1000), Integer.valueOf(5661), seller);
+        olderSellerSnapshot.setJornada(Integer.valueOf(1220));
+        sameWeekPrevious.setOriginal(olderSellerSnapshot);
+        Jugador sameWeekFetched = new Jugador(Integer.valueOf(40426869), "Player", Integer.valueOf(16),
+                Integer.valueOf(1000), Integer.valueOf(5588), destination);
+        sameWeekFetched.setJornada(Integer.valueOf(1221));
+        sameWeekFetched.setUsuario2(seller);
+        sameWeekFetched.setJornada_traspaso(Integer.valueOf(1221));
+        Jugador sameWeekMerged = AsistenteBO.combinar_jugadores(sameWeekFetched, sameWeekPrevious);
+        require(sameWeekMerged == sameWeekPrevious,
+                "A same-round refresh without skills should promote the existing root in place");
+        require(sameWeekMerged.getUsuario() == destination
+                        && sameWeekMerged.getUsuario2() == seller
+                        && Integer.valueOf(1221).equals(sameWeekMerged.getJornada_traspaso()),
+                "A same-round transfer must assign destination ownership and preserve its seller boundary");
+        require(sameWeekMerged.getOriginal() == olderSellerSnapshot
+                        && sameWeekMerged.getOriginal().getUsuario() == seller,
+                "Promoting a same-round root must retain older seller snapshots without changing ownership");
     }
 
     private static LinkedHashMap<String, Object> transferPayload(int day) {
