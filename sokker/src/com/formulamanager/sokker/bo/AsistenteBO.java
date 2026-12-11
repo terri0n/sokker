@@ -413,7 +413,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
     /**
      * Rehydrates seller account references from stable TIDs after loading player
-     * snapshots from SQLite. Existing serialized references take precedence.
+     * snapshots from SQLite. The persisted TID is authoritative; a serialized
+     * reference is retained only when it identifies that same Sokker team.
      */
     static void restaurar_cuentas_vendedoras(List<Jugador> actuales, List<Jugador> historicos,
             Map<Integer, Integer> sellerTids) throws IOException {
@@ -430,9 +431,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Set<Integer> necesarios) {
         if (jugadores == null) return;
         for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getUsuario2() != null) continue;
-            Integer tid = sellerTids.get(jugador.getPid());
-            if (tid != null) necesarios.add(tid);
+            if (jugador == null) continue;
+            Integer tidPersistido = sellerTids.get(jugador.getPid());
+            Usuario referencia = jugador.getUsuario2();
+            if (tidPersistido != null && (referencia == null || !tidPersistido.equals(referencia.getTid()))) {
+                necesarios.add(tidPersistido);
+            }
         }
     }
 
@@ -440,9 +444,14 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Map<Integer, Usuario> cuentas) {
         if (jugadores == null) return;
         for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getUsuario2() != null) continue;
-            Usuario vendedor = cuentas.get(sellerTids.get(jugador.getPid()));
-            if (vendedor != null) jugador.setUsuario2(vendedor);
+            if (jugador == null) continue;
+            Integer tidPersistido = sellerTids.get(jugador.getPid());
+            if (tidPersistido == null) continue;
+            Usuario referencia = jugador.getUsuario2();
+            if (referencia != null && tidPersistido.equals(referencia.getTid())) continue;
+            // If the configured account is unavailable, clear a stale reference
+            // rather than checking consent against a different club.
+            jugador.setUsuario2(cuentas.get(tidPersistido));
         }
     }
 
