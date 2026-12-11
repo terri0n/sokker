@@ -228,6 +228,19 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (destino == null) return false;
 
         int jornadaTraspaso = jugador.getJornada_traspaso().intValue();
+        Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido
+                : (vendedor == null ? null : vendedor.getTid());
+        if (sellerTidPersistido != null) {
+            if (sellerTidPersistido.intValue() <= 0) {
+                throw new IOException("TID vendedor persistido inválido para el jugador " + jugador.getPid());
+            }
+            if (vendedor == null || !sellerTidPersistido.equals(vendedor.getTid())) {
+                // Never evaluate sharing consent against a stale serialized
+                // account. The database edge identifies the actual seller.
+                vendedor = resolver_cuenta_por_tid(sellerTidPersistido);
+                jugador.setUsuario2(vendedor);
+            }
+        }
         if (!destino.isCompartir_entrenamiento_traspasados()
                 || vendedor == null
                 || !UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
@@ -236,7 +249,6 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             return false;
         }
 
-        Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido : vendedor.getTid();
         if (sellerTid == null || sellerTid.intValue() <= 0) {
             throw new IOException("La cuenta del club anterior no tiene un TID válido para el jugador " + jugador.getPid());
         }
