@@ -384,8 +384,29 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		for (LinkedHashMap<String, Object> player : roster) {
 			Integer pid = requiredInteger(player, "id");
 			if (result.containsKey(pid)) throw new IOException("Duplicate player in Sokker roster: " + pid);
-			result.put(pid, JSONUtil.getJSON(player, "transfer.deadline.date") == null
-					? null : Integer.valueOf(1));
+			if (!player.containsKey("transfer")) {
+				throw new IOException("Incomplete Sokker player payload: missing transfer for PID " + pid);
+			}
+			Object transferValue = player.get("transfer");
+			if (transferValue == null) {
+				result.put(pid, null);
+			} else if (!(transferValue instanceof LinkedHashMap)) {
+				throw new IOException("Invalid transfer data for PID " + pid);
+			} else {
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> transfer = (LinkedHashMap<String, Object>) transferValue;
+				Object deadlineValue = transfer.get("deadline");
+				if (!(deadlineValue instanceof LinkedHashMap)) {
+					throw new IOException("Incomplete transfer deadline for PID " + pid);
+				}
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> deadline = (LinkedHashMap<String, Object>) deadlineValue;
+				Object date = deadline.get("date");
+				if (!(date instanceof String) || ((String) date).length() == 0) {
+					throw new IOException("Incomplete transfer deadline date for PID " + pid);
+				}
+				result.put(pid, Integer.valueOf(1));
+			}
 		}
 		return result;
 	}
