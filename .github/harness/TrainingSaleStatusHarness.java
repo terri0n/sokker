@@ -40,6 +40,21 @@ public final class TrainingSaleStatusHarness {
                 "A player with transfer.deadline.date must be marked for sale");
         require(result.containsKey(Integer.valueOf(102)) && result.get(Integer.valueOf(102)) == null,
                 "A player without a transfer deadline must remain unlisted");
+
+        LinkedHashMap<String, Object> incomplete = new LinkedHashMap<String, Object>();
+        incomplete.put("id", Integer.valueOf(103));
+        List<LinkedHashMap<String, Object>> incompletePlayers = new ArrayList<LinkedHashMap<String, Object>>();
+        incompletePlayers.add(incomplete);
+        LinkedHashMap<String, Object> incompletePayload = new LinkedHashMap<String, Object>();
+        incompletePayload.put("players", incompletePlayers);
+        boolean missingTransferRejected = false;
+        try {
+            AsistenteDAO.parseEstadosVenta(incompletePayload);
+        } catch (IOException expected) {
+            missingTransferRejected = true;
+        }
+        require(missingTransferRejected,
+                "A missing transfer field must not be interpreted as an unlisted player");
     }
 
     private static void rejectsIncompleteRoster() throws Exception {
