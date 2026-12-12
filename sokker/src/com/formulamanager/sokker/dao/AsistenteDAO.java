@@ -169,6 +169,14 @@ public class AsistenteDAO {
 		
 
 	/** Provenance of a newly acquired player, obtained from Sokker's experience API. */
+	public static final class TransferLookupResult {
+		private final Map<Integer, TransferProvenance> provenance = new LinkedHashMap<Integer, TransferProvenance>();
+		private final Set<Integer> attempted = new HashSet<Integer>();
+		private final Map<Integer, String> failures = new LinkedHashMap<Integer, String>();
+		public Map<Integer, TransferProvenance> getProvenance() { return provenance; }
+		public Set<Integer> getAttempted() { return attempted; }
+		public Map<Integer, String> getFailures() { return failures; }
+	}
 	public static final class TransferProvenance {
 		private final int sellerTid;
 		private final int transferRound;
@@ -233,28 +241,44 @@ public class AsistenteDAO {
 	 * previously persisted roster. No transfer/experience request is made for
 	 * players already known to this team.
 	 */
-	public static java.util.Map<Integer, TransferProvenance> obtener_procedencia_traspasos(
-			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador)
-			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+	public static TransferLookupResult obtener_procedencia_traspasos_resultado(
+			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador) {
 		if (jugadores == null || jugadoresExistentes == null || destinationTid <= 0)
 			throw new IllegalArgumentException("Transfer lookup requires a roster, existing PID set and destination team");
-		java.util.Map<Integer, TransferProvenance> result = new java.util.LinkedHashMap<Integer, TransferProvenance>();
+		TransferLookupResult result = new TransferLookupResult();
 		for (Jugador jugador : jugadores) {
-			if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0)
-				throw new IOException("Invalid player in destination roster");
+			if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) continue;
 			Integer pid = jugador.getPid();
 			if (jugadoresExistentes.contains(pid)) continue;
-
-			Object document = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid + "/experience");
-			if (!(document instanceof LinkedHashMap))
-				throw new IOException("Incomplete Sokker experience payload for PID " + pid);
-			LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) document;
-			TransferProvenance provenance = parseTransferProvenance(pid.intValue(), destinationTid, root);
-			if (provenance != null) result.put(pid, provenance);
+			result.attempted.add(pid);
+			try {
+				Object document = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid + "/experience");
+				if (!(document instanceof LinkedHashMap))
+					throw new IOException("Incomplete Sokker experience payload for PID " + pid);
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) document;
+				TransferProvenance provenance = parseTransferProvenance(pid.intValue(), destinationTid, root);
+				if (provenance != null) result.provenance.put(pid, provenance);
+			} catch (Exception failure) {
+				String message = failure.getMessage();
+				result.failures.put(pid, message == null ? failure.getClass().getSimpleName() : message);
+			}
 		}
 		return result;
 	}
 
+	/** Compatibility wrapper for callers that still require all lookups to succeed. */
+	public static java.util.Map<Integer, TransferProvenance> obtener_procedencia_traspasos(
+			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador)
+			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		TransferLookupResult result = obtener_procedencia_traspasos_resultado(
+				jugadores, jugadoresExistentes, destinationTid, navegador);
+		if (!result.failures.isEmpty()) {
+			Map.Entry<Integer, String> failure = result.failures.entrySet().iterator().next();
+			throw new IOException("Transfer lookup failed for PID " + failure.getKey() + ": " + failure.getValue());
+		}
+		return result.provenance;
+	}
 	public static List<Jugador> obtener_jugadores(int tid, int jornada_actual, boolean incrementar_edad, Usuario usuario, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		ArrayList<Jugador> lista = new ArrayList<Jugador>();
 
