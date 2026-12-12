@@ -310,6 +310,15 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         Usuario destino = jugador.getUsuario();
         Usuario vendedor = jugador.getUsuario2();
         if (destino == null) return false;
+        if (vendedor == null && sellerTidPersistido == null && jugador.getUsuario2Login() != null) {
+            try {
+                vendedor = UsuarioBO.leer_usuario(jugador.getUsuario2Login(), false);
+                if (vendedor != null && vendedor.getUsuario_principal() != null) vendedor = null;
+                jugador.setUsuario2(vendedor);
+            } catch (RuntimeException e) {
+                throw new IOException("No se pudo resolver el antiguo propietario del jugador " + jugador.getPid(), e);
+            }
+        }
 
         int jornadaTraspaso = jugador.getJornada_traspaso().intValue();
         Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido
