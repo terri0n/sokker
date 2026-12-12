@@ -152,9 +152,10 @@ public final class JugadorPersistenceContractHarness {
     }
 
     private static com.formulamanager.sokker.entity.Usuario originForLoginTest() {
-        return new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(998), "Origin") {{
-            setLogin("origin");
-        }};
+        com.formulamanager.sokker.entity.Usuario user =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(998), "Origin");
+        user.setLogin("origin");
+        return user;
     }
 
     private static void verifyFormerClubTrainingUsesItsOwnConfiguration() {
