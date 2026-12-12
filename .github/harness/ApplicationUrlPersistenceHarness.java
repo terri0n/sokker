@@ -1,0 +1,61 @@
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+
+import com.formulamanager.sokker.auxiliares.Util;
+import com.formulamanager.sokker.persistence.ApplicationUrlDAO;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
+
+/** Verifies URLs.properties is imported and used through its typed DAO. */
+public final class ApplicationUrlPersistenceHarness {
+    public static void main(String[] args) throws Exception {
+        Path root = Files.createTempDirectory("asistente-urls-");
+        Path factorx = Files.createTempDirectory("factorx-urls-");
+        try {
+            Path source = root.resolve("URLs.properties");
+            String original = "player=https://sokker.org/player/\nnews=https://sokker.org/news/\n";
+            Files.write(source, original.getBytes(StandardCharsets.ISO_8859_1));
+            byte[] before = Files.readAllBytes(source);
+
+            SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
+            ApplicationUrlDAO dao = new ApplicationUrlDAO(
+                    new com.formulamanager.sokker.persistence.SqliteDatabase(
+                            SqlitePersistence.getAsistenteDatabaseFile(), true));
+            Map<String, String> imported = dao.loadAll();
+            require("https://sokker.org/player/".equals(imported.get("player"))
+                            && "https://sokker.org/news/".equals(imported.get("news")),
+                    "URLs.properties was not imported into application_url");
+            require(Util.leer_hashmap("URLs").equals(imported),
+                    "The application URL consumer is not reading the typed DAO");
+
+            HashMap<String, String> updated = new HashMap<String, String>(imported);
+            updated.put("training", "https://sokker.org/training/");
+            Util.guardar_hashmap(updated, "URLs");
+            require("https://sokker.org/training/".equals(dao.loadAll().get("training")),
+                    "URL catalogue writes did not reach the relational table");
+            require(java.util.Arrays.equals(before, Files.readAllBytes(source)),
+                    "The original URLs.properties backup was modified during import or updates");
+            SqlitePersistence.shutdown();
+        } finally {
+            delete(root.toFile());
+            delete(factorx.toFile());
+        }
+        System.out.println("ApplicationUrlPersistenceHarness: OK");
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
