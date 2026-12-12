@@ -217,7 +217,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 sellerTids.put(pid, sellerTid);
                 restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
             }
-            if (jugador.getJornada_traspaso() != null || sellerTid != null || jugador.getUsuario2() != null) {
+            if (jugador.getJornada_traspaso() != null || sellerTid != null || jugador.getUsuario2() != null
+                    || jugador.getUsuario2Login() != null) {
                 // The single-player detail endpoint reports inconsistent
                 // provenance instead of silently hiding the malformed link.
                 cargar_historial_compartido_traspaso(jugador, sellerTid);
@@ -299,7 +300,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Map<Integer, Integer> jornadasEntradaVisitadas) throws IOException {
         if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) return false;
         if (jugador.getJornada_traspaso() == null) {
-            if (sellerTidPersistido != null || jugador.getUsuario2() != null) {
+            if (sellerTidPersistido != null || jugador.getUsuario2() != null || jugador.getUsuario2Login() != null) {
                 throw new IOException("El jugador " + jugador.getPid()
                         + " tiene un club anterior asociado pero carece de jornada de traspaso");
             }
@@ -553,7 +554,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         for (Jugador jugador : jugadores) {
             if (jugador == null) continue;
             Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
-            if (jugador.getJornada_traspaso() == null && sellerTid == null && jugador.getUsuario2() == null)
+            if (jugador.getJornada_traspaso() == null && sellerTid == null && jugador.getUsuario2() == null
+                    && jugador.getUsuario2Login() == null)
                 continue;
             cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
         }
