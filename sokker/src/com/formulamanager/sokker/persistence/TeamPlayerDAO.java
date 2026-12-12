@@ -216,6 +216,13 @@ public final class TeamPlayerDAO {
             p.setInt(2, tid);
             p.executeUpdate();
         }
+        try (PreparedStatement p = c.prepareStatement(
+                "DELETE FROM player_transfer_lookup_none WHERE destination_tid=? " +
+                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0)")) {
+            p.setInt(1, tid);
+            p.setInt(2, tid);
+            p.executeUpdate();
+        }
     }
 
     public Map<Integer,Integer> loadTransferRounds(int destinationTid) throws SQLException {
