@@ -110,7 +110,7 @@ public final class PersistenceRoundTrip {
             initial.store(output, null);
         }
 
-        File genericProperties = data.resolve("NTDB.properties").toFile();
+        File genericProperties = data.resolve("settings.properties").toFile();
         Properties generic = new Properties();
         generic.setProperty("alice", "bob");
         try (FileOutputStream output = new FileOutputStream(genericProperties)) {
