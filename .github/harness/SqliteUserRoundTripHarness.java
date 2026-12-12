@@ -11,6 +11,7 @@ import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
+import com.formulamanager.sokker.persistence.UserTrainingRoundCodec;
 import com.formulamanager.sokker.entity.Usuario;
 
 /** Exercises the complete legacy-account migration and SQLite round trip. */
