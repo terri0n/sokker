@@ -23,9 +23,13 @@ public final class SqliteUserRoundTripHarness {
         File source = new File(root, "_levi.properties");
         Properties legacy = new Properties();
         String serializedUser = "levi,md5,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,*";
-        String[] userFields = serializedUser.split(",", -1);
-        if (userFields.length <= 70 || !"*".equals(userFields[userFields.length - 1]))
+        String[] baseUserFields = serializedUser.split(",", -1);
+        if (baseUserFields.length <= 70 || !"*".equals(baseUserFields[baseUserFields.length - 1]))
             throw new AssertionError("Legacy Usuario fixture does not match the audited serialization layout");
+        String[] userFields = java.util.Arrays.copyOf(baseUserFields, baseUserFields.length + 2);
+        userFields[70] = "future-account-field";
+        userFields[71] = "";
+        userFields[72] = "*";
         userFields[67] = "obsolete-plaintext-secret";
         userFields[69] = "bGVnYWN5LXNlY3JldA==";
         legacy.setProperty("usuario", String.join(",", userFields));
@@ -43,6 +47,11 @@ public final class SqliteUserRoundTripHarness {
         new LegacyPropertiesImporter(database, root).importAll();
         SqlitePropertiesStore legacyStore = new SqlitePropertiesStore(database, root);
         UserDAO dao = new UserDAO(database);
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(app_user)")) {
+            while (columns.next()) if ("serialized_data".equals(columns.getString("name")))
+                throw new AssertionError("New databases must not create app_user.serialized_data");
+        }
         dao.migrateLegacy(legacyStore, root);
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
@@ -57,6 +66,14 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Legacy user source was modified during import");
         UserDAO.UserRecord record = dao.load("LEVI");
         if (record == null) throw new AssertionError("Migrated user missing");
+        String[] expectedUserFields = userFields.clone();
+        expectedUserFields[67] = "";
+        expectedUserFields[69] = "";
+        String expectedAccountPayload = String.join(",", expectedUserFields);
+        if (!expectedAccountPayload.equals(record.getSerialized()))
+            throw new AssertionError("Named account columns or ordered future fields did not round-trip");
+        if (!record.getSerialized().contains("future-account-field"))
+            throw new AssertionError("Unknown trailing account fields were lost");
         if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
         if (record.getSerialized().contains("obsolete-plaintext-secret")
                 || record.getSerialized().contains("bGVnYWN5LXNlY3JldA=="))
@@ -104,6 +121,29 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
         if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not read the imported value");
+
+        // Simulate an older SQLite schema where app_user still held the
+        // positional payload. Remove the typed row and verify atomic conversion
+        // plus DROP COLUMN during the next migration pass.
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE app_user ADD COLUMN serialized_data TEXT");
+            try (java.sql.PreparedStatement update = connection.prepareStatement(
+                    "UPDATE app_user SET serialized_data=? WHERE login='levi'")) {
+                update.setString(1, expectedAccountPayload);
+                update.executeUpdate();
+            }
+            statement.execute("DELETE FROM app_user_account WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+        }
+        dao.migrateLegacy(legacyStore, root);
+        UserDAO.UserRecord afterAccountUpgrade = dao.load("levi");
+        if (afterAccountUpgrade == null || !expectedAccountPayload.equals(afterAccountUpgrade.getSerialized()))
+            throw new AssertionError("Legacy app_user serialized_data column was not migrated losslessly");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(app_user)")) {
+            while (columns.next()) if ("serialized_data".equals(columns.getString("name")))
+                throw new AssertionError("Legacy app_user.serialized_data column was not removed after conversion");
+        }
         Usuario sessionUser = new Usuario(Integer.valueOf(123), "Club");
         sessionUser.setLogin("levi");
         sessionUser.setCompartir_entrenamiento_traspasados(false);
