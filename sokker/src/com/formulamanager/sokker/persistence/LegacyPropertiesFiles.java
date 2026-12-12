@@ -27,7 +27,7 @@ final class LegacyPropertiesFiles {
             throw new IOException("Legacy properties directory does not exist: " + root);
         File canonicalRoot = root.getCanonicalFile();
         List<File> files = new ArrayList<File>();
-        collect(canonicalRoot, filter, recursive, files);
+        collect(canonicalRoot, canonicalRoot, filter, recursive, files);
         Collections.sort(files);
         Map<String, File> result = new LinkedHashMap<String, File>();
         for (File file : files) {
@@ -39,7 +39,7 @@ final class LegacyPropertiesFiles {
         return result;
     }
 
-    private static void collect(File directory, FileFilter filter, boolean recursive, List<File> files)
+    private static void collect(File directory, File root, FileFilter filter, boolean recursive, List<File> files)
             throws IOException {
         File[] children = directory.listFiles();
         if (children == null) throw new IOException("Cannot enumerate legacy directory: " + directory);
@@ -47,8 +47,16 @@ final class LegacyPropertiesFiles {
             if (Files.isSymbolicLink(child.toPath())) {
                 throw new IOException("Symbolic links are not allowed in the legacy properties inventory: " + child);
             }
+            // A backup ZIP was accidentally created with a second
+            // "asistente_backup" directory inside the real Asistente root.
+            // That nested tree is not a second source installation: exclude it
+            // consistently from every DAO, manifest and immutable source backup.
+            if (directory.equals(root) && "asistente_backup".equalsIgnoreCase(root.getName())
+                    && child.isDirectory() && "asistente_backup".equalsIgnoreCase(child.getName())) {
+                continue;
+            }
             if (child.isDirectory() && recursive) {
-                collect(child, filter, true, files);
+                collect(child, root, filter, true, files);
             } else if (child.isFile()) {
                 String name = child.getName().toLowerCase(java.util.Locale.ROOT);
                 boolean propertiesDocument = name.endsWith(".properties");
