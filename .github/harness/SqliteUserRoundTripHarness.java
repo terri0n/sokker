@@ -65,6 +65,22 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Legacy user source was modified during import");
         UserDAO.UserRecord record = dao.load("LEVI");
         if (record == null) throw new AssertionError("Migrated user missing");
+        com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData typedRound =
+                record.getTrainingRounds().get(Integer.valueOf(12));
+        if (typedRound == null || typedRound.getFormatVersion() != 0
+                || !"Rapidez".equals(typedRound.getTraining(0))
+                || !"DEF".equals(typedRound.getDemarcation())
+                || !"3.50".equals(typedRound.getAssistantLevel())
+                || !"2.50".equals(typedRound.getJuniorLevel())
+                || !typedRound.getExtensions().contains("old-extra"))
+            throw new AssertionError("Legacy training round was not exposed as typed relational data");
+        com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData modernRound =
+                record.getTrainingRounds().get(Integer.valueOf(993));
+        if (modernRound == null || modernRound.getFormatVersion() != 1
+                || !"Porteria".equals(modernRound.getTraining(0))
+                || !"Defensa".equals(modernRound.getTraining(1))
+                || !"5.500".equals(modernRound.getAssistantLevel()))
+            throw new AssertionError("Modern training round was not exposed as typed relational data");
         String[] expectedUserFields = userFields.clone();
         expectedUserFields[67] = "";
         expectedUserFields[69] = "";
