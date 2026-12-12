@@ -139,7 +139,7 @@ public final class PersistenceRoundTrip {
             require(Arrays.equals(outsideBytes, Files.readAllBytes(outsideProperties)),
                     "Rejected legacy properties access modified the external file");
             Files.deleteIfExists(outsideProperties);
-            require(!genericProperties.exists(), "Imported generic properties source was not retired");
+            require(genericProperties.isFile(), "Imported generic properties source was unexpectedly deleted; legacy source files are retained as recovery backups");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
             Usuario usuario = new Usuario(123, "Team");
