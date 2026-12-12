@@ -1228,19 +1228,16 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
 					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
 					Usuario cuentaVendedora = null;
-					boolean cuentaAmbigua = false;
 					for (Usuario candidato : usuariosSA) {
 						if (candidato.getUsuario_principal() == null
                                 && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
 							if (cuentaVendedora != null) {
-								cuentaAmbigua = true;
-								cuentaVendedora = null;
-								break;
+								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
 							}
 							cuentaVendedora = candidato;
 						}
 					}
-					if (cuentaVendedora != null && !cuentaAmbigua) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
+					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
 				}
 				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
 				if (cuentaVendedora != null) nuevo.setUsuario2(cuentaVendedora);
