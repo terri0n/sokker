@@ -417,9 +417,12 @@ public final class TeamPlayerDAO {
              PreparedStatement extension = c.prepareStatement(extensionSql)) {
             for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
                 TeamPlayerRecord record = entry.getValue();
+                boolean juniorRecordType = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
                 if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
-                        || record.tid != tid || record.snapshots.isEmpty()) {
-                    throw new IllegalArgumentException("Invalid typed player record for TID " + tid);
+                        || record.tid != tid || record.snapshots.isEmpty()
+                        || record.junior != juniorRecordType) {
+                    throw new IllegalArgumentException("Invalid typed player record for TID " + tid
+                            + " and record type " + recordType);
                 }
                 core.setInt(1, tid);
                 core.setInt(2, record.pid);
