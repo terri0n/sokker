@@ -1183,9 +1183,36 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		// La experiencia del jugador solo se consulta al incorporarse a la plantilla.
 		// Si no hay PID nuevos, no se realizan peticiones de transferencias.
 		if (tid > NtdbBO.MAX_ID_SELECCION && !jugadores_nuevos.isEmpty()) {
+			Set<Integer> reintentosPendientes;
+			try {
+				reintentosPendientes = playerDao.loadPendingTransferLookups(tid);
+			} catch (SQLException e) {
+				throw new IOException("No se pudieron leer los reintentos de procedencia del equipo " + tid, e);
+			}
 			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedCurrentPlayers.keySet());
-			Map<Integer, AsistenteDAO.TransferProvenance> procedencias =
-					AsistenteDAO.obtener_procedencia_traspasos(jugadores_nuevos, pidsExistentes, tid, navegador);
+			// A player already present in the roster is queried again only when a
+			// previous transfer lookup failed and is explicitly pending.
+			pidsExistentes.removeAll(reintentosPendientes);
+			AsistenteDAO.TransferLookupResult lookup = AsistenteDAO.obtener_procedencia_traspasos_resultado(
+					jugadores_nuevos, pidsExistentes, tid, navegador);
+			Map<Integer, AsistenteDAO.TransferProvenance> procedencias = lookup.getProvenance();
+			for (Entry<Integer, String> fallo : lookup.getFailures().entrySet()) {
+				try {
+					playerDao.markTransferLookupPending(tid, fallo.getKey().intValue(), fallo.getValue());
+				} catch (SQLException e) {
+					// Provenance is optional for this refresh; keep the roster update running.
+					System.err.println("No se pudo guardar el reintento de traspaso para PID " + fallo.getKey() + ": " + e);
+				}
+			}
+			for (Integer pidConsultado : lookup.getAttempted()) {
+				if (!lookup.getFailures().containsKey(pidConsultado)) {
+					try {
+						playerDao.clearTransferLookupPending(tid, pidConsultado.intValue());
+					} catch (SQLException e) {
+						System.err.println("No se pudo cerrar el reintento de traspaso para PID " + pidConsultado + ": " + e);
+					}
+				}
+			}
 			List<Usuario> usuariosSA = null;
 			Map<Integer, Usuario> cuentasVendedoras = new HashMap<Integer, Usuario>();
 			Set<Integer> vendedoresResueltos = new HashSet<Integer>();
@@ -1201,16 +1228,19 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
 					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
 					Usuario cuentaVendedora = null;
+					boolean cuentaAmbigua = false;
 					for (Usuario candidato : usuariosSA) {
 						if (candidato.getUsuario_principal() == null
                                 && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
 							if (cuentaVendedora != null) {
-								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
+								cuentaAmbigua = true;
+								cuentaVendedora = null;
+								break;
 							}
 							cuentaVendedora = candidato;
 						}
 					}
-					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
+					if (cuentaVendedora != null && !cuentaAmbigua) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
 				}
 				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
 				if (cuentaVendedora != null) nuevo.setUsuario2(cuentaVendedora);
