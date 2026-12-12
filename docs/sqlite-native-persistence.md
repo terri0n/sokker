@@ -654,6 +654,8 @@ The transfer-training feature is opt-in and requires consent on both sides. One 
 - The preference is disabled by default for existing and new accounts. A missing preference is false.
 - Turning it off immediately stops both publishing and consuming shared former-club training. It does not delete a player's own training history or the source account's training records.
 
+The former-club history resolver is now invoked by full-roster reads, single-player detail reads and the roster refresh path. It recursively attaches seller-owned snapshots as a read-only in-memory chain, applying the bilateral consent check independently at every ownership edge and respecting repeated club tenures. These snapshots are not copied into the destination's persisted player record. Batch reads log a broken/unavailable seller history and continue; a single-player detail read reports a player whose former-owner metadata has no transfer boundary.
+
 The setting belongs to the account, not the team-player row. It must be persisted as a typed account preference in the final native account model. Until that cutover, store it in the existing account extension/property mechanism without changing the positional Usuario serializer. The settings UI must clearly describe both effects (sharing with others and using training shared by others), and all five language bundles must contain the same key set.
 
 #### Discovering a transfer during a roster refresh
