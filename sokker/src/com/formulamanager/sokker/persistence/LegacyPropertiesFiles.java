@@ -44,9 +44,18 @@ final class LegacyPropertiesFiles {
         File[] children = directory.listFiles();
         if (children == null) throw new IOException("Cannot enumerate legacy directory: " + directory);
         for (File child : children) {
-            if (child.isDirectory() && recursive) collect(child, filter, true, files);
-            else if (child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".properties")
-                    && (filter == null || filter.accept(child))) files.add(child);
+            if (child.isDirectory() && recursive) {
+                collect(child, filter, true, files);
+            } else if (child.isFile()) {
+                String name = child.getName().toLowerCase(java.util.Locale.ROOT);
+                boolean propertiesDocument = name.endsWith(".properties");
+                // Factor X historical editions and numbered snapshots put the
+                // edition/round after ".properties", so they do not have that
+                // suffix at the end of the filename.
+                boolean factorxEdition = name.matches("(?:historico\\.properties[0-9]+|config\\.properties[0-9]+)(?:_senior|_venezuela|_paraguay|_inter)?");
+                if ((propertiesDocument || factorxEdition) && (filter == null || filter.accept(child)))
+                    files.add(child);
+            }
         }
     }
 
