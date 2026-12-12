@@ -22,6 +22,7 @@ import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 public class UsuarioBO {
 	public static final String ACCOUNT_DELETION_REQUESTED_AT = "account_deletion_requested_at";
@@ -191,20 +192,20 @@ public class UsuarioBO {
 				return;
 			}
 
-			HashMap<String, String> map = Util.leer_hashmap("NTDB");
-			usuario.setScouts(map.get(usuario.getLogin()));
-			usuario.getScout_de().clear();
-
-			for (Entry<String, String> entry : map.entrySet()) {
-				String scouts = "," + entry.getValue() + ",";
-				if (scouts.contains("," + usuario.getLogin() + ",")) {
-					Usuario u = UsuarioBO.leer_usuario(entry.getKey(), false);
-					if (u != null && u.getTid_nt() != null) {
-						usuario.getScout_de().put(entry.getKey(), u);
-					}
-				}
-			}
-			// Un mapa vacío también es un resultado válido: no se relee en cada cambio.
+            UserScoutDAO scouts = UserScoutDAO.forApplication();
+            try {
+                usuario.setScouts(scouts.loadOutgoing(usuario.getLogin()));
+                usuario.getScout_de().clear();
+                for (String ownerLogin : scouts.loadOwners(usuario.getLogin())) {
+                    Usuario owner = UsuarioBO.leer_usuario(ownerLogin, false);
+                    if (owner != null && owner.getTid_nt() != null) {
+                        usuario.getScout_de().put(ownerLogin, owner);
+                    }
+                }
+            } catch (java.sql.SQLException e) {
+                throw new IOException("Error leyendo las relaciones de scouts de " + usuario.getLogin(), e);
+            }
+			// Una lista vacía también es un resultado válido: no se relee en cada cambio.
 			usuario.setScouts_cargados(true);
 		}
 	}
