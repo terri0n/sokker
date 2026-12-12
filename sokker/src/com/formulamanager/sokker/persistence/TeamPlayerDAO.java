@@ -518,11 +518,14 @@ public final class TeamPlayerDAO {
                         list = new ArrayList<TeamPlayerRecord.Snapshot>();
                         snapshots.put(Integer.valueOf(pid), list);
                     }
-                    while (list.size() < index) list.add(null);
+                    if (index != list.size()) {
+                        throw new SQLException("Non-contiguous player snapshot index for PID " + pid);
+                    }
                     list.add(row);
                     snapshotIndex.put(pid + ":" + index, row);
                 }
             }
+
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index,ordinal")) {
@@ -547,7 +550,9 @@ public final class TeamPlayerDAO {
                     while (r.next()) {
                         int pid = r.getInt(1);
                         List<TeamPlayerRecord.Snapshot> rows = snapshots.get(Integer.valueOf(pid));
-                        if (rows == null) rows = Collections.emptyList();
+                        if (rows == null || rows.isEmpty()) {
+                            throw new SQLException("Typed player record has no snapshots for PID " + pid);
+                        }
                         long updatedAt = r.getLong(6);
                         Date date = r.wasNull() ? null : new Date(updatedAt);
                         double talentValue = r.getDouble(17);
