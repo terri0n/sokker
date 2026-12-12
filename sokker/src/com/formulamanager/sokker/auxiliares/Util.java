@@ -305,12 +305,7 @@ public class Util {
 					hashmap.putAll(ApplicationUrlDAO.forApplication().loadAll());
 				else if ("IPs".equalsIgnoreCase(nombre))
 					hashmap.putAll(LoginIpPenaltyDAO.forApplication().loadAll());
-				else {
-					String ruta = SystemUtil.getVar("path") + nombre + ".properties";
-					Properties prop = cargar_properties(new File(ruta));
-					if (prop != null) for (Entry<Object, Object> entry : prop.entrySet())
-						hashmap.put((String) entry.getKey(), (String) entry.getValue());
-				}
+				else throw new IOException("No existe un DAO tipado para el catálogo " + nombre);
 			} catch (java.sql.SQLException e) {
 				throw new IOException("No se pudo leer el catálogo " + nombre + " desde SQLite", e);
 			}
@@ -328,11 +323,7 @@ public class Util {
 				LoginIpPenaltyDAO.forApplication().replaceAll(hashmap);
 				return;
 			}
-			Properties prop = new Properties();
-			for (Entry<String, String> entry : hashmap.entrySet())
-				prop.setProperty(entry.getKey(), Util.nvl(entry.getValue()));
-			String ruta = SystemUtil.getVar("path") + nombre + ".properties";
-			guardar_properties(prop, ruta);
+			throw new IOException("No existe un DAO tipado para el catálogo " + nombre);
 		} catch (java.sql.SQLException e) {
 			throw new IOException("No se pudo guardar el catálogo " + nombre + " en SQLite", e);
 		}
