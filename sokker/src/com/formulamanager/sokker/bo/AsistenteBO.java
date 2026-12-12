@@ -174,18 +174,52 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
 
     /**
-     * Reads one player through the same typed/legacy hydration path as the
-     * roster. This keeps the individual-player endpoints consistent with
-     * transfer provenance, former-owner resolution and lazy legacy backfill.
+     * Reads one player without hydrating the full roster. Typed rows are
+     * authoritative; an old CSV row is used only as a one-time import fallback.
      */
     public static Jugador leer_jugador(Integer tid, String equipo, boolean historico,
             Usuario usuario, Integer pid) throws IOException {
         if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
-        List<Jugador> jugadores = leer_jugadores(tid, equipo, historico, usuario);
-        for (Jugador jugador : jugadores) {
-            if (pid.equals(jugador.getPid())) return jugador;
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        try {
+            TeamPlayerDAO dao = team_player_dao();
+            TeamPlayerRecord record = dao.loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
+            Jugador jugador;
+            if (record != null) {
+                Usuario formerOwner = record.formerOwnerLogin == null ? null
+                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                jugador = record.toEntity(usuario, formerOwner);
+            } else {
+                String legacy = dao.loadPlayer(tid.intValue(), tipo, pid.intValue());
+                if (legacy == null) return null;
+                jugador = new Jugador(pid, Arrays.asList(legacy.split(",", -1)),
+                        true, null, null, usuario, null, null);
+                try {
+                    Map<Integer, TeamPlayerRecord> one = new LinkedHashMap<Integer, TeamPlayerRecord>();
+                    one.put(pid, TeamPlayerRecord.fromEntity(jugador));
+                    dao.saveRelational(tid.intValue(), tipo, one);
+                } catch (Exception migrationError) {
+                    try {
+                        SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+                                "__TID: " + tid + "__ No se pudo completar el backfill relacional del PID "
+                                        + pid + ": " + migrationError + "\n");
+                    } catch (Exception ignored) { }
+                }
+            }
+            Integer transferRound = dao.loadTransferRound(tid.intValue(), pid.intValue());
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            if (equipo != null) jugador.setEquipo(equipo);
+            Integer sellerTid = dao.loadTransferSellerTid(tid.intValue(), pid.intValue());
+            if (sellerTid != null) {
+                Map<Integer, Integer> sellerTids = new LinkedHashMap<Integer, Integer>();
+                sellerTids.put(pid, sellerTid);
+                restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
+            }
+            return jugador;
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
         }
-        return null;
     }
 
     /**
