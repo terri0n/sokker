@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
@@ -40,6 +41,36 @@ public final class TeamPlayerRecord {
         public Integer juniorLevel;
         public Integer juniorWeeks;
         public final List<String> extensions = new ArrayList<String>();
+
+        @Override
+        public boolean equals(Object value) {
+            if (this == value) return true;
+            if (!(value instanceof Snapshot)) return false;
+            Snapshot other = (Snapshot) value;
+            return Objects.equals(round, other.round) && Objects.equals(age, other.age)
+                    && Objects.equals(this.value, other.value) && Objects.equals(condition, other.condition)
+                    && Objects.equals(speed, other.speed) && Objects.equals(technique, other.technique)
+                    && Objects.equals(passing, other.passing) && Objects.equals(goalkeeping, other.goalkeeping)
+                    && Objects.equals(defending, other.defending) && Objects.equals(playmaking, other.playmaking)
+                    && Objects.equals(scoring, other.scoring) && Objects.equals(injury, other.injury)
+                    && Objects.equals(form, other.form) && Objects.equals(trainingPosition, other.trainingPosition)
+                    && Objects.equals(trainingMinutes, other.trainingMinutes)
+                    && Objects.equals(experience, other.experience)
+                    && Objects.equals(tacticalDiscipline, other.tacticalDiscipline)
+                    && Objects.equals(teamwork, other.teamwork)
+                    && advancedTraining == other.advancedTraining
+                    && Objects.equals(juniorLevel, other.juniorLevel)
+                    && Objects.equals(juniorWeeks, other.juniorWeeks)
+                    && extensions.equals(other.extensions);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(round, age, value, condition, speed, technique, passing, goalkeeping,
+                    defending, playmaking, scoring, injury, form, trainingPosition, trainingMinutes,
+                    experience, tacticalDiscipline, teamwork, Boolean.valueOf(advancedTraining),
+                    juniorLevel, juniorWeeks, extensions);
+        }
     }
 
     public final int pid;
@@ -207,6 +238,45 @@ public final class TeamPlayerRecord {
             youth.setJugador_campo(fieldPlayer);
         }
         return entity;
+    }
+
+    @Override
+    public boolean equals(Object value) {
+        if (this == value) return true;
+        if (!(value instanceof TeamPlayerRecord)) return false;
+        TeamPlayerRecord other = (TeamPlayerRecord) value;
+        return pid == other.pid && tid == other.tid && junior == other.junior
+                && Objects.equals(name, other.name)
+                && Objects.equals(assistantDemarcation, other.assistantDemarcation)
+                && Objects.equals(countryId, other.countryId)
+                && Objects.equals(updatedAt, other.updatedAt)
+                && updated == other.updated
+                && Objects.equals(cards, other.cards)
+                && Objects.equals(nationalTeam, other.nationalTeam)
+                && Objects.equals(injury, other.injury)
+                && Objects.equals(saleStatus, other.saleStatus)
+                && Objects.equals(notes, other.notes)
+                && Objects.equals(salary, other.salary)
+                && Objects.equals(height, other.height)
+                && Objects.equals(weight, other.weight)
+                && Objects.equals(bmi, other.bmi)
+                && Objects.equals(talent, other.talent)
+                && highlight == other.highlight
+                && Objects.equals(color, other.color)
+                && Objects.equals(formerOwnerLogin, other.formerOwnerLogin)
+                && bot == other.bot
+                && Objects.equals(edition, other.edition)
+                && fieldPlayer == other.fieldPlayer
+                && snapshots.equals(other.snapshots);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(Integer.valueOf(pid), Integer.valueOf(tid), Boolean.valueOf(junior),
+                name, assistantDemarcation, countryId, updatedAt, Boolean.valueOf(updated), cards,
+                nationalTeam, injury, saleStatus, notes, salary, height, weight, bmi, talent,
+                Boolean.valueOf(highlight), color, formerOwnerLogin, Boolean.valueOf(bot), edition,
+                Boolean.valueOf(fieldPlayer), snapshots);
     }
 
     private static Date copyDate(Date value) {
