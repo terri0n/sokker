@@ -71,7 +71,7 @@ public final class SqliteUserRoundTripHarness {
         expectedUserFields[69] = "";
         String expectedAccountPayload = String.join(",", expectedUserFields);
         if (!expectedAccountPayload.equals(record.getSerialized()))
-            throw new AssertionError("Named account columns or ordered future fields did not round-trip");
+            throw new AssertionError("Named account columns or ordered future fields did not round-trip; expected=" + expectedAccountPayload + "; actual=" + record.getSerialized());
         if (!record.getSerialized().contains("future-account-field"))
             throw new AssertionError("Unknown trailing account fields were lost");
         if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
