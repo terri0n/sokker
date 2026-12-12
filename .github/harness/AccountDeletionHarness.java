@@ -109,8 +109,8 @@ public final class AccountDeletionHarness {
         require(hasTestPlayerFile(data, 123), "Legacy test-player source was not retained as a backup");
         require(!hasTestPlayer(123), "Deleted team test player still exists in SQLite");
         require(!hasTestUser(123, "alice"), "Deleting the principal account retained its test training user");
-        require(!Files.exists(data.resolve("backup/123_1199.properties")), "Team backup still exists");
-        require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup still exists");
+        require(Files.exists(data.resolve("backup/123_1199.properties")), "Team backup source was not retained");
+        require(Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup source was not retained");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
 
         UserScoutDAO scouts = UserScoutDAO.forApplication();
