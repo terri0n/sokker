@@ -225,37 +225,6 @@ public class UsuarioBO {
 		}
 	}
 
-	private static String conservar_valores_usuario_desconocidos(String anterior, String serializado) {
-		if (anterior == null) {
-			return serializado;
-		}
-
-		List<String> valores_anteriores = Arrays.asList(anterior.split(",", -1));
-		List<String> valores_serializados = Arrays.asList(serializado.split(",", -1));
-		int fin_anterior = valores_anteriores.indexOf("*");
-		int fin_serializado = valores_serializados.indexOf("*");
-
-		// Las versiones nuevas añaden los campos al final, antes del asterisco.
-		// Si el fichero anterior no tiene más campos que el formato que conocemos, no hay nada que conservar.
-		if (fin_anterior < 0 || fin_serializado < 0 || fin_anterior <= fin_serializado) {
-			return serializado;
-		}
-
-		List<String> resultado = new ArrayList<String>(valores_serializados.subList(0, fin_serializado));
-		resultado.addAll(valores_anteriores.subList(fin_serializado, fin_anterior));
-		return String.join(",", resultado) + ",*";
-	}
-
-	private static String purgar_secreto_actualizacion_automatica(String serializado) {
-		List<String> valores = Arrays.asList(serializado.split(",", -1));
-		int fin = valores.indexOf("*");
-		if (fin > 0) {
-			valores.set(fin - 1, "");
-		}
-		return String.join(",", valores);
-	}
-
-
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
