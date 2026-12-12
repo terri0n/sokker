@@ -1206,10 +1206,32 @@ public final class TeamPlayerDAO {
 
     }
 
+
+    private static boolean isPlayerGroupAssignmentDocument(Properties properties) {
+        if (properties == null || properties.isEmpty()) return false;
+        for (String key : properties.stringPropertyNames()) {
+            if (!PID.matcher(key).matches()) return false;
+            String serialized = properties.getProperty(key);
+            if (serialized == null) return false;
+            String[] fields = serialized.split(",", -1);
+            if (fields.length < 3 || fields.length > 6) return false;
+            String group = fields[2];
+            if (!"GK".equals(group) && !"DEF".equals(group) && !"MID".equals(group)
+                    && !"ATT".equals(group) && !"BANQUILLO".equals(group) && !"OTRA".equals(group)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void migrateDocument(Connection c,String path,Properties properties,long updatedAt) throws SQLException {
         if(properties==null)throw new SQLException("Missing imported team player file: "+path);
         Matcher m=PATH.matcher(path.replace('\\','/'));
         if(!m.matches())return;
+        // The player-group importer also consumes numeric <tid>.properties
+        // files. A document made entirely of short "name,tid,group,..." rows
+        // is a group-assignment source, not a serialized Jugador dataset.
+        if (isPlayerGroupAssignmentDocument(properties)) return;
         int tid=Integer.parseInt(m.group(1));
         int round=m.group(2)==null?0:Integer.parseInt(m.group(2));
         boolean historical=m.group(3)!=null||m.group(6)!=null,juvenile=m.group(4)!=null||m.group(5)!=null;
