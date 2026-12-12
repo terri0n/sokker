@@ -18,11 +18,11 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 16; user cutover in progress)
+## Current-state findings (schema version 17; player cutover in progress)
 
 The user/account domain has now moved to relational runtime persistence, while player and junior persistence remains serialized:
 
-- `team_player` still stores `tid,pid,record_type,snapshot_round,serialized_data`. `TeamPlayerDAO` and the current `AsistenteBO` roster paths still read/write player and junior CSV payloads. The summary query still truncates serialized fields in SQL.
+- `team_player` still stores `tid,pid,record_type,snapshot_round,serialized_data` and remains the active source for existing runtime readers/writers. Schema 17 adds the normalized `team_player_relational`, `team_player_snapshot`, and `team_player_snapshot_extension` tables, and `TeamPlayerDAO` now has typed save/load methods. These tables are not yet backfilled or wired into `AsistenteBO`; the old table remains authoritative until the four-dataset update transaction is switched and verified.
 - `app_user` stores account identity/metadata and references `app_user_account`, whose known values are stored in named columns. Unknown future account values remain in the ordered `app_user_account_extension` relation.
 - Training configuration is stored in `user_training_round` with typed formation, demarcation, coach-skill and level columns; unknown trailing values are kept in `user_training_extension`. The old `user_training` table is consumed only by the upgrade/import path and removed after successful conversion.
 - `UsuarioBO` reads typed account fields and typed training-round records and writes them through `UserDAO.SaveData.fromRelationalData`; runtime account/training writes no longer build comma-delimited payloads. `UserAccountCodec` and `UserTrainingRoundCodec` retain legacy parsing/diagnostic views for import and compatibility tests.
@@ -59,9 +59,9 @@ The runtime account table is `app_user_account`; it stores the 69 known non-logi
 
 - `app_user` plus `app_user_account`: account identity/metadata and named account fields.
 - `user_training_round` plus `user_training_extension`: one typed row per user and round, with independent formation values, legacy demarcation, coach skills and assistant/junior levels.
-- `team_player`: one current player row per team/player, typed columns for all persisted player attributes.
-- `player_history`: typed snapshot rows keyed by team, player and round/edition, including original-player/transfer semantics.
-- `team_junior` and `junior_history`: typed junior-specific attributes, with a defined FK to the relevant player snapshot/current player.
+- `team_player_relational`: one typed player/junior record per team/player/type.
+- `team_player_snapshot`: ordered typed snapshot rows for the current record and its locally owned history chain.
+- `team_player_snapshot_extension`: ordered unknown legacy fields attached to their exact snapshot; external former-club chains remain references loaded on demand, never copied into the destination.
 - Player group tables remain relational and should reference the canonical player identity.
 - FactorX tables remain relational; any duplicated player attributes should be reviewed for whether they are snapshots or derived display data.
 - Any remaining operational property documents must be mapped to explicit typed tables/columns before the generic Properties store is retired.
@@ -202,7 +202,7 @@ The native cutover must preserve this atomicity and optimistic concurrency contr
 - `app_user.serialized_data` is removed after the account import. Known account values are in `app_user_account`; ordered unknown values are in `app_user_account_extension`.
 - `user_training.serialized_data` is removed after conversion. Runtime reads/writes use `user_training_round` and `user_training_extension`.
 - `UsuarioBO` no longer splits account or training CSV strings and no longer calls `Usuario.serializar()` on runtime saves. The remaining positional list constructor is a model-hydration compatibility boundary, not a persisted payload.
-- `SqliteDatabase` is schema version 16. Existing player/property extension tables remain separate from the serialized player entity payload; their import/usage semantics must be traced before removal.
+- `SqliteDatabase` is schema version 17. The new player/junior tables are currently a typed shadow representation; migration/backfill and runtime cutover remain pending. Existing player/property extension tables remain separate from the serialized player entity payload; their import/usage semantics must be traced before removal.
 - `player_group_assignment` keys player assignment by `(tid,pid)` and enforces user ownership with triggers. A new canonical player identity must preserve default/shared groups and per-user groups without weakening those constraints.
 
 ### Next implementation boundary
