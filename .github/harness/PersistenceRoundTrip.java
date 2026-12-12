@@ -173,25 +173,25 @@ public final class PersistenceRoundTrip {
                             && dao.loadRelational(123, "PLAYER").containsKey(0)
                             && dao.load(123, "PLAYER", 0).isEmpty(),
                     "Managed player rows, including the synthetic test player, were not cut over to typed SQLite");
-            require(dao.load(124, "PLAYER", 0).size() == 1, "Same PID in a different tid was not isolated");
-            require(dao.load(123, "PLAYER_HISTORY", 0).size() == 2 && dao.load(123, "PLAYER_HISTORY", 0).containsKey(0), "Player history was not migrated");
-            require(dao.load(123, "JUVENILE", 0).size() == 1, "Juveniles were not migrated");
-            require(dao.load(123, "JUVENILE_HISTORY", 0).size() == 1, "Juvenile history was not migrated");
-            require(dao.load(123, "PLAYER", 1200).size() == 2 && dao.load(123, "PLAYER", 1200).containsKey(0), "Round snapshot was not migrated");
+            require(dao.loadRelational(124, "PLAYER").size() == 1, "Same PID in a different tid was not isolated");
+            require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2 && dao.loadRelational(123, "PLAYER_HISTORY").containsKey(0), "Player history was not migrated");
+            require(dao.loadRelational(123, "JUVENILE").size() == 1, "Juveniles were not migrated");
+            require(dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1, "Juvenile history was not migrated");
+            require(dao.loadRelational(123, "PLAYER", 1200).size() == 2 && dao.loadRelational(123, "PLAYER", 1200).containsKey(0), "Round snapshot was not migrated");
             require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2
                             && dao.loadRelational(123, "JUVENILE").size() == 1
                             && dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1
                             && dao.loadRelational(123, "PLAYER", 1200).size() == 2,
                     "Migration did not normalize all four current datasets and the numbered backup");
-            require(dao.load(123, "PLAYER", 1200).size() == 2,
-                    "Relational backfill removed the recoverable legacy backup payload");
+            require(dao.load(123, "PLAYER", 1200).isEmpty(),
+                    "Serialized backup payload remains in operational SQLite storage");
             try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
                  java.sql.PreparedStatement query = connection.prepareStatement(
                     "SELECT 1 FROM migration_marker WHERE name=?")) {
-                query.setString(1, "team_players_relational_backfilled");
+                query.setString(1, "team_players_legacy_imported");
                 try (java.sql.ResultSet result = query.executeQuery()) {
-                    require(result.next(), "Relational player migration marker was not committed");
+                    require(result.next(), "Direct relational player import marker was not committed");
                 }
             }
             require(AsistenteBO.obtener_equipos().length == 2, "Team listing did not use migrated team documents");
