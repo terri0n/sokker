@@ -36,9 +36,9 @@ public class SqliteLegacyImportHarness {
         require(first.getImported() == 2, "Expected two files imported");
         require("alice,secret,".equals(readProperty(database, "settings.properties", "usuario")),
                 "Known property was not preserved");
-        require("must survive".equals(readProperty(database, "_alice.properties", "future_field")),
+        require("must survive".equals(readProperty(database, "settings.properties", "future_field")),
                 "Unknown property was not preserved");
-        require("áéíóú".equals(readProperty(database, "_alice.properties", "notas")),
+        require("áéíóú".equals(readProperty(database, "settings.properties", "notas")),
                 "ISO-8859-1 property value was not preserved");
         require("17".equals(readProperty(database, "factorx/metadata.properties", "0_future_skill")),
                 "Nested FactorX property was not preserved");
@@ -54,7 +54,7 @@ public class SqliteLegacyImportHarness {
                 "SQLite rollback journal must be removed after commit");
 
         SqlitePropertiesStore store = new SqlitePropertiesStore(database, source);
-        Properties loaded = store.load("_alice.properties");
+        Properties loaded = store.load("settings.properties");
         require(loaded != null && "must survive".equals(loaded.getProperty("future_field")),
                 "Properties compatibility store lost an unknown key");
         loaded.setProperty("notas", "actualizado");
@@ -64,7 +64,7 @@ public class SqliteLegacyImportHarness {
                 "Properties round-trip lost an unknown key");
         require("actualizado".equals(roundTrip.getProperty("notas")),
                 "Properties round-trip did not save the changed value");
-        require(store.exists("_alice.properties"), "Saved properties document is not discoverable");
+        require(store.exists("settings.properties"), "Saved properties document is not discoverable");
         require(store.list("settings", ".properties").size() == 1,
                 "SQLite path listing did not apply exact prefix/suffix filters");
 
