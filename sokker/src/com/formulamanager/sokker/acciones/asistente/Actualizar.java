@@ -65,10 +65,13 @@ public class Actualizar extends SERVLET_ASISTENTE {
 								
 		_log(request, "");
 								
-							// Actualizo el login/password por si han cambiado
+							// Actualizo el login/password por si han cambiado.
+							String passwordCodificada = Util.getMD5(ipassword);
+							boolean passwordActualizada = tid_actualizacion > NtdbBO.MAX_ID_SELECCION
+									&& !passwordCodificada.equals(usuario.getPassword());
 							if (tid_actualizacion > NtdbBO.MAX_ID_SELECCION) {
 								usuario.setLogin_sokker(ilogin);
-								usuario.setPassword(Util.getMD5(ipassword));
+								usuario.setPassword(passwordCodificada);
 								usuario.setActualizacion_automatica(null);
 							}
 
@@ -83,7 +86,7 @@ public class Actualizar extends SERVLET_ASISTENTE {
 								NtBotUpdater.programar(tid_actualizacion, jornada_actual);
 							}
 
-							mensaje[0] = "?mensaje=updated";
+							mensaje[0] = passwordActualizada ? "?mensaje=updated_credentials" : "?mensaje=updated";
 						} catch (Exception e) {
 							String error = "Error connecting to Sokker: " + e.toString();
 							mensaje[0] = "?error=2&mensaje=" + URLEncoder.encode(error, "UTF-8");
