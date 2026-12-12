@@ -15,9 +15,10 @@ import java.util.Properties;
 import java.util.TreeMap;
 
 /**
- * SQLite persistence for Asistente accounts. The serialized Usuario payload
- * remains the canonical representation of account settings; training rounds
- * and unmanaged property keys are stored separately without discarding them.
+ * SQLite persistence for Asistente accounts. The positional Usuario payload
+ * remains a legacy compatibility boundary while account scalar normalization
+ * is pending. Training rounds and unmanaged property keys are stored in
+ * relational tables; the old serialized training table is import-only.
  */
 public final class UserDAO {
     private final SqliteDatabase database;
