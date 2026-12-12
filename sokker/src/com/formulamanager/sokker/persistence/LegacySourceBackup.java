@@ -105,7 +105,8 @@ final class LegacySourceBackup {
                 } catch (NumberFormatException invalid) {
                     throw new IOException("Invalid source timestamp in migration backup: " + path, invalid);
                 }
-                if (modified < 0 || archived.getSize() != size || Files.size(source.toPath()) != size)
+                if (modified < 0 || source.lastModified() != modified
+                        || archived.getSize() != size || Files.size(source.toPath()) != size)
                     throw new IOException("Migration backup size or timestamp metadata is invalid: " + path);
                 String expectedHash = manifest.getProperty(prefix + "sha256");
                 byte[] archivedBytes;

@@ -24,6 +24,7 @@ public final class ApplicationUrlPersistenceHarness {
             byte[] settingsBytes = "theme=dark\\n".getBytes(StandardCharsets.ISO_8859_1);
             Files.write(settings, settingsBytes);
             byte[] before = Files.readAllBytes(source);
+            long sourceModified = source.toFile().lastModified();
 
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
@@ -84,11 +85,25 @@ public final class ApplicationUrlPersistenceHarness {
 
             SqlitePersistence.shutdown();
             Files.write(source, before);
+            require(source.toFile().setLastModified(sourceModified), "Could not restore source timestamp fixture");
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             require(SqlitePersistence.isMigrationCompleted(),
                     "A restart with restored source files must be able to verify and activate");
 
             SqlitePersistence.shutdown();
+            require(source.toFile().setLastModified(sourceModified + 2000L),
+                    "Could not modify source timestamp fixture");
+            boolean timestampChangeRejected = false;
+            try {
+                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+            } catch (Exception expected) {
+                timestampChangeRejected = true;
+            }
+            require(timestampChangeRejected && !SqlitePersistence.isMigrationCompleted(),
+                    "Restart must reject activation when a retained source timestamp no longer matches");
+
+            SqlitePersistence.shutdown();
+            require(source.toFile().setLastModified(sourceModified), "Could not restore source timestamp");
             Files.delete(settings);
             boolean missingSourceRejected = false;
             try {
