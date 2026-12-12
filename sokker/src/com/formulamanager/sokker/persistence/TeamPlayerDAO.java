@@ -479,7 +479,7 @@ public final class TeamPlayerDAO {
         Map<String, TeamPlayerRecord.Snapshot> snapshotIndex =
                 new HashMap<String, TeamPlayerRecord.Snapshot>();
         try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement(
+             PreparedStatement snapshotQuery = c.prepareStatement(
                      "SELECT pid,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing," +
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
@@ -523,7 +523,7 @@ public final class TeamPlayerDAO {
                     snapshotIndex.put(pid + ":" + index, row);
                 }
             }
-            try (PreparedStatement snapshotQuery = c.prepareStatement(
+            try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
@@ -537,7 +537,7 @@ public final class TeamPlayerDAO {
             }
 
             Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-            try (PreparedStatement extensionQuery = c.prepareStatement(
+            try (PreparedStatement coreQuery = c.prepareStatement(
                     "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
                     "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
                     "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? ORDER BY pid")) {
