@@ -371,6 +371,7 @@ public class Jugador implements Comparable<Jugador> {
 			this.pid = pid;
 			this.usuario = usuario;
 			this.usuario2 = usuario2;
+			this.usuario2_login = usuario2 == null ? null : usuario2.getLogin();
 			int i = 0;
 	
 			if (primero) {
@@ -409,6 +410,7 @@ public class Jugador implements Comparable<Jugador> {
 						
 						if (valores.get(i).startsWith("-")) {
 							String login2 = Util.nnvl(valores.get(i++).substring(1));
+							this.usuario2_login = login2;
 							if (login2 != null) {
 								this.usuario2 = UsuarioBO.leer_usuario(login2, false);
 							}
