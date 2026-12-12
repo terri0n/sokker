@@ -464,14 +464,62 @@ public final class TeamPlayerDAO {
         if (!playerDataset && (transferRounds != null || sellerTids != null)) {
             throw new IllegalArgumentException("Transfer provenance belongs to player datasets");
         }
-        saveWithinTransaction(c, tid, recordType, 0, Collections.<Integer, String>emptyMap(),
-                transferRounds, sellerTids, true);
+        saveTransferProvenanceWithinTransaction(c, tid, transferRounds, sellerTids, true);
         saveRelationalWithinTransaction(c, tid, recordType, 0, records);
         if ("PLAYER".equals(recordType) && !deferTransferCleanup) {
             cleanupTransferProvenanceWithinTransaction(c, tid);
         }
     }
 
+
+    /** Updates incoming-transfer episodes without touching player payload tables. */
+    public void saveTransferProvenanceWithinTransaction(Connection c, int tid,
+            Map<Integer, Integer> transferRounds, Map<Integer, Integer> sellerTids,
+            boolean deferTransferCleanup) throws SQLException {
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        if (!deferTransferCleanup) cleanupTransferProvenanceWithinTransaction(c, tid);
+        if (transferRounds != null) {
+            try (PreparedStatement insert = c.prepareStatement(
+                    "INSERT OR IGNORE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)");
+                 PreparedStatement update = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
+                for (Map.Entry<Integer, Integer> transfer : transferRounds.entrySet()) {
+                    if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
+                            || transfer.getValue() == null || transfer.getValue().intValue() < 0)
+                        throw new IllegalArgumentException("Invalid player transfer provenance");
+                    long now = System.currentTimeMillis();
+                    insert.setInt(1, tid); insert.setInt(2, transfer.getKey().intValue());
+                    insert.setInt(3, transfer.getValue().intValue()); insert.setLong(4, now); insert.addBatch();
+                    update.setLong(1, now); update.setInt(2, tid);
+                    update.setInt(3, transfer.getKey().intValue());
+                    update.setInt(4, transfer.getValue().intValue()); update.addBatch();
+                }
+                insert.executeBatch();
+                update.executeBatch();
+            }
+        }
+        if (sellerTids != null) {
+            try (PreparedStatement update = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? " +
+                    "WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
+                for (Map.Entry<Integer, Integer> seller : sellerTids.entrySet()) {
+                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
+                            || seller.getValue() == null || seller.getValue().intValue() <= 0
+                            || transferRounds == null || !transferRounds.containsKey(seller.getKey()))
+                        throw new IllegalArgumentException("Invalid or incomplete seller team provenance");
+                    update.setInt(1, seller.getValue().intValue());
+                    update.setLong(2, System.currentTimeMillis());
+                    update.setInt(3, tid); update.setInt(4, seller.getKey().intValue());
+                    update.setInt(5, transferRounds.get(seller.getKey()).intValue());
+                    update.addBatch();
+                }
+                int[] updated = update.executeBatch();
+                for (int count : updated) if (count == 0)
+                    throw new SQLException("Seller provenance has no matching transfer boundary");
+            }
+        }
+    }
 
     /**
      * Backfills one imported legacy document without changing its original
