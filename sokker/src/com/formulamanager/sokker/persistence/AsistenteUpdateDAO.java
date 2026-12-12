@@ -43,7 +43,7 @@ public final class AsistenteUpdateDAO {
                 historicalJuniors, user, expectedUserUpdatedAt, null, null, null, null);
     }
 
-    /** Dual-writes typed player rows in the same transaction as the legacy cutover source. */
+    /** Backward-compatible typed dual-write entry point. */
     public void save(int tid,
             Map<Integer, String> expectedCurrentPlayers,
             Map<Integer, String> expectedHistoricalPlayers,
@@ -63,11 +63,51 @@ public final class AsistenteUpdateDAO {
             Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
             Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
             Map<Integer, TeamPlayerRecord> typedHistoricalJuniors) throws SQLException {
+        save(tid, expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors,
+                expectedHistoricalJuniors, expectedTransferRounds, expectedTransferSellerTids,
+                transferRounds, transferSellerTids, currentPlayers, historicalPlayers,
+                currentJuniors, historicalJuniors, user, expectedUserUpdatedAt,
+                null, null, null, null, typedCurrentPlayers, typedHistoricalPlayers,
+                typedCurrentJuniors, typedHistoricalJuniors);
+    }
+
+    /** Checks both legacy and typed snapshots, then dual-writes them atomically. */
+    public void save(int tid,
+            Map<Integer, String> expectedCurrentPlayers,
+            Map<Integer, String> expectedHistoricalPlayers,
+            Map<Integer, String> expectedCurrentJuniors,
+            Map<Integer, String> expectedHistoricalJuniors,
+            Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> expectedTransferSellerTids,
+            Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> transferSellerTids,
+            Map<Integer, String> currentPlayers,
+            Map<Integer, String> historicalPlayers,
+            Map<Integer, String> currentJuniors,
+            Map<Integer, String> historicalJuniors,
+            UserDAO.SaveData user,
+            long expectedUserUpdatedAt,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors,
+            Map<Integer, TeamPlayerRecord> typedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> typedHistoricalJuniors) throws SQLException {
         boolean typedProvided = typedCurrentPlayers != null || typedHistoricalPlayers != null
                 || typedCurrentJuniors != null || typedHistoricalJuniors != null;
         if (typedProvided && (typedCurrentPlayers == null || typedHistoricalPlayers == null
                 || typedCurrentJuniors == null || typedHistoricalJuniors == null)) {
             throw new IllegalArgumentException("All four typed player datasets are required together");
+        }
+        boolean expectedTypedProvided = expectedTypedCurrentPlayers != null
+                || expectedTypedHistoricalPlayers != null || expectedTypedCurrentJuniors != null
+                || expectedTypedHistoricalJuniors != null;
+        if (expectedTypedProvided && (!typedProvided || expectedTypedCurrentPlayers == null
+                || expectedTypedHistoricalPlayers == null || expectedTypedCurrentJuniors == null
+                || expectedTypedHistoricalJuniors == null)) {
+            throw new IllegalArgumentException("All four expected typed player datasets are required with typed writes");
         }
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
@@ -78,6 +118,12 @@ public final class AsistenteUpdateDAO {
                 assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
                 assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
                 assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
+                if (expectedTypedProvided) {
+                    assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
+                    assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
+                    assertRelationalUnchanged(connection, tid, "JUVENILE", expectedTypedCurrentJuniors);
+                    assertRelationalUnchanged(connection, tid, "JUVENILE_HISTORY", expectedTypedHistoricalJuniors);
+                }
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
@@ -104,6 +150,16 @@ public final class AsistenteUpdateDAO {
             } finally {
                 connection.setAutoCommit(true);
             }
+        }
+    }
+
+    private void assertRelationalUnchanged(Connection connection, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected typed player state is required");
+        Map<Integer, TeamPlayerRecord> current =
+                players.loadRelationalWithinTransaction(connection, tid, recordType);
+        if (!current.equals(expected)) {
+            throw new SQLException("Typed team data changed during update: tid=" + tid + ", recordType=" + recordType);
         }
     }
 
