@@ -277,9 +277,10 @@ public class UsuarioBO {
 				coachSkills[6] = coach.getCreacion();
 				coachSkills[7] = coach.getAnotacion();
 			}
-			String coachFallback = oldRound != null && coach != null
+			String coachFallback = oldRound != null
 					&& oldRound.getCoachPayloadFallback() != null
-					&& !hasCoachSkills(coachSkills) ? oldRound.getCoachPayloadFallback() : null;
+					&& Arrays.equals(oldRound.getCoachSkills(), coachSkills)
+					? oldRound.getCoachPayloadFallback() : null;
 			String overflow = oldRound == null ? null : oldRound.getTrainingTypeOverflow();
 			List<String> unknown = oldRound == null ? Collections.<String>emptyList() : oldRound.getExtensions();
 			java.math.BigDecimal assistant = usuario.getNivel_asistentes().get(jornada);
