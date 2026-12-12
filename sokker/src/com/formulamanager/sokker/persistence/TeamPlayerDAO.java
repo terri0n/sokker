@@ -424,6 +424,7 @@ public final class TeamPlayerDAO {
             d.executeUpdate();
         }
         insertRelationalRecords(c, tid, recordType, records);
+        upsertTeamPlayerDocument(c, tid, recordType, 0);
     }
 
     /** Upserts one player without replacing the rest of its team/record-type dataset. */
@@ -448,6 +449,12 @@ public final class TeamPlayerDAO {
         validate(tid, recordType, 0);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (record == null) throw new IllegalArgumentException("Player record is required");
+        boolean juniorRecordType = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
+        if (record.pid < 0 || record.tid != tid || record.snapshots.isEmpty()
+                || record.junior != juniorRecordType) {
+            throw new IllegalArgumentException("Invalid typed player record for TID " + tid
+                    + " and record type " + recordType);
+        }
         try (PreparedStatement d = c.prepareStatement(
                 "DELETE FROM team_player_snapshot_extension WHERE tid=? AND record_type=? AND pid=?")) {
             d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, record.pid); d.executeUpdate();
@@ -462,6 +469,21 @@ public final class TeamPlayerDAO {
         }
         insertRelationalRecords(c, tid, recordType,
                 Collections.singletonMap(Integer.valueOf(record.pid), record));
+        upsertTeamPlayerDocument(c, tid, recordType, 0);
+    }
+
+    private void upsertTeamPlayerDocument(Connection c, int tid, String recordType, int snapshotRound)
+            throws SQLException {
+        try (PreparedStatement document = c.prepareStatement(
+                "INSERT OR REPLACE INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) " +
+                "VALUES(?,?,?,?,?)")) {
+            document.setString(1, canonicalPath(tid, recordType, snapshotRound));
+            document.setInt(2, tid);
+            document.setString(3, recordType);
+            document.setInt(4, snapshotRound);
+            document.setLong(5, System.currentTimeMillis());
+            document.executeUpdate();
+        }
     }
 
     private void insertRelationalRecords(Connection c, int tid, String recordType,
