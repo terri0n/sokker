@@ -400,7 +400,7 @@ public final class PersistenceRoundTrip {
                 "Unknown Usuario.properties key was lost");
         String usuario = saved.getSerialized();
         require(usuario != null && usuario.endsWith(",future-one,future-two,*"),
-                "Future usuario= fields were lost");
+                "Future usuario= fields were lost; actual=" + usuario);
         String entrenamiento = saved.getTraining().get(1200);
         require(entrenamiento != null && entrenamiento.endsWith(",future-training,*"),
                 "Future entrenamiento fields were lost");
