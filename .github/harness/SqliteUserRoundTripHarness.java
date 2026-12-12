@@ -73,6 +73,21 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Named account columns or ordered future fields did not round-trip; expected=" + expectedAccountPayload + "; actual=" + record.getSerialized());
         if (!record.getSerialized().contains("future-account-field"))
             throw new AssertionError("Unknown trailing account fields were lost");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT club_tid,national_team_tid,default_tid,club_name,national_team_name," +
+                     "club_round,national_team_round,failed_attempts,ntdb_enabled,locale,country_id,numbers,receive_ntdb " +
+                     "FROM app_user_account WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || !"123".equals(r.getString(1)) || !"456".equals(r.getString(2))
+                    || !"123".equals(r.getString(3)) || !"Club".equals(r.getString(4))
+                    || !"NT".equals(r.getString(5)) || !"88".equals(r.getString(6))
+                    || !"77".equals(r.getString(7)) || !"0".equals(r.getString(8))
+                    || !"false".equals(r.getString(9)) || !"EN".equals(r.getString(10))
+                    || !"34".equals(r.getString(11)) || !"false".equals(r.getString(12))
+                    || !"false".equals(r.getString(13)))
+                throw new AssertionError("Known Usuario fields were not mapped to their named account columns");
+        }
         if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
         if (record.getSerialized().contains("obsolete-plaintext-secret")
                 || record.getSerialized().contains("bGVnYWN5LXNlY3JldA=="))
