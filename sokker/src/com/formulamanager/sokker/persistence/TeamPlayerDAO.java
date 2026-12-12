@@ -298,6 +298,23 @@ public final class TeamPlayerDAO {
         return result;
     }
 
+    /** Players whose latest lookup is unresolved or explicitly confirmed as no transfer. */
+    public java.util.Set<Integer> loadTransferLookupSuppressed(int destinationTid) throws SQLException {
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        java.util.Set<Integer> result = new java.util.LinkedHashSet<Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT pid FROM player_transfer_lookup_pending WHERE destination_tid=? " +
+                     "UNION SELECT pid FROM player_transfer_lookup_none WHERE destination_tid=? ORDER BY pid")) {
+            q.setInt(1, destinationTid);
+            q.setInt(2, destinationTid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) result.add(Integer.valueOf(r.getInt(1)));
+            }
+        }
+        return result;
+    }
+
     public void markTransferLookupPending(int destinationTid, int pid, String error) throws SQLException {
         if (destinationTid <= 0 || pid <= 0) throw new IllegalArgumentException("destination tid and pid must be positive");
         try (Connection c = database.openConnection();
