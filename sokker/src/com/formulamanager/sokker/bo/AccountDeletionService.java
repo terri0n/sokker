@@ -28,6 +28,9 @@ public final class AccountDeletionService {
 
     interface FileOperations {
         void deleteIfExists(File file) throws IOException;
+        default void deleteAccount(String login, File file) throws IOException {
+            deleteIfExists(file);
+        }
         default void deleteTeamData(int tid) throws IOException {
             if (!SqlitePersistence.isInitialized()) return;
             try {
@@ -53,13 +56,18 @@ public final class AccountDeletionService {
             if (file.getName().endsWith(".properties") && SqlitePersistence.isInitialized()) {
                 // SQLite owns the live data now. Keep every imported source file
                 // (accounts, rosters, histories and backups) as a recovery copy.
-                // The corresponding relational rows are removed by the DAO.
                 return;
             }
             if (file.getName().endsWith(".properties") && SqlitePersistence.forFile(file) != null) {
                 Util.borrar_properties(file.getPath());
             }
             Files.deleteIfExists(file.toPath());
+        }
+
+        @Override
+        public void deleteAccount(String login, File file) throws IOException {
+            if (SqlitePersistence.isInitialized()) UsuarioBO.borrar_usuario(login);
+            else deleteIfExists(file);
         }
     };
 
@@ -259,11 +267,7 @@ public final class AccountDeletionService {
         // The account row is removed last. The original .properties file is
         // retained as a backup after SQLite cutover; before cutover, preserve
         // the historical file-based deletion behavior.
-        if (SqlitePersistence.isInitialized()) {
-            UsuarioBO.borrar_usuario(manifest.login);
-        } else {
-            files.deleteIfExists(manifest.accountFile);
-        }
+        files.deleteAccount(manifest.login, manifest.accountFile);
     }
 
 }
