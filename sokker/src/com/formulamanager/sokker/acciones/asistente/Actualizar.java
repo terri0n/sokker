@@ -66,11 +66,12 @@ public class Actualizar extends SERVLET_ASISTENTE {
 		_log(request, "");
 								
 							// Actualizo el login/password por si han cambiado.
+							String passwordCodificada = Util.getMD5(ipassword);
 							boolean passwordActualizada = tid_actualizacion > NtdbBO.MAX_ID_SELECCION
-									&& !Util.getMD5(ipassword).equals(usuario.getPassword());
+									&& !passwordCodificada.equals(usuario.getPassword());
 							if (tid_actualizacion > NtdbBO.MAX_ID_SELECCION) {
 								usuario.setLogin_sokker(ilogin);
-								usuario.setPassword(Util.getMD5(ipassword));
+								usuario.setPassword(passwordCodificada);
 								usuario.setActualizacion_automatica(null);
 							}
 
