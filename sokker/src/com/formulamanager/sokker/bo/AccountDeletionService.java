@@ -50,6 +50,11 @@ public final class AccountDeletionService {
         }
     }
 
+    private static void ensureMigrationIdle() throws IOException {
+        if (SqlitePersistence.isMigrationInProgress())
+            throw new IOException("Account deletion is disabled during SQLite migration");
+    }
+
     private static final FileOperations REAL_FILE_OPERATIONS = new FileOperations() {
         @Override
         public void deleteIfExists(File file) throws IOException {
@@ -131,6 +136,13 @@ public final class AccountDeletionService {
     }
 
     public static DeletionManifest buildManifest(String login) throws IOException {
+        synchronized (SqlitePersistence.class) {
+            ensureMigrationIdle();
+            return buildManifestLocked(login);
+        }
+    }
+
+    private static DeletionManifest buildManifestLocked(String login) throws IOException {
         if (login == null || login.trim().isEmpty()) {
             throw new IOException("Usuario no especificado");
         }
@@ -244,6 +256,13 @@ public final class AccountDeletionService {
     }
 
     static void execute(DeletionManifest manifest, FileOperations files) throws IOException {
+        synchronized (SqlitePersistence.class) {
+            ensureMigrationIdle();
+            executeLocked(manifest, files);
+        }
+    }
+
+    private static void executeLocked(DeletionManifest manifest, FileOperations files) throws IOException {
         if (manifest == null) {
             throw new IOException("Manifiesto de borrado no especificado");
         }

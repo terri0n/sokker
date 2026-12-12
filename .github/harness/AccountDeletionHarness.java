@@ -36,6 +36,7 @@ public final class AccountDeletionHarness {
         testPlayerMigrationRunsAfterPreviousImport();
         nationalTeamDataIsPreserved();
         configuredAdminCannotBeDeleted();
+        accountDeletionIsBlockedDuringMigration();
         deletionIsIdempotent();
         accountFileSurvivesInjectedFailure();
     }
@@ -236,6 +237,41 @@ public final class AccountDeletionHarness {
         }
         require(failed, "Configured admin account was deletable");
         require(UsuarioBO.leer_usuario("admin", false) != null, "Admin account changed during manifest build");
+    }
+
+    private static void accountDeletionIsBlockedDuringMigration() throws Exception {
+        Path data = configure("sokker-delete-during-migration-", "admin");
+        seedUser(data, "alice", 123, null, true);
+        seedTeamFiles(data, 123);
+        initializeSqlite(data);
+        AccountDeletionService.DeletionManifest manifest = AccountDeletionService.buildManifest("alice");
+        Field migrationFlag = SqlitePersistence.class.getDeclaredField("migrationInProgress");
+        migrationFlag.setAccessible(true);
+        migrationFlag.setBoolean(null, true);
+        try {
+            boolean buildRejected = false;
+            try {
+                AccountDeletionService.buildManifest("alice");
+            } catch (IOException expected) {
+                buildRejected = true;
+            }
+            require(buildRejected, "Deletion manifest must not be built while migration is in progress");
+
+            boolean executeRejected = false;
+            try {
+                AccountDeletionService.execute(manifest);
+            } catch (IOException expected) {
+                executeRejected = true;
+            }
+            require(executeRejected, "Account deletion must be rejected before any mutation during migration");
+            require(UsuarioBO.leer_usuario("alice", false) != null,
+                    "Account was deleted despite the migration guard");
+            require(hasTestPlayer(123), "Team test player was deleted despite the migration guard");
+            require(UsuarioBO.obtener_fecha_solicitud_borrado("alice") != null,
+                    "Account deletion metadata changed despite the migration guard");
+        } finally {
+            migrationFlag.setBoolean(null, false);
+        }
     }
 
     private static void deletionIsIdempotent() throws Exception {
