@@ -205,7 +205,10 @@ public final class PersistenceRoundTrip {
 
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
-            require(!initial.exists(), "Initial legacy source was not retired");
+            SqlitePersistence.migrateLegacy();
+            require(initial.isFile(), "Imported legacy source should remain as a recovery backup");
+            require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
+                    "Initial legacy properties were not imported into SQLite");
 
             File late = data.resolve("late.properties").toFile();
             Properties lateProperties = new Properties();
@@ -215,6 +218,7 @@ public final class PersistenceRoundTrip {
             }
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
             require(!SqlitePersistence.exists(late),
                     "A post-migration .properties file was imported into the SQLite store");
