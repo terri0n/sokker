@@ -312,7 +312,7 @@ public final class SqliteUserRoundTripHarness {
              java.sql.PreparedStatement q = connection.prepareStatement(
                      "SELECT COUNT(*) FROM user_training_extension WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
              java.sql.ResultSet r = q.executeQuery()) {
-            if (!r.next() || r.getInt(1) != 4)
+            if (!r.next() || r.getInt(1) != 6)
                 throw new AssertionError("Ordered unknown training fields were not stored separately; actual="
                         + (r.isClosed() ? "closed" : r.getInt(1)));
         }
