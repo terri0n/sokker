@@ -1,4 +1,29 @@
-# Native SQLite persistence migration
+# Native SQLite persistence
+
+> **Esquema de instalación: inicial y único.** La versión de producción se crea directamente desde los ficheros `.properties` existentes. No se soportan ni se ejecutan actualizaciones entre esquemas SQLite de desarrollo. La tabla `schema_version` contiene únicamente el identificador del esquema inicial (`1`) para detectar y rechazar una base de pruebas incompatible; no es una cadena de migraciones. Los marcadores `migration_marker` de los importadores son distintos: permiten completar de forma segura la importación inicial de los ficheros `.properties`.
+
+> La SQLite creada durante las pruebas locales es desechable. Si tiene otro esquema, la aplicación la rechazará sin transformarla. La fuente de datos para una instalación nueva son los ficheros `.properties`; no se deben copiar ni actualizar bases SQLite intermedias.
+
+## Estado de implementación
+
+- `SqliteDatabase` crea directamente el esquema relacional definitivo con versión inicial `1`. No contiene migraciones DDL para versiones SQLite anteriores.
+- Las tablas de jugadores, snapshots y extensiones incluyen `snapshot_round` desde su creación. La procedencia de traspasos se crea directamente con clave por equipo destino, jugador y jornada de traspaso.
+- `app_user` se crea con todas sus columnas definitivas. Las cuentas y rondas de entrenamiento se importan desde los `.properties` a columnas relacionales y extensiones ordenadas; no se convierten tablas `serialized_data` de SQLite antiguo.
+- La importación inicial conserva los ficheros originales. Los importadores especializados normalizan usuarios, entrenamiento, jugadores, juveniles, históricos, backups, grupos y Factor X.
+- La importación de jugadores verifica los registros tipados mediante lectura posterior y conserva los payloads originales como fuente de recuperación. El funcionamiento normal utiliza los DAO relacionales y no depende de una base SQLite de una versión previa.
+- Los marcadores de importación de `.properties` permiten reanudar una importación interrumpida sin convertirlos en migraciones de esquema.
+
+## Invariantes de datos
+
+- `Jugador` y `Usuario` deben conservar todos los campos conocidos, campos desconocidos, valores vacíos y metadatos históricos que aparezcan en los ficheros reales.
+- Los backups numerados se identifican por su `snapshot_round`; nunca se mezclan con la plantilla actual.
+- Las cuatro colecciones de jugadores/juveniles (actuales e históricas) se actualizan atómicamente.
+- Los datos de prueba (`prueba/<tid>.properties`) mantienen separadas la configuración de entrenamiento del usuario de prueba y el jugador PID 0.
+- `iberica.properties` está fuera del alcance: no se importa ni se usa como persistencia.
+
+---
+
+
 
 ## Usuarios de entrenamiento de prueba
 
@@ -18,7 +43,7 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 18; player cutover in progress)
+## Historical audit notes (development snapshots only; not a schema-upgrade plan)
 
 The user/account domain has now moved to relational runtime persistence, while player and junior persistence remains serialized:
 
@@ -202,7 +227,7 @@ The native cutover must preserve this atomicity and optimistic concurrency contr
 - `app_user.serialized_data` is removed after the account import. Known account values are in `app_user_account`; ordered unknown values are in `app_user_account_extension`.
 - `user_training.serialized_data` is removed after conversion. Runtime reads/writes use `user_training_round` and `user_training_extension`.
 - `UsuarioBO` no longer splits account or training CSV strings and no longer calls `Usuario.serializar()` on runtime saves. The remaining positional list constructor is a model-hydration compatibility boundary, not a persisted payload.
-- `SqliteDatabase` is schema version 17. The new player/junior tables are currently a typed shadow representation; migration/backfill and runtime cutover remain pending. Existing player/property extension tables remain separate from the serialized player entity payload; their import/usage semantics must be traced before removal.
+- Historical note (superseded): this audit was written while the implementation still used a serialized player shadow table and intermediate schema versions. The current implementation is described in **Estado de implementación** above; none of the historical schema versions below are supported upgrade targets.
 - `player_group_assignment` keys player assignment by `(tid,pid)` and enforces user ownership with triggers. A new canonical player identity must preserve default/shared groups and per-user groups without weakening those constraints.
 
 ### Next implementation boundary
@@ -638,7 +663,7 @@ The current `Juvenil` source confirms that the persisted junior payload is delib
 - The junior model inherits many senior-player fields that are not part of the junior serializer. Do not create junior columns for those inherited defaults unless a separate junior workflow demonstrably assigns and persists them.
 
 Therefore the typed junior model should store the junior-specific values plus the shared identity/context required by the roster relation, and recompute level bounds/regression/talent after loading the ordered history. Tests must compare these derived values before and after a full legacy-import -> relational-load conversion, including histories with one observation (where talent remains unavailable) and histories with repeated levels.
-### Transfer lookup state and retry behavior (implemented on schema version 12)
+### Transfer lookup state and retry behavior (historical development note)
 
 During a roster refresh, transfer provenance is looked up only for player IDs absent from the previously stored current roster. A per-player API or payload failure no longer aborts the roster update. The failed `(destination_tid,pid)` is stored in `player_transfer_lookup_pending` with its last-attempt timestamp and error text.
 
@@ -696,7 +721,7 @@ usuario2 remains necessary for test players (PID <= 0), whose auxiliary account 
 - Origin training remains owned by the origin account and is never copied into destination training rows.
 
 
-## Relational IP penalty storage (schema version 13)
+## Historical design note: relational IP penalty storage
 
 The Asistente and SETE login handlers now use `LoginIpPenaltyDAO` and the `login_ip_penalty(ip,penalty,updated_at)` table instead of reading and rewriting `IPs.properties`.
 
@@ -709,7 +734,7 @@ The Asistente and SETE login handlers now use `LoginIpPenaltyDAO` and the `login
 The `LoginIpPenaltyHarness` covers increments, persistence across DAO instances, daily decay, zero-row cleanup, administrative clearing and invalid IP input. This change migrates the live penalty read/write paths; the legacy `IPs.properties` source is no longer consulted at runtime. If a deployment still has nonzero values in that file at cutover, they require a one-time import before enabling the new code; the existing migration pipeline's generic property import is the source for that operation.
 
 
-## Relational scout relationships (schema version 14)
+## Historical design note: relational scout relationships
 
 The `NTDB.properties` scout list is now imported into `user_scout_owner` and `user_scout`:
 - `user_scout_owner` preserves the distinction between an account that has never configured scouts and one that explicitly saved an empty list.
@@ -723,7 +748,7 @@ The `NTDB.properties` scout list is now imported into `user_scout_owner` and `us
 `UserScoutHarness` covers import of resolved and unresolved logins, case normalization, order, duplicate removal, empty-vs-unconfigured lists, import idempotence, and deletion of both relationship directions. `AccountDeletionHarness` now verifies that account deletion cleans relational edges while leaving the legacy NTDB source bytes unchanged.
 
 
-## Relational training rounds (schema version 15)
+## Historical design note: relational training rounds
 
 Training history is now stored in `user_training_round` and ordered `user_training_extension` rows. The old `user_training` table is an upgrade source only: existing rows are converted transactionally, then removed. Runtime writes no longer put comma-delimited training payloads into that table.
 
@@ -734,7 +759,7 @@ The relational round stores the four formation-specific training types, the lega
 The `SqliteUserRoundTripHarness` verifies pre/post format rows, all four training types, coach vectors, nullable/decimal levels, ordered unknown fields, conversion of pre-existing SQLite serialized rows, and that the legacy staging table is empty after migration. Source `.properties` files remain unchanged.
 
 
-## Relational account fields (schema version 16)
+## Historical design note: relational account fields
 
 `app_user_account` now stores each known `Usuario` field in a named column, with `app_user` retaining identity, account type, parent relationship, notes, deletion request and activity timestamp. Future positional fields are held in ordinal `app_user_account_extension` rows. The account field codec preserves the original field count and sentinel, keeps empty unknown fields, and clears the two retired automatic-update credential slots.
 

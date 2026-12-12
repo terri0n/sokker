@@ -302,10 +302,6 @@ public final class UserDAO {
             insertAccountFields(c, id, data.getLogin(), data.getAccountFields());
         else
             insertAccountData(c, id, purgeLegacyAutomaticUpdateSecrets(data.getSerialized()), data.getLogin(), true);
-        if (tableExists(c, "user_training")) try (PreparedStatement d = c.prepareStatement(
-                "DELETE FROM user_training WHERE user_id=?")) {
-            d.setLong(1, id); d.executeUpdate();
-        }
         // Explicitly clear children as well as parents. This also handles
         // databases created before the extension FK was introduced.
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_extension WHERE user_id=?")) {
@@ -453,7 +449,6 @@ public final class UserDAO {
                     q.setString(1, "test_users_legacy_imported");
                     try (ResultSet r = q.executeQuery()) { testUsersDone = r.next(); }
                 }
-                migrateExistingAccountData(c);
                 for (String path : paths) {
                     boolean testPath = path.startsWith("prueba/");
                     if (testPath ? !testUsersDone : !accountsDone) {
@@ -461,7 +456,6 @@ public final class UserDAO {
                         migrateOne(c, path, properties, legacy.lastModified(c, path));
                     }
                 }
-                migrateExistingTraining(c);
                 if (!accountsDone) try (PreparedStatement marker = c.prepareStatement(
                         "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
                     marker.setString(1, "users_legacy_imported");
@@ -621,58 +615,6 @@ public final class UserDAO {
         }
     }
 
-    private void migrateExistingAccountData(Connection c) throws SQLException {
-        if (columnExists(c, "app_user", "serialized_data")) {
-            final class LegacyAccountRow {
-                final long userId;
-                final String login;
-                final String serialized;
-                LegacyAccountRow(long userId, String login, String serialized) {
-                    this.userId = userId;
-                    this.login = login;
-                    this.serialized = serialized;
-                }
-            }
-            List<LegacyAccountRow> rows = new ArrayList<LegacyAccountRow>();
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT user_id,login,serialized_data FROM app_user WHERE serialized_data IS NOT NULL ORDER BY login");
-                 ResultSet r = q.executeQuery()) {
-                while (r.next()) rows.add(new LegacyAccountRow(r.getLong(1), r.getString(2), r.getString(3)));
-            }
-            for (LegacyAccountRow row : rows) {
-                // Already-normalized account rows win if a previous upgrade was
-                // interrupted after writing typed values but before dropping the
-                // old column.
-                insertAccountData(c, row.userId,
-                        purgeLegacyAutomaticUpdateSecrets(row.serialized), row.login, false);
-            }
-            try (PreparedStatement drop = c.prepareStatement("ALTER TABLE app_user DROP COLUMN serialized_data")) {
-                drop.execute();
-            }
-        }
-        try (PreparedStatement marker = c.prepareStatement(
-                "INSERT OR IGNORE INTO migration_marker(name,completed_at) VALUES('user_account_relational_imported',?)")) {
-            marker.setLong(1, System.currentTimeMillis());
-            marker.executeUpdate();
-        }
-    }
-
-    private static boolean columnExists(Connection c, String table, String column) throws SQLException {
-        try (java.sql.Statement statement = c.createStatement();
-             ResultSet r = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (r.next()) if (column.equals(r.getString("name"))) return true;
-            return false;
-        }
-    }
-
-    private static boolean tableExists(Connection c, String tableName) throws SQLException {
-        try (PreparedStatement q = c.prepareStatement(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
-            q.setString(1, tableName);
-            try (ResultSet r = q.executeQuery()) { return r.next(); }
-        }
-    }
-
     private Map<Integer, UserTrainingRoundCodec.RoundData> loadTrainingRounds(
             Connection c, long userId) throws SQLException {
         Map<Integer, List<String>> extensions = new HashMap<Integer, List<String>>();
@@ -726,27 +668,6 @@ public final class UserDAO {
             }
         }
 
-        // Transitional fallback for rows written by an older application
-        // between schema upgrade and the one-time relational import.
-        if (tableExists(c, "user_training")) {
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT round_no,serialized_data FROM user_training WHERE user_id=? ORDER BY round_no")) {
-                q.setLong(1, userId);
-                try (ResultSet r = q.executeQuery()) {
-                    while (r.next()) {
-                        Integer round = Integer.valueOf(r.getInt(1));
-                        if (!training.containsKey(round)) {
-                            try {
-                                training.put(round, UserTrainingRoundCodec.parse(r.getString(2)));
-                            } catch (IllegalArgumentException e) {
-                                throw new SQLException("Invalid legacy training row for user_id " + userId
-                                        + " round " + round, e);
-                            }
-                        }
-                    }
-                }
-            }
-        }
         return training;
     }
 
@@ -815,39 +736,6 @@ public final class UserDAO {
                 e.addBatch();
             }
             e.executeBatch();
-        }
-    }
-
-    private void migrateExistingTraining(Connection c) throws SQLException {
-        final class LegacyTrainingRow {
-            final long userId;
-            final int round;
-            final String payload;
-            LegacyTrainingRow(long userId, int round, String payload) {
-                this.userId = userId;
-                this.round = round;
-                this.payload = payload;
-            }
-        }
-        if (tableExists(c, "user_training")) {
-            List<LegacyTrainingRow> legacyRows = new ArrayList<LegacyTrainingRow>();
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT user_id,round_no,serialized_data FROM user_training ORDER BY user_id,round_no");
-                 ResultSet r = q.executeQuery()) {
-                while (r.next()) legacyRows.add(new LegacyTrainingRow(r.getLong(1), r.getInt(2), r.getString(3)));
-            }
-            for (LegacyTrainingRow row : legacyRows) {
-                // Typed rows win if a newer save already replaced this round.
-                insertTrainingRound(c, row.userId, row.round, row.payload, false);
-            }
-            try (PreparedStatement d = c.prepareStatement("DROP TABLE user_training")) {
-                d.execute();
-            }
-        }
-        try (PreparedStatement marker = c.prepareStatement(
-                "INSERT OR IGNORE INTO migration_marker(name,completed_at) VALUES('user_training_relational_imported',?)")) {
-            marker.setLong(1, System.currentTimeMillis());
-            marker.executeUpdate();
         }
     }
 

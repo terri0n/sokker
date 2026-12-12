@@ -170,9 +170,9 @@ public final class SqliteUserRoundTripHarness {
             legacyTraining.executeUpdate();
         }
         dao.migrateLegacy(legacyStore, root);
-        UserDAO.UserRecord afterSqliteUpgrade = dao.load("levi");
+        UserDAO.UserRecord afterLegacyImport = dao.load("levi");
         if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*".equals(
-                afterSqliteUpgrade.getTraining().get(90)))
+                afterLegacyImport.getTraining().get(90)))
             throw new AssertionError("Previously persisted serialized SQLite training row was not converted");
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
@@ -185,16 +185,16 @@ public final class SqliteUserRoundTripHarness {
         // Exercise the normal typed write path used by UsuarioBO. No training
         // row is serialized to a comma-delimited payload on this path.
         java.util.Map<Integer, UserTrainingRoundCodec.RoundData> typedRounds =
-                new java.util.TreeMap<Integer, UserTrainingRoundCodec.RoundData>(afterSqliteUpgrade.getTrainingRounds());
+                new java.util.TreeMap<Integer, UserTrainingRoundCodec.RoundData>(afterLegacyImport.getTrainingRounds());
         typedRounds.put(Integer.valueOf(994), UserTrainingRoundCodec.create(1, 5,
                 new String[] {"Porteria", "Defensa", "", ""}, null, null,
                 new Integer[] {1, 2, 3, 4, 5, 6, 7, 8}, null, "7.50", "6.25",
                 java.util.Arrays.asList("typed-extra", "")));
-        dao.save(UserDAO.SaveData.fromRelationalData("levi", null, afterSqliteUpgrade.getAccountFields(),
-                afterSqliteUpgrade.getNotes(), afterSqliteUpgrade.getDeletionRequestedAt(),
-                typedRounds, afterSqliteUpgrade.getExtensions()));
-        afterSqliteUpgrade = dao.load("levi");
-        UserTrainingRoundCodec.RoundData typedCurrentRound = afterSqliteUpgrade.getTrainingRounds().get(Integer.valueOf(994));
+        dao.save(UserDAO.SaveData.fromRelationalData("levi", null, afterLegacyImport.getAccountFields(),
+                afterLegacyImport.getNotes(), afterLegacyImport.getDeletionRequestedAt(),
+                typedRounds, afterLegacyImport.getExtensions()));
+        afterLegacyImport = dao.load("levi");
+        UserTrainingRoundCodec.RoundData typedCurrentRound = afterLegacyImport.getTrainingRounds().get(Integer.valueOf(994));
         if (typedCurrentRound == null || typedCurrentRound.getFormatVersion() != 1
                 || !"Porteria".equals(typedCurrentRound.getTraining(0))
                 || !"Defensa".equals(typedCurrentRound.getTraining(1))
@@ -277,7 +277,7 @@ public final class SqliteUserRoundTripHarness {
                 || Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
             throw new AssertionError("Missing account preferences must default to false");
 
-        Map<Integer, String> training = new HashMap<Integer, String>(afterSqliteUpgrade.getTraining());
+        Map<Integer, String> training = new HashMap<Integer, String>(afterLegacyImport.getTraining());
         training.put(89, "Defensa,,,,,*");
         training.put(993, "Defensa-Porteria---,,8;7;6;5;4;3;2;1,6.25,4.75,new-extra,*");
         Properties extensions = record.getExtensions();

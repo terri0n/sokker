@@ -176,23 +176,9 @@ public final class AccountDeletionHarness {
         SqliteDatabase assistantDatabase =
                 new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
-        Properties principalProperties = load(data.resolve("_alice.properties").toFile());
-        try (java.sql.Connection connection = assistantDatabase.openConnection();
-             java.sql.Statement addLegacyColumn = connection.createStatement()) {
-            addLegacyColumn.execute("ALTER TABLE app_user ADD COLUMN serialized_data TEXT");
-        }
-        try (java.sql.Connection connection = assistantDatabase.openConnection();
-             java.sql.PreparedStatement account = connection.prepareStatement(
-                 "INSERT INTO app_user(login,notes,updated_at,user_type,serialized_data) VALUES(?,?,?,?,?) " +
-                 "ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data," +
-                 "notes=excluded.notes,user_type=excluded.user_type")) {
-            account.setString(1, "alice");
-            account.setString(2, principalProperties.getProperty("notas", ""));
-            account.setLong(3, System.currentTimeMillis());
-            account.setString(4, "ACCOUNT");
-            account.setString(5, principalProperties.getProperty("usuario"));
-            account.executeUpdate();
-        }
+        // The earlier one-shot import has already normalized the principal
+        // account. This test only verifies that the independent test-user and
+        // PID-zero documents are still imported when their markers are absent.
         try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement marker = connection.prepareStatement(
                  "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
@@ -210,7 +196,7 @@ public final class AccountDeletionHarness {
         SqlitePersistence.migrateLegacy();
         require(hasTestPlayer(123),
                 "Test player was not imported when the previous player migration marker already existed");
-        require(hasTestUser(123, "alice"), "Test user upgrade did not retain its principal account");
+        require(hasTestUser(123, "alice"), "Test-user import did not retain its principal account");
     }
 
     private static void nationalTeamDataIsPreserved() throws Exception {

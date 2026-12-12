@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 18;
+    private static final int SCHEMA_VERSION = 1;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -73,155 +73,61 @@ public final class SqliteDatabase {
 
     public void initialize() throws SQLException, IOException {
         try (Connection connection = openConnection()) {
-            // DELETE journaling avoids persistent -wal and -shm files beside the DB.
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA journal_mode=DELETE");
             }
             connection.setAutoCommit(false);
             try {
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
-                    statement.execute("INSERT INTO schema_version(version) SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM schema_version)");
+                boolean versionTableExists;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version'");
+                     ResultSet result = query.executeQuery()) {
+                    versionTableExists = result.next();
                 }
-
-                int currentVersion;
-                try (Statement statement = connection.createStatement();
-                     java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
-                    currentVersion = result.next() ? result.getInt(1) : 0;
-                }
-                if (currentVersion > SCHEMA_VERSION) {
-                    throw new SQLException("Database schema " + currentVersion +
-                            " is newer than supported schema " + SCHEMA_VERSION);
-                }
-
-                // Version 1 kept both the original file BLOB and its parsed
-                // entries. Drop only the redundant BLOB; retain every key/value.
-                if (currentVersion == 1 && hasColumn(connection, "legacy_properties_file", "content")) {
+                if (versionTableExists) {
+                    int currentVersion;
+                    try (Statement statement = connection.createStatement();
+                         ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
+                        currentVersion = result.next() ? result.getInt(1) : 0;
+                    }
+                    if (currentVersion != SCHEMA_VERSION) {
+                        throw new SQLException("Unsupported SQLite schema " + currentVersion
+                                + ". This release creates schema " + SCHEMA_VERSION
+                                + " directly from legacy .properties files; remove only the disposable test database.");
+                    }
+                } else {
+                    try (Statement query = connection.createStatement();
+                         ResultSet result = query.executeQuery(
+                                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' LIMIT 1")) {
+                        if (result.next()) throw new SQLException(
+                                "Existing SQLite database has no supported schema marker; "
+                                + "intermediate test databases are not upgraded.");
+                    }
                     try (Statement statement = connection.createStatement()) {
-                        statement.execute("ALTER TABLE legacy_properties_file DROP COLUMN content");
+                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=1))");
+                        statement.execute("INSERT INTO schema_version(version) VALUES(" + SCHEMA_VERSION + ")");
                     }
                 }
-
                 try (Statement statement = connection.createStatement()) {
                     statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
-                            "path TEXT PRIMARY KEY NOT NULL," +
-                            "sha256 TEXT NOT NULL," +
-                            "imported_at INTEGER NOT NULL)");
+                            "path TEXT PRIMARY KEY NOT NULL,sha256 TEXT NOT NULL,imported_at INTEGER NOT NULL)");
                     statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_entry (" +
                             "path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE," +
-                            "property_key TEXT NOT NULL," +
-                            "property_value TEXT NOT NULL," +
-                            "PRIMARY KEY(path, property_key))");
+                            "property_key TEXT NOT NULL,property_value TEXT NOT NULL,PRIMARY KEY(path,property_key))");
                     statement.execute("CREATE INDEX IF NOT EXISTS idx_legacy_properties_key " +
                             "ON legacy_properties_entry(property_key)");
-                    if (playerGroupsEnabled) {
-                        createPlayerGroupSchema(connection);
-                        if (currentVersion < 18) migrateTeamPlayerRelationalSnapshots(connection);
-                    } else {
-                        createFactorxSchema(connection);
-                    }
-                    statement.executeUpdate("UPDATE schema_version SET version=" + SCHEMA_VERSION);
+                    if (playerGroupsEnabled) createPlayerGroupSchema(connection);
+                    else createFactorxSchema(connection);
                 }
                 connection.commit();
             } catch (Exception e) {
                 connection.rollback();
-                if (e instanceof SQLException) {
-                    throw (SQLException) e;
-                }
-                if (e instanceof IOException) {
-                    throw (IOException) e;
-                }
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof IOException) throw (IOException) e;
                 throw new SQLException("Cannot initialize SQLite schema", e);
             } finally {
                 connection.setAutoCommit(true);
             }
-        }
-    }
-
-
-    /**
-     * Adds the backup-file round to every normalized player key. Existing
-     * typed rows represent the live roster and therefore migrate to round 0.
-     * Children are rebuilt before their parents so foreign-key enforcement
-     * remains enabled throughout the surrounding schema transaction.
-     */
-    private static void migrateTeamPlayerRelationalSnapshots(Connection connection) throws SQLException {
-        if (!hasColumn(connection, "team_player_relational", "snapshot_round")) {
-            try (Statement s = connection.createStatement()) {
-                s.execute("CREATE TABLE team_player_relational_v18 (" +
-                        "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
-                        "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
-                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
-                        "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
-                        "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
-                        "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
-                        "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
-                        "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
-                        "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
-                        "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
-                        "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-                s.execute("CREATE TABLE team_player_snapshot_v18 (" +
-                        "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
-                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
-                        "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
-                        "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
-                        "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
-                        "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
-                        "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
-                        "junior_level INTEGER, junior_weeks INTEGER," +
-                        "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index)," +
-                        "FOREIGN KEY(tid,pid,record_type,snapshot_round) REFERENCES team_player_relational_v18(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
-                s.execute("CREATE TABLE team_player_snapshot_extension_v18 (" +
-                        "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
-                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
-                        "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
-                        "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index,ordinal)," +
-                        "FOREIGN KEY(tid,pid,record_type,snapshot_round,snapshot_index) " +
-                        "REFERENCES team_player_snapshot_v18(tid,pid,record_type,snapshot_round,snapshot_index) ON DELETE CASCADE)");
-                s.execute("INSERT INTO team_player_relational_v18(tid,pid,record_type,snapshot_round,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player) " +
-                        "SELECT tid,pid,record_type,0,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player FROM team_player_relational");
-                s.execute("INSERT INTO team_player_snapshot_v18(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks) " +
-                        "SELECT tid,pid,record_type,0,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks FROM team_player_snapshot");
-                s.execute("INSERT INTO team_player_snapshot_extension_v18(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
-                        "SELECT tid,pid,record_type,0,snapshot_index,ordinal,value FROM team_player_snapshot_extension");
-                s.execute("DROP TABLE team_player_snapshot_extension");
-                s.execute("DROP TABLE team_player_snapshot");
-                s.execute("DROP TABLE team_player_relational");
-                s.execute("ALTER TABLE team_player_relational_v18 RENAME TO team_player_relational");
-                s.execute("ALTER TABLE team_player_snapshot_v18 RENAME TO team_player_snapshot");
-                s.execute("ALTER TABLE team_player_snapshot_extension_v18 RENAME TO team_player_snapshot_extension");
-            }
-        }
-        try (Statement s = connection.createStatement()) {
-            s.execute("DROP INDEX IF EXISTS idx_team_player_relational_lookup");
-            s.execute("DROP INDEX IF EXISTS idx_team_player_snapshot_round");
-            s.execute("CREATE INDEX idx_team_player_relational_lookup " +
-                    "ON team_player_relational(tid,record_type,snapshot_round,pid)");
-            s.execute("CREATE INDEX idx_team_player_snapshot_round " +
-                    "ON team_player_snapshot(tid,record_type,snapshot_round,pid,round_no)");
-        }
-    }
-
-
-    private static void migrateTeamPlayerPidZero(Connection connection) throws SQLException {
-        String tableSql = null;
-        try (PreparedStatement q = connection.prepareStatement(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='team_player'");
-             ResultSet r = q.executeQuery()) {
-            if (r.next()) tableSql = r.getString(1);
-        }
-        if (tableSql == null || !tableSql.contains("CHECK(pid>0)")) return;
-        try (Statement s = connection.createStatement()) {
-            s.execute("DROP INDEX IF EXISTS idx_team_player_lookup");
-            s.execute("ALTER TABLE team_player RENAME TO team_player_before_pid_zero");
-            s.execute("CREATE TABLE team_player (" +
-                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0), " +
-                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL, " +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            s.execute("INSERT INTO team_player(tid,pid,record_type,snapshot_round,serialized_data) " +
-                    "SELECT tid,pid,record_type,snapshot_round,serialized_data FROM team_player_before_pid_zero");
-            s.execute("DROP TABLE team_player_before_pid_zero");
         }
     }
 
@@ -255,11 +161,10 @@ public final class SqliteDatabase {
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
                     "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL," +
                     "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            migrateTeamPlayerPidZero(connection);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_lookup ON team_player(tid,record_type,snapshot_round,pid)");
-            // Typed player/junior rows are introduced alongside the legacy
-            // payload during the verified cutover. The legacy table remains
-            // the import/rollback source until all readers and writers switch.
+            // Canonical typed player/junior rows are the runtime store.
+            // Serialized payloads are retained only as import/recovery input
+            // for installations being initialized from legacy property files.
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
                     "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
@@ -312,8 +217,6 @@ public final class SqliteDatabase {
                     "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
                     "updated_at INTEGER NOT NULL," +
                     "PRIMARY KEY(destination_tid,pid,transfer_round))");
-            addColumn(connection, "player_transfer_provenance", "seller_tid", "INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)");
-            migratePlayerTransferEpisodes(connection);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
                     "ON player_transfer_provenance(pid)");
             // Failed lookups remain retryable after the player has entered the
@@ -335,12 +238,10 @@ public final class SqliteDatabase {
                     "PRIMARY KEY(destination_tid,pid))");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                    "login TEXT NOT NULL COLLATE NOCASE UNIQUE)");
-            addColumn(connection, "app_user", "notes", "TEXT");
-            addColumn(connection, "app_user", "account_deletion_requested_at", "INTEGER");
-            addColumn(connection, "app_user", "updated_at", "INTEGER NOT NULL DEFAULT 0");
-            addColumn(connection, "app_user", "user_type", "TEXT NOT NULL DEFAULT 'ACCOUNT'");
-            addColumn(connection, "app_user", "parent_user_id", "INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE");
+                    "login TEXT NOT NULL COLLATE NOCASE UNIQUE," +
+                    "notes TEXT,account_deletion_requested_at INTEGER," +
+                    "updated_at INTEGER NOT NULL DEFAULT 0,user_type TEXT NOT NULL DEFAULT 'ACCOUNT'," +
+                    "parent_user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE)");
             StringBuilder accountSchema = new StringBuilder(
                     "CREATE TABLE IF NOT EXISTS app_user_account (" +
                     "user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE," +
@@ -357,9 +258,7 @@ public final class SqliteDatabase {
                     "ordinal INTEGER NOT NULL CHECK(ordinal>=0)," +
                     "value TEXT NOT NULL," +
                     "PRIMARY KEY(user_id,ordinal))");
-            // Canonical relational training configuration. A pre-v15 user_training
-            // table is deliberately not recreated: UserDAO detects it on upgrades,
-            // converts its rows and drops it after a successful transaction.
+            // Canonical relational training configuration imported directly from legacy user properties.
             statement.execute("CREATE TABLE IF NOT EXISTS user_training_round (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "round_no INTEGER NOT NULL," +
@@ -455,52 +354,4 @@ public final class SqliteDatabase {
     }
 
 
-    /**
-     * Upgrades the former one-row-per-player provenance to one row per
-     * destination tenure. Existing data becomes the first known episode.
-     */
-    private static void migratePlayerTransferEpisodes(Connection connection) throws SQLException {
-        int primaryKeyColumns = 0;
-        try (Statement q = connection.createStatement();
-             ResultSet r = q.executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
-            while (r.next()) {
-                if (r.getInt("pk") > 0) primaryKeyColumns++;
-            }
-        }
-        if (primaryKeyColumns == 3) return;
-        try (Statement s = connection.createStatement()) {
-            s.execute("DROP TABLE IF EXISTS player_transfer_provenance_episodes");
-            s.execute("CREATE TABLE player_transfer_provenance_episodes (" +
-                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
-                    "pid INTEGER NOT NULL CHECK(pid>0)," +
-                    "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
-                    "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
-                    "updated_at INTEGER NOT NULL," +
-                    "PRIMARY KEY(destination_tid,pid,transfer_round))");
-            s.execute("INSERT INTO player_transfer_provenance_episodes(destination_tid,pid,transfer_round,seller_tid,updated_at) " +
-                    "SELECT destination_tid,pid,transfer_round,seller_tid,updated_at FROM player_transfer_provenance");
-            s.execute("DROP TABLE player_transfer_provenance");
-            s.execute("ALTER TABLE player_transfer_provenance_episodes RENAME TO player_transfer_provenance");
-        }
-    }
-
-    private static void addColumn(Connection connection,String table,String column,String definition) throws SQLException {
-        if(!hasColumn(connection,table,column)) {
-            try(Statement statement=connection.createStatement()) {
-                statement.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);
-            }
-        }
-    }
-
-    private static boolean hasColumn(Connection connection, String table, String column) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             java.sql.ResultSet result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (result.next()) {
-                if (column.equalsIgnoreCase(result.getString("name"))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
 }
