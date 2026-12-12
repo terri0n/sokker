@@ -248,6 +248,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 jugador.setUsuario2(vendedor);
             }
         }
+        // Both sides may revoke consent while an HTTP session remains open.
+        // Refresh both persisted preferences before exposing former-club weeks.
         if (!UsuarioBO.refrescar_preferencia_compartir_entrenamiento(destino)
                 || !destino.isCompartir_entrenamiento_traspasados()
                 || vendedor == null
