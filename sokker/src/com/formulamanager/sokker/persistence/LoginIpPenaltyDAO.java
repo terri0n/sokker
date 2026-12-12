@@ -1,0 +1,113 @@
+package com.formulamanager.sokker.persistence;
+
+import java.io.File;
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+/**
+ * Atomic persistence for the shared login-IP penalty counter.
+ *
+ * The daily worker decrements every positive counter once per day. Request
+ * handlers increment by their existing per-endpoint amount; no read/modify/
+ * write cycle is performed in application memory.
+ */
+public final class LoginIpPenaltyDAO {
+    private final SqliteDatabase database;
+
+    public LoginIpPenaltyDAO(SqliteDatabase database) {
+        if (database == null || !database.isPlayerGroupsEnabled())
+            throw new IllegalArgumentException("Asistente database required");
+        this.database = database;
+    }
+
+    public static LoginIpPenaltyDAO forApplication() throws IOException {
+        File file = SqlitePersistence.getAsistenteDatabaseFile();
+        if (file == null) throw new IOException("SQLite Asistente database is not initialized");
+        return new LoginIpPenaltyDAO(new SqliteDatabase(file, true));
+    }
+
+    /** Atomically adds a positive penalty and returns the resulting total. */
+    public int increment(String ip, int amount) throws SQLException {
+        validateIp(ip);
+        if (amount <= 0) throw new IllegalArgumentException("amount must be positive");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement upsert = c.prepareStatement(
+                        "INSERT INTO login_ip_penalty(ip,penalty,updated_at) VALUES(?,?,?) " +
+                        "ON CONFLICT(ip) DO UPDATE SET penalty=login_ip_penalty.penalty+excluded.penalty," +
+                        "updated_at=excluded.updated_at")) {
+                    upsert.setString(1, ip);
+                    upsert.setInt(2, amount);
+                    upsert.setLong(3, System.currentTimeMillis());
+                    upsert.executeUpdate();
+                }
+                int total;
+                try (PreparedStatement q = c.prepareStatement(
+                        "SELECT penalty FROM login_ip_penalty WHERE ip=?")) {
+                    q.setString(1, ip);
+                    try (ResultSet r = q.executeQuery()) {
+                        if (!r.next()) throw new SQLException("IP penalty disappeared during increment");
+                        total = r.getInt(1);
+                    }
+                }
+                c.commit();
+                return total;
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    public int get(String ip) throws SQLException {
+        validateIp(ip);
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement("SELECT penalty FROM login_ip_penalty WHERE ip=?")) {
+            q.setString(1, ip);
+            try (ResultSet r = q.executeQuery()) { return r.next() ? r.getInt(1) : 0; }
+        }
+    }
+
+    /** Performs the existing daily decay: subtract one and remove zero rows. */
+    public int decrementAll() throws SQLException {
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                int changed;
+                try (PreparedStatement u = c.prepareStatement(
+                        "UPDATE login_ip_penalty SET penalty=penalty-1,updated_at=? WHERE penalty>1")) {
+                    u.setLong(1, System.currentTimeMillis());
+                    changed = u.executeUpdate();
+                }
+                try (PreparedStatement d = c.prepareStatement("DELETE FROM login_ip_penalty WHERE penalty<=1")) {
+                    changed += d.executeUpdate();
+                }
+                c.commit();
+                return changed;
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    public void clear() throws SQLException {
+        try (Connection c = database.openConnection();
+             PreparedStatement d = c.prepareStatement("DELETE FROM login_ip_penalty")) {
+            d.executeUpdate();
+        }
+    }
+
+    private static void validateIp(String ip) {
+        if (ip == null || ip.trim().length() == 0)
+            throw new IllegalArgumentException("IP address is required");
+    }
+}
