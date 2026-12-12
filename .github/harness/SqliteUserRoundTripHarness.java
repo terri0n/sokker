@@ -296,6 +296,37 @@ public final class SqliteUserRoundTripHarness {
         SqlitePersistence.shutdown();
         delete(root);
         delete(factorxRoot);
+        rejectDuplicateNormalizedAccounts();
+    }
+
+    private static void rejectDuplicateNormalizedAccounts() throws Exception {
+        File root = Files.createTempDirectory("sa-user-login-collision-").toFile();
+        Properties first = new Properties();
+        first.setProperty("usuario", "alice,hash,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false");
+        Properties second = new Properties();
+        second.setProperty("usuario", "ALICE,hash,sokker,123,456,123,Club,NT,88,77,0,false,EN,34,false,false");
+        try (FileOutputStream output = new FileOutputStream(new File(root, "_alice.properties"))) {
+            first.store(output, null);
+        }
+        try (FileOutputStream output = new FileOutputStream(new File(root, "_ALICE.properties"))) {
+            second.store(output, null);
+        }
+        SqliteDatabase database = new SqliteDatabase(new File(root, "asistente.db"), true);
+        database.initialize();
+        boolean rejected = false;
+        try {
+            new UserDAO(database).migrateLegacy(root);
+        } catch (java.sql.SQLException expected) {
+            rejected = expected.getMessage().contains("normalize to login");
+        }
+        if (!rejected) throw new AssertionError("Case-variant account files must not overwrite one another");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement("SELECT COUNT(*) FROM app_user_account");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next() || result.getInt(1) != 0)
+                throw new AssertionError("A rejected duplicate account inventory wrote partial account data");
+        }
+        delete(root);
     }
 
     private static void delete(File file) {

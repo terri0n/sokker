@@ -113,6 +113,43 @@ public final class FactorxPlayerModelHarness {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.PATH_BASE=previousRoot;
         }
+        rejectAliasedSources();
+    }
+
+    private static void rejectAliasedSources() throws Exception {
+        Path root = Files.createTempDirectory("factorx-alias-collision-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-alias-collision-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        Properties formation = new Properties();
+        formation.setProperty("formacion", "_541");
+        for (String suffix : new String[] {"_venezuela", "_inter"}) {
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("factorx.properties" + suffix).toFile())) {
+                formation.store(output, null);
+            }
+        }
+        try {
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            boolean rejected = false;
+            try {
+                SqlitePersistence.migrateLegacy();
+            } catch (java.sql.SQLException expected) {
+                rejected = expected.getMessage().contains("same dataset");
+            }
+            require(rejected, "Legacy _inter and _venezuela files must not overwrite the same Factor X dataset");
+            require(Files.exists(factorx.resolve("factorx.properties_inter"))
+                    && Files.exists(factorx.resolve("factorx.properties_venezuela")),
+                    "Ambiguous Factor X source files must remain untouched");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "Ambiguous Factor X source files must not activate SQLite");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
     }
 
     private static void writeLegacyPlayerFile(Path file,int pid,int age,int round) throws Exception {

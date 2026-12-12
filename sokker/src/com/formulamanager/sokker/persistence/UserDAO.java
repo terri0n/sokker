@@ -9,8 +9,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Properties;
 import java.util.TreeMap;
 
@@ -441,6 +443,7 @@ public final class UserDAO {
         }
         List<String> paths = new ArrayList<String>(sourceFiles.keySet());
         Collections.sort(paths);
+        validateUniqueAccountPaths(paths);
 
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
@@ -487,6 +490,19 @@ public final class UserDAO {
         }
 
         // Legacy account files remain untouched as recoverable source copies.
+    }
+
+    private static void validateUniqueAccountPaths(List<String> paths) throws SQLException {
+        Map<String, String> sourceByLogin = new HashMap<String, String>();
+        for (String path : paths) {
+            if (!path.matches("_[^/]+\\.properties")) continue;
+            String login = normalizeLogin(path.substring(1, path.length() - ".properties".length()));
+            String previous = sourceByLogin.put(login, path);
+            if (previous != null) {
+                throw new SQLException("Multiple account source files normalize to login '" + login
+                        + "': " + previous + " and " + path);
+            }
+        }
     }
 
     private void migrateOne(Connection c, String path, Properties p, File source) throws SQLException {

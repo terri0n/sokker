@@ -7,7 +7,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -98,6 +100,7 @@ public final class FactorxDAO {
         final String marker="factorx-normalized-v1";
         java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
         List<String> documents = new ArrayList<String>(sourceFiles.keySet());
+        validateUniqueDocuments(documents);
         try(Connection connection=database.openConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -125,6 +128,19 @@ public final class FactorxDAO {
         // sufficient evidence to retire a source; retirement requires a
         // separate explicit approval after independent verification.
 
+    }
+
+    private static void validateUniqueDocuments(List<String> documents) throws SQLException {
+        Map<String, String> canonicalSources = new HashMap<String, String>();
+        for (String path : documents) {
+            if (!isFactorxDocument(path)) continue;
+            String canonical = path.toLowerCase(java.util.Locale.ROOT).replaceFirst("_inter$", "_venezuela");
+            String previous = canonicalSources.put(canonical, path);
+            if (previous != null) {
+                throw new SQLException("Multiple Factor X source files map to the same dataset: "
+                        + previous + " and " + path);
+            }
+        }
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
