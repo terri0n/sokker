@@ -499,6 +499,17 @@ public final class TeamPlayerDAO {
 
     /** Loads normalized records. An empty result means that this record set has not been backfilled yet. */
     public Map<Integer, TeamPlayerRecord> loadRelational(int tid, String recordType) throws SQLException {
+        return loadRelational(tid, recordType, null);
+    }
+
+    /** Loads one normalized player without materializing the rest of the roster. */
+    public TeamPlayerRecord loadRelationalPlayer(int tid, String recordType, int pid) throws SQLException {
+        if (pid < 0) throw new IllegalArgumentException("pid must be non-negative");
+        return loadRelational(tid, recordType, Integer.valueOf(pid)).get(Integer.valueOf(pid));
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(int tid, String recordType, Integer onlyPid)
+            throws SQLException {
         validate(tid, recordType, 0);
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
@@ -509,9 +520,11 @@ public final class TeamPlayerDAO {
                      "SELECT pid,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing," +
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
-                     "FROM team_player_snapshot WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index")) {
+                     "FROM team_player_snapshot WHERE tid=? AND record_type=? " +
+                     (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
             snapshotQuery.setString(2, recordType);
+            if (onlyPid != null) snapshotQuery.setInt(3, onlyPid.intValue());
             try (ResultSet r = snapshotQuery.executeQuery()) {
                 while (r.next()) {
                     int pid = r.getInt(1);
@@ -554,9 +567,11 @@ public final class TeamPlayerDAO {
 
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
-                    "WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index,ordinal")) {
+                    "WHERE tid=? AND record_type=? " +
+                    (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
                 extensionQuery.setString(2, recordType);
+                if (onlyPid != null) extensionQuery.setInt(3, onlyPid.intValue());
                 try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
                         TeamPlayerRecord.Snapshot row = snapshotIndex.get(r.getInt(1) + ":" + r.getInt(2));
@@ -569,9 +584,11 @@ public final class TeamPlayerDAO {
             try (PreparedStatement coreQuery = c.prepareStatement(
                     "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
                     "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
-                    "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? ORDER BY pid")) {
+                    "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? " +
+                    (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid")) {
                 coreQuery.setInt(1, tid);
                 coreQuery.setString(2, recordType);
+                if (onlyPid != null) coreQuery.setInt(3, onlyPid.intValue());
                 try (ResultSet r = coreQuery.executeQuery()) {
                     while (r.next()) {
                         int pid = r.getInt(1);
@@ -616,6 +633,22 @@ public final class TeamPlayerDAO {
     public Map<Integer,String> load(int tid,String recordType,int snapshotRound) throws SQLException {
         try (Connection c = database.openConnection()) {
             return loadWithinTransaction(c, tid, recordType, snapshotRound);
+        }
+    }
+
+    /** Reads one legacy compatibility row for lazy migration of a single player. */
+    public String loadPlayer(int tid, String recordType, int pid) throws SQLException {
+        validate(tid, recordType, 0);
+        if (pid < 0) throw new IllegalArgumentException("pid must be non-negative");
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0")) {
+            q.setInt(1, tid);
+            q.setInt(2, pid);
+            q.setString(3, recordType);
+            try (ResultSet r = q.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
         }
     }
 
