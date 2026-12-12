@@ -437,6 +437,113 @@ public final class UserDAO {
         }
     }
 
+    private String loadAccountData(Connection c, long userId, String login) throws SQLException {
+        StringBuilder sql = new StringBuilder("SELECT field_count,sentinel_present");
+        for (String column : UserAccountCodec.COLUMN_NAMES) sql.append(",").append(column);
+        sql.append(" FROM app_user_account WHERE user_id=?");
+        UserAccountCodec.AccountData data = new UserAccountCodec.AccountData();
+        try (PreparedStatement q = c.prepareStatement(sql.toString())) {
+            q.setLong(1, userId);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) return null;
+                data.fieldCount = r.getInt("field_count");
+                data.sentinelPresent = r.getInt("sentinel_present") != 0;
+                for (int i = 1; i < UserAccountCodec.COLUMN_NAMES.length + 1; i++)
+                    data.values[i] = r.getString(UserAccountCodec.COLUMN_NAMES[i - 1]);
+            }
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT value FROM app_user_account_extension WHERE user_id=? ORDER BY ordinal")) {
+            q.setLong(1, userId);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) data.extensions.add(r.getString(1));
+            }
+        }
+        return data.toLegacyPayload(login);
+    }
+
+    private void insertAccountData(Connection c, long userId, String serialized,
+            String login, boolean replace) throws SQLException {
+        final UserAccountCodec.AccountData data;
+        try {
+            data = UserAccountCodec.parse(serialized, login);
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Invalid account data for " + login, e);
+        }
+        StringBuilder columns = new StringBuilder("user_id,field_count,sentinel_present");
+        StringBuilder placeholders = new StringBuilder("?,?,?");
+        for (String column : UserAccountCodec.COLUMN_NAMES) {
+            columns.append(",").append(column);
+            placeholders.append(",?");
+        }
+        String mode = replace ? "INSERT OR REPLACE" : "INSERT OR IGNORE";
+        String sql = mode + " INTO app_user_account(" + columns + ") VALUES(" + placeholders + ")";
+        int inserted;
+        try (PreparedStatement p = c.prepareStatement(sql)) {
+            p.setLong(1, userId);
+            p.setInt(2, data.fieldCount);
+            p.setInt(3, data.sentinelPresent ? 1 : 0);
+            for (int i = 1; i < UserAccountCodec.COLUMN_NAMES.length + 1; i++)
+                p.setString(i + 3, data.values[i]);
+            inserted = p.executeUpdate();
+        }
+        if (inserted == 0) return;
+        if (!data.extensions.isEmpty()) try (PreparedStatement e = c.prepareStatement(
+                "INSERT INTO app_user_account_extension(user_id,ordinal,value) VALUES(?,?,?)")) {
+            for (int i = 0; i < data.extensions.size(); i++) {
+                e.setLong(1, userId);
+                e.setInt(2, i);
+                e.setString(3, data.extensions.get(i));
+                e.addBatch();
+            }
+            e.executeBatch();
+        }
+    }
+
+    private void migrateExistingAccountData(Connection c) throws SQLException {
+        if (columnExists(c, "app_user", "serialized_data")) {
+            final class LegacyAccountRow {
+                final long userId;
+                final String login;
+                final String serialized;
+                LegacyAccountRow(long userId, String login, String serialized) {
+                    this.userId = userId;
+                    this.login = login;
+                    this.serialized = serialized;
+                }
+            }
+            List<LegacyAccountRow> rows = new ArrayList<LegacyAccountRow>();
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT user_id,login,serialized_data FROM app_user WHERE serialized_data IS NOT NULL ORDER BY login");
+                 ResultSet r = q.executeQuery()) {
+                while (r.next()) rows.add(new LegacyAccountRow(r.getLong(1), r.getString(2), r.getString(3)));
+            }
+            for (LegacyAccountRow row : rows) {
+                // Already-normalized account rows win if a previous upgrade was
+                // interrupted after writing typed values but before dropping the
+                // old column.
+                insertAccountData(c, row.userId,
+                        purgeLegacyAutomaticUpdateSecrets(row.serialized), row.login, false);
+            }
+            try (PreparedStatement drop = c.prepareStatement("ALTER TABLE app_user DROP COLUMN serialized_data")) {
+                drop.execute();
+            }
+        }
+        try (PreparedStatement marker = c.prepareStatement(
+                "INSERT OR IGNORE INTO migration_marker(name,completed_at) VALUES('user_account_relational_imported',?)")) {
+            marker.setLong(1, System.currentTimeMillis());
+            marker.executeUpdate();
+        }
+    }
+
+    private static boolean columnExists(Connection c, String table, String column) throws SQLException {
+        try (java.sql.Statement statement = c.createStatement();
+             ResultSet r = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (r.next()) if (column.equals(r.getString("name"))) return true;
+            return false;
+        }
+    }
+
     private static boolean tableExists(Connection c, String tableName) throws SQLException {
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
