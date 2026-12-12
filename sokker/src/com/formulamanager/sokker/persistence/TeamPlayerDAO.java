@@ -484,9 +484,9 @@ public final class TeamPlayerDAO {
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index")) {
-            q.setInt(1, tid);
-            q.setString(2, recordType);
-            try (ResultSet r = q.executeQuery()) {
+            snapshotQuery.setInt(1, tid);
+            snapshotQuery.setString(2, recordType);
+            try (ResultSet r = snapshotQuery.executeQuery()) {
                 while (r.next()) {
                     int pid = r.getInt(1);
                     int index = r.getInt(2);
@@ -523,12 +523,12 @@ public final class TeamPlayerDAO {
                     snapshotIndex.put(pid + ":" + index, row);
                 }
             }
-            try (PreparedStatement q = c.prepareStatement(
+            try (PreparedStatement snapshotQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index,ordinal")) {
-                q.setInt(1, tid);
-                q.setString(2, recordType);
-                try (ResultSet r = q.executeQuery()) {
+                extensionQuery.setInt(1, tid);
+                extensionQuery.setString(2, recordType);
+                try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
                         TeamPlayerRecord.Snapshot row = snapshotIndex.get(r.getInt(1) + ":" + r.getInt(2));
                         if (row != null) row.extensions.add(r.getString(3));
@@ -537,13 +537,13 @@ public final class TeamPlayerDAO {
             }
 
             Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-            try (PreparedStatement q = c.prepareStatement(
+            try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
                     "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
                     "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? ORDER BY pid")) {
-                q.setInt(1, tid);
-                q.setString(2, recordType);
-                try (ResultSet r = q.executeQuery()) {
+                coreQuery.setInt(1, tid);
+                coreQuery.setString(2, recordType);
+                try (ResultSet r = coreQuery.executeQuery()) {
                     while (r.next()) {
                         int pid = r.getInt(1);
                         List<TeamPlayerRecord.Snapshot> rows = snapshots.get(Integer.valueOf(pid));
