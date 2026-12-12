@@ -183,15 +183,28 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
             Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
-            for (Entry<Integer, String> record : dao.loadSummary(tid, tipo, 0).entrySet()) {
-                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, null, usuario, null, null, 1);
-                Integer transferRound = transferRounds.get(record.getKey());
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                if (equipo != null) jugador.setEquipo(equipo);
-                jugadores.add(jugador);
+            Map<Integer, String> legacy = dao.loadSummary(tid, tipo, 0);
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo);
+            boolean useRelational = !relational.isEmpty()
+                    && (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
+            if (useRelational) {
+                for (TeamPlayerRecord record : relational.values()) {
+                    Jugador jugador = record.toSummaryEntity(usuario, null);
+                    Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+                    if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                    if (equipo != null) jugador.setEquipo(equipo);
+                    jugadores.add(jugador);
+                }
+            } else {
+                for (Entry<Integer, String> record : legacy.entrySet()) {
+                    Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                            true, null, null, usuario, null, null, 1);
+                    Integer transferRound = transferRounds.get(record.getKey());
+                    if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                    if (equipo != null) jugador.setEquipo(equipo);
+                    jugadores.add(jugador);
+                }
             }
-            // Keep summary and full reads consistent about the authoritative seller.
             restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
             return jugadores;
         } catch (SQLException e) {
@@ -200,31 +213,6 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
         }
     }
-
-    public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
-        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
-		try {
-			TeamPlayerDAO dao = team_player_dao();
-            TeamPlayerDAO.PlayerTransferRecord playerRecord =
-                    dao.loadPlayerTransferRecord(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
-            if (playerRecord == null) return null;
-            String serialized = playerRecord.getSerializedData();
-            Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
-            Integer transferRound = playerRecord.getTransferRound();
-            Integer sellerTid = playerRecord.getSellerTid();
-			if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-            if (sellerTid != null && (jugador.getUsuario2() == null
-                    || !sellerTid.equals(jugador.getUsuario2().getTid()))) {
-                jugador.setUsuario2(resolver_cuenta_por_tid(sellerTid));
-            }
-			if (equipo != null) jugador.setEquipo(equipo);
-            cargar_historial_compartido_traspaso(jugador, sellerTid);
-			return jugador;
-		} catch (SQLException e) {
-			throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
-		}
-	}
-
 
     /**
      * Loads former-club snapshots only for the read-only player history view.
