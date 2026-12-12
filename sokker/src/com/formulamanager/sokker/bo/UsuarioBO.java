@@ -273,10 +273,13 @@ public class UsuarioBO {
 		for (int i = 0; i < 4; i++) jornadas.addAll(usuario.getTipo_entrenamiento(i).keySet());
 		for (Integer jornada : jornadas) {
 			String[] tipos = new String[4];
-			for (int i = 0; i < 4; i++)
-				tipos[i] = Util.nnvl(usuario.getTipo_entrenamiento(i).get(jornada));
+			for (int i = 0; i < 4; i++) {
+				TIPO_ENTRENAMIENTO tipo = usuario.getTipo_entrenamiento(i).get(jornada);
+				tipos[i] = tipo == null ? null : tipo.name();
+			}
 			boolean antiguo = jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO;
-			String demarcacion = antiguo ? Util.nnvl(usuario.getDemarcacion().get(jornada)) : null;
+			DEMARCACION demarcacionEntreno = antiguo ? usuario.getDemarcacion().get(jornada) : null;
+			String demarcacion = demarcacionEntreno == null ? null : demarcacionEntreno.name();
 			Jugador coach = usuario.getEntrenador_principal().get(jornada);
 			Integer[] coachSkills = new Integer[] {
 				coach == null ? null : coach.getCondicion(),
