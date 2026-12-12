@@ -67,6 +67,12 @@ public final class SqliteUserRoundTripHarness {
         // a serialized training row exists in the staging table after account
         // migration has already completed.
         try (java.sql.Connection connection = database.openConnection();
+             java.sql.Statement createLegacyTable = connection.createStatement()) {
+            createLegacyTable.execute("CREATE TABLE user_training (" +
+                    "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "round_no INTEGER NOT NULL,serialized_data TEXT NOT NULL,PRIMARY KEY(user_id,round_no))");
+        }
+        try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement legacyTraining = connection.prepareStatement(
                      "INSERT INTO user_training(user_id,round_no,serialized_data) " +
                      "SELECT user_id,90,? FROM app_user WHERE login='levi'")) {
@@ -80,10 +86,10 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Previously persisted serialized SQLite training row was not converted");
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
-                     "SELECT COUNT(*) FROM user_training WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='user_training'");
              java.sql.ResultSet r = q.executeQuery()) {
             if (!r.next() || r.getInt(1) != 0)
-                throw new AssertionError("Legacy serialized training staging rows were not cleared after conversion");
+                throw new AssertionError("Legacy serialized training table was not dropped after conversion");
         }
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
