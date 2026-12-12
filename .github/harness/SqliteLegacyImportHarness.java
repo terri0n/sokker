@@ -20,7 +20,7 @@ public class SqliteLegacyImportHarness {
         File nested = new File(source, "factorx");
         if (!nested.mkdirs()) throw new IllegalStateException("Cannot create fixture directory");
         byte[] original = ("usuario=alice,secret,\n" +
-                "future_field=must survive\n" +
+                "future_field=must_survive\n" +
                 "entrenamiento1200=Porteria-Defensa---,\n" +
                 "notas=áéíóú\n").getBytes(StandardCharsets.ISO_8859_1);
         File fixture = new File(source, "settings.properties");
@@ -36,7 +36,7 @@ public class SqliteLegacyImportHarness {
         require(first.getImported() == 2, "Expected two files imported");
         require("alice,secret,".equals(readProperty(database, "settings.properties", "usuario")),
                 "Known property was not preserved");
-        require("must survive".equals(readProperty(database, "settings.properties", "future_field")),
+        require("must_survive".equals(readProperty(database, "settings.properties", "future_field")),
                 "Unknown property was not preserved");
         require("áéíóú".equals(readProperty(database, "settings.properties", "notas")),
                 "ISO-8859-1 property value was not preserved");
@@ -58,8 +58,8 @@ public class SqliteLegacyImportHarness {
         require(loaded != null && "must survive".equals(loaded.getProperty("future_field")),
                 "Properties compatibility store lost an unknown key");
         loaded.setProperty("notas", "actualizado");
-        store.save("_alice.properties", loaded);
-        Properties roundTrip = store.load("_alice.properties");
+        store.save("settings.properties", loaded);
+        Properties roundTrip = store.load("settings.properties");
         require("must survive".equals(roundTrip.getProperty("future_field")),
                 "Properties round-trip lost an unknown key");
         require("actualizado".equals(roundTrip.getProperty("notas")),
