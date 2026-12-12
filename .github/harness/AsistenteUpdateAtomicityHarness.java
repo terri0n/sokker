@@ -51,9 +51,9 @@ public final class AsistenteUpdateAtomicityHarness {
             update.save(123, oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                     oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
-                    new UserDAO.SaveData("atomic", null, "must-rollback", null,
+                    new UserDAO.SaveData("atomic", "different-login,*", "must-rollback", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
-        } catch (IllegalArgumentException expected) {
+        } catch (SQLException expected) {
             failed = true;
         }
         require(failed, "Invalid user write did not fail the update");
