@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
@@ -139,6 +140,19 @@ public final class FormerClubHistoryPersistenceHarness {
             require(olderSellerSnapshot.getOriginal() != null
                     && Integer.valueOf(1208).equals(olderSellerSnapshot.getOriginal().getJornada()),
                     "The previous club's own history chain was truncated");
+
+            // The full roster reader must expose the same authorized history,
+            // not only the individual-player expansion endpoint.
+            List<Jugador> fullRoster = AsistenteBO.leer_jugadores(DESTINATION_TID,
+                    "Destination", false, destinationSession);
+            Jugador fullRosterPlayer = null;
+            for (Jugador candidate : fullRoster)
+                if (Integer.valueOf(PID).equals(candidate.getPid())) fullRosterPlayer = candidate;
+            require(fullRosterPlayer != null && fullRosterPlayer.getOriginal() != null
+                            && Integer.valueOf(1221).equals(fullRosterPlayer.getOriginal().getJornada())
+                            && fullRosterPlayer.getOriginal().getOriginal() != null
+                            && Integer.valueOf(1220).equals(fullRosterPlayer.getOriginal().getOriginal().getJornada()),
+                    "Full roster read did not attach consent-authorized former-club history");
             require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
                     "Reading shared history must not rewrite the destination player record");
             Jugador serializedView = new Jugador(Integer.valueOf(PID),
