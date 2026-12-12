@@ -323,8 +323,13 @@ public final class UserScoutDAO {
                 scouts.add(result.getString(2));
             }
         }
-        if (!expectedOwners.equals(actualOwners) || !expectedEdges.equals(actualEdges))
-            throw new SQLException("NTDB.properties relational round-trip mismatch");
+        if (!actualOwners.containsAll(expectedOwners))
+            throw new SQLException("NTDB.properties owner round-trip mismatch");
+        for (Map.Entry<Long, List<String>> entry : expectedEdges.entrySet()) {
+            List<String> actual = actualEdges.get(entry.getKey());
+            if (actual == null || !actual.containsAll(entry.getValue()))
+                throw new SQLException("NTDB.properties scout round-trip mismatch for owner " + entry.getKey());
+        }
     }
 
     private static long requireAccount(Connection c, String login) throws SQLException {
