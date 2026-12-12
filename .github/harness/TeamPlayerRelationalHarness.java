@@ -1,0 +1,167 @@
+import java.io.File;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Juvenil;
+import com.formulamanager.sokker.entity.Usuario;
+import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
+
+/** Verifies normalized player/junior rows round-trip without serialized payloads. */
+public final class TeamPlayerRelationalHarness {
+    public static void main(String[] args) throws Exception {
+        File file = File.createTempFile("team-player-relational", ".sqlite");
+        file.deleteOnExit();
+        SqliteDatabase database = new SqliteDatabase(file, true);
+        try (java.sql.Connection ignored = database.openConnection()) {
+            // Initialize the current schema.
+        }
+        TeamPlayerDAO dao = new TeamPlayerDAO(database);
+        Usuario owner = user(123, "owner");
+        Usuario former = user(456, "former");
+
+        Jugador player = new Jugador();
+        player.setPid(Integer.valueOf(9001));
+        player.setTid(Integer.valueOf(123));
+        player.setNombre("Relational Player");
+        player.setUsuario(owner);
+        player.setUsuario2(former);
+        player.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+        player.setPais(Integer.valueOf(34));
+        player.setFecha(new Date(1700000000123L));
+        player.setActualizado(true);
+        player.setTarjetas(Integer.valueOf(2));
+        player.setNt(Integer.valueOf(4));
+        player.setLesion(Integer.valueOf(1));
+        player.setEn_venta(Integer.valueOf(2));
+        player.setNotas("player notes");
+        player.setSalario(Integer.valueOf(123456));
+        player.setAltura(Integer.valueOf(181));
+        player.setPeso(Integer.valueOf(752));
+        player.setIMC(Integer.valueOf(2290));
+        player.setTalento(Double.valueOf(1.2345d));
+        player.setDestacar(true);
+        player.setColor("#123456");
+        player.setEdicion(Integer.valueOf(7));
+        fillSnapshot(player, 1100, 20, 1500);
+        player.setCamposExtraSerializacion(Arrays.asList("future-player-field"));
+
+        Jugador previous = new Jugador();
+        previous.setPid(Integer.valueOf(9001));
+        previous.setTid(Integer.valueOf(123));
+        previous.setNombre("Relational Player");
+        previous.setUsuario(owner);
+        previous.setUsuario2(former);
+        fillSnapshot(previous, 1087, 19, 1200);
+        previous.setCamposExtraSerializacion(Arrays.asList("future-history-field"));
+        player.setOriginal(previous);
+
+        Map<Integer, TeamPlayerRecord> players = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        players.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(player));
+        dao.saveRelational(123, "PLAYER", players);
+        TeamPlayerRecord loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
+        require(loaded != null && loaded.snapshots.size() == 2,
+                "Current and previous player snapshots were not stored as separate rows");
+        Jugador restored = loaded.toEntity(owner, former);
+        require("Relational Player".equals(restored.getNombre())
+                        && Integer.valueOf(20).equals(restored.getEdad())
+                        && Integer.valueOf(1500).equals(restored.getValor())
+                        && Integer.valueOf(16).equals(restored.getRapidez())
+                        && Integer.valueOf(1087).equals(restored.getOriginal().getJornada())
+                        && Integer.valueOf(19).equals(restored.getOriginal().getEdad()),
+                "Player snapshot values were not restored from relational columns");
+        require("#123456".equals(restored.getColor())
+                        && Double.valueOf(1.2345d).equals(restored.getTalento())
+                        && "former".equals(restored.getUsuario2Login())
+                        && restored.getFecha().getTime() == 1700000000123L,
+                "Player metadata was not restored from relational columns");
+        require(restored.getCamposExtraSerializacion().equals(Arrays.asList("future-player-field"))
+                        && restored.getOriginal().getCamposExtraSerializacion()
+                                .equals(Arrays.asList("future-history-field")),
+                "Unknown snapshot fields were not preserved in the ordered extension relation");
+
+        // A missing former account object must not erase the stored login.
+        player.setUsuario2(null);
+        player.setUsuario2Login("unavailable-former");
+        players.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(player));
+        dao.saveRelational(123, "PLAYER", players);
+        loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
+        restored = loaded.toEntity(owner, null);
+        require("unavailable-former".equals(restored.getUsuario2Login()),
+                "Former-owner login was lost when no local Usuario object exists");
+
+        // Shared seller history is read-only and must not be copied into this team's rows.
+        Jugador shared = new Jugador();
+        shared.setPid(Integer.valueOf(9002));
+        shared.setTid(Integer.valueOf(123));
+        shared.setNombre("Shared");
+        shared.setUsuario(owner);
+        Jugador sellerSnapshot = new Jugador();
+        sellerSnapshot.setPid(Integer.valueOf(9002));
+        sellerSnapshot.setTid(Integer.valueOf(456));
+        sellerSnapshot.setJornada(Integer.valueOf(1000));
+        shared.setOriginalCompartido(sellerSnapshot);
+        require(TeamPlayerRecord.fromEntity(shared).snapshots.size() == 1,
+                "External former-club history must not be copied into the destination record");
+
+        Juvenil junior = new Juvenil(9100, "Relational Junior", 1100, 16, 8, 3, true, owner);
+        junior.setTid(Integer.valueOf(123));
+        junior.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.OTRA);
+        junior.setCamposExtraSerializacion(Arrays.asList("future-junior-field"));
+        Juvenil oldJunior = new Juvenil(9100, "Relational Junior", 1087, 16, 7, 2, true, owner);
+        oldJunior.setTid(Integer.valueOf(123));
+        oldJunior.setCamposExtraSerializacion(Arrays.asList("future-junior-history"));
+        junior.setOriginal(oldJunior);
+        Map<Integer, TeamPlayerRecord> juniors = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        juniors.put(Integer.valueOf(9100), TeamPlayerRecord.fromEntity(junior));
+        dao.saveRelational(123, "JUVENILE", juniors);
+        TeamPlayerRecord juniorRecord = dao.loadRelational(123, "JUVENILE").get(Integer.valueOf(9100));
+        require(juniorRecord != null && juniorRecord.junior && juniorRecord.snapshots.size() == 2,
+                "Junior snapshots were not stored relationally");
+        Juvenil restoredJunior = (Juvenil) juniorRecord.toEntity(owner, null);
+        require(restoredJunior.isJugador_campo() && restoredJunior.getNivel() == 8
+                        && restoredJunior.getSemanas() == 3
+                        && restoredJunior.getOriginal().getNivel() == 7
+                        && restoredJunior.getOriginal().getSemanas() == 2
+                        && restoredJunior.getCamposExtraSerializacion().contains("future-junior-field"),
+                "Junior-specific fields or history were not restored");
+
+        System.out.println("TeamPlayerRelationalHarness: OK");
+    }
+
+    private static Usuario user(int tid, String login) {
+        Usuario user = new Usuario(Integer.valueOf(tid), login);
+        user.setLogin(login);
+        return user;
+    }
+
+    private static void fillSnapshot(Jugador player, int round, int age, int value) {
+        player.setJornada(Integer.valueOf(round));
+        player.setEdad(Integer.valueOf(age));
+        player.setValor(Integer.valueOf(value));
+        player.setCondicion(Integer.valueOf(12));
+        player.setRapidez(Integer.valueOf(16));
+        player.setTecnica(Integer.valueOf(14));
+        player.setPases(Integer.valueOf(13));
+        player.setPorteria(Integer.valueOf(3));
+        player.setDefensa(Integer.valueOf(11));
+        player.setCreacion(Integer.valueOf(10));
+        player.setAnotacion(Integer.valueOf(8));
+        player.setLesion(Integer.valueOf(1));
+        player.setForma(Integer.valueOf(9));
+        player.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
+        player.setMinutos(Float.valueOf(100f));
+        player.setExperiencia(Integer.valueOf(5));
+        player.setDisciplina_tactica(Integer.valueOf(4));
+        player.setTrabajo_en_equipo(Integer.valueOf(3));
+        player.setEntrenamiento_avanzado(true);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
