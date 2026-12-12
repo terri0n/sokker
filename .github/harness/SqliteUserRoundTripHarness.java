@@ -104,6 +104,8 @@ public final class SqliteUserRoundTripHarness {
                     || !"false".equals(r.getString(13)))
                 throw new AssertionError("Known Usuario fields were not mapped to their named account columns");
         }
+        if (!"nota original".equals(record.getNotes())) throw new AssertionError("Legacy account notes were lost");
+
         // Exercise the new runtime write path: a field list goes directly
         // to named columns without constructing the old comma-delimited payload.
         java.util.List<String> directFields = new java.util.ArrayList<String>(
@@ -120,7 +122,7 @@ public final class SqliteUserRoundTripHarness {
         if (!"nota actualizada".equals(record.getNotes()))
             throw new AssertionError("Direct account-field persistence lost account notes");
 
-        if (!"nota original".equals(record.getNotes())) throw new AssertionError("Notes were lost");
+        if (!"nota actualizada".equals(record.getNotes())) throw new AssertionError("Direct account-field save lost the updated notes");
         if (record.getSerialized().contains("obsolete-plaintext-secret")
                 || record.getSerialized().contains("bGVnYWN5LXNlY3JldA=="))
             throw new AssertionError("Retired auto-update credentials survived legacy import");
