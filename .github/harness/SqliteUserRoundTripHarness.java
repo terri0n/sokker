@@ -37,6 +37,7 @@ public final class SqliteUserRoundTripHarness {
         legacy.setProperty("entrenamiento12", "Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*");
         legacy.setProperty("entrenamiento88", "Rapidez,DEF,coach,5.5,4.5,*");
         legacy.setProperty("entrenamiento993", "Porteria-Defensa---,,1;2;3;4;5;6;7;8,5.500,4.250,new-extra,*");
+        legacy.setProperty("entrenamiento995", ",,,,future-only,*");
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
         legacy.setProperty("future_user_field", "keep-me");
         legacy.setProperty("training.former_club_sharing", "true");
@@ -199,6 +200,8 @@ public final class SqliteUserRoundTripHarness {
                 || !"future-account-field".equals(afterNormalSave.getAccountFields().get(70))
                 || !"".equals(afterNormalSave.getAccountFields().get(71)))
             throw new AssertionError("Normal UsuarioBO save discarded unknown trailing account fields");
+        if (!",,,,future-only,*".equals(afterNormalSave.getTraining().get(Integer.valueOf(995))))
+            throw new AssertionError("Normal UsuarioBO save discarded a training round containing only unknown fields");
 
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
