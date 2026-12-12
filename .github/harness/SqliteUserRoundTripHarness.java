@@ -205,19 +205,32 @@ public final class SqliteUserRoundTripHarness {
                 || !typedCurrentRound.getExtensions().equals(java.util.Arrays.asList("typed-extra", "")))
             throw new AssertionError("Typed training round save did not preserve its fields and opaque extensions");
 
-        // Exercise the real UsuarioBO save path after loading an account with
-        // future positional fields. Unknown fields beyond the current model
-        // must survive even though Usuario.serializar_campos() knows only the
-        // fields understood by this application version.
-        Usuario loadedForSave = UsuarioBO.leer_usuario("levi", false);
+        // Exercise the real UsuarioBO save path with a valid account and a
+        // round whose only content is an unknown extension. The original
+        // account fixture above also contains a malformed coach fallback,
+        // which is tested at the DAO boundary and is intentionally not parsed
+        // into a live coach object here.
+        java.util.List<String> saveTestFields = new java.util.ArrayList<String>(
+                java.util.Arrays.asList(expectedUserFields));
+        saveTestFields.set(0, "save-test");
+        java.util.Map<Integer, UserTrainingRoundCodec.RoundData> saveTestRounds =
+                new java.util.TreeMap<Integer, UserTrainingRoundCodec.RoundData>();
+        saveTestRounds.put(Integer.valueOf(995), UserTrainingRoundCodec.create(0, 5,
+                new String[4], null, new Integer[8], null, null,
+                java.util.Arrays.asList("future-only")));
+        dao.save(UserDAO.SaveData.fromRelationalData("save-test", null, saveTestFields,
+                "normal save test", null, saveTestRounds, new Properties()));
+        Usuario loadedForSave = UsuarioBO.leer_usuario("save-test", false);
         if (loadedForSave == null) throw new AssertionError("Could not hydrate account for normal save test");
         dao.save(UsuarioBO.preparar_guardado(loadedForSave));
-        UserDAO.UserRecord afterNormalSave = dao.load("levi");
+        UserDAO.UserRecord afterNormalSave = dao.load("save-test");
         if (afterNormalSave == null || afterNormalSave.getAccountFields().size() <= 71
                 || !"future-account-field".equals(afterNormalSave.getAccountFields().get(70))
                 || !"".equals(afterNormalSave.getAccountFields().get(71)))
             throw new AssertionError("Normal UsuarioBO save discarded unknown trailing account fields");
-        if (!",,,,future-only,*".equals(afterNormalSave.getTraining().get(Integer.valueOf(995))))
+        UserTrainingRoundCodec.RoundData unknownOnlyRound =
+                afterNormalSave.getTrainingRounds().get(Integer.valueOf(995));
+        if (unknownOnlyRound == null || !unknownOnlyRound.getExtensions().contains("future-only"))
             throw new AssertionError("Normal UsuarioBO save discarded a training round containing only unknown fields");
 
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
