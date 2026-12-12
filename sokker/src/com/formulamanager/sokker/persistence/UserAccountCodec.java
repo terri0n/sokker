@@ -60,24 +60,27 @@ final class UserAccountCodec {
 
     static AccountData parse(String serialized, String expectedLogin) {
         if (serialized == null) throw new IllegalArgumentException("Serialized Usuario is null");
-        String[] fields = serialized.split(",", -1);
-        int sentinel = -1;
-        for (int i = 0; i < fields.length; i++) {
-            if ("*".equals(fields[i])) { sentinel = i; break; }
-        }
-        int end = sentinel >= 0 ? sentinel : fields.length;
-        if (end < 1) throw new IllegalArgumentException("Serialized Usuario has no login field");
+        return parseFields(java.util.Arrays.asList(serialized.split(",", -1)), expectedLogin);
+    }
 
+    static AccountData parseFields(List<String> fields, String expectedLogin) {
+        if (fields == null) throw new IllegalArgumentException("Usuario fields are null");
+        int sentinel = -1;
+        for (int i = 0; i < fields.size(); i++) {
+            if ("*".equals(fields.get(i))) { sentinel = i; break; }
+        }
+        int end = sentinel >= 0 ? sentinel : fields.size();
+        if (end < 1) throw new IllegalArgumentException("Serialized Usuario has no login field");
         AccountData data = new AccountData();
         data.fieldCount = Math.min(70, end);
         data.sentinelPresent = sentinel >= 0;
-        for (int i = 0; i < data.fieldCount; i++) data.values[i] = fields[i];
+        for (int i = 0; i < data.fieldCount; i++) data.values[i] = fields.get(i);
         if (expectedLogin != null && !expectedLogin.equalsIgnoreCase(data.values[0]))
             throw new IllegalArgumentException("Serialized Usuario login does not match app_user.login");
         // These obsolete credential slots are never persisted again.
         if (data.fieldCount > 67) data.values[67] = "";
         if (data.fieldCount > 69) data.values[69] = "";
-        for (int i = 70; i < end; i++) data.extensions.add(fields[i]);
+        for (int i = 70; i < end; i++) data.extensions.add(fields.get(i));
         return data;
     }
 }
