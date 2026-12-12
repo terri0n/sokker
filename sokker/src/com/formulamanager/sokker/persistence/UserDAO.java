@@ -34,6 +34,7 @@ public final class UserDAO {
         private final String login;
         private final String parentLogin;
         private final String serialized;
+        private final List<String> accountFields;
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
@@ -46,11 +47,18 @@ public final class UserDAO {
 
         public SaveData(String login, String parentLogin, String serialized, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions) {
+            this(login, parentLogin, serialized, null, notes, deletionRequestedAt, training, extensions);
+        }
+
+        private SaveData(String login, String parentLogin, String serialized, List<String> accountFields,
+                String notes, Long deletionRequestedAt, Map<Integer, String> training, Properties extensions) {
             this.login = normalizeLogin(login);
             this.parentLogin = parentLogin == null ? null : normalizeLogin(parentLogin);
             if (this.login.startsWith("prueba/") != (this.parentLogin != null))
                 throw new IllegalArgumentException("Test users require exactly one principal account reference");
             this.serialized = serialized;
+            this.accountFields = accountFields == null ? null
+                    : Collections.unmodifiableList(new ArrayList<String>(accountFields));
             this.notes = notes == null ? "" : notes;
             this.deletionRequestedAt = deletionRequestedAt;
             this.training = training == null ? Collections.<Integer, String>emptyMap()
@@ -58,10 +66,18 @@ public final class UserDAO {
             this.extensions = new Properties();
             if (extensions != null) this.extensions.putAll(extensions);
         }
+
+        public static SaveData fromAccountFields(String login, String parentLogin, List<String> accountFields,
+                String notes, Long deletionRequestedAt, Map<Integer, String> training, Properties extensions) {
+            if (accountFields == null) throw new IllegalArgumentException("Account fields are required");
+            return new SaveData(login, parentLogin, null, accountFields, notes,
+                    deletionRequestedAt, training, extensions);
+        }
         public String getLogin() { return login; }
         public String getParentLogin() { return parentLogin; }
         public String getUserType() { return parentLogin == null ? "ACCOUNT" : "TEST"; }
         public String getSerialized() { return serialized; }
+        public List<String> getAccountFields() { return accountFields; }
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
         public Map<Integer, String> getTraining() { return training; }
