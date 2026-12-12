@@ -112,7 +112,9 @@ public final class AsistenteUpdateDAO {
         if (expected == null) throw new IllegalArgumentException("Expected transfer provenance is required");
         Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
         try (java.sql.PreparedStatement query = connection.prepareStatement(
-                "SELECT pid,MAX(transfer_round) FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid")) {
+                "SELECT p.pid,MAX(p.transfer_round) FROM player_transfer_provenance p WHERE p.destination_tid=? " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid) GROUP BY p.pid")) {
             query.setInt(1, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
                 while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
@@ -132,7 +134,9 @@ public final class AsistenteUpdateDAO {
                 "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
                 "WHERE destination_tid=? GROUP BY pid) latest " +
                 "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
-                "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL")) {
+                "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid)")) {
             query.setInt(1, tid);
             query.setInt(2, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
