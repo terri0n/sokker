@@ -574,7 +574,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         if (jugador == null) return;
         try {
             cargar_historial_compartido_traspaso(jugador, sellerTid);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             Integer tid = jugador.getUsuario() == null ? null : jugador.getUsuario().getTid();
             try {
                 SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
