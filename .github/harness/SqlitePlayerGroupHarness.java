@@ -17,6 +17,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
+import com.formulamanager.sokker.persistence.UserDAO;
 
 public final class SqlitePlayerGroupHarness {
     public static void main(String[] args) throws Exception {
@@ -145,8 +146,9 @@ public final class SqlitePlayerGroupHarness {
                     "Bulk assignment did not update every selected player");
             require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
                     "Bulk assignment leaked to another account");
-            require(SqlitePersistence.delete(asistente.resolve("_alice.properties").toFile()),
-                    "Account properties were not deleted");
+            require(new UserDAO(new SqliteDatabase(
+                            SqlitePersistence.getAsistenteDatabaseFile(), true)).delete("alice"),
+                    "Account was not deleted through UserDAO");
             try (Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
                  PreparedStatement statement = connection.prepareStatement(
                          "SELECT COUNT(*) FROM app_user WHERE login='alice'");
