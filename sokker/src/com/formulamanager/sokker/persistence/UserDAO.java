@@ -38,20 +38,22 @@ public final class UserDAO {
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
+        private final Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds;
         private final Properties extensions;
 
         public SaveData(String login, String serialized, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions) {
-            this(login, null, serialized, notes, deletionRequestedAt, training, extensions);
+            this(login, null, serialized, null, notes, deletionRequestedAt, training, null, extensions);
         }
 
         public SaveData(String login, String parentLogin, String serialized, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions) {
-            this(login, parentLogin, serialized, null, notes, deletionRequestedAt, training, extensions);
+            this(login, parentLogin, serialized, null, notes, deletionRequestedAt, training, null, extensions);
         }
 
         private SaveData(String login, String parentLogin, String serialized, List<String> accountFields,
-                String notes, Long deletionRequestedAt, Map<Integer, String> training, Properties extensions) {
+                String notes, Long deletionRequestedAt, Map<Integer, String> training,
+                Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds, Properties extensions) {
             this.login = normalizeLogin(login);
             this.parentLogin = parentLogin == null ? null : normalizeLogin(parentLogin);
             if (this.login.startsWith("prueba/") != (this.parentLogin != null))
@@ -63,6 +65,8 @@ public final class UserDAO {
             this.deletionRequestedAt = deletionRequestedAt;
             this.training = training == null ? Collections.<Integer, String>emptyMap()
                     : Collections.unmodifiableMap(new TreeMap<Integer, String>(training));
+            this.trainingRounds = trainingRounds == null ? null
+                    : Collections.unmodifiableMap(new TreeMap<Integer, UserTrainingRoundCodec.RoundData>(trainingRounds));
             this.extensions = new Properties();
             if (extensions != null) this.extensions.putAll(extensions);
         }
@@ -71,8 +75,18 @@ public final class UserDAO {
                 String notes, Long deletionRequestedAt, Map<Integer, String> training, Properties extensions) {
             if (accountFields == null) throw new IllegalArgumentException("Account fields are required");
             return new SaveData(login, parentLogin, null, accountFields, notes,
-                    deletionRequestedAt, training, extensions);
+                    deletionRequestedAt, training, null, extensions);
         }
+
+        public static SaveData fromRelationalData(String login, String parentLogin, List<String> accountFields,
+                String notes, Long deletionRequestedAt,
+                Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds, Properties extensions) {
+            if (accountFields == null || trainingRounds == null)
+                throw new IllegalArgumentException("Relational account and training data are required");
+            return new SaveData(login, parentLogin, null, accountFields, notes,
+                    deletionRequestedAt, null, trainingRounds, extensions);
+        }
+
         public String getLogin() { return login; }
         public String getParentLogin() { return parentLogin; }
         public String getUserType() { return parentLogin == null ? "ACCOUNT" : "TEST"; }
@@ -81,6 +95,7 @@ public final class UserDAO {
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
         public Map<Integer, String> getTraining() { return training; }
+        public Map<Integer, UserTrainingRoundCodec.RoundData> getTrainingRounds() { return trainingRounds; }
         public Properties getExtensions() {
             Properties copy = new Properties();
             copy.putAll(extensions);
