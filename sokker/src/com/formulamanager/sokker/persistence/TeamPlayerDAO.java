@@ -41,16 +41,22 @@ public final class TeamPlayerDAO {
     public static final class FormerClubPlayerRecord {
         private final String current;
         private final String historical;
+        private final TeamPlayerRecord currentRecord;
+        private final TeamPlayerRecord historicalRecord;
         private final Integer transferRound;
         private final Integer sellerTid;
         private final Integer nextTransferRound;
-        private FormerClubPlayerRecord(String current, String historical, Integer round, Integer seller,
-                Integer nextRound) {
-            this.current=current; this.historical=historical; transferRound=round; sellerTid=seller;
-            nextTransferRound=nextRound;
+        private FormerClubPlayerRecord(String current, String historical,
+                TeamPlayerRecord currentRecord, TeamPlayerRecord historicalRecord,
+                Integer round, Integer seller, Integer nextRound) {
+            this.current=current; this.historical=historical;
+            this.currentRecord=currentRecord; this.historicalRecord=historicalRecord;
+            transferRound=round; sellerTid=seller; nextTransferRound=nextRound;
         }
         public String getCurrent() { return current; }
         public String getHistorical() { return historical; }
+        public TeamPlayerRecord getCurrentRecord() { return currentRecord; }
+        public TeamPlayerRecord getHistoricalRecord() { return historicalRecord; }
         public Integer getTransferRound() { return transferRound; }
         public Integer getSellerTid() { return sellerTid; }
         /** First later tenure boundary, used to exclude snapshots from a return to this club. */
@@ -1043,11 +1049,18 @@ public final class TeamPlayerDAO {
                 Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
                 int nextValue = r.getInt(5);
                 Integer nextRound = r.wasNull() ? null : Integer.valueOf(nextValue);
-                if (current != null && historical != null) {
+                TeamPlayerRecord currentRecord = loadRelational(c, tid, "PLAYER", 0,
+                        Integer.valueOf(pid)).get(Integer.valueOf(pid));
+                TeamPlayerRecord historicalRecord = loadRelational(c, tid, "PLAYER_HISTORY", 0,
+                        Integer.valueOf(pid)).get(Integer.valueOf(pid));
+                if ((current != null || currentRecord != null)
+                        && (historical != null || historicalRecord != null)) {
                     throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
                 }
-                return current == null && historical == null ? null
-                        : new FormerClubPlayerRecord(current, historical, round, seller, nextRound);
+                return current == null && historical == null
+                        && currentRecord == null && historicalRecord == null ? null
+                        : new FormerClubPlayerRecord(current, historical, currentRecord,
+                                historicalRecord, round, seller, nextRound);
             }
         }
     }

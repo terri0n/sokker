@@ -18,6 +18,7 @@ import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
 /**
  * Exercises former-club history through the real user and team SQLite DAOs
@@ -57,6 +58,8 @@ public final class FormerClubHistoryPersistenceHarness {
             String sellerSerialized = sellerRoot.serializar(true);
             dao.save(SELLER_TID, "PLAYER_HISTORY", 0,
                     Collections.singletonMap(Integer.valueOf(PID), sellerSerialized));
+            dao.saveRelational(SELLER_TID, "PLAYER_HISTORY",
+                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(sellerRoot)));
 
             Jugador olderSellerRoot = player(olderSellerUser, 1209);
             Jugador olderSellerPreviousWeek = player(olderSellerUser, 1208);
@@ -64,6 +67,8 @@ public final class FormerClubHistoryPersistenceHarness {
             String olderSellerSerialized = olderSellerRoot.serializar(true);
             dao.save(OLDER_SELLER_TID, "PLAYER_HISTORY", 0,
                     Collections.singletonMap(Integer.valueOf(PID), olderSellerSerialized));
+            dao.saveRelational(OLDER_SELLER_TID, "PLAYER_HISTORY",
+                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(olderSellerRoot)));
             Map<Integer, Integer> sellerEntryRounds =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1210));
             Map<Integer, Integer> olderSellerTids =
@@ -106,9 +111,11 @@ public final class FormerClubHistoryPersistenceHarness {
                     dao.loadFormerClubPlayerRecord(SELLER_TID, PID);
             require(sellerTransferRecord != null && sellerTransferRecord.getCurrent() == null
                     && sellerSerialized.equals(sellerTransferRecord.getHistorical())
+                    && sellerTransferRecord.getHistoricalRecord() != null
+                    && sellerTransferRecord.getHistoricalRecord().snapshots.size() == 2
                     && Integer.valueOf(1210).equals(sellerTransferRecord.getTransferRound())
                     && Integer.valueOf(OLDER_SELLER_TID).equals(sellerTransferRecord.getSellerTid()),
-                    "A single-query seller read must return its unique snapshot and its independent incoming provenance");
+                    "Seller read must return the typed history chain and its independent incoming provenance");
             TeamPlayerDAO.FormerClubPlayerRecord legacySellerRecord =
                     dao.loadFormerClubPlayerRecord(DESTINATION_TID, INVALID_PID);
             require(legacySellerRecord != null && legacySellerRecord.getCurrent() != null

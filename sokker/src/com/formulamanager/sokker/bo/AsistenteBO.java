@@ -362,17 +362,23 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
         String historico = sellerRecord == null ? null : sellerRecord.getHistorical();
         String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
+        TeamPlayerRecord historicoRelacional = sellerRecord == null ? null : sellerRecord.getHistoricalRecord();
+        TeamPlayerRecord actualRelacional = sellerRecord == null ? null : sellerRecord.getCurrentRecord();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
         Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
         Integer siguienteEntradaVendedor = sellerRecord == null ? null : sellerRecord.getNextTransferRound();
         registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
                 siguienteEntradaVendedor, jugador.getPid().intValue());
-        if (historico != null && actual != null) {
+        boolean tieneHistoricoVendedor = historico != null || historicoRelacional != null;
+        boolean tieneActualVendedor = actual != null || actualRelacional != null;
+        if (tieneHistoricoVendedor && tieneActualVendedor) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
         }
+        TeamPlayerRecord registroVendedor = historicoRelacional != null
+                ? historicoRelacional : actualRelacional;
         String serialized = historico != null ? historico : actual;
-        if (serialized == null) {
+        if (registroVendedor == null && serialized == null) {
             // This club has no training record for the player, so it is not a
             // training tenure in the history chain. Keep older snapshots from
             // a previous stay at the current club and let the caller include
@@ -383,8 +389,10 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
         Jugador origen;
         try {
-            origen = new Jugador(jugador.getPid(),
-                    Arrays.asList(serialized.split(",", -1)), true, null, null, vendedor, null, null);
+            origen = registroVendedor != null
+                    ? registroVendedor.toEntity(vendedor, null)
+                    : new Jugador(jugador.getPid(),
+                            Arrays.asList(serialized.split(",", -1)), true, null, null, vendedor, null, null);
         } catch (RuntimeException e) {
             throw new IOException("Histórico inválido del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
