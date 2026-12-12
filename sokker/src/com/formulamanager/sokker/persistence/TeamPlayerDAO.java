@@ -1306,8 +1306,12 @@ public final class TeamPlayerDAO {
              PreparedStatement insert = c.prepareStatement(
                 "INSERT INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
             delete.setInt(1, tid); delete.setString(2, type); delete.setInt(3, round); delete.executeUpdate();
+            boolean testUserDocument = path.replace('\\', '/').startsWith("prueba/");
             for (String key : properties.stringPropertyNames()) {
-                if (PID.matcher(key).matches()) continue;
+                // prueba/<tid>.properties is a shared legacy container: numeric
+                // keys are team players, while every non-numeric key belongs
+                // to the test Usuario and is normalized by UserDAO.
+                if (PID.matcher(key).matches() || testUserDocument) continue;
                 String value = properties.getProperty(key);
                 expectedExtensions.setProperty(key, value);
                 insert.setInt(1, tid); insert.setString(2, type); insert.setInt(3, round);
