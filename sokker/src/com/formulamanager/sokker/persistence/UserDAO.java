@@ -427,13 +427,15 @@ public final class UserDAO {
             throw new IllegalArgumentException("legacy store and root are required");
         }
 
-        List<String> paths = new ArrayList<String>();
-        for (String path : legacy.list(null, ".properties")) {
-            String normalized = path.replace('\\', '/');
-            if (normalized.matches("_[^/]+\\.properties") || normalized.matches("prueba/[0-9]+\\.properties")) {
-                paths.add(normalized);
-            }
-        }
+        java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root,
+                new java.io.FileFilter() {
+                    @Override public boolean accept(File file) {
+                        String name = file.getName();
+                        return name.matches("_[^/]+\\.properties")
+                                || name.matches("[0-9]+\\.properties");
+                    }
+                }, true);
+        List<String> paths = new ArrayList<String>(sourceFiles.keySet());
         Collections.sort(paths);
 
         try (Connection c = database.openConnection()) {
@@ -452,8 +454,9 @@ public final class UserDAO {
                 for (String path : paths) {
                     boolean testPath = path.startsWith("prueba/");
                     if (testPath ? !testUsersDone : !accountsDone) {
-                        Properties properties = legacy.load(c, path);
-                        migrateOne(c, path, properties, legacy.lastModified(c, path));
+                        File source = sourceFiles.get(path);
+                        Properties properties = LegacyPropertiesFiles.load(source);
+                        migrateOne(c, path, properties, source.lastModified());
                     }
                 }
                 if (!accountsDone) try (PreparedStatement marker = c.prepareStatement(

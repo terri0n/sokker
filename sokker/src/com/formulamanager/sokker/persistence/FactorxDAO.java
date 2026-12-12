@@ -96,7 +96,8 @@ public final class FactorxDAO {
     /** Imports all legacy Factor X player, snapshot, history and formation documents atomically while retaining source backups. */
     public void migrateLegacy(SqlitePropertiesStore legacy,File root) throws IOException,SQLException {
         final String marker="factorx-normalized-v1";
-        List<String> documents=legacy.list(null,null);
+        java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
+        List<String> documents = new ArrayList<String>(sourceFiles.keySet());
         try(Connection connection=database.openConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -106,7 +107,7 @@ public final class FactorxDAO {
                 }
                 for(String path:documents) {
                     if(!isFactorxDocument(path)) continue;
-                    if(!done) migrateDocument(connection,path,legacy.load(connection,path));
+                    if(!done) migrateDocument(connection,path,LegacyPropertiesFiles.load(sourceFiles.get(path)));
                 }
                 if(!done) try(PreparedStatement insert=connection.prepareStatement(
                         "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {

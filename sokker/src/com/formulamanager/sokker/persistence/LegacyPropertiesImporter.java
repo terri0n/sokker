@@ -259,6 +259,9 @@ public final class LegacyPropertiesImporter {
         String lower = name.toLowerCase(java.util.Locale.ROOT);
         // iberica.properties is obsolete and explicitly outside the migration.
         if ("iberica.properties".equals(lower)) return false;
+        // Account and Factor X documents are imported directly by their typed DAOs.
+        if (lower.matches("_[^/]+\\.properties") || lower.matches("prueba/[0-9]+\\.properties")
+                || lower.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?")) return false;
         return lower.endsWith(".properties")
                 || lower.matches("(?:config|historico|factorx)\\.properties.*");
     }
