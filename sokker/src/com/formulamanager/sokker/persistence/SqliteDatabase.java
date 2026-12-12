@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 17;
+    private static final int SCHEMA_VERSION = 18;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -116,6 +116,7 @@ public final class SqliteDatabase {
                             "ON legacy_properties_entry(property_key)");
                     if (playerGroupsEnabled) {
                         createPlayerGroupSchema(connection);
+                        if (currentVersion < 18) migrateTeamPlayerRelationalSnapshots(connection);
                     } else {
                         createFactorxSchema(connection);
                     }
@@ -134,6 +135,68 @@ public final class SqliteDatabase {
             } finally {
                 connection.setAutoCommit(true);
             }
+        }
+    }
+
+
+    /**
+     * Adds the backup-file round to every normalized player key. Existing
+     * typed rows represent the live roster and therefore migrate to round 0.
+     * Children are rebuilt before their parents so foreign-key enforcement
+     * remains enabled throughout the surrounding schema transaction.
+     */
+    private static void migrateTeamPlayerRelationalSnapshots(Connection connection) throws SQLException {
+        if (!hasColumn(connection, "team_player_relational", "snapshot_round")) {
+            try (Statement s = connection.createStatement()) {
+                s.execute("CREATE TABLE team_player_relational_v18 (" +
+                        "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
+                        "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
+                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                        "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
+                        "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
+                        "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
+                        "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
+                        "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
+                        "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
+                        "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
+                        "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
+                s.execute("CREATE TABLE team_player_snapshot_v18 (" +
+                        "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                        "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
+                        "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
+                        "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
+                        "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
+                        "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
+                        "junior_level INTEGER, junior_weeks INTEGER," +
+                        "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index)," +
+                        "FOREIGN KEY(tid,pid,record_type,snapshot_round) REFERENCES team_player_relational_v18(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
+                s.execute("CREATE TABLE team_player_snapshot_extension_v18 (" +
+                        "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                        "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                        "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                        "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index,ordinal)," +
+                        "FOREIGN KEY(tid,pid,record_type,snapshot_round,snapshot_index) " +
+                        "REFERENCES team_player_snapshot_v18(tid,pid,record_type,snapshot_round,snapshot_index) ON DELETE CASCADE)");
+                s.execute("INSERT INTO team_player_relational_v18(tid,pid,record_type,snapshot_round,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player) " +
+                        "SELECT tid,pid,record_type,0,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player FROM team_player_relational");
+                s.execute("INSERT INTO team_player_snapshot_v18(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks) " +
+                        "SELECT tid,pid,record_type,0,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks FROM team_player_snapshot");
+                s.execute("INSERT INTO team_player_snapshot_extension_v18(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
+                        "SELECT tid,pid,record_type,0,snapshot_index,ordinal,value FROM team_player_snapshot_extension");
+                s.execute("DROP TABLE team_player_snapshot_extension");
+                s.execute("DROP TABLE team_player_snapshot");
+                s.execute("DROP TABLE team_player_relational");
+                s.execute("ALTER TABLE team_player_relational_v18 RENAME TO team_player_relational");
+                s.execute("ALTER TABLE team_player_snapshot_v18 RENAME TO team_player_snapshot");
+                s.execute("ALTER TABLE team_player_snapshot_extension_v18 RENAME TO team_player_snapshot_extension");
+            }
+        }
+        try (Statement s = connection.createStatement()) {
+            s.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
+                    "ON team_player_relational(tid,record_type,snapshot_round,pid)");
+            s.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
+                    "ON team_player_snapshot(tid,record_type,snapshot_round,pid,round_no)");
         }
     }
 
@@ -198,6 +261,7 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
                     "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
                     "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
                     "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
                     "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
@@ -205,26 +269,28 @@ public final class SqliteDatabase {
                     "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
                     "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
                     "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
-                    "PRIMARY KEY(tid,pid,record_type))");
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
-                    "ON team_player_relational(tid,record_type,pid)");
+                    "ON team_player_relational(tid,record_type,snapshot_round,pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot (" +
                     "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
                     "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
                     "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
                     "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
                     "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
                     "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
                     "junior_level INTEGER, junior_weeks INTEGER," +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_index)," +
-                    "FOREIGN KEY(tid,pid,record_type) REFERENCES team_player_relational(tid,pid,record_type) ON DELETE CASCADE)");
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_round) REFERENCES team_player_relational(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
                     "ON team_player_snapshot(tid,record_type,pid,round_no)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot_extension (" +
                     "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
                     "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_index,ordinal)," +
-                    "FOREIGN KEY(tid,pid,record_type,snapshot_index) REFERENCES team_player_snapshot(tid,pid,record_type,snapshot_index) ON DELETE CASCADE)");
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index,ordinal)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_round,snapshot_index) REFERENCES team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index) ON DELETE CASCADE)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_document (" +
                     "source_path TEXT PRIMARY KEY NOT NULL, tid INTEGER NOT NULL, " +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
