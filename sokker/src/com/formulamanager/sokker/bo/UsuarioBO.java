@@ -70,6 +70,15 @@ public class UsuarioBO {
 		}
 	}
 
+	private static void save_user_record(String login, String serialized, String notes, Long deletion,
+			java.util.Map<Integer, String> training, Properties extensions) throws IOException {
+		try {
+			user_dao().save(login, serialized, notes, deletion, training, extensions);
+		} catch (java.sql.SQLException e) {
+			throw new IOException("Error guardando usuario " + login + " en SQLite", e);
+		}
+	}
+
 	public static synchronized void solicitar_borrado(String login, long timestamp) throws IOException {
 		try {
 			if (!user_dao().requestDeletion(login, timestamp))
@@ -249,38 +258,51 @@ public class UsuarioBO {
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
-		// Unknown future account fields are retained by UserDAO's extension rows.
+		// Known account fields are passed as a list and written directly to named
+		// SQLite columns. Unknown account extensions remain in their own relation.
 		List<String> accountFields = usuario.serializar_campos();
 
-		java.util.Map<Integer, String> training = new java.util.TreeMap<Integer, String>();
+		java.util.Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> training =
+				new java.util.TreeMap<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>();
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
 		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY, Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
+
 		// Sokker stores the four formations independently. A week is valid even
 		// when formation 0 has no training type, so persist the union of all weeks.
 		java.util.Set<Integer> jornadas = new java.util.TreeSet<Integer>();
 		for (int i = 0; i < 4; i++) jornadas.addAll(usuario.getTipo_entrenamiento(i).keySet());
 		for (Integer jornada : jornadas) {
-			String tipo;
-			String value;
-			if (jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO) {
-				tipo = Util.nvl(usuario.getTipo_entrenamiento(0).get(jornada));
-				value = tipo + "," + Util.nvl(usuario.getDemarcacion().get(jornada)) + "," +
-					(usuario.getEntrenador_principal().get(jornada) == null ? "" : usuario.getEntrenador_principal().get(jornada).serializar_entrenador()) + "," +
-					Util.nvl(usuario.getNivel_asistentes().get(jornada)) + "," + Util.nvl(usuario.getNivel_juveniles().get(jornada)) + ",*";
-			} else {
-				tipo = Util.nvl(usuario.getTipo_entrenamiento(0).get(jornada)) + "-" +
-					Util.nvl(usuario.getTipo_entrenamiento(1).get(jornada)) + "-" +
-					Util.nvl(usuario.getTipo_entrenamiento(2).get(jornada)) + "-" +
-					Util.nvl(usuario.getTipo_entrenamiento(3).get(jornada));
-				value = tipo + ",," + (usuario.getEntrenador_principal().get(jornada) == null ? "" : usuario.getEntrenador_principal().get(jornada).serializar_entrenador()) + "," +
-					Util.nvl(usuario.getNivel_asistentes().get(jornada)) + "," + Util.nvl(usuario.getNivel_juveniles().get(jornada)) + ",*";
-			}
-			String old = previous == null ? null : previous.getTraining().get(jornada);
-			training.put(jornada, conservar_valores_usuario_desconocidos(old, value));
+			String[] tipos = new String[4];
+			for (int i = 0; i < 4; i++)
+				tipos[i] = Util.nnvl(usuario.getTipo_entrenamiento(i).get(jornada));
+			boolean antiguo = jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO;
+			String demarcacion = antiguo ? Util.nnvl(usuario.getDemarcacion().get(jornada)) : null;
+			Jugador coach = usuario.getEntrenador_principal().get(jornada);
+			Integer[] coachSkills = new Integer[] {
+				coach == null ? null : coach.getCondicion(),
+				coach == null ? null : coach.getRapidez(),
+				coach == null ? null : coach.getTecnica(),
+				coach == null ? null : coach.getPases(),
+				coach == null ? null : coach.getPorteria(),
+				coach == null ? null : coach.getDefensa(),
+				coach == null ? null : coach.getCreacion(),
+				coach == null ? null : coach.getAnotacion()
+			};
+			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData oldRound =
+					previous == null ? null : previous.getTrainingRounds().get(jornada);
+			List<String> unknown = oldRound == null ? Collections.<String>emptyList() : oldRound.getExtensions();
+			String overflow = oldRound == null ? null : oldRound.getTrainingTypeOverflow();
+			String coachFallback = oldRound != null
+					&& Arrays.equals(oldRound.getCoachSkills(), coachSkills)
+					? oldRound.getCoachPayloadFallback() : null;
+			training.put(jornada, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.create(
+					antiguo ? 0 : 1, 5, tipos, overflow, demarcacion, coachSkills, coachFallback,
+					Util.nvl(usuario.getNivel_asistentes().get(jornada)),
+					Util.nvl(usuario.getNivel_juveniles().get(jornada)), unknown));
 		}
 		String principalLogin = usuario.getUsuario_principal();
 		if (principalLogin == null && previous != null) principalLogin = previous.getParentLogin();
-		return UserDAO.SaveData.fromAccountFields(login, principalLogin, accountFields,
+		return UserDAO.SaveData.fromRelationalData(login, principalLogin, accountFields,
 				Util.nvl(usuario.getNotas()), previous == null ? null : previous.getDeletionRequestedAt(),
 				training, extensions);
 	}
