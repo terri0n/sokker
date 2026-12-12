@@ -324,6 +324,9 @@ public final class SqliteDatabase {
                     "ip TEXT PRIMARY KEY NOT NULL," +
                     "penalty INTEGER NOT NULL CHECK(penalty>0)," +
                     "updated_at INTEGER NOT NULL)");
+            statement.execute("CREATE TABLE IF NOT EXISTS application_url (" +
+                    "property_key TEXT PRIMARY KEY NOT NULL,property_value TEXT NOT NULL," +
+                    "updated_at INTEGER NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS player_group (" +
                     "group_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE," +
