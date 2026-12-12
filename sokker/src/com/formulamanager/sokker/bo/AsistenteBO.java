@@ -55,6 +55,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.AsistenteUpdateDAO;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.StringWebResponse;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -727,29 +728,44 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return lista;
 	}*/
 	
-		public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
+	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(List<? extends Jugador> jugadores) {
+		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null)
+				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador));
+		}
+		return records;
+	}
+
+	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, String> records = new LinkedHashMap<Integer, String>();
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
-		for (Jugador jugador : jugadores) {
-			records.put(jugador.getPid(), jugador.serializar(true));
-			if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null) {
-				transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
-			}
-		}
 		try {
-			team_player_dao().save(tid, historico ? "PLAYER_HISTORY" : "PLAYER", 0, records, transferRounds);
+			for (Jugador jugador : jugadores) {
+				records.put(jugador.getPid(), jugador.serializar(true));
+				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
+					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+			}
+			team_player_dao().saveWithRelational(tid, historico ? "PLAYER_HISTORY" : "PLAYER", 0,
+					records, crear_registros_relacionales(jugadores), transferRounds);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de jugador inválidos al guardar el equipo " + tid, e);
 		}
 	}
 
 	public static void grabar_juveniles(List<Juvenil> juveniles, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, String> records = new LinkedHashMap<Integer, String>();
-		for (Juvenil juvenil : juveniles) records.put(juvenil.getPid(), juvenil.serializar(true));
 		try {
-			team_player_dao().save(tid, historico ? "JUVENILE_HISTORY" : "JUVENILE", 0, records);
+			for (Juvenil juvenil : juveniles) records.put(juvenil.getPid(), juvenil.serializar(true));
+			team_player_dao().saveWithRelational(tid, historico ? "JUVENILE_HISTORY" : "JUVENILE", 0,
+					records, crear_registros_relacionales(juveniles), null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando juveniles del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de juvenil inválidos al guardar el equipo " + tid, e);
 		}
 	}
 
