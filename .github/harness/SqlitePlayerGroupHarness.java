@@ -11,9 +11,12 @@ import java.util.Properties;
 
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.GrupoJugador;
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
 public final class SqlitePlayerGroupHarness {
     public static void main(String[] args) throws Exception {
@@ -45,11 +48,33 @@ public final class SqlitePlayerGroupHarness {
             Map<Integer, String> historicalPlayers = new java.util.LinkedHashMap<Integer, String>();
             historicalPlayers.put(Integer.valueOf(10), "Test Player,123,DEF,1,2026-01-01,true");
             historicalPlayers.put(Integer.valueOf(11), "Historical Player,123,DEF,1,2025-01-01,true");
-            new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true))
-                    .save(123, "PLAYER_HISTORY", 0, historicalPlayers);
+            historicalPlayers.put(Integer.valueOf(12), "Typed Null Position,123,GK,1,2025-01-01,true");
+            TeamPlayerDAO teamPlayers = new TeamPlayerDAO(
+                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
+            teamPlayers.save(123, "PLAYER_HISTORY", 0, historicalPlayers);
+            Usuario owner = new Usuario(Integer.valueOf(123), "Team");
+            Jugador typedPosition = new Jugador();
+            typedPosition.setPid(Integer.valueOf(11));
+            typedPosition.setTid(Integer.valueOf(123));
+            typedPosition.setNombre("Historical Player");
+            typedPosition.setUsuario(owner);
+            typedPosition.setJornada(Integer.valueOf(1200));
+            typedPosition.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.GK);
+            Jugador typedNullPosition = new Jugador();
+            typedNullPosition.setPid(Integer.valueOf(12));
+            typedNullPosition.setTid(Integer.valueOf(123));
+            typedNullPosition.setNombre("Typed Null Position");
+            typedNullPosition.setUsuario(owner);
+            typedNullPosition.setJornada(Integer.valueOf(1200));
+            Map<Integer, TeamPlayerRecord> typedHistory = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+            typedHistory.put(Integer.valueOf(11), TeamPlayerRecord.fromEntity(typedPosition));
+            typedHistory.put(Integer.valueOf(12), TeamPlayerRecord.fromEntity(typedNullPosition));
+            teamPlayers.saveRelational(123, "PLAYER_HISTORY", typedHistory);
             Map<Integer, GrupoJugador> historicalAssignments = GrupoJugadorDAO.obtenerAsignaciones("bob", 123, true);
-            require("DEF".equals(historicalAssignments.get(11).getCode()),
-                    "Historical-only player default was not resolved from the historical roster");
+            require("GK".equals(historicalAssignments.get(11).getCode()),
+                    "Typed assistant demarcation did not override the legacy positional CSV value");
+            require(!historicalAssignments.containsKey(Integer.valueOf(12)),
+                    "A typed NULL demarcation incorrectly fell back to stale legacy CSV position");
             require(historicalAssignments.get(10).getId() == goalkeeperId,
                     "An existing shared player label was incorrectly replaced by a historical positional default");
             require(GrupoJugadorDAO.obtenerAsignaciones("bob", 123).get(10).getId() == goalkeeperId,
