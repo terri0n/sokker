@@ -1300,6 +1300,7 @@ public final class TeamPlayerDAO {
             document.setInt(4, round); document.setLong(5, updatedAt); document.executeUpdate();
         }
 
+        Properties expectedExtensions = new Properties();
         try (PreparedStatement delete = c.prepareStatement(
                 "DELETE FROM team_player_extension WHERE tid=? AND record_type=? AND snapshot_round=?");
              PreparedStatement insert = c.prepareStatement(
@@ -1307,10 +1308,30 @@ public final class TeamPlayerDAO {
             delete.setInt(1, tid); delete.setString(2, type); delete.setInt(3, round); delete.executeUpdate();
             for (String key : properties.stringPropertyNames()) {
                 if (PID.matcher(key).matches()) continue;
+                String value = properties.getProperty(key);
+                expectedExtensions.setProperty(key, value);
                 insert.setInt(1, tid); insert.setString(2, type); insert.setInt(3, round);
-                insert.setString(4, key); insert.setString(5, properties.getProperty(key)); insert.addBatch();
+                insert.setString(4, key); insert.setString(5, value); insert.addBatch();
             }
             insert.executeBatch();
+        }
+
+        Map<Integer, TeamPlayerRecord> verified = loadRelational(c, tid, type, round, null);
+        if (!verified.equals(records)) {
+            throw new SQLException("Typed player round-trip mismatch in " + path
+                    + " (TID " + tid + ", type " + type + ", snapshot " + round + ")");
+        }
+        Properties actualExtensions = new Properties();
+        try (PreparedStatement query = c.prepareStatement(
+                "SELECT property_key,property_value FROM team_player_extension " +
+                "WHERE tid=? AND record_type=? AND snapshot_round=?")) {
+            query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) actualExtensions.setProperty(result.getString(1), result.getString(2));
+            }
+        }
+        if (!expectedExtensions.equals(actualExtensions)) {
+            throw new SQLException("Document extension round-trip mismatch in " + path);
         }
     }
 
