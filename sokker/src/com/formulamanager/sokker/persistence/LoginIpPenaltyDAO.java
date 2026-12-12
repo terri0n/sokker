@@ -146,11 +146,6 @@ public final class LoginIpPenaltyDAO {
      * Imports the old IPs.properties map once, without deleting or rewriting
      * the source document. Existing runtime counters always win on re-entry.
      */
-    public void migrateLegacy(SqlitePropertiesStore legacy) throws IOException, SQLException {
-        if (legacy == null) throw new IllegalArgumentException("legacy store is required");
-        migrateLegacy(legacy.getRoot());
-    }
-
     public void migrateLegacy(File root) throws IOException, SQLException {
         if (root == null) throw new IllegalArgumentException("root is required");
         try (Connection c = database.openConnection()) {

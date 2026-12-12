@@ -226,11 +226,6 @@ public final class UserScoutDAO {
     }
 
     /** Imports NTDB.properties once, resolving only accounts already present in app_user. */
-    public void migrateLegacy(SqlitePropertiesStore legacy) throws IOException, SQLException {
-        if (legacy == null) throw new IllegalArgumentException("legacy store is required");
-        migrateLegacy(legacy.getRoot());
-    }
-
     public void migrateLegacy(File root) throws IOException, SQLException {
         if (root == null) throw new IllegalArgumentException("root is required");
         try (Connection c = database.openConnection()) {
