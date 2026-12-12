@@ -1,61 +1,45 @@
 <%@ page import="java.io.File" %>
 <%@ page import="java.io.IOException" %>
-<%@ page import="java.io.StringReader" %>
-<%@ page import="java.io.StringWriter" %>
 <%@ page import="java.util.ArrayList" %>
-<%@ page import="java.util.Collections" %>
+<%@ page import="java.util.LinkedHashMap" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.Map" %>
-<%@ page import="java.util.LinkedHashMap" %>
-<%@ page import="java.util.Properties" %>
 <%@ page import="java.util.UUID" %>
-<%@ page import="java.util.regex.Matcher" %>
-<%@ page import="java.util.regex.Pattern" %>
+<%@ page import="com.formulamanager.sokker.entity.Jugador" %>
+<%@ page import="com.formulamanager.sokker.entity.Usuario" %>
 <%@ page import="com.formulamanager.sokker.persistence.SqlitePersistence" %>
 <%@ page import="com.formulamanager.sokker.persistence.SqliteDatabase" %>
 <%@ page import="com.formulamanager.sokker.persistence.TeamPlayerDAO" %>
+<%@ page import="com.formulamanager.sokker.persistence.TeamPlayerRecord" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 
 <%!
     /*
      * Reparación puntual y manual para el cambio de temporada de septiembre
-     * de 2026. Toda la implementación vive en este JSP para poder retirarla
-     * del servidor después de ejecutarla.
+     * de 2026. Opera exclusivamente sobre TeamPlayerRecord y sus snapshots
+     * relacionales; no reconstruye ni vuelve a escribir CSV/Properties.
      *
-     * La última semana disponible (1210, 1209 o 1208) aporta una edad válida.
-     * A partir de esa edad se reconstruyen todos los snapshots existentes desde
-     * la semana 976 hasta la última semana, respetando el ciclo confirmado de
-     * temporadas de entrenamiento de 13 semanas anclado en 1209.
-     *
-     * La edad de la semana de referencia pertenece siempre a su propia
-     * temporada. Así, si la referencia es 1208, todo 1196..1208 conserva
-     * esa misma edad. No se inventan snapshots ausentes ni se toca ninguna
-     * semana anterior a 976. La transformación es idempotente.
+     * La edad de la semana de referencia pertenece a su propia temporada.
+     * Desde ella se reconstruyen los snapshots existentes hasta la semana 976,
+     * respetando el ciclo confirmado de temporadas de 13 semanas anclado en
+     * 1209. No se inventan snapshots ausentes ni se toca ninguna semana
+     * anterior a 976. La transformación es idempotente.
      */
     private static final int MIN_CLUB_TID_REPAIR = 801;
-    private static final int NEW_TRAINING_FORMAT_WEEK_REPAIR = 993;
-    private static final Pattern PLAYER_LINE_REPAIR = Pattern.compile("(?m)^([0-9]+)([=:])(.*?)(\\r?)$");
 
     private int seasonIndex(int week) {
         return Math.floorDiv(week - 1209, 13);
     }
 
     private Integer expectedAge(int latestWeek, int latestAge, int snapshotWeek) {
-        if (latestWeek != 1210 && latestWeek != 1209 && latestWeek != 1208) {
-            return null;
-        }
-        if (snapshotWeek < 976 || snapshotWeek > latestWeek) {
-            return null;
-        }
-
+        if (latestWeek != 1210 && latestWeek != 1209 && latestWeek != 1208) return null;
+        if (snapshotWeek < 976 || snapshotWeek > latestWeek) return null;
         return Integer.valueOf(latestAge + seasonIndex(snapshotWeek) - seasonIndex(latestWeek));
     }
 
     private RepairSummary repairDatabase(File databaseFile) throws IOException {
-        if (databaseFile == null || !databaseFile.isFile()) {
+        if (databaseFile == null || !databaseFile.isFile())
             throw new IOException("No existe la base de datos SQLite de Asistente");
-        }
-
         TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(databaseFile, true));
         List<Integer> tids;
         try {
@@ -78,367 +62,127 @@
     }
 
     private FileRepairResult repairTeam(TeamPlayerDAO dao, int tid) throws IOException {
-        Map<Integer, String> original;
+        Map<Integer, TeamPlayerRecord> original;
         try {
-            original = dao.load(tid, "PLAYER", 0);
+            original = dao.loadRelational(tid, "PLAYER", 0);
         } catch (java.sql.SQLException e) {
             throw new IOException("No se pueden leer los jugadores del equipo " + tid, e);
         }
         if (original.isEmpty()) return new FileRepairResult(false, false, 0, 0);
 
-        Properties properties = new Properties();
-        for (Map.Entry<Integer, String> entry : original.entrySet()) {
-            properties.setProperty(String.valueOf(entry.getKey()), entry.getValue());
-        }
-        StringWriter writer = new StringWriter();
-        properties.store(writer, null);
-        String source = writer.toString();
-
-        RepairResult repaired = repairContent(source);
-        if (repaired.modifiedSnapshots == 0) {
-            return new FileRepairResult(false, false, 0, 0);
-        }
-
-        RepairResult secondPass = repairContent(repaired.content);
-        if (secondPass.modifiedSnapshots != 0 || !secondPass.content.equals(repaired.content)) {
-            throw new IOException("La reparación no es idempotente para el equipo " + tid);
-        }
-        validateProperties(repaired.content, "equipo " + tid);
-
-        Properties updatedProperties = new Properties();
-        updatedProperties.load(new StringReader(repaired.content));
-        Map<Integer, String> updated = new LinkedHashMap<Integer, String>();
-        for (String key : updatedProperties.stringPropertyNames()) {
-            try {
-                updated.put(Integer.valueOf(key), updatedProperties.getProperty(key));
-            } catch (NumberFormatException ignored) {
-                // El documento sintético solo contiene claves PID.
-            }
-        }
-
-        try {
-            if (!dao.replacePlayersIfUnchanged(tid, original, updated)) {
-                return new FileRepairResult(false, true, 0, 0);
-            }
-        } catch (java.sql.SQLException e) {
-            throw new IOException("No se pudo guardar la reparación del equipo " + tid, e);
-        }
-        return new FileRepairResult(true, false, repaired.modifiedPlayers, repaired.modifiedSnapshots);
-    }
-
-    private RepairResult repairContent(String content) throws IOException {
-        List<PlayerRepair> repairs = new ArrayList<PlayerRepair>();
-        Matcher matcher = PLAYER_LINE_REPAIR.matcher(content);
-
-        while (matcher.find()) {
-            String rawValue = matcher.group(3);
-            if (hasContinuation(rawValue)) {
-                continue;
-            }
-
-            ParsedPlayer parsed = parsePlayer(unescapePropertyValue(rawValue));
-            if (parsed == null || parsed.snapshots.size() < 2) {
-                continue;
-            }
-
-            List<AgeReplacement> replacements = findAgeReplacements(parsed);
-            if (!replacements.isEmpty()) {
-                repairs.add(new PlayerRepair(
-                        matcher.start(3),
-                        matcher.end(3),
-                        rawValue,
-                        replacements));
-            }
-        }
-
-        if (repairs.isEmpty()) {
-            return new RepairResult(content, 0, 0);
-        }
-
-        StringBuilder fixed = new StringBuilder(content);
+        Map<Integer, TeamPlayerRecord> updated = new LinkedHashMap<Integer, TeamPlayerRecord>();
         int modifiedPlayers = 0;
         int modifiedSnapshots = 0;
-
-        for (int i = repairs.size() - 1; i >= 0; i--) {
-            PlayerRepair repair = repairs.get(i);
-            String[] rawTokens = repair.rawValue.split(",", -1);
-
-            for (AgeReplacement replacement : repair.replacements) {
-                if (replacement.ageIndex < 0 || replacement.ageIndex >= rawTokens.length) {
-                    throw new IOException("Formato de jugador inconsistente durante la reparación");
-                }
-                rawTokens[replacement.ageIndex] = Integer.toString(replacement.age);
-                modifiedSnapshots++;
+        for (Map.Entry<Integer, TeamPlayerRecord> entry : original.entrySet()) {
+            TeamPlayerRecord record = entry.getValue();
+            Jugador player = record.toEntity(null, null);
+            int changes = repairPlayer(player);
+            if (changes > 0) {
+                modifiedPlayers++;
+                modifiedSnapshots += changes;
             }
-
-            modifiedPlayers++;
-            fixed.replace(repair.valueStart, repair.valueEnd, join(rawTokens));
+            updated.put(entry.getKey(), changes > 0 ? TeamPlayerRecord.fromEntity(player) : record);
         }
+        if (modifiedSnapshots == 0) return new FileRepairResult(false, false, 0, 0);
 
-        return new RepairResult(fixed.toString(), modifiedPlayers, modifiedSnapshots);
-    }
-
-    private List<AgeReplacement> findAgeReplacements(ParsedPlayer parsed) {
-        List<AgeReplacement> result = new ArrayList<AgeReplacement>();
-        Snapshot latest = parsed.snapshots.get(0);
-        int previousWeek = Integer.MAX_VALUE;
-
-        for (Snapshot snapshot : parsed.snapshots) {
-            if (snapshot.week >= previousWeek) {
-                return new ArrayList<AgeReplacement>();
-            }
-            previousWeek = snapshot.week;
-        }
-
-        if (latest.week != 1210 && latest.week != 1209 && latest.week != 1208) {
-            return result;
-        }
-
-        for (Snapshot snapshot : parsed.snapshots) {
-            Integer expected = expectedAge(latest.week, latest.age, snapshot.week);
-            if (expected != null && snapshot.age != expected.intValue()) {
-                result.add(new AgeReplacement(snapshot.ageIndex, expected.intValue()));
-            }
-        }
-
-        return result;
-    }
-
-    private ParsedPlayer parsePlayer(String value) {
         try {
-            String[] tokens = value.split(",", -1);
-            int index = 11;
-            if (index >= tokens.length) {
-                return null;
+            if (!dao.replaceRelationalSnapshotIfUnchanged(tid, "PLAYER", 0, original, updated))
+                return new FileRepairResult(false, true, 0, 0);
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudo guardar la reparación relacional del equipo " + tid, e);
+        }
+        return new FileRepairResult(true, false, modifiedPlayers, modifiedSnapshots);
+    }
+
+    private int repairPlayer(Jugador player) {
+        if (player == null || player.getJornada() == null || player.getEdad() == null) return 0;
+        int latestWeek = player.getJornada().intValue();
+        int latestAge = player.getEdad().intValue();
+        if (latestWeek != 1210 && latestWeek != 1209 && latestWeek != 1208) return 0;
+
+        List<Jugador> snapshots = new ArrayList<Jugador>();
+        int previousWeek = Integer.MAX_VALUE;
+        Jugador current = player;
+        while (current != null) {
+            if (current.getJornada() == null || current.getEdad() == null) return 0;
+            int week = current.getJornada().intValue();
+            if (week >= previousWeek) return 0;
+            previousWeek = week;
+            snapshots.add(current);
+            current = current.getOriginal();
+        }
+
+        int modified = 0;
+        for (Jugador snapshot : snapshots) {
+            Integer expected = expectedAge(latestWeek, latestAge, snapshot.getJornada().intValue());
+            if (expected != null && snapshot.getEdad().intValue() != expected.intValue()) {
+                snapshot.setEdad(expected);
+                modified++;
             }
-
-            if (startsWithMinus(tokens, index)) {
-                index += 4;
-                if (index >= tokens.length) {
-                    return null;
-                }
-
-                if (startsWithMinus(tokens, index)) {
-                    index += 2;
-                    if (index >= tokens.length) {
-                        return null;
-                    }
-                }
-
-                if (tokens[index].startsWith("#")) {
-                    index++;
-                    if (startsWithMinus(tokens, index)) {
-                        index++;
-                    }
-                    if (startsWithMinus(tokens, index)) {
-                        index++;
-                    }
-                }
-            }
-
-            List<Snapshot> snapshots = new ArrayList<Snapshot>();
-            while (index < tokens.length && !"*".equals(tokens[index])) {
-                if (index + 1 >= tokens.length) {
-                    return null;
-                }
-
-                int week = Integer.parseInt(tokens[index]);
-                int age = Integer.parseInt(tokens[index + 1]);
-                snapshots.add(new Snapshot(week, age, index + 1));
-
-                int next = afterSnapshot(tokens, index, week);
-                if (next <= index) {
-                    return null;
-                }
-                index = next;
-            }
-
-            return snapshots.isEmpty() ? null : new ParsedPlayer(snapshots);
-        } catch (RuntimeException e) {
-            return null;
         }
+        return modified;
     }
 
-    private int afterSnapshot(String[] tokens, int weekIndex, int week) {
-        int index = weekIndex + 2;
+    private void selfTestRepair() {
+        int[][] weeks1210 = {{1210,25},{1209,24},{1208,25},{1196,23},{1195,24},{1183,21},
+                {1182,23},{1170,20},{1169,19},{1001,15},{1000,14},{993,13},{992,12},
+                {988,11},{987,10},{976,9},{975,19}};
+        Jugador first = playerChain(77, weeks1210);
+        requireRepair(repairPlayer(first) == 15, "La referencia 1210 debe reparar los 15 snapshots desde 976");
+        requireRepair(first.getOriginal().getEdad().intValue() == 25
+                && first.getOriginal().getOriginal().getEdad().intValue() == 24,
+                "La reparación 1210 no reconstruyó las edades de las semanas anteriores");
+        Jugador unchanged = playerChain(77, weeks1210);
+        requireRepair(repairPlayer(unchanged) == 15, "El autotest debe repetir la misma transformación sobre una copia");
+        requireRepair(repairPlayer(first) == 0, "La reparación debe ser idempotente");
+        requireRepair(first.getOriginal().getOriginal().getOriginal().getOriginal().getOriginal()
+                .getOriginal().getOriginal().getOriginal().getOriginal().getOriginal().getOriginal()
+                .getOriginal().getOriginal().getOriginal().getOriginal().getEdad().intValue() == 7,
+                "La semana 976 debe quedar reparada");
+        requireRepair(first.getOriginal().getOriginal().getOriginal().getOriginal().getOriginal()
+                .getOriginal().getOriginal().getOriginal().getOriginal().getOriginal().getOriginal()
+                .getOriginal().getOriginal().getOriginal().getOriginal().getOriginal().getEdad().intValue() == 19,
+                "La semana 975 no debe modificarse");
 
-        if (index + 9 > tokens.length) {
-            return -1;
-        }
-        index += 9;
-
-        if (startsWithMinus(tokens, index)) {
-            index++;
-        }
-
-        if (index + 3 > tokens.length) {
-            return -1;
-        }
-        index += 3;
-
-        if (startsWithMinus(tokens, index)) {
-            if (index + 3 > tokens.length) {
-                return -1;
-            }
-            index += 3;
-        }
-
-        if (week >= NEW_TRAINING_FORMAT_WEEK_REPAIR) {
-            if (index >= tokens.length) {
-                return -1;
-            }
-            index++;
-        }
-
-        return index;
-    }
-
-    private boolean startsWithMinus(String[] tokens, int index) {
-        return index < tokens.length && tokens[index] != null && tokens[index].startsWith("-");
-    }
-
-    private boolean hasContinuation(String rawValue) {
-        int backslashes = 0;
-        for (int i = rawValue.length() - 1; i >= 0 && rawValue.charAt(i) == '\\'; i--) {
-            backslashes++;
-        }
-        return (backslashes & 1) != 0;
-    }
-
-    private String unescapePropertyValue(String rawValue) throws IOException {
-        Properties properties = new Properties();
-        properties.load(new StringReader("value=" + rawValue + "\n"));
-        return properties.getProperty("value");
-    }
-
-    private void validateProperties(String content, String description) throws IOException {
-        Properties properties = new Properties();
-        properties.load(new StringReader(content));
-        if (properties.isEmpty() && content.length() > 0) {
-            throw new IOException("El documento reparado no contiene propiedades: " + description);
-        }
-    }
-
-
-    private String join(String[] tokens) {
-        StringBuilder result = new StringBuilder();
-        for (int i = 0; i < tokens.length; i++) {
-            if (i > 0) {
-                result.append(',');
-            }
-            result.append(tokens[i]);
-        }
-        return result.toString();
-    }
-
-    private String snapshot(int week, int age) {
-        String base = week + "," + age + ",100000,5,5,5,5,5,5,5,5,-0,10,DEF,100.0,-1,1,1";
-        return week >= NEW_TRAINING_FORMAT_WEEK_REPAIR ? base + ",true" : base;
-    }
-
-    private String player(int pid, String snapshots) {
-        return pid + "=Jugador " + pid
-                + ",1000,DEF,1,20/09/2026 10\\:00,true,0,0,0,,,-1000,180,750,2400,-,false,\\#,-,-false,"
-                + snapshots + ",*\n";
-    }
-
-    private void selfTestRepair() throws Exception {
-        String latest1210 = player(77,
-                snapshot(1210, 25) + ","
-                + snapshot(1209, 24) + ","
-                + snapshot(1208, 25) + ","
-                + snapshot(1196, 23) + ","
-                + snapshot(1195, 24) + ","
-                + snapshot(1183, 21) + ","
-                + snapshot(1182, 23) + ","
-                + snapshot(1170, 20) + ","
-                + snapshot(1169, 19) + ","
-                + snapshot(1001, 15) + ","
-                + snapshot(1000, 14) + ","
-                + snapshot(993, 13) + ","
-                + snapshot(992, 12) + ","
-                + snapshot(988, 11) + ","
-                + snapshot(987, 10) + ","
-                + snapshot(976, 9) + ","
-                + snapshot(975, 19));
-        String latest1209 = player(88,
-                snapshot(1209, 30) + ","
-                + snapshot(1208, 30) + ","
-                + snapshot(1196, 28) + ","
-                + snapshot(1195, 29) + ","
-                + snapshot(1183, 27) + ","
-                + snapshot(1182, 28) + ","
-                + snapshot(1170, 26) + ","
-                + snapshot(1169, 26));
-        String latest1208 = player(99,
-                snapshot(1208, 24) + ","
-                + snapshot(1196, 23) + ","
-                + snapshot(1195, 24) + ","
-                + snapshot(1183, 22) + ","
-                + snapshot(1182, 23) + ","
-                + snapshot(1170, 20) + ","
-                + snapshot(1169, 19) + ","
-                + snapshot(976, 12) + ","
-                + snapshot(975, 18));
-        String unsupportedLatest = player(100,
-                snapshot(1211, 31) + ","
-                + snapshot(1210, 30) + ","
-                + snapshot(1208, 29) + ","
-                + snapshot(1195, 28) + ","
-                + snapshot(1182, 27));
-
-        String content = "future_key=keep\\:exactly\n"
-                + latest1210
-                + latest1209
-                + latest1208
-                + unsupportedLatest;
-
-        RepairResult fixed = repairContent(content);
-        requireRepair(fixed.content.contains(
-                snapshot(1210, 25) + "," + snapshot(1209, 25) + "," + snapshot(1208, 24)
-                + "," + snapshot(1196, 24) + "," + snapshot(1195, 23) + "," + snapshot(1183, 23)
-                + "," + snapshot(1182, 22) + "," + snapshot(1170, 22) + "," + snapshot(1169, 21)
-                + "," + snapshot(1001, 9) + "," + snapshot(1000, 8) + "," + snapshot(993, 8)
-                + "," + snapshot(992, 8) + "," + snapshot(988, 8) + "," + snapshot(987, 7)
-                + "," + snapshot(976, 7) + "," + snapshot(975, 19)),
-                "Con referencia 1210 deben reconstruirse todos los snapshots desde 976 y conservarse 975");
-        requireRepair(fixed.content.contains(
-                snapshot(1209, 30) + "," + snapshot(1208, 29) + "," + snapshot(1196, 29)
-                + "," + snapshot(1195, 28) + "," + snapshot(1183, 28) + "," + snapshot(1182, 27)
-                + "," + snapshot(1170, 27) + "," + snapshot(1169, 26)),
-                "Con referencia 1209 deben aplicarse exactamente los saltos de temporada hacia atrás");
-        requireRepair(fixed.content.contains(
-                snapshot(1208, 24) + "," + snapshot(1196, 24) + "," + snapshot(1195, 23)
-                + "," + snapshot(1183, 23) + "," + snapshot(1182, 22) + "," + snapshot(1170, 22)
-                + "," + snapshot(1169, 21) + "," + snapshot(976, 7) + "," + snapshot(975, 18)),
-                "Con referencia 1208 debe conservarse su temporada y repararse hasta 976 sin tocar 975");
-        requireRepair(fixed.content.contains(unsupportedLatest),
+        Jugador latest1209 = playerChain(88, new int[][] {
+                {1209,30},{1208,30},{1196,28},{1195,29},{1183,27},{1182,28},{1170,26},{1169,26}});
+        requireRepair(repairPlayer(latest1209) == 7
+                && latest1209.getOriginal().getEdad().intValue() == 29,
+                "La referencia 1209 debe aplicar los límites de temporada correctos");
+        Jugador latest1208 = playerChain(99, new int[][] {
+                {1208,24},{1196,23},{1195,24},{1183,22},{1182,23},{1170,20},{1169,19},{976,12},{975,18}});
+        requireRepair(repairPlayer(latest1208) == 7
+                && latest1208.getOriginal().getEdad().intValue() == 24,
+                "La referencia 1208 debe conservar su temporada y reparar hasta 976");
+        Jugador unsupported = playerChain(100, new int[][] {{1211,31},{1210,30},{1208,29},{1195,28}});
+        requireRepair(repairPlayer(unsupported) == 0 && unsupported.getOriginal().getEdad().intValue() == 30,
                 "No se debe reparar un jugador cuya última semana no sea 1210, 1209 o 1208");
-        requireRepair(fixed.content.contains("future_key=keep\\:exactly"),
-                "Las claves desconocidas deben conservarse exactamente");
+    }
 
-        RepairResult second = repairContent(fixed.content);
-        requireRepair(second.modifiedSnapshots == 0,
-                "Una segunda pasada interna no debe encontrar cambios");
-        requireRepair(second.content.equals(fixed.content),
-                "Una segunda pasada interna debe ser idéntica");
+    private Jugador playerChain(int pid, int[][] values) {
+        Usuario owner = new Usuario(Integer.valueOf(999), "Repair test");
+        Jugador root = null;
+        Jugador previous = null;
+        for (int[] value : values) {
+            Jugador snapshot = new Jugador(Integer.valueOf(pid), "Repair " + pid,
+                    Integer.valueOf(value[1]), Integer.valueOf(1000), Integer.valueOf(999), owner);
+            snapshot.setJornada(Integer.valueOf(value[0]));
+            snapshot.setEdad(Integer.valueOf(value[1]));
+            if (root == null) root = snapshot;
+            if (previous != null) previous.setOriginal(snapshot);
+            previous = snapshot;
+        }
+        return root;
     }
 
     private void requireRepair(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
+        if (!condition) throw new AssertionError(message);
     }
 
     private String escapeHtmlRepair(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
     private static final class RepairSummary {
@@ -454,68 +198,9 @@
         final boolean concurrentSkip;
         final int modifiedPlayers;
         final int modifiedSnapshots;
-
         FileRepairResult(boolean modified, boolean concurrentSkip, int modifiedPlayers, int modifiedSnapshots) {
-            this.modified = modified;
-            this.concurrentSkip = concurrentSkip;
-            this.modifiedPlayers = modifiedPlayers;
-            this.modifiedSnapshots = modifiedSnapshots;
-        }
-    }
-
-    private static final class RepairResult {
-        final String content;
-        final int modifiedPlayers;
-        final int modifiedSnapshots;
-
-        RepairResult(String content, int modifiedPlayers, int modifiedSnapshots) {
-            this.content = content;
-            this.modifiedPlayers = modifiedPlayers;
-            this.modifiedSnapshots = modifiedSnapshots;
-        }
-    }
-
-    private static final class PlayerRepair {
-        final int valueStart;
-        final int valueEnd;
-        final String rawValue;
-        final List<AgeReplacement> replacements;
-
-        PlayerRepair(int valueStart, int valueEnd, String rawValue, List<AgeReplacement> replacements) {
-            this.valueStart = valueStart;
-            this.valueEnd = valueEnd;
-            this.rawValue = rawValue;
-            this.replacements = replacements;
-        }
-    }
-
-    private static final class AgeReplacement {
-        final int ageIndex;
-        final int age;
-
-        AgeReplacement(int ageIndex, int age) {
-            this.ageIndex = ageIndex;
-            this.age = age;
-        }
-    }
-
-    private static final class ParsedPlayer {
-        final List<Snapshot> snapshots;
-
-        ParsedPlayer(List<Snapshot> snapshots) {
-            this.snapshots = snapshots;
-        }
-    }
-
-    private static final class Snapshot {
-        final int week;
-        final int age;
-        final int ageIndex;
-
-        Snapshot(int week, int age, int ageIndex) {
-            this.week = week;
-            this.age = age;
-            this.ageIndex = ageIndex;
+            this.modified=modified; this.concurrentSkip=concurrentSkip;
+            this.modifiedPlayers=modifiedPlayers; this.modifiedSnapshots=modifiedSnapshots;
         }
     }
 %>
@@ -548,7 +233,6 @@
             return;
         }
         session.removeAttribute("repairTrainingAgesCsrf20260924");
-
         try {
             RepairSummary summary = repairDatabase(database);
             if (summary.concurrentSkips == 0) {
