@@ -11,7 +11,9 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -184,6 +186,7 @@ public final class LegacyPropertiesImporter {
                 "INSERT OR IGNORE INTO player_group_assignment(user_id,tid,pid,group_id) VALUES(NULL,?,?,?)")) {
             File[] rootFiles = sourceDirectory.listFiles();
             if (rootFiles == null) throw new SQLException("Cannot enumerate legacy team files");
+            Map<Integer, String> groupSourcesByTid = new HashMap<Integer, String>();
             for (File file : rootFiles) {
                 if (!file.isFile() || !file.getName().matches("[0-9]+\\.properties")) continue;
                 int tid;
@@ -200,6 +203,11 @@ public final class LegacyPropertiesImporter {
                 // Numeric team files also contain player payloads. Only the
                 // short, explicitly group-shaped format belongs to this importer.
                 if (!TeamPlayerDAO.isPlayerGroupAssignmentDocument(document)) continue;
+                String previousSource = groupSourcesByTid.put(Integer.valueOf(tid), file.getName());
+                if (previousSource != null) {
+                    throw new SQLException("Multiple group assignment documents map to TID " + tid
+                            + ": " + previousSource + " and " + file.getName());
+                }
                 for (String key : document.stringPropertyNames()) {
                     int pid = Integer.parseInt(key);
                     if (pid <= 0) continue;

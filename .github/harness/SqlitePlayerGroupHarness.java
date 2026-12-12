@@ -167,6 +167,45 @@ public final class SqlitePlayerGroupHarness {
         } finally {
             SqlitePersistence.shutdown();
         }
+        duplicateGroupAssignmentDocumentsRejected();
+    }
+
+    private static void duplicateGroupAssignmentDocumentsRejected() throws Exception {
+        Path root = Files.createTempDirectory("sokker-group-source-collision-");
+        Path asistente = Files.createDirectories(root.resolve("asistente"));
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        store(asistente.resolve("123.properties"), "10", "Test Player,123,GK,1,2026-01-01,true");
+        store(asistente.resolve("00123.properties"), "10", "Test Player,123,DEF,1,2026-01-01,true");
+        try {
+            SqlitePersistence.initialize(asistente.toFile(), factorx.toFile());
+            boolean rejected = false;
+            try {
+                SqlitePersistence.migrateLegacy();
+            } catch (java.sql.SQLException expected) {
+                rejected = expected.getMessage().contains("Multiple group assignment documents");
+            }
+            require(rejected, "Conflicting leading-zero group documents must not silently select one assignment");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "A colliding group assignment inventory must not activate SQLite");
+            try (Connection connection = new SqliteDatabase(
+                    SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+                 PreparedStatement query = connection.prepareStatement("SELECT COUNT(*) FROM player_group_assignment");
+                 ResultSet result = query.executeQuery()) {
+                require(result.next() && result.getInt(1) == 0,
+                        "A rejected group assignment inventory wrote partial assignments");
+            }
+        } finally {
+            SqlitePersistence.shutdown();
+            delete(root.toFile());
+        }
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
     }
 
     private static GrupoJugador findDefault(List<GrupoJugador> groups, String code) {
