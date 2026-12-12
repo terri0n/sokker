@@ -187,6 +187,19 @@ public final class SqliteUserRoundTripHarness {
                 || !typedCurrentRound.getExtensions().equals(java.util.Arrays.asList("typed-extra", "")))
             throw new AssertionError("Typed training round save did not preserve its fields and opaque extensions");
 
+        // Exercise the real UsuarioBO save path after loading an account with
+        // future positional fields. Unknown fields beyond the current model
+        // must survive even though Usuario.serializar_campos() knows only the
+        // fields understood by this application version.
+        Usuario loadedForSave = UsuarioBO.leer_usuario("levi", false);
+        if (loadedForSave == null) throw new AssertionError("Could not hydrate account for normal save test");
+        dao.save(UsuarioBO.preparar_guardado(loadedForSave));
+        UserDAO.UserRecord afterNormalSave = dao.load("levi");
+        if (afterNormalSave == null || afterNormalSave.getAccountFields().size() <= 71
+                || !"future-account-field".equals(afterNormalSave.getAccountFields().get(70))
+                || !"".equals(afterNormalSave.getAccountFields().get(71)))
+            throw new AssertionError("Normal UsuarioBO save discarded unknown trailing account fields");
+
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
