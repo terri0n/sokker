@@ -19,7 +19,7 @@ import com.formulamanager.sokker.entity.factorx.JugadorFactorX;
  * Servlet implementation class ServletSokker
  */
 public abstract class SERVLET_FACTORX extends SERVLET {
-	public static enum TIPO_FACTORX { junior(""), senior("_senior"), Venezuela("_venezuela"), Paraguay("_paraguay");
+	public static enum TIPO_FACTORX { junior(""), senior("_senior"), Venezuela("_inter"), Paraguay("_paraguay");
 		private String sufijo;
 		private TIPO_FACTORX(String sufijo) {
 			this.sufijo = sufijo;
