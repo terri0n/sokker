@@ -300,7 +300,8 @@ public final class TeamPlayerDAO {
 
     /** Whether the current roster lookup suppresses older transfer episodes. */
     public boolean isTransferLookupSuppressed(int destinationTid, int pid) throws SQLException {
-        if (destinationTid <= 0 || pid <= 0) throw new IllegalArgumentException("destination tid and pid must be positive");
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        if (pid <= 0) return false;
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
                      "SELECT EXISTS(SELECT 1 FROM player_transfer_lookup_pending WHERE destination_tid=? AND pid=?) " +
