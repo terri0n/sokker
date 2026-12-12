@@ -17,6 +17,7 @@ import com.formulamanager.sokker.auxiliares.LoginExceptionExt;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -46,8 +47,13 @@ public class Login extends SERVLET_ASISTENTE {
         response.addCookie(expiredLegacyPasswordCookie(request.getContextPath()));
 
         String ip = getIP(request);
-        HashMap<String, String> ips = Util.leer_hashmap("IPs");
-        if (ips.containsKey(ip) && Integer.valueOf(ips.get(ip)) >= 8) {
+        int ipPenalty;
+        try {
+            ipPenalty = LoginIpPenaltyDAO.forApplication().get(ip);
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudo consultar el contador de bloqueos IP", e);
+        }
+        if (ipPenalty >= 8) {
             _log(request, "Acceso denegado: " + ip);
             _log_linea("_BLOQUEO", "Acceso denegado: " + ip + " " + alogin);
             error = "?mensaje=user_disabled";
