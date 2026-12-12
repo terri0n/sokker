@@ -1,0 +1,246 @@
+package com.formulamanager.sokker.persistence;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
+import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
+import com.formulamanager.sokker.entity.Juvenil;
+import com.formulamanager.sokker.entity.Usuario;
+
+/**
+ * Typed in-memory representation of one team-owned player/junior record.
+ * Former-club snapshots linked through setOriginalCompartido are deliberately
+ * excluded: those are read-only data owned by the seller and loaded on demand.
+ */
+public final class TeamPlayerRecord {
+    public static final class Snapshot {
+        public Integer round;
+        public Integer age;
+        public Integer value;
+        public Integer condition;
+        public Integer speed;
+        public Integer technique;
+        public Integer passing;
+        public Integer goalkeeping;
+        public Integer defending;
+        public Integer playmaking;
+        public Integer scoring;
+        public Integer injury;
+        public Integer form;
+        public String trainingPosition;
+        public Float trainingMinutes;
+        public Integer experience;
+        public Integer tacticalDiscipline;
+        public Integer teamwork;
+        public boolean advancedTraining;
+        public Integer juniorLevel;
+        public Integer juniorWeeks;
+        public final List<String> extensions = new ArrayList<String>();
+    }
+
+    public final int pid;
+    public final int tid;
+    public final boolean junior;
+    public final String name;
+    public final String assistantDemarcation;
+    public final Integer countryId;
+    public final Date updatedAt;
+    public final boolean updated;
+    public final Integer cards;
+    public final Integer nationalTeam;
+    public final Integer injury;
+    public final Integer saleStatus;
+    public final String notes;
+    public final Integer salary;
+    public final Integer height;
+    public final Integer weight;
+    public final Integer bmi;
+    public final Double talent;
+    public final boolean highlight;
+    public final String color;
+    public final String formerOwnerLogin;
+    public final boolean bot;
+    public final Integer edition;
+    public final boolean fieldPlayer;
+    public final List<Snapshot> snapshots;
+
+    private TeamPlayerRecord(int pid, int tid, boolean junior, String name,
+            String assistantDemarcation, Integer countryId, Date updatedAt, boolean updated,
+            Integer cards, Integer nationalTeam, Integer injury, Integer saleStatus, String notes,
+            Integer salary, Integer height, Integer weight, Integer bmi, Double talent,
+            boolean highlight, String color, String formerOwnerLogin, boolean bot, Integer edition,
+            boolean fieldPlayer, List<Snapshot> snapshots) {
+        this.pid = pid;
+        this.tid = tid;
+        this.junior = junior;
+        this.name = name;
+        this.assistantDemarcation = assistantDemarcation;
+        this.countryId = countryId;
+        this.updatedAt = copyDate(updatedAt);
+        this.updated = updated;
+        this.cards = cards;
+        this.nationalTeam = nationalTeam;
+        this.injury = injury;
+        this.saleStatus = saleStatus;
+        this.notes = notes;
+        this.salary = salary;
+        this.height = height;
+        this.weight = weight;
+        this.bmi = bmi;
+        this.talent = talent;
+        this.highlight = highlight;
+        this.color = color;
+        this.formerOwnerLogin = formerOwnerLogin;
+        this.bot = bot;
+        this.edition = edition;
+        this.fieldPlayer = fieldPlayer;
+        this.snapshots = Collections.unmodifiableList(new ArrayList<Snapshot>(snapshots));
+    }
+
+    public static TeamPlayerRecord fromEntity(Jugador player) {
+        if (player == null || player.getPid() == null || player.getTid() == null
+                || player.getPid().intValue() <= 0 || player.getTid().intValue() <= 0) {
+            throw new IllegalArgumentException("A persisted player requires positive PID and TID");
+        }
+        boolean junior = player instanceof Juvenil;
+        List<Snapshot> snapshots = new ArrayList<Snapshot>();
+        Jugador cursor = player;
+        while (cursor != null) {
+            snapshots.add(Snapshot.fromEntity(cursor));
+            // The link from this object to its original is an external,
+            // read-only seller history. It must never be copied into this TID.
+            if (cursor.isOriginalCompartido()) break;
+            cursor = cursor.getOriginal();
+        }
+        return new TeamPlayerRecord(player.getPid().intValue(), player.getTid().intValue(), junior,
+                player.getNombre(), player.getDemarcacion() == null ? null : player.getDemarcacion().name(),
+                player.getPais(), player.getFecha(), player.isActualizado(), player.getTarjetas(),
+                player.getNt(), player.getLesion(), player.getEn_venta(), player.getNotas(),
+                player.getSalario(), player.getAltura(), player.getPeso(), player.getIMC(),
+                player.getTalento(), player.isDestacar(), player.getColor(), player.getUsuario2Login(),
+                player.isBot(), player.getEdicion(), junior && ((Juvenil) player).isJugador_campo(), snapshots);
+    }
+
+    public Jugador toEntity(Usuario owner, Usuario formerOwner) {
+        if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
+        Jugador root = newSnapshotEntity(snapshots.get(0), owner, formerOwner);
+        root.setNombre(name);
+        root.setTid(Integer.valueOf(tid));
+        root.setDemarcacion(assistantDemarcation == null ? null
+                : DEMARCACION_ASISTENTE.valueOf(assistantDemarcation));
+        root.setPais(countryId);
+        root.setFecha(copyDate(updatedAt));
+        root.setActualizado(updated);
+        root.setTarjetas(cards);
+        root.setNt(nationalTeam);
+        root.setEn_venta(saleStatus);
+        root.setNotas(notes);
+        root.setSalario(salary);
+        root.setAltura(height);
+        root.setPeso(weight);
+        root.setIMC(bmi);
+        root.setTalento(talent);
+        root.setDestacar(highlight);
+        root.setColor(color);
+        root.setBot(bot);
+        root.setEdicion(edition);
+        if (junior) ((Juvenil) root).setJugador_campo(fieldPlayer);
+
+        Jugador parent = root;
+        for (int i = 1; i < snapshots.size(); i++) {
+            Jugador previous = newSnapshotEntity(snapshots.get(i), owner, formerOwner);
+            parent.setOriginal(previous);
+            parent = previous;
+        }
+        return root;
+    }
+
+    private Jugador newSnapshotEntity(Snapshot snapshot, Usuario owner, Usuario formerOwner) {
+        Jugador entity = junior ? new Juvenil(pid) : new Jugador();
+        entity.setPid(Integer.valueOf(pid));
+        entity.setTid(Integer.valueOf(tid));
+        entity.setNombre(name);
+        entity.setDemarcacion(assistantDemarcation == null ? null
+                : DEMARCACION_ASISTENTE.valueOf(assistantDemarcation));
+        entity.setUsuario(owner);
+        entity.setUsuario2(formerOwner);
+        entity.setUsuario2Login(formerOwnerLogin);
+        entity.setJornada(snapshot.round);
+        entity.setEdad(snapshot.age);
+        entity.setValor(snapshot.value);
+        entity.setCondicion(snapshot.condition);
+        entity.setRapidez(snapshot.speed);
+        entity.setTecnica(snapshot.technique);
+        entity.setPases(snapshot.passing);
+        entity.setPorteria(snapshot.goalkeeping);
+        entity.setDefensa(snapshot.defending);
+        entity.setCreacion(snapshot.playmaking);
+        entity.setAnotacion(snapshot.scoring);
+        entity.setLesion(snapshot.injury);
+        entity.setForma(snapshot.form);
+        entity.setDemarcacion_entrenamiento(snapshot.trainingPosition == null ? null
+                : DEMARCACION.valueOf(snapshot.trainingPosition));
+        entity.setMinutos(snapshot.trainingMinutes);
+        entity.setExperiencia(snapshot.experience);
+        entity.setDisciplina_tactica(snapshot.tacticalDiscipline);
+        entity.setTrabajo_en_equipo(snapshot.teamwork);
+        entity.setEntrenamiento_avanzado(snapshot.advancedTraining);
+        entity.setCamposExtraSerializacion(snapshot.extensions);
+        if (junior) {
+            Juvenil youth = (Juvenil) entity;
+            youth.setNivel(snapshot.juniorLevel == null ? 0 : snapshot.juniorLevel.intValue());
+            youth.setSemanas(snapshot.juniorWeeks == null ? 0 : snapshot.juniorWeeks.intValue());
+            youth.setJugador_campo(fieldPlayer);
+        }
+        return entity;
+    }
+
+    private static Date copyDate(Date value) {
+        return value == null ? null : new Date(value.getTime());
+    }
+
+    private static final class SnapshotFactory {
+        private SnapshotFactory() {}
+    }
+
+    private static Snapshot fromEntitySnapshot(Jugador entity) {
+        Snapshot data = new Snapshot();
+        data.round = entity.getJornada();
+        data.age = entity.getEdad();
+        data.value = entity.getValor();
+        data.condition = entity.getCondicion();
+        data.speed = entity.getRapidez();
+        data.technique = entity.getTecnica();
+        data.passing = entity.getPases();
+        data.goalkeeping = entity.getPorteria();
+        data.defending = entity.getDefensa();
+        data.playmaking = entity.getCreacion();
+        data.scoring = entity.getAnotacion();
+        data.injury = entity.getLesion();
+        data.form = entity.getForma();
+        data.trainingPosition = entity.getDemarcacion_entrenamiento() == null ? null
+                : entity.getDemarcacion_entrenamiento().name();
+        data.trainingMinutes = entity.getMinutos();
+        data.experience = entity.getExperiencia();
+        data.tacticalDiscipline = entity.getDisciplina_tactica();
+        data.teamwork = entity.getTrabajo_en_equipo();
+        data.advancedTraining = entity.isEntrenamiento_avanzado();
+        if (entity instanceof Juvenil) {
+            Juvenil youth = (Juvenil) entity;
+            data.juniorLevel = Integer.valueOf(youth.getNivel());
+            data.juniorWeeks = Integer.valueOf(youth.getSemanas());
+        }
+        data.extensions.addAll(entity.getCamposExtraSerializacion());
+        return data;
+    }
+
+    private static final class Snapshot {
+        private static Snapshot fromEntity(Jugador entity) {
+            return fromEntitySnapshot(entity);
+        }
+    }
+}
