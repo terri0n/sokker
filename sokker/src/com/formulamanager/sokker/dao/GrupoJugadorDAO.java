@@ -209,7 +209,6 @@ public final class GrupoJugadorDAO {
                     defaults.put(group.getCode(), group);
                 }
             }
-            Set<Integer> typedPids = new HashSet<Integer>();
             try (PreparedStatement players = connection.prepareStatement(
                     "SELECT pid,assistant_demarcation FROM team_player_relational " +
                     "WHERE tid=? AND record_type=? ORDER BY pid")) {
@@ -218,25 +217,7 @@ public final class GrupoJugadorDAO {
                 try (ResultSet result = players.executeQuery()) {
                     while (result.next()) {
                         Integer pid = Integer.valueOf(result.getInt(1));
-                        typedPids.add(pid);
                         GrupoJugador group = defaults.get(result.getString(2));
-                        if (group != null) groups.put(pid, group);
-                    }
-                }
-            }
-            // Legacy fallback is limited to PIDs that have not yet been
-            // backfilled. A typed NULL is authoritative and must not resurrect
-            // a stale position from the old CSV row.
-            try (PreparedStatement players = connection.prepareStatement(
-                    "SELECT pid,serialized_data FROM team_player " +
-                    "WHERE tid=? AND record_type=? AND snapshot_round=0 ORDER BY pid")) {
-                players.setInt(1, tid);
-                players.setString(2, recordType);
-                try (ResultSet result = players.executeQuery()) {
-                    while (result.next()) {
-                        Integer pid = Integer.valueOf(result.getInt(1));
-                        if (typedPids.contains(pid)) continue;
-                        GrupoJugador group = defaults.get(playerPositionCode(result.getString(2)));
                         if (group != null) groups.put(pid, group);
                     }
                 }
@@ -320,23 +301,6 @@ public final class GrupoJugadorDAO {
         Integer userId = result.wasNull() ? null : Integer.valueOf(owner);
         return new GrupoJugador(result.getInt(1), userId, result.getString(3),
                 result.getString(4), result.getInt(5));
-    }
-
-    private static String playerPositionCode(String serializedPlayer) {
-        if (serializedPlayer == null) return null;
-        int first = serializedPlayer.indexOf(',');
-        if (first < 0) return null;
-        int second = serializedPlayer.indexOf(',', first + 1);
-        if (second < 0) return null;
-        int third = serializedPlayer.indexOf(',', second + 1);
-        String position = (third < 0
-                ? serializedPlayer.substring(second + 1)
-                : serializedPlayer.substring(second + 1, third)).trim();
-        if ("GK".equals(position) || "DEF".equals(position) || "MID".equals(position)
-                || "ATT".equals(position) || "BANQUILLO".equals(position) || "OTRA".equals(position)) {
-            return position;
-        }
-        return null;
     }
 
     private static String normalizeLogin(String login) {
