@@ -206,6 +206,24 @@ public final class SqlitePlayerSummaryHarness {
                             && Integer.valueOf(1187).equals(typedSummary.get(0).getOriginal().getJornada()),
                     "Main roster summary did not hydrate from normalized player rows");
 
+            Jugador singleTyped = AsistenteBO.leer_jugador(
+                    Integer.valueOf(457), "Legacy Club", false, legacyOwner, Integer.valueOf(130));
+            require(singleTyped != null && Integer.valueOf(1187).equals(singleTyped.getOriginal().getJornada()),
+                    "Single-player endpoint did not hydrate the typed snapshot chain");
+
+            Jugador singleLegacy = new Jugador(Integer.valueOf(131), "Single Legacy",
+                    Integer.valueOf(19), Integer.valueOf(950), Integer.valueOf(457), legacyOwner);
+            singleLegacy.setTid(Integer.valueOf(457));
+            singleLegacy.setJornada(Integer.valueOf(1201));
+            Map<Integer, String> oneLegacyRow = new LinkedHashMap<Integer, String>();
+            oneLegacyRow.put(Integer.valueOf(131), singleLegacy.serializar(true));
+            dao.save(457, "PLAYER", 0, oneLegacyRow);
+            Jugador backfilledSingle = AsistenteBO.leer_jugador(
+                    Integer.valueOf(457), "Legacy Club", false, legacyOwner, Integer.valueOf(131));
+            require(backfilledSingle != null && Integer.valueOf(1201).equals(backfilledSingle.getJornada())
+                            && dao.loadRelationalPlayer(457, "PLAYER", 131) != null,
+                    "Single-player legacy fallback did not backfill its typed row");
+
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
             dao.deleteTeam(457);
