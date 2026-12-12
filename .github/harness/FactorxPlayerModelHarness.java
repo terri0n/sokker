@@ -115,6 +115,7 @@ public final class FactorxPlayerModelHarness {
         }
         rejectAliasedSources();
         allowEmptyAliasedSourcePlaceholder();
+        preserveHistoricalEntriesWithoutPid();
         rejectNumericSnapshotAliases();
     }
 
@@ -181,6 +182,47 @@ public final class FactorxPlayerModelHarness {
             require(Files.exists(factorx.resolve("config.properties_inter"))
                     && Files.exists(factorx.resolve("config.properties_venezuela")),
                     "Factor X source files must remain untouched after alias-placeholder import");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+    private static void preserveHistoricalEntriesWithoutPid() throws Exception {
+        Path root = Files.createTempDirectory("factorx-history-without-pid-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-history-without-pid-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            Properties partial = new Properties();
+            partial.setProperty("1_nombre", "Legacy player without PID");
+            partial.setProperty("1_equipo", "Legacy team");
+            partial.setProperty("1_edad", "19");
+            partial.setProperty("1_demarcacion", "MID");
+            partial.setProperty("1_valor", "461250");
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("historico.properties51").toFile())) {
+                partial.store(output, null);
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
+            File database = SqlitePersistence.getFactorxDatabaseFile();
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.getAbsolutePath());
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT property_value FROM factorx_property_extension WHERE path=? AND property_key=?")) {
+                query.setString(1, "historico.properties51");
+                for (String key : new String[] {"1_nombre", "1_equipo", "1_edad", "1_demarcacion", "1_valor"}) {
+                    query.setString(2, key);
+                    try (ResultSet result = query.executeQuery()) {
+                        require(result.next(), "Incomplete historical Factor X field was lost: " + key);
+                    }
+                }
+            }
+            require(Files.exists(factorx.resolve("historico.properties51")),
+                    "Historical Factor X source without PID must remain intact");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
