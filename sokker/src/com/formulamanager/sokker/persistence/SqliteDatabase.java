@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 11;
+    private static final int SCHEMA_VERSION = 12;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -223,6 +223,14 @@ public final class SqliteDatabase {
                     "pid INTEGER NOT NULL CHECK(pid>0)," +
                     "last_attempt_at INTEGER NOT NULL," +
                     "error_message TEXT," +
+                    "PRIMARY KEY(destination_tid,pid))");
+            // A successful experience lookup may explicitly confirm that the
+            // current tenure did not begin with a transfer. Keep this state
+            // separate from immutable historical transfer episodes.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_lookup_none (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "confirmed_at INTEGER NOT NULL," +
                     "PRIMARY KEY(destination_tid,pid))");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
