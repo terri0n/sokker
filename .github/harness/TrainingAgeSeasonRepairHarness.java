@@ -38,7 +38,7 @@ public final class TrainingAgeSeasonRepairHarness {
         require(!jsp.contains("alreadyExecuted"),
                 "a second manual execution must be allowed and naturally be a no-op");
 
-        require(jsp.contains("latest.week != 1210 && latest.week != 1209 && latest.week != 1208"),
+        require(jsp.contains("latestWeek != 1210 && latestWeek != 1209 && latestWeek != 1208"),
                 "only weeks 1210, 1209 or 1208 may be used as the valid age base");
         require(jsp.contains("snapshotWeek < 976 || snapshotWeek > latestWeek"),
                 "the repair must cover every stored training week from 976 onward and never touch older data");
