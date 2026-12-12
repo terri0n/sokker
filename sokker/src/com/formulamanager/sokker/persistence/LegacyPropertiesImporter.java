@@ -248,12 +248,22 @@ public final class LegacyPropertiesImporter {
                 collect(child, files);
             } else if (child.isFile()
                     && isPropertiesDocument(child.getName())
+                    && !isDomainOwnedDocument(directory, child)
                     && !isDatabaseArtifact(child)) {
                 files.add(child);
             }
         }
     }
 
+
+    private boolean isDomainOwnedDocument(File directory, File file) throws IOException {
+        String relative = sourceDirectory.toPath().relativize(file.getCanonicalFile().toPath())
+                .toString().replace(File.separatorChar, '/');
+        String normalized = relative.toLowerCase(java.util.Locale.ROOT);
+        return normalized.matches("_[^/]+\\.properties")
+                || normalized.matches("prueba/[0-9]+\\.properties")
+                || normalized.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
+    }
 
     private boolean isPropertiesDocument(String name) {
         String lower = name.toLowerCase(java.util.Locale.ROOT);
