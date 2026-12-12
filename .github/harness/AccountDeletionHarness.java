@@ -162,6 +162,7 @@ public final class AccountDeletionHarness {
     private static void initializeSqlite(Path data) throws Exception {
         Path factorx = Files.createTempDirectory("sokker-delete-factorx-");
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+        SqlitePersistence.migrateLegacy();
     }
 
     private static boolean hasTestUser(int tid) {
