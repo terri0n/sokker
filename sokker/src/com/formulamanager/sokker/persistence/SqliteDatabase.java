@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 14;
+    private static final int SCHEMA_VERSION = 15;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -244,6 +244,27 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS user_training (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "round_no INTEGER NOT NULL, serialized_data TEXT NOT NULL, PRIMARY KEY(user_id,round_no))");
+            // Canonical relational training configuration. The old user_training
+            // table is retained only as an upgrade source and is emptied by the
+            // one-time UserDAO migration after all rows are converted.
+            statement.execute("CREATE TABLE IF NOT EXISTS user_training_round (" +
+                    "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "round_no INTEGER NOT NULL," +
+                    "format_version INTEGER NOT NULL CHECK(format_version IN (0,1))," +
+                    "base_field_count INTEGER NOT NULL CHECK(base_field_count BETWEEN 2 AND 5)," +
+                    "sentinel_present INTEGER NOT NULL CHECK(sentinel_present IN (0,1))," +
+                    "training_0 TEXT, training_1 TEXT, training_2 TEXT, training_3 TEXT," +
+                    "training_type_overflow TEXT, demarcation TEXT," +
+                    "coach_condition INTEGER, coach_rapidez INTEGER, coach_tecnica INTEGER, coach_pases INTEGER," +
+                    "coach_porteria INTEGER, coach_defensa INTEGER, coach_creacion INTEGER, coach_anotacion INTEGER," +
+                    "coach_payload_fallback TEXT, assistant_level TEXT, junior_level TEXT," +
+                    "PRIMARY KEY(user_id,round_no))");
+            statement.execute("CREATE TABLE IF NOT EXISTS user_training_extension (" +
+                    "user_id INTEGER NOT NULL, round_no INTEGER NOT NULL," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                    "PRIMARY KEY(user_id,round_no,ordinal)," +
+                    "FOREIGN KEY(user_id,round_no) REFERENCES user_training_round(user_id,round_no) ON DELETE CASCADE)");
+
             statement.execute("CREATE TABLE IF NOT EXISTS user_scout_owner (" +
                     "owner_user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE)");
             statement.execute("CREATE TABLE IF NOT EXISTS user_scout (" +
