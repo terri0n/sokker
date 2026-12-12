@@ -22,7 +22,7 @@ public class UpdateAtomicityHarness {
         if (Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(995)))) {
             throw new AssertionError("National teams must not load or persist junior-school data");
         }
-        if (!Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(1001)))) {
+        if (!Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(995)))) {
             throw new AssertionError("Clubs must continue loading and persisting junior-school data");
         }
     }
