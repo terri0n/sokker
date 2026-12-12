@@ -133,12 +133,9 @@ public final class SqlitePersistence {
         }
 
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
-            reportPhase(progress, "Importando propiedades generales de Factor X");
-            new LegacyPropertiesImporter(factorxDatabase, currentFactorxRoot).importAll();
-
-            reportPhase(progress, "Migrando jugadores, históricos y formaciones de Factor X");
+            reportPhase(progress, "Importando directamente jugadores, históricos, snapshots y formaciones de Factor X");
             new FactorxDAO(factorxDatabase).migrateLegacy(factorxMigrationSource, currentFactorxRoot);
-            reportPhase(progress, "Confirmando migración de Factor X");
+            reportPhase(progress, "Confirmando migración relacional de Factor X");
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         }
 
