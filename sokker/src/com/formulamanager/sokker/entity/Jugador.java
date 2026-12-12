@@ -379,11 +379,17 @@ public class Jugador implements Comparable<Jugador> {
 				tid = Integer.valueOf(valores.get(i++));
 				this.demarcacion = valores.get(i++).equals("") ? null : DEMARCACION_ASISTENTE.valueOf(valores.get(i-1));
 				pais = Integer.valueOf(valores.get(i++));
-				try {
-					fecha = Util.stringToDateTime(valores.get(i++));
-				} catch (ParseException e) {
-					e.printStackTrace();
-				}
+                String fechaLegacy = valores.get(i++);
+                if (fechaLegacy == null || fechaLegacy.trim().length() == 0) {
+                    fecha = null;
+                } else {
+                    try {
+                        fecha = Util.stringToDateTime(fechaLegacy);
+                    } catch (ParseException e) {
+                        e.printStackTrace();
+                    }
+                }
+    
 				actualizado = Boolean.valueOf(valores.get(i++));
 	
 				tarjetas = valores.get(i++).equals("") ? 0 : Integer.valueOf(valores.get(i-1));
