@@ -103,7 +103,7 @@ public final class TeamPlayerRecord {
 
     public static TeamPlayerRecord fromEntity(Jugador player) {
         if (player == null || player.getPid() == null || player.getTid() == null
-                || player.getTid().intValue() <= 0) {
+                || player.getPid().intValue() < 0 || player.getTid().intValue() <= 0) {
             throw new IllegalArgumentException("A persisted player requires positive PID and TID");
         }
         boolean junior = player instanceof Juvenil;
