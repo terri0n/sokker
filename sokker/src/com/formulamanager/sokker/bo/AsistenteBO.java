@@ -111,67 +111,34 @@ public class AsistenteBO extends JugadorBO {
 		return new TeamPlayerDAO(new SqliteDatabase(database, true));
 	}
 
-public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario) {
-		return leer_jugadores(tid, equipo, historico, usuario, null);
-	}
-
-	public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
-		if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
-		List<Jugador> jugadores = new ArrayList<Jugador>();
-		String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
-		int snapshotRound = jornada == null ? 0 : jornada;
-		try {
-			TeamPlayerDAO dao = team_player_dao();
-			Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
-			Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
-			Map<Integer, String> legacy = dao.load(tid, tipo, snapshotRound);
-			Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
-			boolean useRelational = !relational.isEmpty()
-					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
-			if (useRelational) {
-				for (TeamPlayerRecord record : relational.values()) {
-					Usuario formerOwner = record.formerOwnerLogin == null ? null
-							: UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
-					Jugador jugador = record.toEntity(usuario, formerOwner);
-					Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
-					if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-					if (equipo != null) jugador.setEquipo(equipo);
-					jugadores.add(jugador);
-				}
-			} else {
-				for (Entry<Integer, String> record : legacy.entrySet()) {
-					Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-							true, null, null, usuario, null, null);
-					Integer transferRound = transferRounds.get(record.getKey());
-					if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-					if (equipo != null) jugador.setEquipo(equipo);
-					jugadores.add(jugador);
-				}
-				// Lazy one-time backfill. Keep the legacy rows authoritative if a
-				// malformed or not-yet-supported player cannot be represented safely.
-				if (!jugadores.isEmpty()) {
-					try {
-						dao.backfillRelationalSnapshot(tid, tipo, snapshotRound, crear_registros_relacionales(jugadores));
-					} catch (Exception migrationError) {
-						try {
-							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-									"__TID: " + tid + "__ No se pudo completar el backfill relacional de jugadores: "
-									+ migrationError + "\n");
-						} catch (Exception ignored) { }
-					}
-				}
-			}
-			// Seller TID is authoritative even when a former-owner login is stale.
-			restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
-			cargar_historial_compartido_traspasos(jugadores, transferSellerTids);
-			return jugadores;
-		} catch (SQLException e) {
-			throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
-		} catch (IOException e) {
-			throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
-		}
-	}
-
+public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        List<Jugador> jugadores = new ArrayList<Jugador>();
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        int snapshotRound = jornada == null ? 0 : jornada;
+        try {
+            TeamPlayerDAO dao = team_player_dao();
+            Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+            Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            for (TeamPlayerRecord record : relational.values()) {
+                Usuario formerOwner = record.formerOwnerLogin == null ? null
+                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                Jugador jugador = record.toEntity(usuario, formerOwner);
+                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                if (equipo != null) jugador.setEquipo(equipo);
+                jugadores.add(jugador);
+            }
+            restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
+            cargar_historial_compartido_traspasos(jugadores, transferSellerTids);
+            return jugadores;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
+        }
+    }
 
     /**
      * Reads one player without hydrating the full roster. Typed rows are
@@ -186,27 +153,10 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             TeamPlayerDAO dao = team_player_dao();
             TeamPlayerRecord record = dao.loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
             Jugador jugador;
-            if (record != null) {
-                Usuario formerOwner = record.formerOwnerLogin == null ? null
-                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
-                jugador = record.toEntity(usuario, formerOwner);
-            } else {
-                String legacy = dao.loadPlayer(tid.intValue(), tipo, pid.intValue());
-                if (legacy == null) return null;
-                jugador = new Jugador(pid, Arrays.asList(legacy.split(",", -1)),
-                        true, null, null, usuario, null, null);
-                try {
-                    Map<Integer, TeamPlayerRecord> one = new LinkedHashMap<Integer, TeamPlayerRecord>();
-                    one.put(pid, TeamPlayerRecord.fromEntity(jugador));
-                    dao.upsertRelationalPlayer(tid.intValue(), tipo, one.get(pid));
-                } catch (Exception migrationError) {
-                    try {
-                        SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-                                "__TID: " + tid + "__ No se pudo completar el backfill relacional del PID "
-                                        + pid + ": " + migrationError + "\n");
-                    } catch (Exception ignored) { }
-                }
-            }
+            if (record == null) return null;
+            Usuario formerOwner = record.formerOwnerLogin == null ? null
+                    : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+            jugador = record.toEntity(usuario, formerOwner);
             Integer transferRound = dao.loadTransferRound(tid.intValue(), pid.intValue());
             if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             if (equipo != null) jugador.setEquipo(equipo);
@@ -243,29 +193,15 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
             Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
-            Map<Integer, String> legacy = dao.loadSummary(tid, tipo, 0);
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo);
-            boolean useRelational = !relational.isEmpty()
-                    && (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
-            if (useRelational) {
-                for (TeamPlayerRecord record : relational.values()) {
-                    Usuario formerOwner = record.formerOwnerLogin == null ? null
-                            : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
-                    Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
-                    Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
-                    if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                    if (equipo != null) jugador.setEquipo(equipo);
-                    jugadores.add(jugador);
-                }
-            } else {
-                for (Entry<Integer, String> record : legacy.entrySet()) {
-                    Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                            true, null, null, usuario, null, null, 1);
-                    Integer transferRound = transferRounds.get(record.getKey());
-                    if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                    if (equipo != null) jugador.setEquipo(equipo);
-                    jugadores.add(jugador);
-                }
+            for (TeamPlayerRecord record : relational.values()) {
+                Usuario formerOwner = record.formerOwnerLogin == null ? null
+                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
+                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                if (equipo != null) jugador.setEquipo(equipo);
+                jugadores.add(jugador);
             }
             restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
             return jugadores;
@@ -360,8 +296,6 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             throw new IOException("Error leyendo el histórico del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
         }
-        String historico = sellerRecord == null ? null : sellerRecord.getHistorical();
-        String actual = sellerRecord == null ? null : sellerRecord.getCurrent();
         TeamPlayerRecord historicoRelacional = sellerRecord == null ? null : sellerRecord.getHistoricalRecord();
         TeamPlayerRecord actualRelacional = sellerRecord == null ? null : sellerRecord.getCurrentRecord();
         Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
@@ -369,16 +303,15 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         Integer siguienteEntradaVendedor = sellerRecord == null ? null : sellerRecord.getNextTransferRound();
         registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
                 siguienteEntradaVendedor, jugador.getPid().intValue());
-        boolean tieneHistoricoVendedor = historico != null || historicoRelacional != null;
-        boolean tieneActualVendedor = actual != null || actualRelacional != null;
+        boolean tieneHistoricoVendedor = historicoRelacional != null;
+        boolean tieneActualVendedor = actualRelacional != null;
         if (tieneHistoricoVendedor && tieneActualVendedor) {
             throw new IOException("El jugador " + jugador.getPid()
                     + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
         }
         TeamPlayerRecord registroVendedor = historicoRelacional != null
                 ? historicoRelacional : actualRelacional;
-        String serialized = historico != null ? historico : actual;
-        if (registroVendedor == null && serialized == null) {
+        if (registroVendedor == null) {
             // This club has no training record for the player, so it is not a
             // training tenure in the history chain. Keep older snapshots from
             // a previous stay at the current club and let the caller include
@@ -389,10 +322,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 
         Jugador origen;
         try {
-            origen = registroVendedor != null
-                    ? registroVendedor.toEntity(vendedor, null)
-                    : new Jugador(jugador.getPid(),
-                            Arrays.asList(serialized.split(",", -1)), true, null, null, vendedor, null, null);
+            origen = registroVendedor.toEntity(vendedor, null);
         } catch (RuntimeException e) {
             throw new IOException("Histórico inválido del jugador " + jugador.getPid()
                     + " en el club anterior " + sellerTid, e);
