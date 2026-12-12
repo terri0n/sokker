@@ -122,7 +122,6 @@ public final class SqliteUserRoundTripHarness {
         if (!"nota actualizada".equals(record.getNotes()))
             throw new AssertionError("Direct account-field persistence lost account notes");
 
-        if (!"nota actualizada".equals(record.getNotes())) throw new AssertionError("Direct account-field save lost the updated notes");
         if (record.getSerialized().contains("obsolete-plaintext-secret")
                 || record.getSerialized().contains("bGVnYWN5LXNlY3JldA=="))
             throw new AssertionError("Retired auto-update credentials survived legacy import");
@@ -163,6 +162,30 @@ public final class SqliteUserRoundTripHarness {
             if (!r.next() || r.getInt(1) != 0)
                 throw new AssertionError("Legacy serialized training table was not dropped after conversion");
         }
+
+        // Exercise the normal typed write path used by UsuarioBO. No training
+        // row is serialized to a comma-delimited payload on this path.
+        java.util.Map<Integer, UserTrainingRoundCodec.RoundData> typedRounds =
+                new java.util.TreeMap<Integer, UserTrainingRoundCodec.RoundData>(afterSqliteUpgrade.getTrainingRounds());
+        typedRounds.put(Integer.valueOf(994), UserTrainingRoundCodec.create(1, 5,
+                new String[] {"Porteria", "Defensa", "", ""}, null, null,
+                new Integer[] {1, 2, 3, 4, 5, 6, 7, 8}, null, "7.50", "6.25",
+                java.util.Arrays.asList("typed-extra", "")));
+        dao.save(UserDAO.SaveData.fromRelationalData("levi", null, afterSqliteUpgrade.getAccountFields(),
+                afterSqliteUpgrade.getNotes(), afterSqliteUpgrade.getDeletionRequestedAt(),
+                typedRounds, afterSqliteUpgrade.getExtensions()));
+        afterSqliteUpgrade = dao.load("levi");
+        UserTrainingRoundCodec.RoundData typedRound = afterSqliteUpgrade.getTrainingRounds().get(Integer.valueOf(994));
+        if (typedRound == null || typedRound.getFormatVersion() != 1
+                || !"Porteria".equals(typedRound.getTrainingType(0))
+                || !"Defensa".equals(typedRound.getTrainingType(1))
+                || typedRound.getCoachSkills()[0].intValue() != 1
+                || typedRound.getCoachSkills()[7].intValue() != 8
+                || !"7.50".equals(typedRound.getAssistantLevel())
+                || !"6.25".equals(typedRound.getJuniorLevel())
+                || !typedRound.getExtensions().equals(java.util.Arrays.asList("typed-extra", "")))
+            throw new AssertionError("Typed training round save did not preserve its fields and opaque extensions");
+
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
