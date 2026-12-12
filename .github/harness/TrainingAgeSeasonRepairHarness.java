@@ -46,25 +46,30 @@ public final class TrainingAgeSeasonRepairHarness {
                 "the old artificial lower limit at week 1170 must be removed");
         require(jsp.contains("latestAge + seasonIndex(snapshotWeek) - seasonIndex(latestWeek)"),
                 "historical ages must be derived from the number of crossed season boundaries");
-        require(jsp.contains("week >= NEW_TRAINING_FORMAT_WEEK_REPAIR ? base + \",true\" : base"),
-                "the JSP self-test must generate both pre-993 and post-993 snapshot formats correctly");
-        require(jsp.contains("future_key=keep\\\\:exactly"),
-                "the JSP self-test must protect unknown properties during round-trip");
-        require(jsp.contains("requireRepair(second.modifiedSnapshots == 0"),
-                "the destructive transformation must prove that a second pass makes no changes");
+        require(jsp.contains("TeamPlayerRecord.fromEntity(player)")
+                        && jsp.contains("record.toEntity(null, null)"),
+                "the repair must round-trip through the typed relational player model");
+        require(jsp.contains("replaceRelationalSnapshotIfUnchanged"),
+                "the repair must use compare-and-swap to avoid overwriting concurrent player updates");
+        require(jsp.contains("snapshot.setEdad(expected)"),
+                "the repair must change only the age field on each typed snapshot");
+        require(!jsp.contains("Properties.store") && !jsp.contains("FileOutputStream")
+                        && !jsp.contains("setProperty("),
+                "the repair must not serialize player data back to legacy properties files");
+        require(jsp.contains("repairPlayer(first) == 0"),
+                "the self-test must prove that a second pass makes no changes");
 
-        require(jsp.contains("snapshot(1210, 25) + \",\" + snapshot(1209, 25) + \",\" + snapshot(1208, 24)"),
-                "a 1210 reference must keep 1209 at the same age and put 1208 in the previous season");
-        require(jsp.contains("snapshot(993, 8)") && jsp.contains("snapshot(992, 8)"),
-                "the self-test must cross the historical training-format boundary at week 993");
-        require(jsp.contains("snapshot(988, 8)") && jsp.contains("snapshot(987, 7)")
-                        && jsp.contains("snapshot(976, 7)"),
-                "the repair must continue through all 13-week training seasons down to week 976");
-        require(jsp.contains("snapshot(976, 7) + \",\" + snapshot(975, 19)"),
+        require(jsp.contains("{1210,25},{1209,24},{1208,25}"),
+                "a 1210 reference must keep 1209 in the same season and 1208 in the previous season");
+        require(jsp.contains("{993,13},{992,12}"),
+                "the self-test must cross the season boundary at week 993");
+        require(jsp.contains("{988,11},{987,10},{976,9}"),
+                "the repair must continue through all 13-week seasons down to week 976");
+        require(jsp.contains("{976,9},{975,19}") && jsp.contains("La semana 975 no debe modificarse"),
                 "week 976 must be repaired while week 975 and older stay untouched");
-        require(jsp.contains("snapshot(1208, 24) + \",\" + snapshot(1196, 24) + \",\" + snapshot(1195, 23)"),
+        require(jsp.contains("{1208,24},{1196,23},{1195,24}"),
                 "when 1208 is the reference, its whole 1196..1208 season must keep the base age");
-        require(jsp.contains("unsupportedLatest"),
+        require(jsp.contains("Jugador unsupported"),
                 "the self-test must verify that players whose latest week is outside 1208..1210 are skipped");
     }
 
