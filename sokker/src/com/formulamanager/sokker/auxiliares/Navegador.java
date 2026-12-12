@@ -23,6 +23,7 @@ import com.gargoylesoftware.htmlunit.WebClient;
 import com.gargoylesoftware.htmlunit.WebRequest;
 import com.gargoylesoftware.htmlunit.util.NameValuePair;
 import com.gargoylesoftware.htmlunit.xml.XmlPage;
+import com.jayway.jsonpath.Configuration;
 
 public abstract class Navegador {
 	public static final String USER_AGENT = "Sokker Asistente (+https://raqueto.com/sokker/asistente)";
@@ -72,13 +73,32 @@ public abstract class Navegador {
 
 	protected abstract void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException;
 
+	/**
+	 * Serializa las credenciales como JSON real. La concatenación directa rompe
+	 * el cuerpo si la contraseña contiene comillas, barras inversas o controles.
+	 */
+	static String crear_cuerpo_login(String login, String password) throws LoginException {
+		if (login == null || login.isEmpty()) {
+			throw new LoginException("Sokker login is empty");
+		}
+		if (password == null || password.isEmpty()) {
+			throw new LoginException("Sokker password is empty");
+		}
+
+		LinkedHashMap<String, Object> payload = new LinkedHashMap<String, Object>();
+		payload.put("login", login);
+		payload.put("password", password);
+		payload.put("remember", Boolean.FALSE);
+		return Configuration.defaultConfiguration().jsonProvider().toJson(payload);
+	}
+
 	public WebClient hacer_login(String login, String password) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
 		WebClient navegador = crear_navegador();
 
 		//Proceso de login.
 		URL url = new URL(AsistenteBO.SOKKER_URL + "/api/auth/login");
 		WebRequest requestSettings = new WebRequest(url, HttpMethod.POST);
-		requestSettings.setRequestBody("{\"login\" : \"" + login + "\", \"password\" : \"" + password + "\", \"remember\" : false }");
+		requestSettings.setRequestBody(crear_cuerpo_login(login, password));
 		requestSettings.setAdditionalHeader("Content-Type", "application/json; charset=utf-8");
 		try {
 			Page paginaLogin = navegador.getPage(requestSettings);
