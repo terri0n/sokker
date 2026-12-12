@@ -263,6 +263,7 @@ public final class LegacyPropertiesImporter {
         String relative = sourceDirectory.toPath().relativize(file.getCanonicalFile().toPath())
                 .toString().replace(File.separatorChar, '/');
         String normalized = relative.toLowerCase(java.util.Locale.ROOT);
+        if ("ips.properties".equals(normalized) || "ntdb.properties".equals(normalized)) return true;
         if (TeamPlayerDAO.isManagedPath(relative)) {
             Properties properties = new Properties();
             try (java.io.FileInputStream input = new java.io.FileInputStream(file)) {

@@ -107,7 +107,7 @@ public final class SqlitePersistence {
 
         // Import IP penalty counters from the generic legacy document before
         // the servlet paths switch to their atomic relational DAO.
-        new LoginIpPenaltyDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
+        new LoginIpPenaltyDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
         // These domain migrations have their own markers. Run them even when
         // the general import was completed by an earlier application version:
@@ -117,7 +117,7 @@ public final class SqlitePersistence {
 
         reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
         new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
-        new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
+        new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
         // Player, junior, history and backup files are imported directly by
         // TeamPlayerDAO into their normalized tables; no serialized backfill phase remains.

@@ -96,6 +96,11 @@ public final class LoginIpPenaltyDAO {
      */
     public void migrateLegacy(SqlitePropertiesStore legacy) throws IOException, SQLException {
         if (legacy == null) throw new IllegalArgumentException("legacy store is required");
+        migrateLegacy(legacy.getRoot());
+    }
+
+    public void migrateLegacy(File root) throws IOException, SQLException {
+        if (root == null) throw new IllegalArgumentException("root is required");
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
@@ -107,7 +112,8 @@ public final class LoginIpPenaltyDAO {
                         return;
                     }
                 }
-                java.util.Properties properties = legacy.load(c, "IPs.properties");
+                File source = new File(root, "IPs.properties");
+                java.util.Properties properties = source.isFile() ? LegacyPropertiesFiles.load(source) : null;
                 if (properties != null && !properties.isEmpty()) {
                     try (PreparedStatement insert = c.prepareStatement(
                             "INSERT OR IGNORE INTO login_ip_penalty(ip,penalty,updated_at) VALUES(?,?,?)")) {
