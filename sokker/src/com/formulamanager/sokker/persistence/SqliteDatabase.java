@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 15;
+    private static final int SCHEMA_VERSION = 16;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -235,12 +235,27 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "login TEXT NOT NULL COLLATE NOCASE UNIQUE)");
-            addColumn(connection, "app_user", "serialized_data", "TEXT");
             addColumn(connection, "app_user", "notes", "TEXT");
             addColumn(connection, "app_user", "account_deletion_requested_at", "INTEGER");
             addColumn(connection, "app_user", "updated_at", "INTEGER NOT NULL DEFAULT 0");
             addColumn(connection, "app_user", "user_type", "TEXT NOT NULL DEFAULT 'ACCOUNT'");
             addColumn(connection, "app_user", "parent_user_id", "INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE");
+            StringBuilder accountSchema = new StringBuilder(
+                    "CREATE TABLE IF NOT EXISTS app_user_account (" +
+                    "user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "field_count INTEGER NOT NULL CHECK(field_count BETWEEN 1 AND 70)," +
+                    "sentinel_present INTEGER NOT NULL CHECK(sentinel_present IN (0,1))");
+            for (String column : UserAccountCodec.COLUMN_NAMES) {
+                accountSchema.append(",").append(column).append(" TEXT");
+            }
+            accountSchema.append(")");
+            statement.execute(accountSchema.toString());
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_app_user_account_club_tid ON app_user_account(club_tid)");
+            statement.execute("CREATE TABLE IF NOT EXISTS app_user_account_extension (" +
+                    "user_id INTEGER NOT NULL REFERENCES app_user_account(user_id) ON DELETE CASCADE," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0)," +
+                    "value TEXT NOT NULL," +
+                    "PRIMARY KEY(user_id,ordinal))");
             // Canonical relational training configuration. A pre-v15 user_training
             // table is deliberately not recreated: UserDAO detects it on upgrades,
             // converts its rows and drops it after a successful transaction.
