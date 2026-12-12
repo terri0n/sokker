@@ -214,10 +214,18 @@ public final class FactorxPlayerModelHarness {
                  PreparedStatement query = connection.prepareStatement(
                          "SELECT property_value FROM factorx_property_extension WHERE path=? AND property_key=?")) {
                 query.setString(1, "historico.properties51");
-                for (String key : new String[] {"1_nombre", "1_equipo", "1_edad", "1_demarcacion", "1_valor"}) {
-                    query.setString(2, key);
+                String[][] expected = {
+                        {"1_nombre", "Legacy player without PID"},
+                        {"1_equipo", "Legacy team"},
+                        {"1_edad", "19"},
+                        {"1_demarcacion", "MID"},
+                        {"1_valor", "461250"}
+                };
+                for (String[] entry : expected) {
+                    query.setString(2, entry[0]);
                     try (ResultSet result = query.executeQuery()) {
-                        require(result.next(), "Incomplete historical Factor X field was lost: " + key);
+                        require(result.next() && entry[1].equals(result.getString(1)),
+                                "Incomplete historical Factor X field was not preserved exactly: " + entry[0]);
                     }
                 }
             }
