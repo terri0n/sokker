@@ -199,7 +199,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 try {
                     Map<Integer, TeamPlayerRecord> one = new LinkedHashMap<Integer, TeamPlayerRecord>();
                     one.put(pid, TeamPlayerRecord.fromEntity(jugador));
-                    dao.saveRelational(tid.intValue(), tipo, one);
+                    dao.upsertRelationalPlayer(tid.intValue(), tipo, one.get(pid));
                 } catch (Exception migrationError) {
                     try {
                         SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
