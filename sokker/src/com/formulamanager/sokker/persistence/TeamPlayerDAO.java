@@ -273,13 +273,13 @@ public final class TeamPlayerDAO {
      * serialized payload in the same transaction. Document-level extensions
      * are deliberately retained.
      */
-    public void saveRelationalAndClearLegacy(int tid, String recordType,
+    public void saveRelationalSnapshot(int tid, String recordType,
             Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
             Map<Integer, Integer> sellerTids) throws SQLException {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                saveRelationalAndClearLegacyWithinTransaction(c, tid, recordType, records,
+                saveRelationalSnapshotWithinTransaction(c, tid, recordType, records,
                         transferRounds, sellerTids, false);
                 c.commit();
             } catch (SQLException | RuntimeException e) {
@@ -295,7 +295,7 @@ public final class TeamPlayerDAO {
      * Typed cutover for one dataset. The caller may defer provenance cleanup
      * until all four player/junior datasets have been replaced.
      */
-    public void saveRelationalAndClearLegacyWithinTransaction(Connection c, int tid, String recordType,
+    public void saveRelationalSnapshotWithinTransaction(Connection c, int tid, String recordType,
             Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
             Map<Integer, Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
         boolean playerDataset = "PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType);

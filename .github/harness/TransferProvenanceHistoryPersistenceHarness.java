@@ -27,7 +27,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         Map<Integer, Integer> rounds = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1210));
         Map<Integer, Integer> sellerTids = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(5000));
 
-        dao.saveRelationalAndClearLegacy(tid, "PLAYER", current, rounds, sellerTids);
+        dao.saveRelationalSnapshot(tid, "PLAYER", current, rounds, sellerTids);
         require(Integer.valueOf(1210).equals(dao.loadTransferRound(tid, pid)),
                 "Current player transfer boundary was not stored");
         require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
@@ -37,9 +37,9 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         // the independent incoming-transfer episode.
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            dao.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER",
+            dao.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
                     Collections.<Integer, TeamPlayerRecord>emptyMap(), rounds, sellerTids, true);
-            dao.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER_HISTORY",
+            dao.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
                     history, null, null, true);
             dao.cleanupTransferProvenanceWithinTransaction(connection, tid);
             connection.commit();
@@ -50,7 +50,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                 "Archiving a player must retain the seller TID needed to resolve its account");
 
         // Refreshing only the round must not erase the separately stored seller.
-        dao.saveRelationalAndClearLegacy(tid, "PLAYER_HISTORY", history, rounds, null);
+        dao.saveRelationalSnapshot(tid, "PLAYER_HISTORY", history, rounds, null);
         require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
                 "Refreshing a transfer round must preserve the seller TID");
 
@@ -77,7 +77,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         Map<Integer, TeamPlayerRecord> returnedCurrent = typedPlayer(tid, pid, 1300);
         Map<Integer, Integer> returnRound = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1300));
         Map<Integer, Integer> returnSeller = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(6000));
-        dao.saveRelationalAndClearLegacy(tid, "PLAYER", returnedCurrent, returnRound, returnSeller);
+        dao.saveRelationalSnapshot(tid, "PLAYER", returnedCurrent, returnRound, returnSeller);
         require(Integer.valueOf(1300).equals(dao.loadTransferRound(tid, pid)),
                 "The latest return episode must be the current transfer boundary");
         require(Integer.valueOf(6000).equals(dao.loadTransferSellerTid(tid, pid)),
@@ -101,10 +101,10 @@ public final class TransferProvenanceHistoryPersistenceHarness {
 
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            dao.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER",
+            dao.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
                     Collections.<Integer, TeamPlayerRecord>emptyMap(), Collections.<Integer, Integer>emptyMap(),
                     Collections.<Integer, Integer>emptyMap(), true);
-            dao.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER_HISTORY",
+            dao.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
                     Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null, true);
             dao.cleanupTransferProvenanceWithinTransaction(connection, tid);
             connection.commit();

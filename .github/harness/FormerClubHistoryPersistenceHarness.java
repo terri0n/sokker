@@ -89,7 +89,7 @@ public final class FormerClubHistoryPersistenceHarness {
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1221));
             Map<Integer, Integer> sellerTids =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(SELLER_TID));
-            dao.saveRelationalAndClearLegacy(DESTINATION_TID, "PLAYER", destinationRecord,
+            dao.saveRelationalSnapshot(DESTINATION_TID, "PLAYER", destinationRecord,
                     transferRounds, sellerTids);
 
             TeamPlayerRecord destinationTransferRecord =
@@ -262,7 +262,7 @@ public final class FormerClubHistoryPersistenceHarness {
                     Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(250));
             Map<Integer, Integer> cSellerTids =
                     Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(DESTINATION_TID));
-            dao.saveRelationalAndClearLegacy(THIRD_CLUB_TID, "PLAYER",
+            dao.saveRelationalSnapshot(THIRD_CLUB_TID, "PLAYER",
                     Collections.singletonMap(Integer.valueOf(RETURN_PID), TeamPlayerRecord.fromEntity(cTenure)),
                     cTransferRounds, cSellerTids);
 
@@ -323,7 +323,7 @@ public final class FormerClubHistoryPersistenceHarness {
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(350));
             Map<Integer, Integer> noTrainingSellers =
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(DESTINATION_TID));
-            dao.saveRelationalAndClearLegacy(THIRD_CLUB_TID, "PLAYER",
+            dao.saveRelationalSnapshot(THIRD_CLUB_TID, "PLAYER",
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), TeamPlayerRecord.fromEntity(cWithoutBTraining)),
                     noTrainingRounds, noTrainingSellers);
 

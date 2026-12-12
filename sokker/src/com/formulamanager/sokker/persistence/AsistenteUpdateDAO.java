@@ -56,13 +56,13 @@ public final class AsistenteUpdateDAO {
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
-                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER",
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
                         typedCurrentPlayers, transferRounds, transferSellerTids, true);
-                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER_HISTORY",
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
                         typedHistoricalPlayers, null, null, true);
-                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "JUVENILE",
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE",
                         typedCurrentJuniors, null, null, true);
-                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "JUVENILE_HISTORY",
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE_HISTORY",
                         typedHistoricalJuniors, null, null, true);
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 users.saveWithinTransaction(connection, user);

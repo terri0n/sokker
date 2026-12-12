@@ -803,7 +803,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
-			team_player_dao().saveRelationalAndClearLegacy(tid,
+			team_player_dao().saveRelationalSnapshot(tid,
 					historico ? "PLAYER_HISTORY" : "PLAYER", crear_registros_relacionales(jugadores),
 					transferRounds, null);
 		} catch (SQLException e) {
@@ -815,7 +815,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 	public static void grabar_juveniles(List<Juvenil> juveniles, int tid, int jornada_actual, boolean historico) throws IOException {
 		try {
-			team_player_dao().saveRelationalAndClearLegacy(tid,
+			team_player_dao().saveRelationalSnapshot(tid,
 					historico ? "JUVENILE_HISTORY" : "JUVENILE",
 					crear_registros_relacionales(juveniles), null, null);
 		} catch (SQLException e) {
