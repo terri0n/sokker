@@ -145,8 +145,8 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
     }
 
     /**
-     * Reads one player without hydrating the full roster. Typed rows are
-     * authoritative; an old CSV row is used only as a one-time import fallback.
+     * Reads one player without hydrating the full roster. The typed relational
+     * row is authoritative; legacy CSV is parsed only by the one-way importer.
      */
     public static Jugador leer_jugador(Integer tid, String equipo, boolean historico,
             Usuario usuario, Integer pid) throws IOException {

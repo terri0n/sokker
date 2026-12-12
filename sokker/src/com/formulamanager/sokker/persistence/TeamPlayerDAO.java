@@ -269,9 +269,8 @@ public final class TeamPlayerDAO {
 
 
     /**
-     * Replaces one live dataset with typed rows and removes its transitional
-     * serialized payload in the same transaction. Document-level extensions
-     * are deliberately retained.
+     * Replaces one live dataset with typed rows and updates its document
+     * metadata in the same transaction. Document-level extensions are retained.
      */
     public void saveRelationalSnapshot(int tid, String recordType,
             Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,

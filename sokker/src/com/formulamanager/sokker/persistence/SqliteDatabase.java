@@ -190,9 +190,9 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS migration_marker (" +
                     "name TEXT PRIMARY KEY NOT NULL," +
                     "completed_at INTEGER NOT NULL)");
-            // Canonical typed player/junior rows are the runtime store.
-            // Serialized payloads are retained only as import/recovery input
-            // for installations being initialized from legacy property files.
+            // Canonical typed player/junior rows are the only runtime store.
+            // Legacy CSV exists only in the untouched source .properties files
+            // and is parsed once by TeamPlayerDAO's one-way importer.
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
                     "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
