@@ -133,6 +133,12 @@ public final class SqliteDatabase {
                         }
                     }
                 }
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_import_manifest (" +
+                            "path TEXT NOT NULL,domain TEXT NOT NULL,sha256 TEXT NOT NULL," +
+                            "source_modified_at INTEGER NOT NULL,imported_at INTEGER NOT NULL," +
+                            "PRIMARY KEY(path,domain))");
+                }
                 if (playerGroupsEnabled) {
                     try (Statement statement = connection.createStatement()) {
                         statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +

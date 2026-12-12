@@ -11,6 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 /** Read-only access to source .properties documents during the one-way import. */
 final class LegacyPropertiesFiles {
@@ -27,7 +33,7 @@ final class LegacyPropertiesFiles {
         for (File file : files) {
             String name = canonicalRoot.toPath().relativize(file.getCanonicalFile().toPath())
                     .toString().replace(File.separatorChar, '/');
-            if ("iberica.properties".equalsIgnoreCase(name)) continue;
+            if ("iberica.properties".equalsIgnoreCase(file.getName())) continue;
             result.put(name, file);
         }
         return result;
@@ -41,6 +47,88 @@ final class LegacyPropertiesFiles {
             if (child.isDirectory() && recursive) collect(child, filter, true, files);
             else if (child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".properties")
                     && (filter == null || filter.accept(child))) files.add(child);
+        }
+    }
+
+    static void recordImport(Connection connection, String path, File source, String domain)
+            throws IOException, SQLException {
+        if (connection == null || path == null || source == null || domain == null)
+            throw new IllegalArgumentException("Import manifest arguments are required");
+        byte[] bytes = Files.readAllBytes(source.toPath());
+        final String checksum;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder value = new StringBuilder(64);
+            for (byte b : digest) value.append(String.format("%02x", b & 0xff));
+            checksum = value.toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT sha256 FROM legacy_import_manifest WHERE path=? AND domain=?")) {
+            query.setString(1, path);
+            query.setString(2, domain);
+            try (ResultSet result = query.executeQuery()) {
+                if (result.next()) {
+                    if (!checksum.equals(result.getString(1)))
+                        throw new SQLException("Legacy source changed during/reafter import: " + path + " (" + domain + ")");
+                    return;
+                }
+            }
+        }
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO legacy_import_manifest(path,domain,sha256,source_modified_at,imported_at) VALUES(?,?,?,?,?)")) {
+            insert.setString(1, path);
+            insert.setString(2, domain);
+            insert.setString(3, checksum);
+            insert.setLong(4, source.lastModified());
+            insert.setLong(5, System.currentTimeMillis());
+            insert.executeUpdate();
+        }
+    }
+
+    static boolean verifyImport(Connection connection, String path, File source, String domain)
+            throws IOException, SQLException {
+        if (connection == null || path == null || source == null || domain == null)
+            throw new IllegalArgumentException("Import manifest arguments are required");
+        byte[] bytes = Files.readAllBytes(source.toPath());
+        final String checksum;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder value = new StringBuilder(64);
+            for (byte b : digest) value.append(String.format("%02x", b & 0xff));
+            checksum = value.toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT sha256 FROM legacy_import_manifest WHERE path=? AND domain=?")) {
+            query.setString(1, path);
+            query.setString(2, domain);
+            try (ResultSet result = query.executeQuery()) {
+                return result.next() && checksum.equals(result.getString(1));
+            }
+        }
+    }
+
+    static boolean verifyGenericImport(Connection connection, String path, File source)
+            throws IOException, SQLException {
+        byte[] bytes = Files.readAllBytes(source.toPath());
+        final String checksum;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder value = new StringBuilder(64);
+            for (byte b : digest) value.append(String.format("%02x", b & 0xff));
+            checksum = value.toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT sha256 FROM legacy_properties_file WHERE path=?")) {
+            query.setString(1, path);
+            try (ResultSet result = query.executeQuery()) {
+                return result.next() && checksum.equals(result.getString(1));
+            }
         }
     }
 
