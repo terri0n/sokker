@@ -61,6 +61,7 @@ public final class SqlitePersistence {
 
         // Both independent schemas are initialized directly; only Asistente
         // retains the generic auxiliary-properties store.
+        newAsistenteDatabase.initialize();
         newFactorxDatabase.initialize();
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
