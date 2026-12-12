@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -112,14 +113,7 @@ public final class UserDAO {
                 long id = r.getLong("user_id");
                 Long deletion = r.getObject("account_deletion_requested_at") == null
                         ? null : Long.valueOf(r.getLong("account_deletion_requested_at"));
-                Map<Integer, String> training = new TreeMap<Integer, String>();
-                try (PreparedStatement t = c.prepareStatement(
-                        "SELECT round_no,serialized_data FROM user_training WHERE user_id=? ORDER BY round_no")) {
-                    t.setLong(1, id);
-                    try (ResultSet tr = t.executeQuery()) {
-                        while (tr.next()) training.put(Integer.valueOf(tr.getInt(1)), tr.getString(2));
-                    }
-                }
+                Map<Integer, String> training = loadTraining(c, id);
                 Properties extensions = new Properties();
                 try (PreparedStatement e = c.prepareStatement(
                         "SELECT property_key,property_value FROM user_property_extension WHERE user_id=?")) {
@@ -266,15 +260,13 @@ public final class UserDAO {
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
         }
-        if (!data.getTraining().isEmpty()) try (PreparedStatement t = c.prepareStatement(
-                "INSERT INTO user_training(user_id,round_no,serialized_data) VALUES(?,?,?)")) {
-            for (Map.Entry<Integer, String> entry : data.getTraining().entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null)
-                    throw new IllegalArgumentException("Invalid training record");
-                t.setLong(1, id); t.setInt(2, entry.getKey().intValue());
-                t.setString(3, entry.getValue()); t.addBatch();
-            }
-            t.executeBatch();
+        try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_round WHERE user_id=?")) {
+            d.setLong(1, id); d.executeUpdate();
+        }
+        for (Map.Entry<Integer, String> entry : data.getTraining().entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null)
+                throw new IllegalArgumentException("Invalid training record");
+            insertTrainingRound(c, id, entry.getKey().intValue(), entry.getValue(), true);
         }
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_property_extension WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
@@ -371,6 +363,7 @@ public final class UserDAO {
                         migrateOne(c, path, properties, legacy.lastModified(c, path));
                     }
                 }
+                migrateExistingTraining(c);
                 if (!accountsDone) try (PreparedStatement marker = c.prepareStatement(
                         "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
                     marker.setString(1, "users_legacy_imported");
@@ -425,18 +418,17 @@ public final class UserDAO {
         try (PreparedStatement q = c.prepareStatement("SELECT user_id FROM app_user WHERE login=?")) {
             q.setString(1, login); try (ResultSet r = q.executeQuery()) { r.next(); id = r.getLong(1); }
         }
-        try (PreparedStatement t = c.prepareStatement("INSERT INTO user_training(user_id,round_no,serialized_data) VALUES(?,?,?)");
-             PreparedStatement e = c.prepareStatement("INSERT INTO user_property_extension(user_id,property_key,property_value) VALUES(?,?,?)")) {
+        try (PreparedStatement e = c.prepareStatement("INSERT INTO user_property_extension(user_id,property_key,property_value) VALUES(?,?,?)")) {
             for (String key : p.stringPropertyNames()) {
                 if (key.matches("entrenamiento[0-9]+")) {
-                    t.setLong(1, id); t.setInt(2, Integer.parseInt(key.substring("entrenamiento".length())));
-                    t.setString(3, p.getProperty(key)); t.addBatch();
+                    int round = Integer.parseInt(key.substring("entrenamiento".length()));
+                    insertTrainingRound(c, id, round, p.getProperty(key), true);
                 } else if (!"usuario".equals(key) && !"notas".equals(key) && !ACCOUNT_DELETION_KEY.equals(key)
                         && !(testUser && key.matches("[0-9]+"))) {
                     e.setLong(1, id); e.setString(2, key); e.setString(3, p.getProperty(key)); e.addBatch();
                 }
             }
-            t.executeBatch(); e.executeBatch();
+            e.executeBatch();
         }
     }
 
