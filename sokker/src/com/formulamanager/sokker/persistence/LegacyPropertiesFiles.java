@@ -53,7 +53,8 @@ final class LegacyPropertiesFiles {
                 // edition/round after ".properties", so they do not have that
                 // suffix at the end of the filename.
                 boolean factorxEdition = name.matches("(?:historico\\.properties[0-9]+|config\\.properties[0-9]+)(?:_senior|_venezuela|_paraguay|_inter)?");
-                if ((propertiesDocument || factorxEdition) && (filter == null || filter.accept(child)))
+                boolean factorxSuffixed = name.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)");
+                if ((propertiesDocument || factorxEdition || factorxSuffixed) && (filter == null || filter.accept(child)))
                     files.add(child);
             }
         }
