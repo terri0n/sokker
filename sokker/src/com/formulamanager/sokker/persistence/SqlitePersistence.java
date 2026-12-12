@@ -120,6 +120,10 @@ public final class SqlitePersistence {
             return;
         }
 
+        reportPhase(progress, "Creando y verificando copias de seguridad de las propiedades originales");
+        LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
+        LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
+
         boolean asistenteLegacyImported =
                 migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         if (!asistenteLegacyImported) {
@@ -180,6 +184,8 @@ public final class SqlitePersistence {
 
     private static void verifyBeforeActivation(File asistenteRoot, File factorxDataRoot)
             throws IOException, SQLException {
+        LegacySourceBackup.verify(asistenteDatabase, asistenteRoot, "migration_marker");
+        LegacySourceBackup.verify(factorxDatabase, factorxDataRoot, "factorx_migration");
         verifyDatabaseIntegrity(asistenteDatabase, true);
         verifyDatabaseIntegrity(factorxDatabase, false);
 

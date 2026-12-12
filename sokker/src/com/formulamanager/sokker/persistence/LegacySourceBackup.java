@@ -50,6 +50,14 @@ final class LegacySourceBackup {
         if (!markerExists) mark(database, markerTable);
     }
 
+    static void verify(SqliteDatabase database, File root, String markerTable)
+            throws IOException, SQLException {
+        validateMarkerTable(markerTable);
+        if (!hasMarker(database, markerTable))
+            throw new IOException("Migration source backup marker is missing for " + root);
+        verify(root);
+    }
+
     static void verify(File root) throws IOException {
         File archive = new File(root, FILE_NAME);
         if (!archive.isFile()) throw new IOException("Migration source backup is missing: " + archive);
@@ -77,7 +85,7 @@ final class LegacySourceBackup {
                 String prefix = "entry." + i + ".";
                 String path = manifest.getProperty(prefix + "path");
                 if (path == null || path.trim().isEmpty() || path.startsWith("/")
-                        || path.contains("../") || path.equals("..") || path.indexOf('\\\\') >= 0
+                        || path.contains("../") || path.equals("..") || path.indexOf('\\') >= 0
                         || !seen.add(path)) {
                     throw new IOException("Invalid or duplicate path in migration backup: " + path);
                 }
@@ -85,10 +93,9 @@ final class LegacySourceBackup {
                 ZipEntry archived = zip.getEntry(path);
                 if (source == null || archived == null)
                     throw new IOException("Migration backup is missing source entry: " + path);
-                byte[] expectedSize = manifest.getProperty(prefix + "size", "").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 long size;
                 try {
-                    size = Long.parseLong(new String(expectedSize, java.nio.charset.StandardCharsets.UTF_8));
+                    size = Long.parseLong(manifest.getProperty(prefix + "size", "-1"));
                 } catch (NumberFormatException invalid) {
                     throw new IOException("Invalid source size in migration backup: " + path, invalid);
                 }
