@@ -107,7 +107,7 @@ public final class UserDAO {
         String normalized = normalizeLogin(login);
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT user_id,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id FROM app_user WHERE login=?")) {
+                 "SELECT user_id,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id FROM app_user WHERE login=?")) {
             q.setString(1, normalized);
             try (ResultSet r = q.executeQuery()) {
                 if (!r.next()) return null;
@@ -123,7 +123,7 @@ public final class UserDAO {
                         while (er.next()) extensions.setProperty(er.getString(1), er.getString(2));
                     }
                 }
-                String serialized = r.getString("serialized_data");
+                String serialized = loadAccountData(c, id, normalized);
                 if (serialized == null) return null;
                 String parentLogin = null;
                 long parentId = r.getLong("parent_user_id");
@@ -152,8 +152,8 @@ public final class UserDAO {
             throw new IllegalArgumentException("property key is required");
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT e.property_value FROM app_user u LEFT JOIN user_property_extension e "
-                 + "ON e.user_id=u.user_id AND e.property_key=? WHERE u.login=?")) {
+                 "SELECT e.property_value FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
+                 "LEFT JOIN user_property_extension e ON e.user_id=u.user_id AND e.property_key=? WHERE u.login=?")) {
             q.setString(1, propertyKey);
             q.setString(2, normalized);
             try (ResultSet r = q.executeQuery()) {
@@ -237,18 +237,17 @@ public final class UserDAO {
             }
         }
         try (PreparedStatement upsert = c.prepareStatement(
-                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) " +
-                "VALUES(?,?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data," +
+                "INSERT INTO app_user(login,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) " +
+                "VALUES(?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) ON CONFLICT(login) DO UPDATE SET " +
                 "notes=excluded.notes,account_deletion_requested_at=excluded.account_deletion_requested_at," +
                 "updated_at=excluded.updated_at,user_type=excluded.user_type,parent_user_id=excluded.parent_user_id")) {
             upsert.setString(1, data.getLogin());
-            upsert.setString(2, data.getSerialized());
-            upsert.setString(3, data.getNotes());
-            if (data.getDeletionRequestedAt() == null) upsert.setNull(4, java.sql.Types.BIGINT);
-            else upsert.setLong(4, data.getDeletionRequestedAt().longValue());
-            upsert.setLong(5, updatedAt);
-            upsert.setString(6, data.getUserType());
-            upsert.setString(7, data.getParentLogin());
+            upsert.setString(2, data.getNotes());
+            if (data.getDeletionRequestedAt() == null) upsert.setNull(3, java.sql.Types.BIGINT);
+            else upsert.setLong(3, data.getDeletionRequestedAt().longValue());
+            upsert.setLong(4, updatedAt);
+            upsert.setString(5, data.getUserType());
+            upsert.setString(6, data.getParentLogin());
             upsert.executeUpdate();
         }
         try (PreparedStatement q = c.prepareStatement("SELECT user_id FROM app_user WHERE login=?")) {
@@ -258,6 +257,7 @@ public final class UserDAO {
                 id = r.getLong(1);
             }
         }
+        insertAccountData(c, id, purgeLegacyAutomaticUpdateSecrets(data.getSerialized()), data.getLogin(), true);
         if (tableExists(c, "user_training")) try (PreparedStatement d = c.prepareStatement(
                 "DELETE FROM user_training WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
@@ -303,7 +303,7 @@ public final class UserDAO {
     public List<String> listLogins() throws SQLException {
         List<String> logins = new ArrayList<String>();
         try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement("SELECT login FROM app_user WHERE serialized_data IS NOT NULL AND user_type='ACCOUNT' ORDER BY login");
+             PreparedStatement q = c.prepareStatement("SELECT u.login FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id WHERE u.user_type='ACCOUNT' ORDER BY u.login");
              ResultSet r = q.executeQuery()) {
             while (r.next()) logins.add(r.getString(1));
         }
@@ -314,7 +314,7 @@ public final class UserDAO {
         List<String> logins = new ArrayList<String>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT login FROM app_user WHERE serialized_data IS NOT NULL AND user_type='ACCOUNT' AND updated_at>? ORDER BY updated_at DESC,login")) {
+                 "SELECT u.login FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id WHERE u.user_type='ACCOUNT' AND u.updated_at>? ORDER BY u.updated_at DESC,u.login")) {
             q.setLong(1, since);
             try (ResultSet r = q.executeQuery()) { while (r.next()) logins.add(r.getString(1)); }
         }
@@ -323,7 +323,7 @@ public final class UserDAO {
 
     public int count() throws SQLException {
         try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement("SELECT count(*) FROM app_user WHERE serialized_data IS NOT NULL AND user_type='ACCOUNT'");
+             PreparedStatement q = c.prepareStatement("SELECT count(*) FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id WHERE u.user_type='ACCOUNT'");
              ResultSet r = q.executeQuery()) { return r.next() ? r.getInt(1) : 0; }
     }
 
