@@ -250,8 +250,8 @@ public final class SqliteUserRoundTripHarness {
              java.sql.PreparedStatement q = connection.prepareStatement(
                      "SELECT COUNT(*) FROM user_training_round WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
              java.sql.ResultSet r = q.executeQuery()) {
-            if (!r.next() || r.getInt(1) != 5)
-                throw new AssertionError("Expected five normalized training rounds");
+            if (!r.next() || r.getInt(1) != 6)
+                throw new AssertionError("Expected six normalized training rounds after the typed round addition");
         }
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
