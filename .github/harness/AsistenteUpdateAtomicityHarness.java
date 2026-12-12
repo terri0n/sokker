@@ -88,7 +88,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.save(123, expectedCurrentAfterConcurrent, oldHistory, oldJuniors, oldJuniorHistory,
                     oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
-                    new UserDAO.SaveData("atomic", "stale-user,*", "stale", null,
+                    new UserDAO.SaveData("atomic", "atomic,*", "stale", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), staleUserVersion);
         } catch (SQLException expected) {
             userConflictRejected = true;
@@ -115,7 +115,7 @@ public final class AsistenteUpdateAtomicityHarness {
         require(Integer.valueOf(5661).equals(players.loadTransferSellerTids(123).get(20)),
                 "Seller TID was not committed with the transfer round");
         UserDAO.UserRecord saved = users.load("atomic");
-        require("new-user,*".equals(saved.getSerialized()) && "new-notes".equals(saved.getNotes()),
+        require("atomic,*".equals(saved.getSerialized()) && "new-notes".equals(saved.getNotes()),
                 "User state was not committed with team data");
         require("DEFENSA,,,,,*".equals(saved.getTraining().get(1200)), "Training data was not committed");
         require("preserved".equals(saved.getExtensions().getProperty("future-field")),
@@ -138,7 +138,7 @@ public final class AsistenteUpdateAtomicityHarness {
         update.save(123, newPlayers, newHistory, newJuniors, newJuniorHistory,
                 latestRounds, latestSellers, newTransferRounds, newTransferSellerTids,
                 newPlayers, newHistory, newJuniors, newJuniorHistory,
-                new UserDAO.SaveData("atomic", "new-user,*", "new-notes", null, training, extensions),
+                new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
                 versionAfterEpisodeSetup);
         TeamPlayerDAO.FormerClubPlayerRecord earlierEpisode =
                 players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221));
