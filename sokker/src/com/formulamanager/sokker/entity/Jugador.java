@@ -192,6 +192,8 @@ public class Jugador implements Comparable<Jugador> {
 
 	// Si se trata de un jugador traspasado, el usuario tras el traspaso será el actual y antes del traspaso será usuario2
 	private Usuario usuario2;
+	// Retain the former-owner login even when that account is not available locally.
+	private String usuario2_login;
 
 	private String nombre;
 	private Integer pid;
@@ -310,6 +312,7 @@ public class Jugador implements Comparable<Jugador> {
 		// Asistente
 		usuario = j.usuario;
 		usuario2 = j.usuario2;
+		usuario2_login = j.usuario2_login;
 		nombre = j.nombre;
 		pid = j.pid;
 		tid = j.tid;
@@ -659,7 +662,7 @@ public class Jugador implements Comparable<Jugador> {
 			valores.add(Util.nvl(destacar));
 
 			valores.add(color == null ? "#" : color);
-			valores.add("-" + (usuario2 == null ? "" : usuario2.getLogin()));
+			valores.add("-" + Util.nvl(getUsuario2Login()));
 			valores.add("-" + bot);
 		}
 		
@@ -2452,6 +2455,7 @@ public class Jugador implements Comparable<Jugador> {
 		// The former club belongs to this tenure boundary only. Older snapshots
 		// may represent a previous stay at the same club with different provenance.
 		this.usuario2 = usuario2;
+		this.usuario2_login = usuario2 == null ? null : usuario2.getLogin();
 		if (original != null && pid != null && pid.intValue() <= 0) {
 			original.setUsuario2(usuario2);
 		}
@@ -2459,6 +2463,15 @@ public class Jugador implements Comparable<Jugador> {
 
 	public Usuario getUsuario2() {
 		return usuario2;
+	}
+
+	public String getUsuario2Login() {
+		return usuario2_login != null ? usuario2_login : (usuario2 == null ? null : usuario2.getLogin());
+	}
+
+	/** Stores the former-owner login independently from an optional local account object. */
+	public void setUsuario2Login(String login) {
+		this.usuario2_login = Util.nnvl(login);
 	}
 
 	public boolean isBot() {
