@@ -19,7 +19,7 @@ import java.sql.Statement;
  */
 public final class SqliteDatabase {
     private static final int SCHEMA_VERSION = 1;
-    private static final String SCHEMA_ID = "sokker-native-relational-initial";
+    private static final String SCHEMA_ID = "sokker-native-relational-import-final";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
