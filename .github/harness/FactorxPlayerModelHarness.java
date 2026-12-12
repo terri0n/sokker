@@ -152,6 +152,14 @@ public final class FactorxPlayerModelHarness {
         }
     }
 
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
+    }
+
     private static void writeLegacyPlayerFile(Path file,int pid,int age,int round) throws Exception {
         Properties p=new Properties();
         p.setProperty("0_nombre","Legacy player"); p.setProperty("0_pid",String.valueOf(pid));
