@@ -1330,6 +1330,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				throw new IOException("No se pudieron leer los reintentos de procedencia del equipo " + tid, e);
 			}
 			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedCurrentPlayers.keySet());
+            pidsExistentes.addAll(expectedTypedCurrentPlayers.keySet());
 			// A player already present in the roster is queried again only when a
 			// previous transfer lookup failed and is explicitly pending.
 			pidsExistentes.removeAll(reintentosPendientes);
