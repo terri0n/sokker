@@ -30,7 +30,9 @@ public final class SqliteUserRoundTripHarness {
         userFields[69] = "bGVnYWN5LXNlY3JldA==";
         legacy.setProperty("usuario", String.join(",", userFields));
         legacy.setProperty("notas", "nota original");
-        legacy.setProperty("entrenamiento88", "Porteria-Defensa---,,coach,5.5,4.5,*");
+        legacy.setProperty("entrenamiento12", "Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*");
+        legacy.setProperty("entrenamiento88", "Rapidez,DEF,coach,5.5,4.5,*");
+        legacy.setProperty("entrenamiento993", "Porteria-Defensa---,,1;2;3;4;5;6;7;8,5.500,4.250,new-extra,*");
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
         legacy.setProperty("future_user_field", "keep-me");
         legacy.setProperty("training.former_club_sharing", "true");
@@ -54,8 +56,35 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Retired auto-update credentials survived legacy import");
         if (!Long.valueOf(1700000000000L).equals(record.getDeletionRequestedAt()))
             throw new AssertionError("Deletion timestamp was lost");
-        if (!"Porteria-Defensa---,,coach,5.5,4.5,*".equals(record.getTraining().get(88)))
-            throw new AssertionError("Training history was lost");
+        if (!"Rapidez,DEF,coach,5.5,4.5,*".equals(record.getTraining().get(88)))
+            throw new AssertionError("Legacy training history or malformed coach fallback was lost");
+        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*".equals(record.getTraining().get(12)))
+            throw new AssertionError("Legacy training vector or ordered unknown tokens were lost");
+        if (!"Porteria-Defensa---,,1;2;3;4;5;6;7;8,5.500,4.250,new-extra,*".equals(record.getTraining().get(993)))
+            throw new AssertionError("Four-formation training or exact decimal levels were lost");
+
+        // Simulate a database created by the previous application version:
+        // a serialized training row exists in the staging table after account
+        // migration has already completed.
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement legacyTraining = connection.prepareStatement(
+                     "INSERT INTO user_training(user_id,round_no,serialized_data) " +
+                     "SELECT user_id,90,? FROM app_user WHERE login='levi'")) {
+            legacyTraining.setString(1, "Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*");
+            legacyTraining.executeUpdate();
+        }
+        dao.migrateLegacy(legacyStore, root);
+        UserDAO.UserRecord afterSqliteUpgrade = dao.load("levi");
+        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*".equals(
+                afterSqliteUpgrade.getTraining().get(90)))
+            throw new AssertionError("Previously persisted serialized SQLite training row was not converted");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM user_training WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || r.getInt(1) != 0)
+                throw new AssertionError("Legacy serialized training staging rows were not cleared after conversion");
+        }
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
@@ -75,8 +104,9 @@ public final class SqliteUserRoundTripHarness {
                 || Boolean.parseBoolean(record.getExtensions().getProperty("missing_preference", "false")))
             throw new AssertionError("Missing account preferences must default to false");
 
-        Map<Integer, String> training = new HashMap<Integer, String>(record.getTraining());
+        Map<Integer, String> training = new HashMap<Integer, String>(afterSqliteUpgrade.getTraining());
         training.put(89, "Defensa,,,,,*");
+        training.put(993, "Defensa-Porteria---,,8;7;6;5;4;3;2;1,6.25,4.75,new-extra,*");
         Properties extensions = record.getExtensions();
         extensions.setProperty("future_second_field", "also-kept");
         extensions.setProperty("training.former_club_sharing", "false");
@@ -85,6 +115,35 @@ public final class SqliteUserRoundTripHarness {
         UserDAO.UserRecord reloaded = dao.load("levi");
         if (!"nota modificada".equals(reloaded.getNotes())) throw new AssertionError("Updated notes were not saved");
         if (!"Defensa,,,,,*".equals(reloaded.getTraining().get(89))) throw new AssertionError("New training row missing");
+        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*".equals(reloaded.getTraining().get(12)))
+            throw new AssertionError("Legacy training unknown tokens were not round-tripped");
+        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*".equals(reloaded.getTraining().get(90)))
+            throw new AssertionError("Upgraded SQLite training history was not round-tripped");
+        if (!"Defensa-Porteria---,,8;7;6;5;4;3;2;1,6.25,4.75,new-extra,*".equals(reloaded.getTraining().get(993)))
+            throw new AssertionError("Edited current training round lost typed fields or opaque extensions");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM user_training_round WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || r.getInt(1) != 5)
+                throw new AssertionError("Expected five normalized training rounds");
+        }
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT format_version,coach_rapidez,coach_anotacion,assistant_level,junior_level " +
+                     "FROM user_training_round WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi') AND round_no=993");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || r.getInt(1) != 1 || r.getInt(2) != 7 || r.getInt(3) != 1
+                    || !"6.25".equals(r.getString(4)) || !"4.75".equals(r.getString(5)))
+                throw new AssertionError("Current training round was not stored in typed columns");
+        }
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM user_training_extension WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || r.getInt(1) != 4)
+                throw new AssertionError("Ordered unknown training fields were not stored separately");
+        }
         if (!"keep-me".equals(reloaded.getExtensions().getProperty("future_user_field"))
                 || !"also-kept".equals(reloaded.getExtensions().getProperty("future_second_field")))
             throw new AssertionError("Unknown extension properties were not round-tripped");
