@@ -85,19 +85,22 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         TeamPlayerDAO.FormerClubPlayerRecord firstEpisode =
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1250));
         require(firstEpisode != null && Integer.valueOf(1210).equals(firstEpisode.getTransferRound())
-                        && Integer.valueOf(5000).equals(firstEpisode.getSellerTid()),
-                "A lookup before the return must recover the earlier tenure");
+                        && Integer.valueOf(5000).equals(firstEpisode.getSellerTid())
+                        && firstEpisode.getHistoricalRecord() != null && firstEpisode.getCurrentRecord() == null,
+                "A lookup before the return must recover only the earlier archived tenure");
         TeamPlayerDAO.FormerClubPlayerRecord returnedEpisode =
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1400));
         require(returnedEpisode != null && Integer.valueOf(1300).equals(returnedEpisode.getTransferRound())
-                        && Integer.valueOf(6000).equals(returnedEpisode.getSellerTid()),
-                "A lookup after the return must recover the returned tenure");
+                        && Integer.valueOf(6000).equals(returnedEpisode.getSellerTid())
+                        && returnedEpisode.getCurrentRecord() != null && returnedEpisode.getHistoricalRecord() == null,
+                "A lookup after the return must recover only the current returned tenure");
 
         TeamPlayerDAO.FormerClubPlayerRecord firstTenure =
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1100));
         require(firstTenure != null && firstTenure.getTransferRound() == null
-                        && Integer.valueOf(1210).equals(firstTenure.getNextTransferRound()),
-                "A lookup before the first known episode must expose its upper boundary");
+                        && Integer.valueOf(1210).equals(firstTenure.getNextTransferRound())
+                        && firstTenure.getHistoricalRecord() != null && firstTenure.getCurrentRecord() == null,
+                "A lookup before the first known episode must expose the earlier archived tenure and its upper boundary");
 
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);

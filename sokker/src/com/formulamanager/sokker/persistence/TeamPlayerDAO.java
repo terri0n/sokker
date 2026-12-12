@@ -812,7 +812,12 @@ public final class TeamPlayerDAO {
                 TeamPlayerRecord historicalRecord = loadRelational(c, tid, "PLAYER_HISTORY", 0,
                         Integer.valueOf(pid)).get(Integer.valueOf(pid));
                 if (currentRecord != null && historicalRecord != null) {
-                    throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
+                    // A player may return to a club. In that case the current
+                    // dataset belongs to the latest tenure and PLAYER_HISTORY
+                    // contains the archived earlier tenure. The next incoming
+                    // boundary tells us which side of that return was requested.
+                    if (nextRound == null) historicalRecord = null;
+                    else currentRecord = null;
                 }
                 return currentRecord == null && historicalRecord == null ? null
                         : new FormerClubPlayerRecord(currentRecord, historicalRecord, round, seller, nextRound);
