@@ -64,6 +64,20 @@ public final class ApplicationUrlPersistenceHarness {
     }
 
     private static void requireGenericStoreRejects(SqlitePropertiesStore store, String path) throws Exception {
+        boolean loadRejected = false;
+        try {
+            store.load(path);
+        } catch (IllegalStateException expected) {
+            loadRejected = true;
+        }
+        require(loadRejected, "Generic store must not load typed document " + path);
+        boolean existsRejected = false;
+        try {
+            store.exists(path);
+        } catch (IllegalStateException expected) {
+            existsRejected = true;
+        }
+        require(existsRejected, "Generic store must not inspect typed document " + path);
         boolean saveRejected = false;
         try {
             store.save(path, new java.util.Properties());
