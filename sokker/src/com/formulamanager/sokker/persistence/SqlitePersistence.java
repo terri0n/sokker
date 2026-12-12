@@ -124,6 +124,11 @@ public final class SqlitePersistence {
         // the servlet paths switch to their atomic relational DAO.
         new LoginIpPenaltyDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
+        // URLs are a typed application catalogue, not generic auxiliary data.
+        // Import them before the source-manifest verification and activation.
+        reportPhase(progress, "Importando catálogo de URLs de la aplicación");
+        new ApplicationUrlDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
         // These domain migrations have their own markers. Run them even when
         // the general import was completed by an earlier application version:
         // this allows new, separately managed legacy documents to be imported.
