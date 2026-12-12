@@ -1650,38 +1650,13 @@ if (nuevo.getLesion() > 0) {
 		int snapshotRound = jornada == null ? 0 : jornada;
 		try {
 			TeamPlayerDAO dao = team_player_dao();
-			Map<Integer, String> legacy = dao.load(tid, tipo, snapshotRound);
-			Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
-			boolean useRelational = !relational.isEmpty()
-					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
-			if (useRelational) {
-				for (TeamPlayerRecord record : relational.values()) {
-					if (!record.junior)
-						throw new IllegalStateException("Non-junior record in " + tipo + " for PID " + record.pid);
-					Juvenil juvenil = (Juvenil) record.toEntity(usuario, null);
-					if (nombres == null || nombres.contains(juvenil.getNombre())) juveniles.add(juvenil);
-				}
-			} else {
-				List<Juvenil> imported = new ArrayList<Juvenil>();
-				for (Entry<Integer, String> record : legacy.entrySet()) {
-					String serialized = record.getValue();
-					imported.add(new Juvenil(record.getKey(),
-							Arrays.asList(serialized.split(",", -1)), true, null, usuario));
-				}
-				if (!imported.isEmpty()) {
-					try {
-						dao.backfillRelationalSnapshot(tid, tipo, snapshotRound, crear_registros_relacionales(imported));
-					} catch (Exception migrationError) {
-						try {
-							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-									"__TID: " + tid + "__ No se pudo completar el backfill relacional de juveniles: "
-									+ migrationError + "\n");
-						} catch (Exception ignored) { }
-					}
-				}
-				for (Juvenil juvenil : imported)
-					if (nombres == null || nombres.contains(juvenil.getNombre())) juveniles.add(juvenil);
-			}
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            for (TeamPlayerRecord record : relational.values()) {
+                if (!record.junior)
+                    throw new IllegalStateException("Non-junior record in " + tipo + " for PID " + record.pid);
+                Juvenil juvenil = (Juvenil) record.toEntity(usuario, null);
+                if (nombres == null || nombres.contains(juvenil.getNombre())) juveniles.add(juvenil);
+            }
 			return juveniles;
 		} catch (SQLException e) {
 			throw new IllegalStateException("Error leyendo los juveniles del equipo " + tid, e);
