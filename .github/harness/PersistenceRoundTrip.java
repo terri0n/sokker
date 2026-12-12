@@ -225,7 +225,7 @@ public final class PersistenceRoundTrip {
     private static void legacyMigrationRunsOnlyOnce() throws Exception {
         Path data = configureTempDataPath("sokker-one-time-migration-");
         Path factorx = Files.createTempDirectory("sokker-one-time-factorx-");
-        File initial = data.resolve("NTDB.properties").toFile();
+        File initial = data.resolve("settings.properties").toFile();
         Properties properties = new Properties();
         properties.setProperty("alice", "initial");
         try (FileOutputStream output = new FileOutputStream(initial)) {
