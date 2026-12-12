@@ -95,58 +95,63 @@ public class SqliteLegacyImportHarness {
                 "A changed legacy source must remain available for manual recovery");
         Files.write(fixture.toPath(), original);
 
-        File external = new File(root, "outside/iberica.properties");
+        File external = new File(root, "outside/external.properties");
         if (!external.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create external fixture");
-        byte[] externalBytes = "competicion_num_grupos=2\nfuture_iberia_key=preserve\n"
+        byte[] externalBytes = "external_value=2\nfuture_external_key=preserve\n"
                 .getBytes(StandardCharsets.ISO_8859_1);
         Files.write(external.toPath(), externalBytes);
-        importer.importExternal(external, "iberica.properties");
-        require("2".equals(readProperty(database, "iberica.properties", "competicion_num_grupos")),
+        importer.importExternal(external, "external.properties");
+        require("2".equals(readProperty(database, "external.properties", "external_value")),
                 "External legacy properties were not imported");
-        require("preserve".equals(readProperty(database, "iberica.properties", "future_iberia_key")),
+        require("preserve".equals(readProperty(database, "external.properties", "future_external_key")),
                 "Unknown external properties key was not preserved");
         require(external.isFile(), "External source was deleted before migration completion");
         boolean changedSourceRejected = false;
-        Files.write(external.toPath(), "competicion_num_grupos=3\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(external.toPath(), "external_value=3\n".getBytes(StandardCharsets.ISO_8859_1));
         try {
-            importer.importExternal(external, "iberica.properties");
+            importer.importExternal(external, "external.properties");
         } catch (java.sql.SQLException expected) {
             changedSourceRejected = true;
         }
         require(changedSourceRejected, "Changed external source overwrote an existing SQLite document");
-        require("2".equals(readProperty(database, "iberica.properties", "competicion_num_grupos")),
+        require("2".equals(readProperty(database, "external.properties", "external_value")),
                 "Rejected external import changed SQLite data");
         Files.write(external.toPath(), externalBytes);
-        importer.retireExternal(external, "iberica.properties");
+        importer.retireExternal(external, "external.properties");
         require(!external.exists(), "Verified external source was not retired");
 
-        verifyVersionOneMigration(root);
+        verifyIntermediateSchemaRejected(root);
         System.out.println("SqliteLegacyImportHarness: OK");
     }
 
-    private static void verifyVersionOneMigration(File root) throws Exception {
-        File oldFile = new File(root, "v1/old.db");
-        if (!oldFile.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create v1 fixture");
+    private static void verifyIntermediateSchemaRejected(File root) throws Exception {
+        File oldFile = new File(root, "intermediate/old.db");
+        if (!oldFile.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create intermediate fixture");
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement()) {
-            statement.execute("PRAGMA foreign_keys=ON");
             statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
-            statement.execute("INSERT INTO schema_version(version) VALUES(1)");
-            statement.execute("CREATE TABLE legacy_properties_file(path TEXT PRIMARY KEY NOT NULL, sha256 TEXT NOT NULL, content BLOB NOT NULL, imported_at INTEGER NOT NULL)");
-            statement.execute("CREATE TABLE legacy_properties_entry(path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE, property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(path,property_key))");
-            statement.execute("INSERT INTO legacy_properties_file(path,sha256,content,imported_at) VALUES('old.properties','hash',X'61',123)");
-            statement.execute("INSERT INTO legacy_properties_entry(path,property_key,property_value) VALUES('old.properties','future.key','keep-me')");
+            statement.execute("INSERT INTO schema_version(version) VALUES(2)");
+            statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
+            statement.execute("INSERT INTO disposable_test_data(value) VALUES('preserve')");
         }
-        SqliteDatabase upgraded = new SqliteDatabase(oldFile);
-        upgraded.initialize();
-        require("keep-me".equals(readProperty(upgraded, "old.properties", "future.key")),
-                "Schema migration dropped existing key/value data");
-        require(!hasColumn(upgraded, "legacy_properties_file", "content"),
-                "Schema migration did not remove duplicate legacy BLOB");
-        try (Connection c = upgraded.openConnection();
+        boolean rejected = false;
+        try {
+            new SqliteDatabase(oldFile).initialize();
+        } catch (java.sql.SQLException expected) {
+            rejected = expected.getMessage().contains("Unsupported SQLite schema");
+        }
+        require(rejected, "Intermediate SQLite databases must be rejected, not upgraded");
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement();
              ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            require(result.next() && result.getInt(1) == 18, "Schema version was not upgraded to 18");
+            require(result.next() && result.getInt(1) == 2,
+                    "Rejecting an intermediate database changed its schema marker");
+        }
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
+             PreparedStatement query = c.prepareStatement("SELECT value FROM disposable_test_data");
+             ResultSet result = query.executeQuery()) {
+            require(result.next() && "preserve".equals(result.getString(1)),
+                    "Rejecting an intermediate database modified its data");
         }
     }
 
