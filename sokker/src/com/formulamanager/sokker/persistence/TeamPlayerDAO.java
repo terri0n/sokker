@@ -295,6 +295,34 @@ public final class TeamPlayerDAO {
      * Typed cutover for one dataset. The caller may defer provenance cleanup
      * until all four player/junior datasets have been replaced.
      */
+    /** Compare-and-swap for a complete typed snapshot dataset. */
+    public boolean replaceRelationalSnapshotIfUnchanged(int tid, String recordType, int snapshotRound,
+            Map<Integer, TeamPlayerRecord> expected, Map<Integer, TeamPlayerRecord> updated)
+            throws SQLException {
+        validate(tid, recordType, snapshotRound);
+        if (expected == null || updated == null)
+            throw new IllegalArgumentException("Expected and updated typed player maps are required");
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Map<Integer, TeamPlayerRecord> current =
+                        loadRelational(connection, tid, recordType, snapshotRound, null);
+                if (!current.equals(expected)) {
+                    connection.rollback();
+                    return false;
+                }
+                saveRelationalWithinTransaction(connection, tid, recordType, snapshotRound, updated);
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     public void saveRelationalSnapshotWithinTransaction(Connection c, int tid, String recordType,
             Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
             Map<Integer, Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
