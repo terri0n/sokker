@@ -193,9 +193,11 @@ public final class SqliteDatabase {
             }
         }
         try (Statement s = connection.createStatement()) {
-            s.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
+            s.execute("DROP INDEX IF EXISTS idx_team_player_relational_lookup");
+            s.execute("DROP INDEX IF EXISTS idx_team_player_snapshot_round");
+            s.execute("CREATE INDEX idx_team_player_relational_lookup " +
                     "ON team_player_relational(tid,record_type,snapshot_round,pid)");
-            s.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
+            s.execute("CREATE INDEX idx_team_player_snapshot_round " +
                     "ON team_player_snapshot(tid,record_type,snapshot_round,pid,round_no)");
         }
     }
@@ -271,7 +273,7 @@ public final class SqliteDatabase {
                     "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
                     "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
-                    "ON team_player_relational(tid,record_type,snapshot_round,pid)");
+                    "ON team_player_relational(tid,record_type,pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot (" +
                     "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
                     "snapshot_round INTEGER NOT NULL DEFAULT 0," +

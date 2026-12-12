@@ -125,9 +125,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 			Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
 			Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
 			Map<Integer, String> legacy = dao.load(tid, tipo, snapshotRound);
-			Map<Integer, TeamPlayerRecord> relational = snapshotRound == 0
-					? dao.loadRelational(tid, tipo) : Collections.<Integer, TeamPlayerRecord>emptyMap();
-			boolean useRelational = snapshotRound == 0 && !relational.isEmpty()
+			Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+			boolean useRelational = !relational.isEmpty()
 					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
 			if (useRelational) {
 				for (TeamPlayerRecord record : relational.values()) {
@@ -150,9 +149,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 				}
 				// Lazy one-time backfill. Keep the legacy rows authoritative if a
 				// malformed or not-yet-supported player cannot be represented safely.
-				if (snapshotRound == 0 && !jugadores.isEmpty()) {
+				if (!jugadores.isEmpty()) {
 					try {
-						dao.saveRelational(tid, tipo, crear_registros_relacionales(jugadores));
+						dao.saveRelational(tid, tipo, snapshotRound, crear_registros_relacionales(jugadores));
 					} catch (Exception migrationError) {
 						try {
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
@@ -1659,16 +1658,22 @@ if (nuevo.getLesion() > 0) {
 	}
 
 		public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario) {
-		return leer_juveniles(tid, historico, usuario, null);
+		return leer_juveniles(tid, historico, usuario, null, null);
 	}
 
 	public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario, Set<String> nombres) {
+		return leer_juveniles(tid, historico, usuario, nombres, null);
+	}
+
+	public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario,
+			Set<String> nombres, Integer jornada) {
 		List<Juvenil> juveniles = new ArrayList<Juvenil>();
 		String tipo = historico ? "JUVENILE_HISTORY" : "JUVENILE";
+		int snapshotRound = jornada == null ? 0 : jornada;
 		try {
 			TeamPlayerDAO dao = team_player_dao();
-			Map<Integer, String> legacy = dao.load(tid, tipo, 0);
-			Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo);
+			Map<Integer, String> legacy = dao.load(tid, tipo, snapshotRound);
+			Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
 			boolean useRelational = !relational.isEmpty()
 					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
 			if (useRelational) {
@@ -1687,7 +1692,7 @@ if (nuevo.getLesion() > 0) {
 				}
 				if (!imported.isEmpty()) {
 					try {
-						dao.saveRelational(tid, tipo, crear_registros_relacionales(imported));
+						dao.saveRelational(tid, tipo, snapshotRound, crear_registros_relacionales(imported));
 					} catch (Exception migrationError) {
 						try {
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",

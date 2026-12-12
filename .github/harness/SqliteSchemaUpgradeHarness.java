@@ -68,6 +68,7 @@ public final class SqliteSchemaUpgradeHarness {
                 throw new AssertionError("SQLite integrity check failed after schema upgrade");
         }
         verifyVersionEightTenureMigration(root);
+        verifyVersionSeventeenRelationalRoundMigration(root);
         delete(root.toFile());
     }
 
@@ -99,6 +100,76 @@ public final class SqliteSchemaUpgradeHarness {
         }
         if (primaryKeyColumns != 3)
             throw new AssertionError("Schema v8 provenance was not migrated to the per-tenure key");
+    }
+
+
+    /** Rebuilds a genuine v17 typed schema and verifies a lossless v18 upgrade. */
+    private static void verifyVersionSeventeenRelationalRoundMigration(Path root) throws Exception {
+        Path oldFile = root.resolve("v17/old.db");
+        Files.createDirectories(oldFile.getParent());
+        SqliteDatabase seed = new SqliteDatabase(oldFile.toFile(), true);
+        seed.initialize();
+        try (Connection connection = seed.openConnection(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("DROP TABLE team_player_snapshot_extension");
+            statement.execute("DROP TABLE team_player_snapshot");
+            statement.execute("DROP TABLE team_player_relational");
+            statement.execute("CREATE TABLE team_player_relational (" +
+                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
+                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
+                    "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
+                    "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
+                    "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
+                    "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
+                    "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
+                    "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
+                    "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
+                    "PRIMARY KEY(tid,pid,record_type))");
+            statement.execute("CREATE TABLE team_player_snapshot (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
+                    "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
+                    "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
+                    "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
+                    "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
+                    "junior_level INTEGER, junior_weeks INTEGER," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_index)," +
+                    "FOREIGN KEY(tid,pid,record_type) REFERENCES team_player_relational(tid,pid,record_type) ON DELETE CASCADE)");
+            statement.execute("CREATE TABLE team_player_snapshot_extension (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_index,ordinal)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_index) REFERENCES team_player_snapshot(tid,pid,record_type,snapshot_index) ON DELETE CASCADE)");
+            statement.execute("INSERT INTO team_player_relational(tid,pid,record_type,is_junior,name,updated,highlight,bot,field_player) " +
+                    "VALUES(123,42,'PLAYER',0,'v17-player',0,0,0,1)");
+            statement.execute("INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_index,round_no,age,value,advanced_training) " +
+                    "VALUES(123,42,'PLAYER',0,1200,20,1500,0)");
+            statement.execute("INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_index,ordinal,value) " +
+                    "VALUES(123,42,'PLAYER',0,0,'future-v17-field')");
+            statement.execute("UPDATE schema_version SET version=17");
+            connection.commit();
+        }
+
+        SqliteDatabase upgraded = new SqliteDatabase(oldFile.toFile(), true);
+        upgraded.initialize();
+        TeamPlayerDAO dao = new TeamPlayerDAO(upgraded);
+        com.formulamanager.sokker.persistence.TeamPlayerRecord migrated =
+                dao.loadRelational(123, "PLAYER", 0).get(Integer.valueOf(42));
+        if (migrated == null || migrated.snapshots.size() != 1
+                || !Integer.valueOf(1500).equals(migrated.snapshots.get(0).value)
+                || !migrated.snapshots.get(0).extensions.contains("future-v17-field")) {
+            throw new AssertionError("Schema v17 migration lost typed player or extension data");
+        }
+        dao.saveRelational(123, "PLAYER", 1200,
+                java.util.Collections.singletonMap(Integer.valueOf(42), migrated));
+        if (dao.loadRelational(123, "PLAYER", 1200).get(Integer.valueOf(42)) == null
+                || dao.loadRelational(123, "PLAYER", 0).get(Integer.valueOf(42)) == null) {
+            throw new AssertionError("Schema v18 does not isolate live and numbered backup rows");
+        }
+        try (Connection connection = upgraded.openConnection();
+             java.sql.ResultSet result = connection.createStatement().executeQuery("PRAGMA foreign_key_check")) {
+            if (result.next()) throw new AssertionError("Schema v17 migration left broken foreign keys");
+        }
     }
 
     private static void delete(java.io.File file) {

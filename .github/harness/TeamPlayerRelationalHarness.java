@@ -18,6 +18,7 @@ public final class TeamPlayerRelationalHarness {
         file.deleteOnExit();
         SqliteDatabase database = new SqliteDatabase(file, true);
         database.initialize();
+        verifySnapshotRoundSchema(database);
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         Usuario owner = user(123, "owner");
         Usuario former = user(456, "former");
@@ -87,6 +88,49 @@ public final class TeamPlayerRelationalHarness {
                         && restored.getOriginal().getCamposExtraSerializacion()
                                 .equals(Arrays.asList("future-history-field")),
                 "Unknown snapshot fields were not preserved in the ordered extension relation");
+
+        // Numbered backup rounds are independent typed datasets, not additional
+        // snapshots inside the live roster's history chain.
+        Jugador backup1200 = new Jugador();
+        backup1200.setPid(Integer.valueOf(9001));
+        backup1200.setTid(Integer.valueOf(123));
+        backup1200.setNombre("Backup 1200");
+        backup1200.setUsuario(owner);
+        fillSnapshot(backup1200, 1200, 21, 1800);
+        backup1200.setOriginal(previous);
+        Map<Integer, TeamPlayerRecord> backup1200Records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        backup1200Records.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(backup1200));
+        dao.saveRelational(123, "PLAYER", 1200, backup1200Records);
+
+        Jugador backup1201 = new Jugador();
+        backup1201.setPid(Integer.valueOf(9001));
+        backup1201.setTid(Integer.valueOf(123));
+        backup1201.setNombre("Backup 1201");
+        backup1201.setUsuario(owner);
+        fillSnapshot(backup1201, 1201, 22, 1900);
+        Map<Integer, TeamPlayerRecord> backup1201Records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        backup1201Records.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(backup1201));
+        dao.saveRelational(123, "PLAYER", 1201, backup1201Records);
+
+        Jugador restored1200 = dao.loadRelational(123, "PLAYER", 1200)
+                .get(Integer.valueOf(9001)).toEntity(owner, null);
+        Jugador restored1201 = dao.loadRelational(123, "PLAYER", 1201)
+                .get(Integer.valueOf(9001)).toEntity(owner, null);
+        Jugador stillCurrent = dao.loadRelational(123, "PLAYER", 0)
+                .get(Integer.valueOf(9001)).toEntity(owner, null);
+        require("Backup 1200".equals(restored1200.getNombre())
+                        && Integer.valueOf(1800).equals(restored1200.getValor())
+                        && Integer.valueOf(1087).equals(restored1200.getOriginal().getJornada()),
+                "Backup round 1200 did not retain its own player and historical snapshots");
+        require("Backup 1201".equals(restored1201.getNombre())
+                        && Integer.valueOf(1900).equals(restored1201.getValor()),
+                "Backup round 1201 was mixed with another round");
+        require("Relational Player".equals(stillCurrent.getNombre())
+                        && Integer.valueOf(1500).equals(stillCurrent.getValor()),
+                "Saving numbered backups changed the current roster");
+        require(dao.listBackupFiles(123).contains("123_1200.properties")
+                        && dao.listBackupFiles(123).contains("123_1201.properties"),
+                "Relational backup documents are not discoverable");
 
         // A missing former account object must not erase the stored login.
         player.setUsuario2(null);
@@ -160,6 +204,24 @@ public final class TeamPlayerRelationalHarness {
                 "Typed cleanup left orphaned transfer provenance after both player rows were removed");
 
         System.out.println("TeamPlayerRelationalHarness: OK");
+    }
+
+
+    private static void verifySnapshotRoundSchema(SqliteDatabase database) throws Exception {
+        for (String table : new String[] {"team_player_relational", "team_player_snapshot",
+                "team_player_snapshot_extension"}) {
+            boolean roundColumn = false;
+            int primaryKeyColumns = 0;
+            try (java.sql.Connection connection = database.openConnection();
+                 java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(" + table + ")")) {
+                while (columns.next()) {
+                    if ("snapshot_round".equalsIgnoreCase(columns.getString("name"))) roundColumn = true;
+                    if (columns.getInt("pk") > 0) primaryKeyColumns++;
+                }
+            }
+            if (!roundColumn || primaryKeyColumns < 2)
+                throw new AssertionError("Table " + table + " does not include snapshot_round in its key");
+        }
     }
 
     private static Usuario user(int tid, String login) {
