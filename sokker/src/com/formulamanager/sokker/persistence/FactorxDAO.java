@@ -326,15 +326,20 @@ public final class FactorxDAO {
     private static Properties unknownProperties(Properties p) {
         Properties expected = new Properties();
         for(String key:p.stringPropertyNames()) {
-            if (!isKnownPlayerKey(key) && !"formacion".equals(key))
+            if (!isKnownPlayerKey(key, p) && !"formacion".equals(key))
                 expected.setProperty(key,p.getProperty(key));
         }
         return expected;
     }
 
-    private static boolean isKnownPlayerKey(String key) {
+    private static boolean isKnownPlayerKey(String key, Properties properties) {
         Matcher m=PLAYER_KEY.matcher(key);
-        return m.matches() && (key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
+        // Older Factor X history files can contain partial player summaries
+        // without a PID. They cannot become relational player rows, so retain
+        // every field of those records in the extension table instead of
+        // silently classifying the fields as already migrated.
+        if (!m.matches() || properties.getProperty(m.group(1) + "_pid") == null) return false;
+        return key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
             key.endsWith("_tid")||key.endsWith("_edad")||key.endsWith("_valor")||key.endsWith("_jornada")||
             key.endsWith("_demarcacion")||key.endsWith("_condicion")||key.endsWith("_rapidez")||key.endsWith("_tecnica")||
             key.endsWith("_pases")||key.endsWith("_porteria")||key.endsWith("_defensa")||key.endsWith("_creacion")||
