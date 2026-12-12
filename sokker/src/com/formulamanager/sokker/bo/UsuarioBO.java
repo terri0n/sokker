@@ -234,7 +234,7 @@ public class UsuarioBO {
 		// not in user_property_extension, and must survive an ordinary user save.
 		if (previous != null) {
 			List<String> previousFields = previous.getAccountFields();
-			final int knownFieldCount = UserAccountCodecFieldCount.VALUE;
+			final int knownFieldCount = accountFields.size();
 			if (previousFields.size() > knownFieldCount) {
 				accountFields.addAll(previousFields.subList(knownFieldCount, previousFields.size()));
 			}
