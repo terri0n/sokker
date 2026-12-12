@@ -287,6 +287,8 @@ public class UsuarioBO {
 				TIPO_ENTRENAMIENTO type = usuario.getTipo_entrenamiento(i).get(jornada);
 				types[i] = legacyFormat && i > 0 ? null : (type == null ? null : type.name());
 			}
+			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData oldRound =
+					previousRounds.get(jornada);
 			String demarcation;
 			if (legacyFormat) {
 				DEMARCACION selected = usuario.getDemarcacion().get(jornada);
@@ -306,8 +308,6 @@ public class UsuarioBO {
 				coachSkills[6] = coach.getCreacion();
 				coachSkills[7] = coach.getAnotacion();
 			}
-			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData oldRound =
-					previousRounds.get(jornada);
 			String coachFallback = oldRound != null && coach != null
 					&& oldRound.getCoachPayloadFallback() != null
 					&& !hasCoachSkills(coachSkills) ? oldRound.getCoachPayloadFallback() : null;
