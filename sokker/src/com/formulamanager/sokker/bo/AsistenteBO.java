@@ -692,6 +692,10 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
+	static boolean debe_actualizar_juveniles(int tid) {
+		return tid > NtdbBO.MAX_ID_SELECCION;
+	}
+
 	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		return actualizar_equipo(_usuario, jornada_actual, incrementar_edad ? 1 : 0, registro, navegadorXML, navegador);
 	}
@@ -797,6 +801,7 @@ if (nuevo.getLesion() > 0) {
 		// Actualizamos entrenadores
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
+		if (debe_actualizar_juveniles(tid)) {
 		// Juveniles
 		List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
 		if (ajuste_edad < 0) {
@@ -841,6 +846,7 @@ if (nuevo.getLesion() > 0) {
 		grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
 		grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
 		grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
+		}
 		UsuarioBO.grabar_usuario(_usuario);
 		
 		// Envío jugadores a las NTDB
