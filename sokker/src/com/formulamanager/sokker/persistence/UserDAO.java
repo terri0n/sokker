@@ -571,11 +571,15 @@ public final class UserDAO {
         } catch (IllegalArgumentException e) {
             throw new SQLException("Invalid account fields for " + login, e);
         }
-        // A caller may update only the known model fields. Preserve extensions
-        // already stored relationally when that caller has no extension tail.
-        if (data.extensions.isEmpty()) {
-            UserAccountCodec.AccountData previous = loadAccountData(c, userId, login);
-            if (previous != null) data.extensions.addAll(previous.extensions);
+        // Runtime model fields deliberately omit the legacy '*' sentinel and
+        // future positional fields. Preserve both from the existing relational
+        // row; new accounts retain the historical sentinel in compatibility views.
+        UserAccountCodec.AccountData previous = loadAccountData(c, userId, login);
+        if (previous != null) {
+            if (data.extensions.isEmpty()) data.extensions.addAll(previous.extensions);
+            if (!data.sentinelPresent) data.sentinelPresent = previous.sentinelPresent;
+        } else if (!data.sentinelPresent) {
+            data.sentinelPresent = true;
         }
         writeAccountData(c, userId, data, true);
     }
