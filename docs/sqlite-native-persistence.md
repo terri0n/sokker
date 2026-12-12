@@ -18,7 +18,7 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 14)
+## Current-state findings (schema version 15)
 
 The current SQLite migration is not yet native relational persistence:
 
@@ -718,3 +718,14 @@ The `NTDB.properties` scout list is now imported into `user_scout_owner` and `us
 - The one-time import runs after principal account migration. The original `NTDB.properties` file is retained and is no longer updated by runtime scout operations.
 
 `UserScoutHarness` covers import of resolved and unresolved logins, case normalization, order, duplicate removal, empty-vs-unconfigured lists, import idempotence, and deletion of both relationship directions. `AccountDeletionHarness` now verifies that account deletion cleans relational edges while leaving the legacy NTDB source bytes unchanged.
+
+
+## Relational training rounds (schema version 15)
+
+Training history is now stored in `user_training_round` and ordered `user_training_extension` rows. The old `user_training` table is an upgrade source only: existing rows are converted transactionally, then removed. Runtime writes no longer put comma-delimited training payloads into that table.
+
+The relational round stores the four formation-specific training types, the legacy demarcation slot, the eight main-coach skills, assistant and junior levels, format metadata, and whether the legacy `*` sentinel was present. Coach skill values are stored as integers; assistant/junior levels retain their exact decimal text to avoid SQLite numeric-affinity rounding or scale loss. A malformed coach vector is retained in a dedicated fallback field rather than discarded. Unknown trailing tokens are stored by ordinal, including empty tokens.
+
+`UserDAO.load` reconstructs the current in-memory training payload from typed rows, so existing `UsuarioBO` parsing remains compatible while persistence no longer stores the serialized row. The loader has a temporary fallback to the old table for partially upgraded databases. `UserDAO.saveWithinTransaction` writes the typed tables and clears any staging rows in the same transaction.
+
+The `SqliteUserRoundTripHarness` verifies pre/post format rows, all four training types, coach vectors, nullable/decimal levels, ordered unknown fields, conversion of pre-existing SQLite serialized rows, and that the legacy staging table is empty after migration. Source `.properties` files remain unchanged.
