@@ -164,6 +164,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 			}
 			// Seller TID is authoritative even when a former-owner login is stale.
 			restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
+			cargar_historial_compartido_traspasos(jugadores, transferSellerTids);
 			return jugadores;
 		} catch (SQLException e) {
 			throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
@@ -216,6 +217,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 sellerTids.put(pid, sellerTid);
                 restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
             }
+            cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
             return jugador;
         } catch (SQLException e) {
             throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
@@ -533,6 +535,35 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             if (tidPersistido != null && (referencia == null || !tidPersistido.equals(referencia.getTid()))) {
                 necesarios.add(tidPersistido);
             }
+        }
+    }
+
+    /**
+     * Adds authorized former-club snapshots to a read-only player chain.
+     * A bad or unavailable seller history must not make the current roster
+     * unreadable; it is logged and retried on the next full read.
+     */
+    private static void cargar_historial_compartido_traspasos(List<Jugador> jugadores,
+            Map<Integer, Integer> sellerTids) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.getJornada_traspaso() == null) continue;
+            Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
+            cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
+        }
+    }
+
+    private static void cargar_historial_compartido_traspaso_seguro(Jugador jugador, Integer sellerTid) {
+        if (jugador == null || jugador.getJornada_traspaso() == null) return;
+        try {
+            cargar_historial_compartido_traspaso(jugador, sellerTid);
+        } catch (IOException e) {
+            Integer tid = jugador.getUsuario() == null ? null : jugador.getUsuario().getTid();
+            try {
+                SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+                        "__TID: " + tid + "__PID: " + jugador.getPid()
+                                + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\\n");
+            } catch (IOException ignored) { }
         }
     }
 
