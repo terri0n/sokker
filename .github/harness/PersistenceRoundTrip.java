@@ -365,6 +365,7 @@ public final class PersistenceRoundTrip {
     private static void initializeSqlite(Path data) throws Exception {
         Path factorx = Files.createTempDirectory("sokker-factorx-user-");
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
+        SqlitePersistence.migrateLegacy();
     }
 
     private static UserDAO userDao() throws Exception {
