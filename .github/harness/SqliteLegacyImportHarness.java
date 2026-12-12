@@ -71,7 +71,7 @@ public class SqliteLegacyImportHarness {
         LegacyPropertiesImporter.ImportReport second = importer.importAll();
         require(second.getImported() == 0 && second.getUnchanged() == 2,
                 "Repeated import must be idempotent");
-        require("actualizado".equals(store.load("_alice.properties").getProperty("notas")),
+        require("actualizado".equals(store.load("settings.properties").getProperty("notas")),
                 "A later import overwrote data already modified in SQLite");
         require(java.util.Arrays.equals(original, Files.readAllBytes(fixture.toPath())),
                 "Source file was modified");
@@ -89,7 +89,7 @@ public class SqliteLegacyImportHarness {
         }
         require(changedLegacySourceRejected,
                 "A changed legacy source must stop migration instead of being silently retired");
-        require("actualizado".equals(store.load("_alice.properties").getProperty("notas")),
+        require("actualizado".equals(store.load("settings.properties").getProperty("notas")),
                 "Rejecting a changed source must not overwrite SQLite data");
         require(java.util.Arrays.equals(changedSource, Files.readAllBytes(fixture.toPath())),
                 "A changed legacy source must remain available for manual recovery");
