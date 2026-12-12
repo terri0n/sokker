@@ -3,7 +3,6 @@ package com.formulamanager.sokker.entity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -355,7 +354,7 @@ public class Usuario {
 		valores.add(new Boolean(mostrar_suma_habilidades).toString());
 		valores.add(""); // Hueco histórico de la contraseña en texto plano
 		valores.add(factor_edad_rapidez + "");
-		valores.add(actualizacion_automatica == null ? "" : Base64.getEncoder().encodeToString(actualizacion_automatica.getBytes()));
+		valores.add(""); // Credencial de actualización automática retirada
 
 		// NOTA: es necesario acabar con ",*" porque String.split no añade las últimas cadenas al array si están vacías
 		valores.add("*");
