@@ -114,6 +114,10 @@ public final class SqlitePersistence {
             importer.importAll();
         }
 
+        // Import IP penalty counters from the generic legacy document before
+        // the servlet paths switch to their atomic relational DAO.
+        new LoginIpPenaltyDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
+
         // These domain migrations have their own markers. Run them even when
         // the general import was completed by an earlier application version:
         // this allows new, separately managed legacy documents to be imported.
