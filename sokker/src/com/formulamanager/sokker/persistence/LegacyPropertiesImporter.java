@@ -256,7 +256,9 @@ public final class LegacyPropertiesImporter {
 
 
     private boolean isPropertiesDocument(String name) {
-        String lower=name.toLowerCase(java.util.Locale.ROOT);
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        // iberica.properties is obsolete and explicitly outside the migration.
+        if ("iberica.properties".equals(lower)) return false;
         return lower.endsWith(".properties")
                 || lower.matches("(?:config|historico|factorx)\\.properties.*");
     }

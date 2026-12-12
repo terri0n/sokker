@@ -1,3 +1,48 @@
+# Migración inicial desde .properties: contrato definitivo
+
+Este apartado es la especificación vigente y prevalece sobre las notas históricas de desarrollo que aparecen más abajo.
+
+## Objetivo y límites
+
+- La fuente de verdad para una instalación nueva son los ficheros `.properties` existentes.
+- Crear las bases SQLite directamente con el esquema relacional definitivo. No migrar bases SQLite de desarrollo ni mantener cadenas de actualizaciones entre esquemas.
+- Importar cada campo conocido a su columna tipada en la tabla de su dominio. Está prohibido usar una columna con el CSV/serialización completa como almacenamiento operativo o como sustituto de la normalización.
+- Los campos desconocidos deben conservarse separadamente como extensiones estructuradas (clave/valor u ordinal/token), vinculadas al documento, entidad y snapshot de origen. No deben desplazar ni sustituir los campos conocidos.
+- Los ficheros originales se conservan intactos como respaldo. No se eliminan durante la importación ni como efecto secundario de la activación.
+- `iberica.properties` queda excluido.
+- La URL de entrada existente se conserva: `/admin/migracion-sqlite` (anotación `@WebServlet` de `MigracionSqliteServlet`). Se modifica el proceso interno; no se crea otra URL ni otro servlet.
+
+## Secuencia obligatoria
+
+1. **Inventario y protección**: enumerar los ficheros de ambos dominios, clasificarlos por formato/ruta, detectar colisiones y documentos no reconocidos, calcular hashes y conservar los originales. No marcar como migrado un documento sin clasificar.
+2. **Esquema inicial**: crear desde cero `asistente.db` y `factorx.db` con tablas, columnas, claves, índices y relaciones definitivos. No ejecutar migraciones DDL de esquemas de desarrollo.
+3. **Usuarios**: interpretar el formato legacy en memoria y guardar los campos conocidos de `Usuario` en columnas de cuenta; jornadas de entrenamiento en filas tipadas por jornada; scouts y preferencias en sus relaciones/tablas. Conservar campos desconocidos y vacíos en extensiones sin perder orden cuando sea semánticamente relevante.
+4. **Jugadores**: interpretar la gramática real de `Jugador` (metadatos, bloques opcionales, snapshots recursivos, centinelas y campos extra); guardar identidad/datos propios en `team_player` y cada observación en `team_player_snapshot`, con habilidades, entrenamiento, NTDB e injury en columnas tipadas. Guardar extensiones desconocidas con su PID, tipo de registro, jornada de backup, índice de snapshot y ordinal del token.
+5. **Juveniles**: columnas tipadas para identidad, nivel, semanas, campo y jornada; snapshots históricos en filas relacionadas, nunca una cadena recursiva.
+6. **Backups e históricos**: conservar separados plantilla actual, histórico de jugadores, juveniles, histórico de juveniles y cada backup numerado mediante `snapshot_round`. Los mismos PID pueden aparecer en varias jornadas sin colisión.
+7. **Factor X**: columnas tipadas para jugadores, habilidades, valores originales, jornadas, ediciones y formaciones. Extensiones por documento para campos desconocidos.
+8. **Otros datos**: asignaciones de grupos, penalizaciones IP, scouts y demás persistencia activa deben tener importador y destino relacional explícitos. No basta con copiar sus propiedades a una tabla genérica.
+9. **Verificación**: en una transacción por documento/dataset, leer desde el archivo, convertir, insertar y reconstruir desde los DAO; comparar campos, nulls, extensiones, claves, relaciones y snapshots. Informar ruta, clave/PID y campo en cualquier discrepancia. No completar el marcador global mientras existan errores o documentos sin clasificar.
+10. **Activación**: activar el enrutamiento SQLite únicamente cuando ambos dominios hayan pasado la verificación integral. La operación normal leerá/escribirá solo columnas relacionales.
+11. **Retirada del legado operativo**: retirar `SqlitePropertiesStore`, `legacy_properties_entry`, payloads serializados y fallbacks de lectura/escritura cuando todos sus consumidores hayan sido migrados. El parser CSV/Properties permanecerá aislado en el importador unidireccional.
+12. **Regresión**: compilar Java/JSP/Android según aplique y ejecutar pruebas de round-trip, backups, transferencia entre clubes, entrenamiento, Factor X, grupos, login y reinicio.
+
+## Condiciones de aceptación
+
+- Cada campo conocido termina en una columna tipada o en una tabla relacional de su dominio.
+- Ninguna entidad de Usuario/Jugador/Juvenil/Factor X depende de una columna con su serialización completa para cargarse.
+- Campos desconocidos, vacíos y opcionales se conservan con su contexto exacto.
+- Importación repetible/idempotente, transaccional y con informe de errores.
+- Los originales no se modifican ni eliminan.
+- Se reutiliza exactamente `/admin/migracion-sqlite`.
+- La migración solo se declara completa tras validar copias representativas y los ficheros reales de producción.
+
+## Estado real de implementación
+
+La rama contiene ya DAOs con parte de la normalización (cuentas, entrenamiento, jugadores/snapshots y Factor X), pero el flujo actual todavía usa `LegacyPropertiesImporter` para copiar todos los documentos a `legacy_properties_entry`, y los importadores especializados leen desde esa fachada. Por tanto, **esto todavía no satisface el corte solicitado**: falta pasar a importación directa desde los archivos a los DAOs tipados, verificar los campos contra los ficheros reales y retirar la fachada genérica y los payloads/fallbacks operativos. No declarar terminada la migración antes de completar esos pasos.
+
+---
+
 # Native SQLite persistence
 
 > **Esquema de instalación: inicial y único.** La versión de producción se crea directamente desde los ficheros `.properties` existentes. No se soportan ni se ejecutan actualizaciones entre esquemas SQLite de desarrollo. Las tablas `schema_version` (`1`) y `schema_identity` identifican el esquema inicial y rechazan cualquier base de pruebas anterior, incluso si reutiliza el número `1`; no son una cadena de migraciones. Los marcadores `migration_marker` de los importadores son distintos: permiten completar de forma segura la importación inicial de los ficheros `.properties`.
