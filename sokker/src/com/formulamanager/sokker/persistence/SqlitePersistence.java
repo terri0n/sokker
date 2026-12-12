@@ -138,6 +138,9 @@ public final class SqlitePersistence {
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         }
 
+        reportPhase(progress, "Verificando inventario, hashes, round-trip e integridad referencial");
+        verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
+
         reportPhase(progress, "Verificando y activando la persistencia SQLite");
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
@@ -148,6 +151,76 @@ public final class SqlitePersistence {
         asistente = asistenteMigrationSource;
         factorxRoot = currentFactorxRoot;
         reportPhase(progress, "Migración completada correctamente");
+    }
+
+    private static void verifyBeforeActivation(File asistenteRoot, File factorxDataRoot)
+            throws IOException, SQLException {
+        verifyDatabaseIntegrity(asistenteDatabase, true);
+        verifyDatabaseIntegrity(factorxDatabase, false);
+
+        try (Connection connection = asistenteDatabase.openConnection()) {
+            Map<String, File> files = LegacyPropertiesFiles.list(asistenteRoot, null, true);
+            for (Map.Entry<String, File> entry : files.entrySet()) {
+                String path = entry.getKey();
+                File source = entry.getValue();
+                if (path.matches("_[^/]+\\.properties")) {
+                    requireManifest(connection, path, source, "USER");
+                } else if (TeamPlayerDAO.isManagedPath(path)) {
+                    Properties properties = LegacyPropertiesFiles.load(source);
+                    if (path.startsWith("prueba/")) requireManifest(connection, path, source, "USER");
+                    if (TeamPlayerDAO.isPlayerGroupAssignmentDocument(properties)) {
+                        if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source))
+                            throw new SQLException("Player group source is not imported or has changed: " + path);
+                    } else {
+                        requireManifest(connection, path, source, "TEAM_PLAYER");
+                    }
+                } else if ("IPs.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "IP_PENALTY");
+                } else if ("NTDB.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "USER_SCOUT");
+                } else if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source)) {
+                    throw new SQLException("Unclassified or changed Asistente properties source: " + path);
+                }
+            }
+            try (PreparedStatement count = connection.prepareStatement("SELECT COUNT(*) FROM team_player");
+                 ResultSet result = count.executeQuery()) {
+                if (!result.next() || result.getLong(1) != 0L)
+                    throw new SQLException("Serialized team_player payloads remain after relational import");
+            }
+        }
+
+        try (Connection connection = factorxDatabase.openConnection()) {
+            Map<String, File> files = LegacyPropertiesFiles.list(factorxDataRoot, null, true);
+            for (Map.Entry<String, File> entry : files.entrySet()) {
+                String path = entry.getKey();
+                if (!FactorxDAO.isFactorxDocument(path))
+                    throw new SQLException("Unclassified Factor X properties source: " + path);
+                requireManifest(connection, path, entry.getValue(), "FACTOR_X");
+            }
+        }
+    }
+
+    private static void requireManifest(Connection connection, String path, File source, String domain)
+            throws IOException, SQLException {
+        if (!LegacyPropertiesFiles.verifyImport(connection, path, source, domain))
+            throw new SQLException("Missing or changed source checksum for " + domain + ": " + path);
+    }
+
+    private static void verifyDatabaseIntegrity(SqliteDatabase database, boolean asistenteDomain)
+            throws SQLException {
+        try (Connection connection = database.openConnection();
+             PreparedStatement integrity = connection.prepareStatement("PRAGMA integrity_check");
+             ResultSet result = integrity.executeQuery()) {
+            if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1)))
+                throw new SQLException("SQLite integrity_check failed for " + database.getDatabaseFile());
+        }
+        try (Connection connection = database.openConnection();
+             PreparedStatement foreignKeys = connection.prepareStatement("PRAGMA foreign_key_check");
+             ResultSet result = foreignKeys.executeQuery()) {
+            if (result.next())
+                throw new SQLException("SQLite foreign_key_check failed for " + database.getDatabaseFile()
+                        + " at table " + result.getString(1));
+        }
     }
 
     private static void reportPhase(MigrationProgressListener progress, String phase) {

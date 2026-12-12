@@ -339,7 +339,7 @@ public final class FactorxDAO {
         }
     }
 
-    private static boolean isFactorxDocument(String path) {
+    static boolean isFactorxDocument(String path) {
         // Accept only real Factor X documents. A broad prefix match also picks up
         // manual backups such as config.properties_paraguay.bak from the legacy store.
         return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
