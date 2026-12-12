@@ -18,7 +18,7 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 12)
+## Current-state findings (schema version 13)
 
 The current SQLite migration is not yet native relational persistence:
 
@@ -691,3 +691,16 @@ usuario2 remains necessary for test players (PID <= 0), whose auxiliary account 
 - Every historical snapshot receives the same transfer boundary and former-account reference.
 - Test players continue using their auxiliary account independently of both preferences.
 - Origin training remains owned by the origin account and is never copied into destination training rows.
+
+
+## Relational IP penalty storage (schema version 13)
+
+The Asistente and SETE login handlers now use `LoginIpPenaltyDAO` and the `login_ip_penalty(ip,penalty,updated_at)` table instead of reading and rewriting `IPs.properties`.
+
+- Asistente login failures still add 1; other Asistente Sokker authentication failures still add 4.
+- SETE authentication failures still add 4 and the existing lock threshold remains 8.
+- The daily 08:00 maintenance path still subtracts exactly one from each positive counter and deletes counters reaching zero.
+- The administrator's `LimpiarIPs` action clears the table.
+- Increments are atomic SQL upserts, so concurrent servlet requests cannot overwrite each other's read/modify/write updates.
+
+The `LoginIpPenaltyHarness` covers increments, persistence across DAO instances, daily decay, zero-row cleanup, administrative clearing and invalid IP input. This change migrates the live penalty read/write paths; the legacy `IPs.properties` source is no longer consulted at runtime. If a deployment still has nonzero values in that file at cutover, they require a one-time import before enabling the new code; the existing migration pipeline's generic property import is the source for that operation.
