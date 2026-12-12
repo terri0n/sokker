@@ -137,6 +137,7 @@ jobs:
             .github/harness/SqlitePlayerGroupHarness.java \
             .github/harness/SqlitePlayerSummaryHarness.java \
             .github/harness/JugadorPersistenceContractHarness.java \
+            .github/harness/TeamPlayerRelationalHarness.java \
             .github/harness/FactorxPlayerModelHarness.java \
             .github/harness/SqliteBackupHarness.java \
             .github/harness/SqliteUserRoundTripHarness.java \
@@ -178,6 +179,7 @@ jobs:
             .github/harness/ServletContextLifecycleHarness.java
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" JugadorPersistenceContractHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamPlayerRelationalHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.AccountDeletionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PersistenceRoundTrip
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
