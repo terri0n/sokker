@@ -37,7 +37,7 @@ public final class AsistenteUpdateAtomicityHarness {
         players.save(123, "PLAYER_HISTORY", 0, oldHistory);
         players.save(123, "JUVENILE", 0, oldJuniors);
         players.save(123, "JUVENILE_HISTORY", 0, oldJuniorHistory);
-        users.save("atomic", "old-user,*", "old-notes", null, Collections.<Integer, String>emptyMap(), new Properties());
+        users.save("atomic", "atomic,*", "old-notes", null, Collections.<Integer, String>emptyMap(), new Properties());
         long expectedUserUpdatedAt = users.load("atomic").getUpdatedAt();
 
         Map<Integer, String> newPlayers = singleton(20, "new-player");
@@ -69,7 +69,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.save(123, oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                     oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
-                    new UserDAO.SaveData("atomic", "stale-user,*", "stale", null,
+                    new UserDAO.SaveData("atomic", "atomic,*", "stale", null,
                             Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
         } catch (SQLException expected) {
             teamConflictRejected = true;
@@ -104,7 +104,7 @@ public final class AsistenteUpdateAtomicityHarness {
         update.save(123, expectedCurrentAfterConcurrent, oldHistory, oldJuniors, oldJuniorHistory,
                 oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
-                new UserDAO.SaveData("atomic", "new-user,*", "new-notes", null, training, extensions),
+                new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
                 currentUserVersion);
         require("new-player".equals(players.load(123, "PLAYER", 0).get(20)), "Current players were not committed");
         require("new-history".equals(players.load(123, "PLAYER_HISTORY", 0).get(21)), "Player history was not committed");
