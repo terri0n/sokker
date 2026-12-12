@@ -79,6 +79,29 @@ public final class TeamPlayerDAO {
         save(tid, recordType, snapshotRound, players, transferRounds, null);
     }
 
+    /** Atomically writes the compatibility payload and its normalized typed counterpart. */
+    public void saveWithRelational(int tid, String recordType, int snapshotRound,
+            Map<Integer, String> players, Map<Integer, TeamPlayerRecord> relationalPlayers,
+            Map<Integer, Integer> transferRounds) throws SQLException {
+        if (players == null || relationalPlayers == null || !players.keySet().equals(relationalPlayers.keySet()))
+            throw new IllegalArgumentException("Legacy and relational player IDs must match");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, false);
+                saveRelationalWithinTransaction(c, tid, recordType, relationalPlayers);
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
+                throw new SQLException("Cannot save relational team players for tid " + tid, e);
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
             Map<Integer,Integer> transferRounds, Map<Integer,Integer> sellerTids) throws SQLException {
         try (Connection c = database.openConnection()) {
