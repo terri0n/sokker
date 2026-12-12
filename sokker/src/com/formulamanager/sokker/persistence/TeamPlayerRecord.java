@@ -125,6 +125,16 @@ public final class TeamPlayerRecord {
                 player.isBot(), player.getEdicion(), junior && ((Juvenil) player).isJugador_campo(), snapshots);
     }
 
+    public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
+        if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
+        int count = Math.min(2, snapshots.size());
+        TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, junior, name, assistantDemarcation,
+                countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
+                salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
+                edition, fieldPlayer, snapshots.subList(0, count));
+        return summary.toEntity(owner, formerOwner);
+    }
+
     public Jugador toEntity(Usuario owner, Usuario formerOwner) {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
         Jugador root = newSnapshotEntity(snapshots.get(0), owner, formerOwner);
