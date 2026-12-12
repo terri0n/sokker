@@ -31,6 +31,10 @@ public final class SqlitePlayerGroupHarness {
             store(asistente.resolve("123.properties"), "10", "Test Player,123,GK,1,2026-01-01,true");
             SqlitePersistence.initialize(asistente.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
+            TeamPlayerDAO teamPlayers = new TeamPlayerDAO(
+                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
+            require(teamPlayers.load(123, "PLAYER", 0).isEmpty(),
+                    "Group-only numeric properties were incorrectly imported as serialized players");
 
             List<GrupoJugador> aliceGroups = GrupoJugadorDAO.obtenerGrupos("alice");
             require(aliceGroups.size() == 6, "Expected six shared default groups");
@@ -49,8 +53,6 @@ public final class SqlitePlayerGroupHarness {
             historicalPlayers.put(Integer.valueOf(10), "Test Player,123,DEF,1,2026-01-01,true");
             historicalPlayers.put(Integer.valueOf(11), "Historical Player,123,DEF,1,2025-01-01,true");
             historicalPlayers.put(Integer.valueOf(12), "Typed Null Position,123,GK,1,2025-01-01,true");
-            TeamPlayerDAO teamPlayers = new TeamPlayerDAO(
-                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             teamPlayers.save(123, "PLAYER_HISTORY", 0, historicalPlayers);
             Usuario owner = new Usuario(Integer.valueOf(123), "Team");
             Jugador typedPosition = new Jugador();
