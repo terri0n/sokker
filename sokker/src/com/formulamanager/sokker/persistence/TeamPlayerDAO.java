@@ -446,6 +446,49 @@ public final class TeamPlayerDAO {
         upsertTeamPlayerDocument(c, tid, recordType, snapshotRound);
     }
 
+
+    /**
+     * Replaces one live dataset with typed rows and removes its transitional
+     * serialized payload in the same transaction. Document-level extensions
+     * are deliberately retained.
+     */
+    public void saveRelationalAndClearLegacy(int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> sellerTids) throws SQLException {
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveRelationalAndClearLegacyWithinTransaction(c, tid, recordType, records,
+                        transferRounds, sellerTids, false);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Typed cutover for one dataset. The caller may defer provenance cleanup
+     * until all four player/junior datasets have been replaced.
+     */
+    public void saveRelationalAndClearLegacyWithinTransaction(Connection c, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
+        boolean playerDataset = "PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType);
+        if (!playerDataset && (transferRounds != null || sellerTids != null)) {
+            throw new IllegalArgumentException("Transfer provenance belongs to player datasets");
+        }
+        saveWithinTransaction(c, tid, recordType, 0, Collections.<Integer, String>emptyMap(),
+                transferRounds, sellerTids, true);
+        saveRelationalWithinTransaction(c, tid, recordType, 0, records);
+        if ("PLAYER".equals(recordType) && !deferTransferCleanup) {
+            cleanupTransferProvenanceWithinTransaction(c, tid);
+        }
+    }
+
     /** Upserts one player without replacing the rest of its team/record-type dataset. */
     public void upsertRelationalPlayer(int tid, String recordType, TeamPlayerRecord record)
             throws SQLException {

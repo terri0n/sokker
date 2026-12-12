@@ -156,6 +156,78 @@ public final class AsistenteUpdateDAO {
         }
     }
 
+
+    /**
+     * Commits the live team using typed records only. Legacy maps are read
+     * solely as optimistic-concurrency snapshots; their payload rows are
+     * deleted atomically after all four typed datasets have been replaced.
+     */
+    public void saveTyped(int tid,
+            Map<Integer, String> expectedCurrentPlayers,
+            Map<Integer, String> expectedHistoricalPlayers,
+            Map<Integer, String> expectedCurrentJuniors,
+            Map<Integer, String> expectedHistoricalJuniors,
+            Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> expectedTransferSellerTids,
+            Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> transferSellerTids,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors,
+            Map<Integer, TeamPlayerRecord> typedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
+            UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        if (user == null) throw new IllegalArgumentException("user save data is required");
+        if (expectedCurrentPlayers == null || expectedHistoricalPlayers == null
+                || expectedCurrentJuniors == null || expectedHistoricalJuniors == null
+                || expectedTransferRounds == null || expectedTransferSellerTids == null
+                || expectedTypedCurrentPlayers == null || expectedTypedHistoricalPlayers == null
+                || expectedTypedCurrentJuniors == null || expectedTypedHistoricalJuniors == null
+                || typedCurrentPlayers == null || typedHistoricalPlayers == null
+                || typedCurrentJuniors == null || typedHistoricalJuniors == null) {
+            throw new IllegalArgumentException("All expected and updated team datasets are required");
+        }
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                assertUnchanged(connection, tid, "PLAYER", expectedCurrentPlayers);
+                assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
+                assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
+                assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
+                assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
+                assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
+                assertRelationalUnchanged(connection, tid, "JUVENILE", expectedTypedCurrentJuniors);
+                assertRelationalUnchanged(connection, tid, "JUVENILE_HISTORY", expectedTypedHistoricalJuniors);
+                assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
+                assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
+                assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
+
+                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER",
+                        typedCurrentPlayers, transferRounds, transferSellerTids, true);
+                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "PLAYER_HISTORY",
+                        typedHistoricalPlayers, null, null, true);
+                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "JUVENILE",
+                        typedCurrentJuniors, null, null, true);
+                players.saveRelationalAndClearLegacyWithinTransaction(connection, tid, "JUVENILE_HISTORY",
+                        typedHistoricalJuniors, null, null, true);
+                players.cleanupTransferProvenanceWithinTransaction(connection, tid);
+                users.saveWithinTransaction(connection, user);
+                connection.commit();
+            } catch (Exception e) {
+                connection.rollback();
+                if (e instanceof SQLException) throw (SQLException)e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
+                throw new SQLException("Cannot commit typed Asistente update for tid " + tid, e);
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     private void assertRelationalUnchanged(Connection connection, int tid, String recordType,
             Map<Integer, TeamPlayerRecord> expected) throws SQLException {
         if (expected == null) throw new IllegalArgumentException("Expected typed player state is required");

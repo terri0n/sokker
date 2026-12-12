@@ -246,6 +246,59 @@ public final class AsistenteUpdateAtomicityHarness {
                         && !players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(20)),
                 "Typed optimistic conflict detection did not preserve the concurrent record");
 
+        // The typed-only update path atomically clears transitional payloads
+        // after validating both legacy and normalized pre-update snapshots.
+        Map<Integer, String> legacyCurrentForCutover = players.load(123, "PLAYER", 0);
+        Map<Integer, String> legacyHistoryForCutover = players.load(123, "PLAYER_HISTORY", 0);
+        Map<Integer, String> legacyJuniorsForCutover = players.load(123, "JUVENILE", 0);
+        Map<Integer, String> legacyJuniorHistoryForCutover = players.load(123, "JUVENILE_HISTORY", 0);
+        Map<Integer, TeamPlayerRecord> typedCurrentForCutover = players.loadRelational(123, "PLAYER");
+        Map<Integer, TeamPlayerRecord> typedHistoryForCutover = players.loadRelational(123, "PLAYER_HISTORY");
+        Map<Integer, TeamPlayerRecord> typedJuniorsForCutover = players.loadRelational(123, "JUVENILE");
+        Map<Integer, TeamPlayerRecord> typedJuniorHistoryForCutover = players.loadRelational(123, "JUVENILE_HISTORY");
+        Map<Integer, TeamPlayerRecord> cutoverPlayers = typedPlayer(123, 88, 1500);
+        Map<Integer, Integer> cutoverRounds = players.loadTransferRounds(123);
+        Map<Integer, Integer> cutoverSellers = players.loadTransferSellerTids(123);
+        long cutoverUserVersion = users.load("atomic").getUpdatedAt();
+        boolean typedCutoverRollback = false;
+        try {
+            update.saveTyped(123, legacyCurrentForCutover, legacyHistoryForCutover,
+                    legacyJuniorsForCutover, legacyJuniorHistoryForCutover,
+                    cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
+                    typedCurrentForCutover, typedHistoryForCutover, typedJuniorsForCutover,
+                    typedJuniorHistoryForCutover, cutoverPlayers, typedHistoryForCutover,
+                    typedJuniorsForCutover, typedJuniorHistoryForCutover,
+                    new UserDAO.SaveData("atomic", "different-login,*", "must-rollback", null, training, extensions),
+                    cutoverUserVersion);
+        } catch (SQLException expected) {
+            typedCutoverRollback = true;
+        }
+        require(typedCutoverRollback, "Invalid user state did not abort the typed-only cutover");
+        require(players.load(123, "PLAYER", 0).equals(legacyCurrentForCutover)
+                        && players.loadRelational(123, "PLAYER").equals(typedCurrentForCutover),
+                "Failed typed-only cutover did not roll back legacy deletion and typed writes");
+
+        update.saveTyped(123, legacyCurrentForCutover, legacyHistoryForCutover,
+                legacyJuniorsForCutover, legacyJuniorHistoryForCutover,
+                cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
+                typedCurrentForCutover, typedHistoryForCutover, typedJuniorsForCutover,
+                typedJuniorHistoryForCutover, cutoverPlayers, typedHistoryForCutover,
+                typedJuniorsForCutover, typedJuniorHistoryForCutover,
+                new UserDAO.SaveData("atomic", "atomic,*", "typed-only", null, training, extensions),
+                cutoverUserVersion);
+        require(players.load(123, "PLAYER", 0).isEmpty()
+                        && players.load(123, "PLAYER_HISTORY", 0).isEmpty()
+                        && players.load(123, "JUVENILE", 0).isEmpty()
+                        && players.load(123, "JUVENILE_HISTORY", 0).isEmpty(),
+                "Typed-only update left serialized player/junior payloads in the runtime tables");
+        require(players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(88))
+                        && players.loadRelational(123, "PLAYER_HISTORY").equals(typedHistoryForCutover)
+                        && players.loadRelational(123, "JUVENILE").equals(typedJuniorsForCutover)
+                        && players.loadRelational(123, "JUVENILE_HISTORY").equals(typedJuniorHistoryForCutover),
+                "Typed-only update did not preserve all four normalized datasets");
+        require("typed-only".equals(users.load("atomic").getNotes()),
+                "Typed-only update did not commit the user state with the four datasets");
+
         SqlitePersistence.shutdown();
         delete(root.toFile());
         delete(factorx.toFile());
