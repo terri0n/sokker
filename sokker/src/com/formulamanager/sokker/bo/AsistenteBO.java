@@ -580,7 +580,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
                         "__TID: " + tid + "__PID: " + jugador.getPid()
                                 + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\n");
-            } catch (IOException ignored) { }
+            } catch (IOException | RuntimeException ignored) { }
         }
     }
 
