@@ -258,56 +258,75 @@ public class UsuarioBO {
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
-		// Known account fields are passed as a list and written directly to named
-		// SQLite columns. Unknown account extensions remain in their own relation.
 		List<String> accountFields = usuario.serializar_campos();
 
-		java.util.Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> training =
-				new java.util.TreeMap<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>();
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
-		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY, Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
+		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY,
+				Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
 
-		// Sokker stores the four formations independently. A week is valid even
-		// when formation 0 has no training type, so persist the union of all weeks.
+		Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> previousRounds =
+				previous == null ? Collections.<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>emptyMap()
+						: previous.getTrainingRounds();
+		Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> trainingRounds =
+				new java.util.TreeMap<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>();
+
+		// Preserve every week that contains any training-related data, not only
+		// weeks with a selected training type.
 		java.util.Set<Integer> jornadas = new java.util.TreeSet<Integer>();
 		for (int i = 0; i < 4; i++) jornadas.addAll(usuario.getTipo_entrenamiento(i).keySet());
+		jornadas.addAll(usuario.getDemarcacion().keySet());
+		jornadas.addAll(usuario.getEntrenador_principal().keySet());
+		jornadas.addAll(usuario.getNivel_asistentes().keySet());
+		jornadas.addAll(usuario.getNivel_juveniles().keySet());
+
 		for (Integer jornada : jornadas) {
-			String[] tipos = new String[4];
+			boolean legacyFormat = jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO;
+			String[] types = new String[4];
 			for (int i = 0; i < 4; i++) {
-				TIPO_ENTRENAMIENTO tipo = usuario.getTipo_entrenamiento(i).get(jornada);
-				tipos[i] = tipo == null ? null : tipo.name();
+				TIPO_ENTRENAMIENTO type = usuario.getTipo_entrenamiento(i).get(jornada);
+				types[i] = legacyFormat && i > 0 ? null : (type == null ? null : type.name());
 			}
-			boolean antiguo = jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO;
-			DEMARCACION demarcacionEntreno = antiguo ? usuario.getDemarcacion().get(jornada) : null;
-			String demarcacion = demarcacionEntreno == null ? null : demarcacionEntreno.name();
+			String demarcation = legacyFormat && usuario.getDemarcacion().get(jornada) != null
+					? usuario.getDemarcacion().get(jornada).name() : null;
 			Jugador coach = usuario.getEntrenador_principal().get(jornada);
-			Integer[] coachSkills = new Integer[] {
-				coach == null ? null : coach.getCondicion(),
-				coach == null ? null : coach.getRapidez(),
-				coach == null ? null : coach.getTecnica(),
-				coach == null ? null : coach.getPases(),
-				coach == null ? null : coach.getPorteria(),
-				coach == null ? null : coach.getDefensa(),
-				coach == null ? null : coach.getCreacion(),
-				coach == null ? null : coach.getAnotacion()
-			};
+			Integer[] coachSkills = new Integer[8];
+			if (coach != null) {
+				coachSkills[0] = coach.getCondicion();
+				coachSkills[1] = coach.getRapidez();
+				coachSkills[2] = coach.getTecnica();
+				coachSkills[3] = coach.getPases();
+				coachSkills[4] = coach.getPorteria();
+				coachSkills[5] = coach.getDefensa();
+				coachSkills[6] = coach.getCreacion();
+				coachSkills[7] = coach.getAnotacion();
+			}
 			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData oldRound =
-					previous == null ? null : previous.getTrainingRounds().get(jornada);
-			List<String> unknown = oldRound == null ? Collections.<String>emptyList() : oldRound.getExtensions();
+					previousRounds.get(jornada);
+			String coachFallback = oldRound != null && coach != null
+					&& oldRound.getCoachPayloadFallback() != null
+					&& !hasCoachSkills(coachSkills) ? oldRound.getCoachPayloadFallback() : null;
 			String overflow = oldRound == null ? null : oldRound.getTrainingTypeOverflow();
-			String coachFallback = oldRound != null
-					&& Arrays.equals(oldRound.getCoachSkills(), coachSkills)
-					? oldRound.getCoachPayloadFallback() : null;
-			training.put(jornada, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.create(
-					antiguo ? 0 : 1, 5, tipos, overflow, demarcacion, coachSkills, coachFallback,
-					Util.nvl(usuario.getNivel_asistentes().get(jornada)),
-					Util.nvl(usuario.getNivel_juveniles().get(jornada)), unknown));
+			List<String> unknown = oldRound == null ? Collections.<String>emptyList() : oldRound.getExtensions();
+			java.math.BigDecimal assistant = usuario.getNivel_asistentes().get(jornada);
+			java.math.BigDecimal junior = usuario.getNivel_juveniles().get(jornada);
+
+			trainingRounds.put(jornada,
+					com.formulamanager.sokker.persistence.UserTrainingRoundCodec.create(
+							legacyFormat ? 0 : 1, 5, types, overflow, demarcation, coachSkills,
+							coachFallback, assistant == null ? null : assistant.toString(),
+							junior == null ? null : junior.toString(), unknown));
 		}
+
 		String principalLogin = usuario.getUsuario_principal();
 		if (principalLogin == null && previous != null) principalLogin = previous.getParentLogin();
 		return UserDAO.SaveData.fromRelationalData(login, principalLogin, accountFields,
 				Util.nvl(usuario.getNotas()), previous == null ? null : previous.getDeletionRequestedAt(),
-				training, extensions);
+				trainingRounds, extensions);
+	}
+
+	private static boolean hasCoachSkills(Integer[] skills) {
+		for (Integer skill : skills) if (skill != null) return true;
+		return false;
 	}
 
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
