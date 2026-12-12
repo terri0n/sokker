@@ -57,9 +57,10 @@ public class Actualizar extends SERVLET_ASISTENTE {
 				String ilogin = tid_actualizacion < NtdbBO.MAX_ID_SELECCION && !Util.getBoolean(request, "confirmed") ? SystemUtil.getVar(SystemUtil.LOGIN) : request.getParameter("ilogin");
 				String ipassword = tid_actualizacion < NtdbBO.MAX_ID_SELECCION && !Util.getBoolean(request, "confirmed") ? SystemUtil.getVar(SystemUtil.PASSWORD) : request.getParameter("ipassword");
 	
-				new Navegador(true, ilogin, ipassword, request) {
-					@Override
-					protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
+				try {
+					new Navegador(true, ilogin, ipassword, request) {
+						@Override
+						protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 						try {						
 							int jornada_actual = obtener_jornada_json(navegador);
 								
@@ -93,8 +94,18 @@ public class Actualizar extends SERVLET_ASISTENTE {
 							e.printStackTrace(new PrintWriter(sw));
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS", "__TID: " + tid_actualizacion + " -> " + sw.toString() + "\n");
 						}
+						}
+					};
+				} catch (FailingHttpStatusCodeException e) {
+						String detalle = e.getResponse() == null ? null : e.getResponse().getContentAsString();
+						String error = "Error connecting to Sokker: HTTP " + e.getStatusCode()
+								+ (e.getResponse() == null ? "" : " " + e.getResponse().getStatusMessage());
+						if (detalle != null && !detalle.trim().isEmpty()) {
+							error += ": " + detalle.trim();
+						}
+						mensaje[0] = "?error=2&mensaje=" + URLEncoder.encode(error, "UTF-8");
+						e.printStackTrace();
 					}
-				};
 			}
 		}
 
