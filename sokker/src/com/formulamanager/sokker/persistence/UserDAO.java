@@ -233,8 +233,8 @@ public final class UserDAO {
 
     public void saveWithinTransaction(Connection c, SaveData data) throws SQLException {
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
-        if (data == null || data.getSerialized() == null)
-            throw new IllegalArgumentException("serialized user is required");
+        if (data == null || (data.getSerialized() == null && data.getAccountFields() == null))
+            throw new IllegalArgumentException("account data is required");
         long id;
         if ("TEST".equals(data.getUserType())) {
             try (PreparedStatement parent = c.prepareStatement(
