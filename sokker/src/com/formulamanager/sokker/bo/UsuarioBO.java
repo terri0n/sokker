@@ -258,6 +258,9 @@ public class UsuarioBO {
 		jornadas.addAll(usuario.getEntrenador_principal().keySet());
 		jornadas.addAll(usuario.getNivel_asistentes().keySet());
 		jornadas.addAll(usuario.getNivel_juveniles().keySet());
+		// Keep rounds whose only content is an unknown extension or a future
+		// field. Such rounds do not populate any current Usuario map.
+		jornadas.addAll(previousRounds.keySet());
 
 		for (Integer jornada : jornadas) {
 			boolean legacyFormat = jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO;
