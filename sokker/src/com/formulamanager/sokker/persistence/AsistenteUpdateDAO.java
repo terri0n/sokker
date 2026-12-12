@@ -37,6 +37,38 @@ public final class AsistenteUpdateDAO {
             Map<Integer, String> historicalJuniors,
             UserDAO.SaveData user,
             long expectedUserUpdatedAt) throws SQLException {
+        save(tid, expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors,
+                expectedHistoricalJuniors, expectedTransferRounds, expectedTransferSellerTids,
+                transferRounds, transferSellerTids, currentPlayers, historicalPlayers, currentJuniors,
+                historicalJuniors, user, expectedUserUpdatedAt, null, null, null, null);
+    }
+
+    /** Dual-writes typed player rows in the same transaction as the legacy cutover source. */
+    public void save(int tid,
+            Map<Integer, String> expectedCurrentPlayers,
+            Map<Integer, String> expectedHistoricalPlayers,
+            Map<Integer, String> expectedCurrentJuniors,
+            Map<Integer, String> expectedHistoricalJuniors,
+            Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> expectedTransferSellerTids,
+            Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> transferSellerTids,
+            Map<Integer, String> currentPlayers,
+            Map<Integer, String> historicalPlayers,
+            Map<Integer, String> currentJuniors,
+            Map<Integer, String> historicalJuniors,
+            UserDAO.SaveData user,
+            long expectedUserUpdatedAt,
+            Map<Integer, TeamPlayerRecord> typedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> typedHistoricalJuniors) throws SQLException {
+        boolean typedProvided = typedCurrentPlayers != null || typedHistoricalPlayers != null
+                || typedCurrentJuniors != null || typedHistoricalJuniors != null;
+        if (typedProvided && (typedCurrentPlayers == null || typedHistoricalPlayers == null
+                || typedCurrentJuniors == null || typedHistoricalJuniors == null)) {
+            throw new IllegalArgumentException("All four typed player datasets are required together");
+        }
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
         try (Connection connection = database.openConnection()) {
@@ -56,6 +88,12 @@ public final class AsistenteUpdateDAO {
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
                 players.saveWithinTransaction(connection, tid, "JUVENILE_HISTORY", 0, historicalJuniors);
+                if (typedProvided) {
+                    players.saveRelationalWithinTransaction(connection, tid, "PLAYER", typedCurrentPlayers);
+                    players.saveRelationalWithinTransaction(connection, tid, "PLAYER_HISTORY", typedHistoricalPlayers);
+                    players.saveRelationalWithinTransaction(connection, tid, "JUVENILE", typedCurrentJuniors);
+                    players.saveRelationalWithinTransaction(connection, tid, "JUVENILE_HISTORY", typedHistoricalJuniors);
+                }
                 users.saveWithinTransaction(connection, user);
                 connection.commit();
             } catch (Exception e) {
