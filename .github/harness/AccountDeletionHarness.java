@@ -178,15 +178,19 @@ public final class AccountDeletionHarness {
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
         Properties principalProperties = load(data.resolve("_alice.properties").toFile());
         try (java.sql.Connection connection = assistantDatabase.openConnection();
+             java.sql.Statement addLegacyColumn = connection.createStatement()) {
+            addLegacyColumn.execute("ALTER TABLE app_user ADD COLUMN serialized_data TEXT");
+        }
+        try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement account = connection.prepareStatement(
-                 "INSERT INTO app_user(login,serialized_data,notes,updated_at,user_type) VALUES(?,?,?,?,?) " +
+                 "INSERT INTO app_user(login,notes,updated_at,user_type,serialized_data) VALUES(?,?,?,?,?) " +
                  "ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data," +
                  "notes=excluded.notes,user_type=excluded.user_type")) {
             account.setString(1, "alice");
-            account.setString(2, principalProperties.getProperty("usuario"));
-            account.setString(3, principalProperties.getProperty("notas", ""));
-            account.setLong(4, System.currentTimeMillis());
-            account.setString(5, "ACCOUNT");
+            account.setString(2, principalProperties.getProperty("notas", ""));
+            account.setLong(3, System.currentTimeMillis());
+            account.setString(4, "ACCOUNT");
+            account.setString(5, principalProperties.getProperty("usuario"));
             account.executeUpdate();
         }
         try (java.sql.Connection connection = assistantDatabase.openConnection();
