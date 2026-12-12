@@ -178,8 +178,8 @@ public final class SqliteUserRoundTripHarness {
         afterSqliteUpgrade = dao.load("levi");
         UserTrainingRoundCodec.RoundData typedCurrentRound = afterSqliteUpgrade.getTrainingRounds().get(Integer.valueOf(994));
         if (typedCurrentRound == null || typedCurrentRound.getFormatVersion() != 1
-                || !"Porteria".equals(typedCurrentRound.getTrainingTypes()[0])
-                || !"Defensa".equals(typedCurrentRound.getTrainingTypes()[1])
+                || !"Porteria".equals(typedCurrentRound.getTraining(0))
+                || !"Defensa".equals(typedCurrentRound.getTraining(1))
                 || typedCurrentRound.getCoachSkills()[0].intValue() != 1
                 || typedCurrentRound.getCoachSkills()[7].intValue() != 8
                 || !"7.50".equals(typedCurrentRound.getAssistantLevel())
