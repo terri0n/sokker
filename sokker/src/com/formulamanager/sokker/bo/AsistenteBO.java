@@ -283,8 +283,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
         String serialized = historico != null ? historico : actual;
         if (serialized == null) {
+            // This club has no training record for the player, so it is not a
+            // training tenure in the history chain. Keep older snapshots from
+            // a previous stay at the current club and let the caller include
+            // them directly; this is different from a consent-denied edge.
             enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
-            return false;
+            return true;
         }
 
         Jugador origen;
