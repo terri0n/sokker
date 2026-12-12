@@ -55,12 +55,12 @@ public class SqliteLegacyImportHarness {
 
         SqlitePropertiesStore store = new SqlitePropertiesStore(database, source);
         Properties loaded = store.load("settings.properties");
-        require(loaded != null && "must survive".equals(loaded.getProperty("future_field")),
+        require(loaded != null && "must_survive".equals(loaded.getProperty("future_field")),
                 "Properties compatibility store lost an unknown key");
         loaded.setProperty("notas", "actualizado");
         store.save("settings.properties", loaded);
         Properties roundTrip = store.load("settings.properties");
-        require("must survive".equals(roundTrip.getProperty("future_field")),
+        require("must_survive".equals(roundTrip.getProperty("future_field")),
                 "Properties round-trip lost an unknown key");
         require("actualizado".equals(roundTrip.getProperty("notas")),
                 "Properties round-trip did not save the changed value");
