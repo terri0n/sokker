@@ -131,7 +131,6 @@ public final class AsistenteUpdateDAO {
                 players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers,
                         transferRounds, transferSellerTids, true);
                 players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
-                players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
                 players.saveWithinTransaction(connection, tid, "JUVENILE_HISTORY", 0, historicalJuniors);
                 if (typedProvided) {
@@ -140,6 +139,10 @@ public final class AsistenteUpdateDAO {
                     players.saveRelationalWithinTransaction(connection, tid, "JUVENILE", typedCurrentJuniors);
                     players.saveRelationalWithinTransaction(connection, tid, "JUVENILE_HISTORY", typedHistoricalJuniors);
                 }
+                // Cleanup only after both legacy and typed datasets have been
+                // replaced; otherwise a soon-to-be-deleted old typed row can
+                // keep an orphaned transfer marker alive.
+                players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 users.saveWithinTransaction(connection, user);
                 connection.commit();
             } catch (Exception e) {
