@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 10;
+    private static final int SCHEMA_VERSION = 11;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -215,6 +215,15 @@ public final class SqliteDatabase {
             migratePlayerTransferEpisodes(connection);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
                     "ON player_transfer_provenance(pid)");
+            // Failed lookups remain retryable after the player has entered the
+            // roster. A transient Sokker API failure must not permanently lose
+            // the transfer boundary.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_lookup_pending (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "last_attempt_at INTEGER NOT NULL," +
+                    "error_message TEXT," +
+                    "PRIMARY KEY(destination_tid,pid))");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "login TEXT NOT NULL COLLATE NOCASE UNIQUE)");
