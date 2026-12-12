@@ -146,7 +146,7 @@ public class SqliteLegacyImportHarness {
         try (Connection c = upgraded.openConnection();
              Statement statement = c.createStatement();
              ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            require(result.next() && result.getInt(1) == 12, "Schema version was not upgraded to 12");
+            require(result.next() && result.getInt(1) == 13, "Schema version was not upgraded to 13");
         }
     }
 
