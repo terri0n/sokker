@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map.Entry;
 import java.util.regex.Pattern;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
@@ -17,6 +16,7 @@ import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 /**
  * Borrado definitivo de una cuenta del Asistente.
@@ -222,30 +222,11 @@ public final class AccountDeletionService {
     }
 
     private static List<String> findScoutOwners(String login) throws IOException {
-        HashMap<String, String> map = Util.leer_hashmap("NTDB");
-        List<String> owners = new ArrayList<String>();
-        for (Entry<String, String> entry : map.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(login)) {
-                continue;
-            }
-            if (containsExactLogin(entry.getValue(), login)) {
-                owners.add(entry.getKey());
-            }
+        try {
+            return UserScoutDAO.forApplication().loadOwners(login);
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudieron consultar las relaciones de scouts de " + login, e);
         }
-        Collections.sort(owners, String.CASE_INSENSITIVE_ORDER);
-        return owners;
-    }
-
-    private static boolean containsExactLogin(String csv, String login) {
-        if (csv == null || csv.trim().isEmpty()) {
-            return false;
-        }
-        for (String token : csv.split(",")) {
-            if (token.trim().equalsIgnoreCase(login)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public static void execute(DeletionManifest manifest) throws IOException {
@@ -257,7 +238,11 @@ public final class AccountDeletionService {
             throw new IOException("Manifiesto de borrado no especificado");
         }
 
-        cleanNtdbReferences(manifest.getLogin());
+        try {
+            UserScoutDAO.forApplication().deleteReferences(manifest.getLogin());
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudieron limpiar las relaciones de scouts de " + manifest.getLogin(), e);
+        }
 
         if (manifest.deleteTeamData && manifest.tid != null) {
             files.deleteTeamData(manifest.tid.intValue());
@@ -279,39 +264,4 @@ public final class AccountDeletionService {
         files.deleteIfExists(manifest.accountFile);
     }
 
-    private static void cleanNtdbReferences(String login) throws IOException {
-        synchronized (NtdbBO.class) {
-            HashMap<String, String> map = Util.leer_hashmap("NTDB");
-            String ownKey = null;
-            for (String key : new ArrayList<String>(map.keySet())) {
-                if (key.equalsIgnoreCase(login)) {
-                    ownKey = key;
-                    break;
-                }
-            }
-            if (ownKey != null) {
-                map.remove(ownKey);
-            }
-
-            for (Entry<String, String> entry : new ArrayList<Entry<String, String>>(map.entrySet())) {
-                String cleaned = removeExactLogin(entry.getValue(), login);
-                map.put(entry.getKey(), cleaned);
-            }
-            Util.guardar_hashmap(map, "NTDB");
-        }
-    }
-
-    private static String removeExactLogin(String csv, String login) {
-        if (csv == null || csv.trim().isEmpty()) {
-            return "";
-        }
-        List<String> remaining = new ArrayList<String>();
-        for (String token : csv.split(",")) {
-            String trimmed = token.trim();
-            if (!trimmed.isEmpty() && !trimmed.equalsIgnoreCase(login)) {
-                remaining.add(trimmed);
-            }
-        }
-        return String.join(",", remaining);
-    }
 }
