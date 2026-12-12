@@ -22,66 +22,6 @@ public final class SqlitePlayerSummaryHarness {
             SqliteDatabase database = new SqliteDatabase(root.resolve("asistente.db").toFile());
             database.initialize();
             TeamPlayerDAO dao = new TeamPlayerDAO(database);
-            StringBuilder serialized = new StringBuilder();
-            for (int i = 0; i < 140; i++) {
-                if (i > 0) serialized.append(',');
-                serialized.append("field").append(i);
-            }
-            Map<Integer, String> records = new LinkedHashMap<Integer, String>();
-            records.put(123, serialized.toString());
-            Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
-            transferRounds.put(Integer.valueOf(123), Integer.valueOf(87));
-            dao.save(456, "PLAYER", 0, records, transferRounds);
-            require(Integer.valueOf(87).equals(dao.loadTransferRound(456, 123)),
-                    "Transfer boundary was not persisted with the player snapshot");
-            require(Integer.valueOf(87).equals(dao.loadTransferRounds(456).get(Integer.valueOf(123))),
-                    "Team transfer boundary lookup returned incomplete metadata");
-
-            Map<Integer, String> summary = dao.loadSummary(456, "PLAYER", 0);
-            require(summary.size() == 1, "Summary did not return the player");
-            String[] fields = summary.get(123).split(",", -1);
-            require(fields.length == 78, "Summary should be capped at 78 fields, got " + fields.length);
-            require("field0".equals(fields[0]) && "field77".equals(fields[77]),
-                    "Summary did not preserve the serialized field prefix");
-
-            Map<Integer, String> complete = dao.load(456, "PLAYER", 0);
-            require(serialized.toString().equals(complete.get(123)),
-                    "Summary read modified or truncated the stored player record");
-
-            // Routine UI edits do not pass transfer metadata; they must not erase it.
-            dao.save(456, "PLAYER", 0, records);
-            require(Integer.valueOf(87).equals(dao.loadTransferRound(456, 123)),
-                    "A normal player save erased the separately persisted transfer boundary");
-
-            transferRounds.put(Integer.valueOf(123), Integer.valueOf(88));
-            dao.save(456, "PLAYER", 0, records, transferRounds);
-            require(Integer.valueOf(88).equals(dao.loadTransferRound(456, 123)),
-                    "A corrected transfer boundary did not replace the previous value");
-            require(dao.loadTransferRound(456, 0) == null,
-                    "Synthetic PID zero must not have transfer provenance");
-
-            // Current roster refreshes retain known provenance for players still
-            // present, but must remove it when a player leaves the destination club.
-            Map<Integer, String> secondPlayer = new LinkedHashMap<Integer, String>();
-            secondPlayer.put(Integer.valueOf(123), serialized.toString());
-            secondPlayer.put(Integer.valueOf(124), "second-player");
-            Map<Integer, Integer> bothTransferRounds = new LinkedHashMap<Integer, Integer>();
-            bothTransferRounds.put(Integer.valueOf(123), Integer.valueOf(88));
-            bothTransferRounds.put(Integer.valueOf(124), Integer.valueOf(89));
-            dao.save(456, "PLAYER", 0, secondPlayer, bothTransferRounds);
-            dao.save(456, "PLAYER", 0, secondPlayer);
-            require(Integer.valueOf(88).equals(dao.loadTransferRound(456, 123))
-                            && Integer.valueOf(89).equals(dao.loadTransferRound(456, 124)),
-                    "Refreshing a roster erased provenance for a current player with unresolved lookup");
-
-            Map<Integer, String> afterDeparture = new LinkedHashMap<Integer, String>();
-            afterDeparture.put(Integer.valueOf(124), "second-player");
-            dao.save(456, "PLAYER", 0, afterDeparture);
-            require(dao.loadTransferRound(456, 123) == null,
-                    "A departed player left stale transfer provenance in the destination team");
-            require(Integer.valueOf(89).equals(dao.loadTransferRound(456, 124)),
-                    "Removing a departed player erased provenance for a remaining player");
-
             // Exercise the application read/write path, not just the DAO.
             Usuario owner = new Usuario(Integer.valueOf(456), "Transfer Club");
             owner.setLogin("transfer-test");
@@ -163,70 +103,59 @@ public final class SqlitePlayerSummaryHarness {
             require(afterFormerClubReenable.getUsuario_jornada() == afterFormerClubReenable.getUsuario2(),
                     "Re-enabled former-club consent was not applied on the next player read");
 
-            // Legacy-only installations are backfilled on the first full player read.
-            Usuario legacyOwner = new Usuario(Integer.valueOf(457), "Legacy Club");
-            legacyOwner.setLogin("legacy-club");
-            legacyOwner.setDef_tid(Integer.valueOf(457));
-            Jugador legacyPlayer = new Jugador(Integer.valueOf(130), "Legacy Backfill",
-                    Integer.valueOf(19), Integer.valueOf(900), Integer.valueOf(457), legacyOwner);
-            legacyPlayer.setJornada(Integer.valueOf(1200));
-            legacyPlayer.setPais(Integer.valueOf(1));
-            legacyPlayer.setFecha(new java.util.Date(1700000000000L));
-            legacyPlayer.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
-            legacyPlayer.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
-            legacyPlayer.setCondicion(Integer.valueOf(12));
-            legacyPlayer.setRapidez(Integer.valueOf(13));
-            legacyPlayer.setTecnica(Integer.valueOf(14));
-            legacyPlayer.setPases(Integer.valueOf(15));
-            legacyPlayer.setPorteria(Integer.valueOf(2));
-            legacyPlayer.setDefensa(Integer.valueOf(11));
-            legacyPlayer.setCreacion(Integer.valueOf(10));
-            legacyPlayer.setAnotacion(Integer.valueOf(9));
-            Jugador legacyPrevious = new Jugador(Integer.valueOf(130), "Legacy Backfill",
-                    Integer.valueOf(18), Integer.valueOf(800), Integer.valueOf(457), legacyOwner);
-            legacyPrevious.setJornada(Integer.valueOf(1187));
-            legacyPrevious.setPais(Integer.valueOf(1));
-            legacyPrevious.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
-            legacyPrevious.setCondicion(Integer.valueOf(11));
-            legacyPlayer.setOriginal(legacyPrevious);
-            Map<Integer, String> legacyOnly = new LinkedHashMap<Integer, String>();
-            legacyOnly.put(Integer.valueOf(130), legacyPlayer.serializar(true));
-            dao.save(457, "PLAYER", 0, legacyOnly);
-            require(dao.loadRelational(457, "PLAYER").isEmpty(),
-                    "Legacy-only test data unexpectedly had typed rows before backfill");
-            List<Jugador> backfilled = AsistenteBO.leer_jugadores(457, "Legacy Club", false, legacyOwner);
-            require(backfilled.size() == 1
-                            && Integer.valueOf(1187).equals(backfilled.get(0).getOriginal().getJornada()),
-                    "Legacy player read did not preserve its original snapshot chain");
-            require(dao.loadRelational(457, "PLAYER").containsKey(Integer.valueOf(130)),
-                    "Full player read did not backfill normalized rows");
-            List<Jugador> typedSummary = AsistenteBO.leer_jugadores_resumen(
-                    457, "Legacy Club", false, legacyOwner);
-            require(typedSummary.size() == 1
-                            && Integer.valueOf(1200).equals(typedSummary.get(0).getJornada())
-                            && Integer.valueOf(1187).equals(typedSummary.get(0).getOriginal().getJornada()),
+            // Typed relational records are the only runtime source for full,
+            // summary and individual-player reads. No lazy serialized backfill exists.
+            Usuario relationalOwner = new Usuario(Integer.valueOf(457), "Relational Club");
+            relationalOwner.setLogin("relational-club");
+            relationalOwner.setDef_tid(Integer.valueOf(457));
+            relationalOwner.setEquipo("Relational Club");
+            relationalOwner.setJornada(Integer.valueOf(1200));
+            relationalOwner.setIntentos_fallidos(Integer.valueOf(0));
+            UsuarioBO.grabar_usuario(relationalOwner);
+            Jugador relationalPlayer = new Jugador(Integer.valueOf(130), "Relational Player",
+                    Integer.valueOf(19), Integer.valueOf(900), Integer.valueOf(457), relationalOwner);
+            relationalPlayer.setJornada(Integer.valueOf(1200));
+            relationalPlayer.setPais(Integer.valueOf(1));
+            relationalPlayer.setFecha(new java.util.Date(1700000000000L));
+            relationalPlayer.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            relationalPlayer.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
+            relationalPlayer.setCondicion(Integer.valueOf(12));
+            relationalPlayer.setRapidez(Integer.valueOf(13));
+            relationalPlayer.setTecnica(Integer.valueOf(14));
+            relationalPlayer.setPases(Integer.valueOf(15));
+            relationalPlayer.setPorteria(Integer.valueOf(2));
+            relationalPlayer.setDefensa(Integer.valueOf(11));
+            relationalPlayer.setCreacion(Integer.valueOf(10));
+            relationalPlayer.setAnotacion(Integer.valueOf(9));
+            Jugador relationalPrevious = new Jugador(Integer.valueOf(130), "Relational Player",
+                    Integer.valueOf(18), Integer.valueOf(800), Integer.valueOf(457), relationalOwner);
+            relationalPrevious.setJornada(Integer.valueOf(1187));
+            relationalPrevious.setPais(Integer.valueOf(1));
+            relationalPrevious.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            relationalPrevious.setCondicion(Integer.valueOf(11));
+            relationalPlayer.setOriginal(relationalPrevious);
+            Map<Integer, TeamPlayerRecord> relationalRecords = new LinkedHashMap<Integer, TeamPlayerRecord>();
+            relationalRecords.put(Integer.valueOf(130), TeamPlayerRecord.fromEntity(relationalPlayer));
+            dao.saveRelational(457, "PLAYER", relationalRecords);
+
+            List<Jugador> fullRelationalRoster =
+                    AsistenteBO.leer_jugadores(457, "Relational Club", false, relationalOwner);
+            require(fullRelationalRoster.size() == 1
+                            && Integer.valueOf(1187).equals(fullRelationalRoster.get(0).getOriginal().getJornada()),
+                    "Full roster read did not hydrate the relational snapshot chain");
+            List<Jugador> relationalSummary =
+                    AsistenteBO.leer_jugadores_resumen(457, "Relational Club", false, relationalOwner);
+            require(relationalSummary.size() == 1
+                            && Integer.valueOf(1200).equals(relationalSummary.get(0).getJornada())
+                            && Integer.valueOf(1187).equals(relationalSummary.get(0).getOriginal().getJornada()),
                     "Main roster summary did not hydrate from normalized player rows");
-
-            Jugador singleTyped = AsistenteBO.leer_jugador(
-                    Integer.valueOf(457), "Legacy Club", false, legacyOwner, Integer.valueOf(130));
-            require(singleTyped != null && Integer.valueOf(1187).equals(singleTyped.getOriginal().getJornada()),
+            Jugador relationalSingle = AsistenteBO.leer_jugador(
+                    Integer.valueOf(457), "Relational Club", false, relationalOwner, Integer.valueOf(130));
+            require(relationalSingle != null
+                            && Integer.valueOf(1187).equals(relationalSingle.getOriginal().getJornada()),
                     "Single-player endpoint did not hydrate the typed snapshot chain");
-
-            Jugador singleLegacy = new Jugador(Integer.valueOf(131),
-                    java.util.Arrays.asList(legacyPlayer.serializar(true).split(",", -1)),
-                    true, null, null, legacyOwner, null, null);
-            singleLegacy.setTid(Integer.valueOf(457));
-            singleLegacy.setJornada(Integer.valueOf(1201));
-            Map<Integer, String> oneLegacyRow = new LinkedHashMap<Integer, String>();
-            oneLegacyRow.put(Integer.valueOf(131), singleLegacy.serializar(true));
-            dao.save(457, "PLAYER", 0, oneLegacyRow);
-            Jugador backfilledSingle = AsistenteBO.leer_jugador(
-                    Integer.valueOf(457), "Legacy Club", false, legacyOwner, Integer.valueOf(131));
-            Map<Integer, TeamPlayerRecord> typedAfterSingleBackfill = dao.loadRelational(457, "PLAYER");
-            require(backfilledSingle != null && Integer.valueOf(1201).equals(backfilledSingle.getJornada())
-                            && typedAfterSingleBackfill.containsKey(Integer.valueOf(130))
-                            && typedAfterSingleBackfill.containsKey(Integer.valueOf(131)),
-                    "Single-player legacy fallback did not backfill without deleting other typed players");
+            require(dao.loadRelational(457, "PLAYER").equals(relationalRecords),
+                    "Player reads modified the normalized source records");
 
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
