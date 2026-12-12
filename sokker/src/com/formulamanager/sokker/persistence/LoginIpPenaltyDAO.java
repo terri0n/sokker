@@ -90,6 +90,62 @@ public final class LoginIpPenaltyDAO {
         }
     }
 
+    /**
+     * Imports the old IPs.properties map once, without deleting or rewriting
+     * the source document. Existing runtime counters always win on re-entry.
+     */
+    public void migrateLegacy(SqlitePropertiesStore legacy) throws IOException, SQLException {
+        if (legacy == null) throw new IllegalArgumentException("legacy store is required");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement marker = c.prepareStatement(
+                        "SELECT 1 FROM migration_marker WHERE name='login_ip_penalty_imported'");
+                     ResultSet r = marker.executeQuery()) {
+                    if (r.next()) {
+                        c.commit();
+                        return;
+                    }
+                }
+                java.util.Properties properties = legacy.load(c, "IPs.properties");
+                if (properties != null && !properties.isEmpty()) {
+                    try (PreparedStatement insert = c.prepareStatement(
+                            "INSERT OR IGNORE INTO login_ip_penalty(ip,penalty,updated_at) VALUES(?,?,?)")) {
+                        for (String ip : properties.stringPropertyNames()) {
+                            String raw = properties.getProperty(ip);
+                            int penalty;
+                            try { penalty = Integer.parseInt(raw); }
+                            catch (RuntimeException e) {
+                                throw new SQLException("Invalid legacy IP penalty for key " + ip, e);
+                            }
+                            if (ip == null || ip.trim().length() == 0 || penalty < 0)
+                                throw new SQLException("Invalid legacy IP penalty entry");
+                            if (penalty == 0) continue;
+                            insert.setString(1, ip);
+                            insert.setInt(2, penalty);
+                            insert.setLong(3, System.currentTimeMillis());
+                            insert.addBatch();
+                        }
+                        insert.executeBatch();
+                    }
+                }
+                try (PreparedStatement marker = c.prepareStatement(
+                        "INSERT INTO migration_marker(name,completed_at) VALUES('login_ip_penalty_imported',?)")) {
+                    marker.setLong(1, System.currentTimeMillis());
+                    marker.executeUpdate();
+                }
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException)e;
+                if (e instanceof IOException) throw (IOException)e;
+                throw new SQLException("Cannot import legacy IP penalties", e);
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     /** Performs the existing daily decay: subtract one and remove zero rows. */
     public int decrementAll() throws SQLException {
         try (Connection c = database.openConnection()) {
