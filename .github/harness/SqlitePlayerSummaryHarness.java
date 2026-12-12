@@ -161,8 +161,53 @@ public final class SqlitePlayerSummaryHarness {
             require(afterFormerClubReenable.getUsuario_jornada() == afterFormerClubReenable.getUsuario2(),
                     "Re-enabled former-club consent was not applied on the next player read");
 
+            // Legacy-only installations are backfilled on the first full player read.
+            Usuario legacyOwner = new Usuario(Integer.valueOf(457), "Legacy Club");
+            legacyOwner.setLogin("legacy-club");
+            legacyOwner.setDef_tid(Integer.valueOf(457));
+            Jugador legacyPlayer = new Jugador(Integer.valueOf(130), "Legacy Backfill",
+                    Integer.valueOf(19), Integer.valueOf(900), Integer.valueOf(457), legacyOwner);
+            legacyPlayer.setJornada(Integer.valueOf(1200));
+            legacyPlayer.setPais(Integer.valueOf(1));
+            legacyPlayer.setFecha(new java.util.Date(1700000000000L));
+            legacyPlayer.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            legacyPlayer.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
+            legacyPlayer.setCondicion(Integer.valueOf(12));
+            legacyPlayer.setRapidez(Integer.valueOf(13));
+            legacyPlayer.setTecnica(Integer.valueOf(14));
+            legacyPlayer.setPases(Integer.valueOf(15));
+            legacyPlayer.setPorteria(Integer.valueOf(2));
+            legacyPlayer.setDefensa(Integer.valueOf(11));
+            legacyPlayer.setCreacion(Integer.valueOf(10));
+            legacyPlayer.setAnotacion(Integer.valueOf(9));
+            Jugador legacyPrevious = new Jugador(Integer.valueOf(130), "Legacy Backfill",
+                    Integer.valueOf(18), Integer.valueOf(800), Integer.valueOf(457), legacyOwner);
+            legacyPrevious.setJornada(Integer.valueOf(1187));
+            legacyPrevious.setPais(Integer.valueOf(1));
+            legacyPrevious.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            legacyPrevious.setCondicion(Integer.valueOf(11));
+            legacyPlayer.setOriginal(legacyPrevious);
+            Map<Integer, String> legacyOnly = new LinkedHashMap<Integer, String>();
+            legacyOnly.put(Integer.valueOf(130), legacyPlayer.serializar(true));
+            dao.save(457, "PLAYER", 0, legacyOnly);
+            require(dao.loadRelational(457, "PLAYER").isEmpty(),
+                    "Legacy-only test data unexpectedly had typed rows before backfill");
+            List<Jugador> backfilled = AsistenteBO.leer_jugadores(457, "Legacy Club", false, legacyOwner);
+            require(backfilled.size() == 1
+                            && Integer.valueOf(1187).equals(backfilled.get(0).getOriginal().getJornada()),
+                    "Legacy player read did not preserve its original snapshot chain");
+            require(dao.loadRelational(457, "PLAYER").containsKey(Integer.valueOf(130)),
+                    "Full player read did not backfill normalized rows");
+            List<Jugador> typedSummary = AsistenteBO.leer_jugadores_resumen(
+                    457, "Legacy Club", false, legacyOwner);
+            require(typedSummary.size() == 1
+                            && Integer.valueOf(1200).equals(typedSummary.get(0).getJornada())
+                            && Integer.valueOf(1187).equals(typedSummary.get(0).getOriginal().getJornada()),
+                    "Main roster summary did not hydrate from normalized player rows");
+
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
+            dao.deleteTeam(457);
             require(dao.loadTransferRound(456, 123) == null
                             && dao.loadTransferRound(456, 124) == null,
                     "Deleting team data left orphaned transfer provenance");
