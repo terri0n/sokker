@@ -79,8 +79,9 @@ public final class UserScoutDAO {
     public String loadOutgoing(String ownerLogin) throws SQLException {
         String owner = normalize(ownerLogin);
         try (Connection c = database.openConnection()) {
-            long ownerId = findAccount(c, owner) == null ? -1L : findAccount(c, owner).longValue();
-            if (ownerId < 0) return null;
+            Long foundOwnerId = findAccount(c, owner);
+            if (foundOwnerId == null) return null;
+            long ownerId = foundOwnerId.longValue();
             try (PreparedStatement marker = c.prepareStatement(
                     "SELECT 1 FROM user_scout_owner WHERE owner_user_id=?")) {
                 marker.setLong(1, ownerId);
