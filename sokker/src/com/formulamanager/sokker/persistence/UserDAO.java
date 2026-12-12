@@ -427,14 +427,13 @@ public final class UserDAO {
             throw new IllegalArgumentException("legacy store and root are required");
         }
 
-        java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root,
-                new java.io.FileFilter() {
-                    @Override public boolean accept(File file) {
-                        String name = file.getName();
-                        return name.matches("_[^/]+\\.properties")
-                                || name.matches("[0-9]+\\.properties");
-                    }
-                }, true);
+        java.util.Map<String, File> allSourceFiles = LegacyPropertiesFiles.list(root, null, true);
+        java.util.Map<String, File> sourceFiles = new java.util.LinkedHashMap<String, File>();
+        for (Map.Entry<String, File> source : allSourceFiles.entrySet()) {
+            String path = source.getKey();
+            if (path.matches("_[^/]+\\.properties") || path.matches("prueba/[0-9]+\\.properties"))
+                sourceFiles.put(path, source.getValue());
+        }
         List<String> paths = new ArrayList<String>(sourceFiles.keySet());
         Collections.sort(paths);
 

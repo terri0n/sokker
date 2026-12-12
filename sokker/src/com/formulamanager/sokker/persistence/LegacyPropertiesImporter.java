@@ -261,7 +261,6 @@ public final class LegacyPropertiesImporter {
                 .toString().replace(File.separatorChar, '/');
         String normalized = relative.toLowerCase(java.util.Locale.ROOT);
         return normalized.matches("_[^/]+\\.properties")
-                || normalized.matches("prueba/[0-9]+\\.properties")
                 || normalized.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
     }
 
