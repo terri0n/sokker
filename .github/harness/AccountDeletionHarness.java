@@ -18,6 +18,7 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -39,6 +40,11 @@ public final class AccountDeletionHarness {
     private static void uniqueUserDeletesOwnedData() throws Exception {
         Path data = configure("sokker-delete-unique-", "admin");
         seedUser(data, "alice", 123, null, true);
+        seedUser(data, "owner", 800, null, false);
+        seedUser(data, "owner2", 801, null, false);
+        seedUser(data, "bob", 802, null, false);
+        seedUser(data, "malice", 803, null, false);
+        seedUser(data, "charlie", 804, null, false);
         seedTeamFiles(data, 123);
         touch(data.resolve("backup/999_1199.properties"));
         touch(data.getParent().resolve("asistente-logs/_alice.log"));
@@ -46,6 +52,8 @@ public final class AccountDeletionHarness {
         ntdb.put("alice", "bob,charlie");
         ntdb.put("owner", "alice,bob");
         ntdb.put("owner2", "malice,ALICE,charlie");
+        Util.guardar_hashmap(ntdb, "NTDB");
+        byte[] originalNtdb = Files.readAllBytes(data.resolve("NTDB.properties"));
         initializeSqlite(data);
         require(hasTestUser(123, "alice"), "Test training user was not imported with its principal account");
         require(hasTestPlayer(123), "Test player PID 0 was not imported into team_player");
@@ -78,9 +86,10 @@ public final class AccountDeletionHarness {
         for (Jugador player : playersWithoutSession) if (player.getPid() == 0) testPlayerWithoutSession = player;
         require(testPlayerWithoutSession != null && testPlayerWithoutSession.getUsuario2() != null,
                 "Test player auxiliary user was not rebuilt without a session user");
-        Util.guardar_hashmap(ntdb, "NTDB");
-
         AccountDeletionService.DeletionManifest manifest = AccountDeletionService.buildManifest("alice");
+        require(manifest.getScoutOwnersReferencingLogin().contains("owner")
+                        && manifest.getScoutOwnersReferencingLogin().contains("owner2"),
+                "Deletion manifest did not report relational scout owners");
         require(manifest.isDeleteTeamData(), "Unique TID was not classified as exclusive");
         require(Integer.valueOf(123).equals(manifest.getTid()), "Manifest used the wrong TID");
         AccountDeletionService.execute(manifest);
@@ -95,10 +104,13 @@ public final class AccountDeletionHarness {
         require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup still exists");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
 
-        HashMap<String, String> saved = Util.leer_hashmap("NTDB");
-        require(!saved.containsKey("alice"), "Deleted user's NTDB entry remains");
-        require("bob".equals(saved.get("owner")), "Scout list was not cleaned exactly");
-        require("malice,charlie".equals(saved.get("owner2")), "Scout cleanup removed a partial login or missed case-insensitive exact token");
+        UserScoutDAO scouts = UserScoutDAO.forApplication();
+        require(scouts.loadOutgoing("alice") == null, "Deleted user's outgoing scout list remains");
+        require("bob".equals(scouts.loadOutgoing("owner")), "Owner scout list was not cleaned exactly");
+        require("malice,charlie".equals(scouts.loadOutgoing("owner2")),
+                "Scout cleanup removed a partial login or missed case-insensitive exact token");
+        require(java.util.Arrays.equals(originalNtdb, Files.readAllBytes(data.resolve("NTDB.properties"))),
+                "Legacy NTDB source was modified during account deletion");
     }
 
     private static void testUserMigrationAllowsMultiplePrincipalAccounts() throws Exception {
