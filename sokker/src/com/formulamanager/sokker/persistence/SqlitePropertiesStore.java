@@ -21,7 +21,7 @@ import java.util.Properties;
  *
  * Each legacy document is stored as key/value rows. The SHA-256 column records
  * the original imported source version and is intentionally immutable after
- * import, so startup can detect a changed source before retiring it.
+ * import, so startup can detect a changed source before re-importing it.
  */
 public final class SqlitePropertiesStore {
     private final SqliteDatabase database;
@@ -50,6 +50,7 @@ public final class SqlitePropertiesStore {
     public Properties load(Connection connection, String relativePath) throws IOException, SQLException {
         if (connection == null) throw new IllegalArgumentException("connection is required");
         String path = normalize(relativePath);
+        ensureGenericDocument(path);
         try (PreparedStatement exists = connection.prepareStatement(
                 "SELECT 1 FROM legacy_properties_file WHERE path=?")) {
             exists.setString(1, path);
@@ -73,6 +74,7 @@ public final class SqlitePropertiesStore {
             throw new IllegalArgumentException("properties is required");
         }
         String path = normalize(relativePath);
+        ensureGenericDocument(path);
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         properties.store(output, null);
         byte[] bytes = output.toByteArray();
@@ -117,6 +119,7 @@ public final class SqlitePropertiesStore {
 
     public boolean exists(String relativePath) throws SQLException {
         String path = normalize(relativePath);
+        ensureGenericDocument(path);
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT 1 FROM legacy_properties_file WHERE path=?")) {
@@ -147,42 +150,12 @@ public final class SqlitePropertiesStore {
 
     public boolean delete(String relativePath) throws SQLException {
         String path = normalize(relativePath);
-        if (database.isPlayerGroupsEnabled() && path.matches("_[^/]+\\.properties")) {
-            String login = path.substring(1, path.length() - ".properties".length());
-            return deleteAccount(path, login);
-        }
+        ensureGenericDocument(path);
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM legacy_properties_file WHERE path=?")) {
             statement.setString(1, path);
             return statement.executeUpdate() > 0;
-        }
-    }
-
-    private boolean deleteAccount(String path, String login) throws SQLException {
-        try (Connection connection = database.openConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                boolean deleted;
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM legacy_properties_file WHERE path=?")) {
-                    statement.setString(1, path);
-                    deleted = statement.executeUpdate() > 0;
-                }
-                boolean userDeleted;
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM app_user WHERE login=?")) {
-                    statement.setString(1, login);
-                    userDeleted = statement.executeUpdate() > 0;
-                }
-                connection.commit();
-                return deleted || userDeleted;
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
         }
     }
 
@@ -227,6 +200,16 @@ public final class SqlitePropertiesStore {
             throw new IllegalArgumentException("Path traversal is not allowed: " + path);
         }
         return normalized;
+    }
+
+    /** Prevents the generic document store from bypassing typed domain DAOs. */
+    private void ensureGenericDocument(String path) {
+        if (path.matches("_[^/]+\\.properties") || TeamPlayerDAO.isManagedPath(path)
+                || "IPs.properties".equalsIgnoreCase(path)
+                || "URLs.properties".equalsIgnoreCase(path)
+                || "NTDB.properties".equalsIgnoreCase(path)) {
+            throw new IllegalStateException("Typed persistence document must use its domain DAO: " + path);
+        }
     }
 
     private static String escapeLike(String value) {
