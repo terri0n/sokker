@@ -562,7 +562,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             try {
                 SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
                         "__TID: " + tid + "__PID: " + jugador.getPid()
-                                + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\\n");
+                                + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\n");
             } catch (IOException ignored) { }
         }
     }
@@ -1371,6 +1371,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				}
 				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
 				if (cuentaVendedora != null) nuevo.setUsuario2(cuentaVendedora);
+				cargar_historial_compartido_traspaso_seguro(nuevo, Integer.valueOf(sellerTid));
 			}
 		}
 
@@ -1389,6 +1390,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
         for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
             Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
                     true, null, null, _usuario, null, null);
+            Integer transferRound = expectedTransferRounds.get(record.getKey());
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores_historico.add(jugador);
         }
@@ -1396,6 +1399,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
         // their seller references from that same snapshot; transferSellerTids may
         // already contain the incoming tenure and must not rewrite the old root.
         restaurar_cuentas_vendedoras(jugadores, jugadores_historico, expectedTransferSellerTids);
+        cargar_historial_compartido_traspasos(jugadores, expectedTransferSellerTids);
+        cargar_historial_compartido_traspasos(jugadores_historico, expectedTransferSellerTids);
 
 		// Añado o actualizo jugadores
 		for (Jugador nuevo : jugadores_nuevos) {
