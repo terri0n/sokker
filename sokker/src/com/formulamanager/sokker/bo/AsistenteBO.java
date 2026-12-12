@@ -124,16 +124,43 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 			TeamPlayerDAO dao = team_player_dao();
 			Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
 			Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
-			for (Entry<Integer, String> record : dao.load(tid, tipo, snapshotRound).entrySet()) {
-				Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-						true, null, null, usuario, null, null);
-				Integer transferRound = transferRounds.get(record.getKey());
-				if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-				if (equipo != null) jugador.setEquipo(equipo);
-				jugadores.add(jugador);
+			Map<Integer, String> legacy = dao.load(tid, tipo, snapshotRound);
+			Map<Integer, TeamPlayerRecord> relational = snapshotRound == 0
+					? dao.loadRelational(tid, tipo) : Collections.<Integer, TeamPlayerRecord>emptyMap();
+			boolean useRelational = snapshotRound == 0 && !relational.isEmpty()
+					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
+			if (useRelational) {
+				for (TeamPlayerRecord record : relational.values()) {
+					Jugador jugador = record.toEntity(usuario, null);
+					Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+					if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+					if (equipo != null) jugador.setEquipo(equipo);
+					jugadores.add(jugador);
+				}
+			} else {
+				for (Entry<Integer, String> record : legacy.entrySet()) {
+					Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+							true, null, null, usuario, null, null);
+					Integer transferRound = transferRounds.get(record.getKey());
+					if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+					if (equipo != null) jugador.setEquipo(equipo);
+					jugadores.add(jugador);
+				}
+				// Lazy one-time backfill. Keep the legacy rows authoritative if a
+				// malformed or not-yet-supported player cannot be represented safely.
+				if (snapshotRound == 0 && !jugadores.isEmpty()) {
+					try {
+						dao.saveRelational(tid, tipo, crear_registros_relacionales(jugadores));
+					} catch (Exception migrationError) {
+						try {
+							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+									"__TID: " + tid + "__ No se pudo completar el backfill relacional de jugadores: "
+									+ migrationError + "\n");
+						} catch (Exception ignored) { }
+					}
+				}
 			}
-			// The persisted seller TID is authoritative even when the serialized
-			// login is stale or its account was unavailable when this record was saved.
+			// Seller TID is authoritative even when a former-owner login is stale.
 			restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
 			return jugadores;
 		} catch (SQLException e) {
