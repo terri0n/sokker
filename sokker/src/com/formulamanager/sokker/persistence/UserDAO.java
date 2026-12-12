@@ -258,7 +258,8 @@ public final class UserDAO {
                 id = r.getLong(1);
             }
         }
-        try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training WHERE user_id=?")) {
+        if (tableExists(c, "user_training")) try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM user_training WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
         }
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_round WHERE user_id=?")) {
@@ -433,6 +434,14 @@ public final class UserDAO {
         }
     }
 
+    private static boolean tableExists(Connection c, String tableName) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            q.setString(1, tableName);
+            try (ResultSet r = q.executeQuery()) { return r.next(); }
+        }
+    }
+
     private Map<Integer, String> loadTraining(Connection c, long userId) throws SQLException {
         Map<Integer, List<String>> extensions = new HashMap<Integer, List<String>>();
         try (PreparedStatement q = c.prepareStatement(
@@ -486,13 +495,15 @@ public final class UserDAO {
 
         // Transitional fallback for rows written by an older application
         // between schema upgrade and the one-time relational import.
-        try (PreparedStatement q = c.prepareStatement(
-                "SELECT round_no,serialized_data FROM user_training WHERE user_id=? ORDER BY round_no")) {
-            q.setLong(1, userId);
-            try (ResultSet r = q.executeQuery()) {
-                while (r.next()) {
-                    Integer round = Integer.valueOf(r.getInt(1));
-                    if (!training.containsKey(round)) training.put(round, r.getString(2));
+        if (tableExists(c, "user_training")) {
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT round_no,serialized_data FROM user_training WHERE user_id=? ORDER BY round_no")) {
+                q.setLong(1, userId);
+                try (ResultSet r = q.executeQuery()) {
+                    while (r.next()) {
+                        Integer round = Integer.valueOf(r.getInt(1));
+                        if (!training.containsKey(round)) training.put(round, r.getString(2));
+                    }
                 }
             }
         }
@@ -559,18 +570,20 @@ public final class UserDAO {
                 this.payload = payload;
             }
         }
-        List<LegacyTrainingRow> legacyRows = new ArrayList<LegacyTrainingRow>();
-        try (PreparedStatement q = c.prepareStatement(
-                "SELECT user_id,round_no,serialized_data FROM user_training ORDER BY user_id,round_no");
-             ResultSet r = q.executeQuery()) {
-            while (r.next()) legacyRows.add(new LegacyTrainingRow(r.getLong(1), r.getInt(2), r.getString(3)));
-        }
-        for (LegacyTrainingRow row : legacyRows) {
-            // Typed rows win if a newer save already replaced this round.
-            insertTrainingRound(c, row.userId, row.round, row.payload, false);
-        }
-        try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training")) {
-            d.executeUpdate();
+        if (tableExists(c, "user_training")) {
+            List<LegacyTrainingRow> legacyRows = new ArrayList<LegacyTrainingRow>();
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT user_id,round_no,serialized_data FROM user_training ORDER BY user_id,round_no");
+                 ResultSet r = q.executeQuery()) {
+                while (r.next()) legacyRows.add(new LegacyTrainingRow(r.getLong(1), r.getInt(2), r.getString(3)));
+            }
+            for (LegacyTrainingRow row : legacyRows) {
+                // Typed rows win if a newer save already replaced this round.
+                insertTrainingRound(c, row.userId, row.round, row.payload, false);
+            }
+            try (PreparedStatement d = c.prepareStatement("DROP TABLE user_training")) {
+                d.execute();
+            }
         }
         try (PreparedStatement marker = c.prepareStatement(
                 "INSERT OR IGNORE INTO migration_marker(name,completed_at) VALUES('user_training_relational_imported',?)")) {
