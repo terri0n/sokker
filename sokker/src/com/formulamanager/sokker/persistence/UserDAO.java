@@ -277,7 +277,10 @@ public final class UserDAO {
                 id = r.getLong(1);
             }
         }
-        insertAccountData(c, id, purgeLegacyAutomaticUpdateSecrets(data.getSerialized()), data.getLogin(), true);
+        if (data.getAccountFields() != null)
+            insertAccountFields(c, id, data.getLogin(), data.getAccountFields());
+        else
+            insertAccountData(c, id, purgeLegacyAutomaticUpdateSecrets(data.getSerialized()), data.getLogin(), true);
         if (tableExists(c, "user_training")) try (PreparedStatement d = c.prepareStatement(
                 "DELETE FROM user_training WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
@@ -457,7 +460,7 @@ public final class UserDAO {
         }
     }
 
-    private String loadAccountData(Connection c, long userId, String login) throws SQLException {
+    private UserAccountCodec.AccountData loadAccountData(Connection c, long userId, String login) throws SQLException {
         StringBuilder sql = new StringBuilder("SELECT field_count,sentinel_present");
         for (String column : UserAccountCodec.COLUMN_NAMES) sql.append(",").append(column);
         sql.append(" FROM app_user_account WHERE user_id=?");
@@ -479,7 +482,7 @@ public final class UserDAO {
                 while (r.next()) data.extensions.add(r.getString(1));
             }
         }
-        return data.toLegacyPayload(login);
+        return data;
     }
 
     private void insertAccountData(Connection c, long userId, String serialized,
@@ -490,6 +493,28 @@ public final class UserDAO {
         } catch (IllegalArgumentException e) {
             throw new SQLException("Invalid account data for " + login, e);
         }
+        writeAccountData(c, userId, data, replace);
+    }
+
+    private void insertAccountFields(Connection c, long userId, String login,
+            List<String> fields) throws SQLException {
+        if (fields == null || fields.isEmpty())
+            throw new SQLException("Account fields are required for " + login);
+        UserAccountCodec.AccountData data = new UserAccountCodec.AccountData();
+        data.fieldCount = Math.min(70, fields.size());
+        data.sentinelPresent = true;
+        for (int i = 0; i < data.fieldCount; i++) data.values[i] = fields.get(i);
+        if (!login.equalsIgnoreCase(data.values[0]))
+            throw new SQLException("Account fields login does not match app_user.login for " + login);
+        if (data.fieldCount > 67) data.values[67] = "";
+        if (data.fieldCount > 69) data.values[69] = "";
+        UserAccountCodec.AccountData previous = loadAccountData(c, userId, login);
+        if (previous != null) data.extensions.addAll(previous.extensions);
+        writeAccountData(c, userId, data, true);
+    }
+
+    private void writeAccountData(Connection c, long userId,
+            UserAccountCodec.AccountData data, boolean replace) throws SQLException {
         StringBuilder columns = new StringBuilder("user_id,field_count,sentinel_present");
         StringBuilder placeholders = new StringBuilder("?,?,?");
         for (String column : UserAccountCodec.COLUMN_NAMES) {
