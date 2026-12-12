@@ -106,7 +106,7 @@ public final class AsistenteUpdateAtomicityHarness {
             Map<Integer, String> training = Collections.singletonMap(Integer.valueOf(1200), "DEFENSA,,,,,*");
             Properties extensions = new Properties();
             extensions.setProperty("future-field", "preserved");
-            update.saveTyped(123, expectedConcurrentPlayers, noSellers, newRounds, newSellers,
+            update.saveTyped(123, noRounds, noSellers, newRounds, newSellers,
                     expectedConcurrentPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
