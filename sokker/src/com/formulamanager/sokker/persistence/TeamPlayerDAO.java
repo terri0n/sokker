@@ -423,6 +423,50 @@ public final class TeamPlayerDAO {
             d.setString(2, recordType);
             d.executeUpdate();
         }
+        insertRelationalRecords(c, tid, recordType, records);
+    }
+
+    /** Upserts one player without replacing the rest of its team/record-type dataset. */
+    public void upsertRelationalPlayer(int tid, String recordType, TeamPlayerRecord record)
+            throws SQLException {
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                upsertRelationalPlayerWithinTransaction(c, tid, recordType, record);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    public void upsertRelationalPlayerWithinTransaction(Connection c, int tid, String recordType,
+            TeamPlayerRecord record) throws SQLException {
+        validate(tid, recordType, 0);
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (record == null) throw new IllegalArgumentException("Player record is required");
+        try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM team_player_snapshot_extension WHERE tid=? AND record_type=? AND pid=?")) {
+            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, record.pid); d.executeUpdate();
+        }
+        try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM team_player_snapshot WHERE tid=? AND record_type=? AND pid=?")) {
+            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, record.pid); d.executeUpdate();
+        }
+        try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM team_player_relational WHERE tid=? AND record_type=? AND pid=?")) {
+            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, record.pid); d.executeUpdate();
+        }
+        insertRelationalRecords(c, tid, recordType,
+                Collections.singletonMap(Integer.valueOf(record.pid), record));
+    }
+
+    private void insertRelationalRecords(Connection c, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records) throws SQLException {
+        if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,is_junior,name," +
                 "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player) " +
