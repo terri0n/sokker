@@ -100,7 +100,7 @@ public final class FactorxDAO {
         final String marker="factorx-normalized-v1";
         java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
         List<String> documents = new ArrayList<String>(sourceFiles.keySet());
-        validateUniqueDocuments(documents);
+        validateUniqueDocuments(sourceFiles);
         try(Connection connection=database.openConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -130,14 +130,21 @@ public final class FactorxDAO {
 
     }
 
-    private static void validateUniqueDocuments(List<String> documents) throws SQLException {
+    private static void validateUniqueDocuments(Map<String, File> documents) throws IOException, SQLException {
         Map<String, String> canonicalSources = new HashMap<String, String>();
-        for (String path : documents) {
+        for (Map.Entry<String, File> document : documents.entrySet()) {
+            String path = document.getKey();
             if (!isFactorxDocument(path)) continue;
+            // Historical backups can contain an empty alias file alongside
+            // the real dataset (e.g. config.properties_venezuela next to
+            // config.properties_inter). Empty documents carry no player data:
+            // keep their import manifest, but do not let them shadow or block
+            // the non-empty source. Two populated aliases remain ambiguous.
+            if (LegacyPropertiesFiles.load(document.getValue()).isEmpty()) continue;
             String canonical = canonicalFactorxDataset(path);
             String previous = canonicalSources.put(canonical, path);
             if (previous != null) {
-                throw new SQLException("Multiple Factor X source files map to the same dataset: "
+                throw new SQLException("Multiple populated Factor X source files map to the same dataset: "
                         + previous + " and " + path);
             }
         }
