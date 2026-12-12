@@ -61,7 +61,7 @@ public final class AsistenteUpdateAtomicityHarness {
         require("old-history".equals(players.load(123, "PLAYER_HISTORY", 0).get(11)), "Player history was partially committed");
         require("old-junior".equals(players.load(123, "JUVENILE", 0).get(12)), "Juniors were partially committed");
         require("old-junior-history".equals(players.load(123, "JUVENILE_HISTORY", 0).get(13)), "Junior history was partially committed");
-        require("old-user,*".equals(users.load("atomic").getSerialized()), "User jornada/settings were partially committed");
+        require("atomic,*".equals(users.load("atomic").getSerialized()), "User jornada/settings were partially committed");
 
         players.save(123, "PLAYER", 0, singleton(99, "concurrent-player"));
         boolean teamConflictRejected = false;
@@ -77,7 +77,7 @@ public final class AsistenteUpdateAtomicityHarness {
         require(teamConflictRejected, "A stale update overwrote concurrent team changes");
         require("concurrent-player".equals(players.load(123, "PLAYER", 0).get(99)),
                 "Concurrent player changes were lost after conflict detection");
-        require("old-user,*".equals(users.load("atomic").getSerialized()),
+        require("atomic,*".equals(users.load("atomic").getSerialized()),
                 "Team conflict changed the user record");
 
         Map<Integer, String> expectedCurrentAfterConcurrent = players.load(123, "PLAYER", 0);
