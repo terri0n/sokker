@@ -223,7 +223,7 @@ public final class TeamPlayerDAO {
         Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT pid,MAX(transfer_round) FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid")) {
+                     "SELECT p.pid,MAX(p.transfer_round) FROM player_transfer_provenance p WHERE p.destination_tid=? AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid) GROUP BY p.pid")) {
             q.setInt(1, destinationTid);
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) result.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
@@ -240,7 +240,7 @@ public final class TeamPlayerDAO {
                      "SELECT p.pid,p.seller_tid FROM player_transfer_provenance p " +
                      "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance WHERE destination_tid=? GROUP BY pid) latest " +
                      "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
-                     "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL")) {
+                     "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid)")) {
             q.setInt(1, destinationTid);
             q.setInt(2, destinationTid);
             try (ResultSet r = q.executeQuery()) {
@@ -279,6 +279,31 @@ public final class TeamPlayerDAO {
         }
     }
 
+    /** Records a successful lookup that explicitly found no incoming transfer. */
+    public void markTransferLookupNone(int destinationTid, int pid) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) throw new IllegalArgumentException("destination tid and pid must be positive");
+        try (Connection c = database.openConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "INSERT OR REPLACE INTO player_transfer_lookup_none(destination_tid,pid,confirmed_at) VALUES(?,?,?)")) {
+            p.setInt(1, destinationTid);
+            p.setInt(2, pid);
+            p.setLong(3, System.currentTimeMillis());
+            p.executeUpdate();
+        }
+    }
+
+    /** A confirmed transfer supersedes a previous no-transfer result. */
+    public void clearTransferLookupNone(int destinationTid, int pid) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) return;
+        try (Connection c = database.openConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "DELETE FROM player_transfer_lookup_none WHERE destination_tid=? AND pid=?")) {
+            p.setInt(1, destinationTid);
+            p.setInt(2, pid);
+            p.executeUpdate();
+        }
+    }
+
     public void clearTransferLookupPending(int destinationTid, int pid) throws SQLException {
         if (destinationTid <= 0 || pid <= 0) return;
         try (Connection c = database.openConnection();
@@ -293,7 +318,7 @@ public final class TeamPlayerDAO {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT seller_tid FROM player_transfer_provenance WHERE destination_tid=? AND pid=? ORDER BY transfer_round DESC LIMIT 1")) {
+                     "SELECT seller_tid FROM player_transfer_provenance p WHERE destination_tid=? AND pid=? AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid) ORDER BY transfer_round DESC LIMIT 1")) {
             q.setInt(1, destinationTid);
             q.setInt(2, pid);
             try (ResultSet r = q.executeQuery()) {
@@ -308,7 +333,7 @@ public final class TeamPlayerDAO {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT transfer_round FROM player_transfer_provenance WHERE destination_tid=? AND pid=? ORDER BY transfer_round DESC LIMIT 1")) {
+                     "SELECT transfer_round FROM player_transfer_provenance p WHERE destination_tid=? AND pid=? AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid) ORDER BY transfer_round DESC LIMIT 1")) {
             q.setInt(1, destinationTid);
             q.setInt(2, pid);
             try (ResultSet r = q.executeQuery()) {
@@ -469,6 +494,8 @@ public final class TeamPlayerDAO {
                  "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
                  "AND p.transfer_round=(SELECT MAX(p2.transfer_round) FROM player_transfer_provenance p2 " +
                  "WHERE p2.destination_tid=tp.tid AND p2.pid=tp.pid) " +
+                 "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=tp.tid AND x.pid=tp.pid) " +
+                 "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=tp.tid AND n.pid=tp.pid) " +
                  "WHERE tp.tid=? AND tp.pid=? AND tp.record_type=? AND tp.snapshot_round=0")) {
             q.setInt(1, tid); q.setInt(2, pid); q.setString(3, recordType);
             try (ResultSet r = q.executeQuery()) {
