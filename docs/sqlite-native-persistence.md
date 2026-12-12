@@ -217,6 +217,7 @@ The parser must first apply the exact `Jugador` constructor compatibility gramma
 - All multi-table writes are transactional.
 - Migration can be safely re-run or detects completion without duplicating records.
 - Original production files are never deleted or modified by import or activation; no source-retirement operation is exposed.
+- Before import, LegacySourceBackup creates sqlite-migration-backup.zip in each data root, with a manifest of every included relative path, size, modification time and SHA-256. The archives and source inventory are revalidated before activation and on every restart; missing, changed or newly added files prevent activation.
 
 ## Detailed serialization audit (source inspection)
 
@@ -377,7 +378,7 @@ The earlier implementation exposed `retireImportedSource` and could delete files
 8. `login_ip_penalty` and a narrowly scoped application configuration table replace `IPs` and supported `URLs` keys.
 9. FactorX remains its own database domain, with a completed typed mapping for every supported legacy property key.
 
-Keys, nullable/default semantics, check constraints and indexes are still to be validated against production data before the DDL migration is written.
+The final relational schema is now created directly. There is deliberately no migration chain for intermediate development SQLite schemas; unsupported schema versions are rejected. Nullable/default semantics and real-world field coverage still require validation against the actual production .properties inventory before activation.
 ## Resolution of model fields absent from the legacy serializers
 
 Cross-reference of declarations, call sites and the actual CSV writer gives the following classification. This prevents treating every Java field as persisted state:
@@ -409,11 +410,11 @@ The user/training path has now been checked against the actual source methods:
 
 ### IP penalty call sites
 
-IP penalties are updated in both `SERVLET_ASISTENTE.doPost` and `SERVLET_SETE.doPost`, with different increments (1 for an assistant login attempt, 4 for other Sokker authentication failures in Asistente; 4 in SETE). Both use a servlet-context monitor around a read/modify/write of `IPs.properties`. The replacement must preserve these distinct increments and the threshold behavior, but use a single atomic SQL update/upsert so multiple Tomcat requests cannot overwrite each other's increments. The scheduled decrement and administrative clear paths are in `com.formulamanager.sokker.tomcat.ServletContextListener` and `com.formulamanager.sokker.acciones.asistente.LimpiarIPs`; both must be migrated before the file facade is removed.
+The original IP penalty call sites used distinct increments (1 for assistant login attempts, 4 for other Asistente/SETE authentication failures) and a daily decrement. The live handlers now use atomic LoginIpPenaltyDAO upserts; the daily 08:00 decrement and administrative clear paths also use the DAO, preserving thresholds and cadence.
 
 ### Account deletion and scout updates
 
-`ActualizarConfiguracion` currently updates the user's scout list in `NTDB.properties`; `UsuarioBO.cargar_scouts` reads both outgoing and incoming scout relationships; `AccountDeletionService` removes both directions before deleting the account. The relational operation must update the scout edges and account row in one transaction. The existing deletion manifest also reasons about whether a team is shared by other accounts; this check must query typed account team IDs and must not infer ownership only from the presence of legacy filenames.
+NTDB.properties is now a read-only import source. ActualizarConfiguracion, UsuarioBO.cargar_scouts and AccountDeletionService use UserScoutDAO and normalized outgoing/incoming relationships. Account deletion removes both directions before deleting the account; the deletion manifest uses typed account team IDs rather than inferring ownership from legacy filenames.
 
 ### Import safety correction
 
@@ -421,7 +422,7 @@ The earlier `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` implementa
 
 ### Implementation boundary
 
-The account/training runtime cutover is now implemented with named account columns and typed training-round rows. Remaining user-domain cleanup is the positional `Usuario` hydration adapter, generic property consumers, and full production-data migration verification. Player/junior persistence remains the major serialized domain; existing player rows must remain readable until typed row sets and the four-way update transaction are fully validated.
+The account/training, team-player/junior, group, Factor X, IP penalty, application URL and scout runtime paths now use typed DAOs. The positional Usuario projection remains only as an in-memory compatibility boundary for existing constructors/serializers; it is not stored in SQLite. Remaining work is production inventory, end-to-end import verification and the operational cutover.
 
 ### Scheduled IP cleanup timing
 
@@ -799,11 +800,11 @@ The `NTDB.properties` scout list is now imported into `user_scout_owner` and `us
 
 ## Historical design note: relational training rounds
 
-Training history is now stored in `user_training_round` and ordered `user_training_extension` rows. The old `user_training` table is an upgrade source only: existing rows are converted transactionally, then removed. Runtime writes no longer put comma-delimited training payloads into that table.
+Training history is stored in `user_training_round` and ordered `user_training_extension` rows. New databases create only the final relational schema; there is no intermediate SQLite `user_training` table migration. Runtime writes never persist comma-delimited training payloads.
 
 The relational round stores the four formation-specific training types, the legacy demarcation slot, the eight main-coach skills, assistant and junior levels, format metadata, and whether the legacy `*` sentinel was present. Coach skill values are stored as integers; assistant/junior levels retain their exact decimal text to avoid SQLite numeric-affinity rounding or scale loss. A malformed coach vector is retained in a dedicated fallback field rather than discarded. Unknown trailing tokens are stored by ordinal, including empty tokens.
 
-`UserDAO.load` reconstructs the current in-memory training payload from typed rows, so existing `UsuarioBO` parsing remains compatible while persistence no longer stores the serialized row. The loader has a temporary fallback to the old table for partially upgraded databases. `UserDAO.saveWithinTransaction` writes the typed tables and clears any staging rows in the same transaction.
+`UserDAO.load` reconstructs the in-memory training payload from typed rows for the existing `UsuarioBO` boundary. There is no fallback to an old serialized SQLite table or staging rows; unsupported intermediate SQLite schemas are rejected. `UserDAO.saveWithinTransaction` writes only typed tables.
 
 The `SqliteUserRoundTripHarness` verifies pre/post format rows, all four training types, coach vectors, nullable/decimal levels, ordered unknown fields, conversion of pre-existing SQLite serialized rows, and that the legacy staging table is empty after migration. Source `.properties` files remain unchanged.
 
@@ -812,8 +813,21 @@ The `SqliteUserRoundTripHarness` verifies pre/post format rows, all four trainin
 
 `app_user_account` now stores each known `Usuario` field in a named column, with `app_user` retaining identity, account type, parent relationship, notes, deletion request and activity timestamp. Future positional fields are held in ordinal `app_user_account_extension` rows. The account field codec preserves the original field count and sentinel, keeps empty unknown fields, and clears the two retired automatic-update credential slots.
 
-New databases do not create `app_user.serialized_data`. On upgrade, `UserDAO.migrateLegacy` detects the old column, converts every non-null account payload into named fields and ordered extensions in the same transaction, then drops the old column. A pre-existing typed row wins if an earlier upgrade attempt wrote it before interruption. Account reads, saves, list/count operations, parent-account resolution and scout relationship validation now use `app_user_account`; the old positional string is reconstructed only in memory for the current `Usuario` constructor/serializer boundary.
+New databases do not create `app_user.serialized_data`, and no SQLite upgrade path for that development-only column is retained. Existing production .properties accounts are parsed once by `UserDAO.migrateLegacy` into named fields and ordered extensions. Account reads, saves, list/count operations, parent-account resolution and scout relationship validation use `app_user_account`; the old positional string is reconstructed only in memory for the current `Usuario` constructor/serializer boundary.
 
 `SqliteUserRoundTripHarness` checks the full known-field mapping, retired secret removal, unknown trailing values (including empty values), import from legacy `.properties`, upgrade from an old SQLite `serialized_data` column, and removal of that column. `AccountDeletionHarness` also simulates the old schema when validating test-user migration.
 
 A normal `UsuarioBO.preparar_guardado` now appends ordered account extension values from the previously persisted account after the current model's known fields. It also includes every previously stored training round in the save set, even when a round contains only opaque extension tokens and therefore populates none of the current `Usuario` maps. The round-trip harness exercises both cases through the real BO save path.
+
+## Current implementation status (2026-12-12)
+
+- The active migration branch is feature/sqlite-native-relational-completion; main has not been modified or merged.
+- The final schema is built directly. Development-only intermediate SQLite schemas are rejected; there is no serialized_data runtime fallback or backfill path.
+- UserDAO, TeamPlayerDAO, FactorxDAO, GrupoJugadorDAO, LoginIpPenaltyDAO, ApplicationUrlDAO and UserScoutDAO own their corresponding runtime data. The generic properties store rejects account files, player files and typed catalogues; it remains only for unclassified auxiliary documents and their retained import data.
+- The original .properties files are not deleted or rewritten. Source-retirement APIs have been removed. Two immutable sqlite-migration-backup.zip archives are created before import, one in each data root.
+- Activation and restart both verify backup archives, source inventory, source hashes, per-file import manifests, foreign keys and SQLite integrity. Missing, changed, newly added or unclassified source documents prevent activation.
+- CI covers Java 8 compilation, WAR packaging and the persistence/transfer/history/backup/Factor X/account/IP/URL/scout harnesses. Passing CI is necessary but does not replace production-data validation.
+
+### Remaining production gate
+
+The application cannot detect a source file that was already missing before the first inventory was taken. Before production cutover, compare the generated inventory against the real production directory and the existing operational backup, confirm the excluded iberica.properties decision, and take an independent full backup. Then run the import in a maintenance window and validate login, players, juniors, training, historical snapshots, transfer provenance, backups, Factor X and a full restart. Do not activate or merge until that production check is complete.
