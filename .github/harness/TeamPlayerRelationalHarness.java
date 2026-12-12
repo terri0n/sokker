@@ -139,6 +139,23 @@ public final class TeamPlayerRelationalHarness {
                         && restoredJunior.getCamposExtraSerializacion().contains("future-junior-field"),
                 "Junior-specific fields or history were not restored");
 
+        // Transfer provenance must remain while either the legacy or typed
+        // player row exists, and be removed only after both datasets disappear.
+        dao.save(123, "PLAYER", 0, java.util.Collections.singletonMap(
+                Integer.valueOf(9001), "legacy-player"), java.util.Collections.singletonMap(
+                Integer.valueOf(9001), Integer.valueOf(1100)));
+        dao.save(123, "PLAYER", 0, java.util.Collections.<Integer, String>emptyMap());
+        require(Integer.valueOf(1100).equals(dao.loadTransferRound(123, 9001)),
+                "Legacy cleanup removed provenance while a typed player row still existed");
+        dao.saveRelational(123, "PLAYER", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
+        try (java.sql.Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            dao.cleanupTransferProvenanceWithinTransaction(connection, 123);
+            connection.commit();
+        }
+        require(dao.loadTransferRound(123, 9001) == null,
+                "Typed cleanup left orphaned transfer provenance after both player rows were removed");
+
         System.out.println("TeamPlayerRelationalHarness: OK");
     }
 
