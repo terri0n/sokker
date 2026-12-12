@@ -357,14 +357,12 @@ public class Usuario {
 		valores.add(factor_edad_rapidez + "");
 		valores.add(""); // Credencial de actualización automática retirada
 
-		// NOTA: es necesario acabar con ",*" porque String.split no añade las últimas cadenas al array si están vacías
-		valores.add("*");
 		return valores;
 	}
 
 	/** Legacy compatibility view. Runtime persistence should use serializar_campos(). */
 	public String serializar() {
-		return String.join(",", serializar_campos());
+		return String.join(",", serializar_campos()) + ",*";
 	}
 
 	private void inicializar_residual_formacion() {
