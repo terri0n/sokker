@@ -10,11 +10,12 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * SQLite bootstrap for the legacy Sokker Asistente data directory.
+ * SQLite bootstrap for the two independent persistence domains.
  *
  * The database uses DELETE journaling so its directory contains no persistent
- * WAL/SHM sidecar files. Legacy properties are represented once, as key/value
- * rows; the importer does not retain a second copy of each file's bytes.
+ * WAL/SHM sidecar files. The generic key/value source catalogue exists only in
+ * Asistente for still-unmapped auxiliary documents; users, players and Factor X
+ * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
     private static final int SCHEMA_VERSION = 1;
@@ -132,16 +133,19 @@ public final class SqliteDatabase {
                         }
                     }
                 }
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
-                            "path TEXT PRIMARY KEY NOT NULL,sha256 TEXT NOT NULL,imported_at INTEGER NOT NULL)");
-                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_entry (" +
-                            "path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE," +
-                            "property_key TEXT NOT NULL,property_value TEXT NOT NULL,PRIMARY KEY(path,property_key))");
-                    statement.execute("CREATE INDEX IF NOT EXISTS idx_legacy_properties_key " +
-                            "ON legacy_properties_entry(property_key)");
-                    if (playerGroupsEnabled) createPlayerGroupSchema(connection);
-                    else createFactorxSchema(connection);
+                if (playerGroupsEnabled) {
+                    try (Statement statement = connection.createStatement()) {
+                        statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
+                                "path TEXT PRIMARY KEY NOT NULL,sha256 TEXT NOT NULL,imported_at INTEGER NOT NULL)");
+                        statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_entry (" +
+                                "path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE," +
+                                "property_key TEXT NOT NULL,property_value TEXT NOT NULL,PRIMARY KEY(path,property_key))");
+                        statement.execute("CREATE INDEX IF NOT EXISTS idx_legacy_properties_key " +
+                                "ON legacy_properties_entry(property_key)");
+                    }
+                    createPlayerGroupSchema(connection);
+                } else {
+                    createFactorxSchema(connection);
                 }
                 connection.commit();
             } catch (Exception e) {
