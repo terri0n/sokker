@@ -1438,6 +1438,10 @@ if (nuevo.getLesion() > 0) {
 		for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
 		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>();
 		for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
+		Map<Integer, TeamPlayerRecord> typedCurrentPlayers = crear_registros_relacionales(jugadores_actualizados);
+		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers = crear_registros_relacionales(jugadores_historico);
+		Map<Integer, TeamPlayerRecord> typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados);
+		Map<Integer, TeamPlayerRecord> typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico);
         // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;
@@ -1453,7 +1457,8 @@ if (nuevo.getLesion() > 0) {
 					expectedTransferRounds, expectedTransferSellerTids,
                     transferRounds, transferSellerTids,
 					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
-					userData, expectedUserUpdatedAt);
+					userData, expectedUserUpdatedAt,
+					typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("No se pudo confirmar la actualización completa del equipo " + tid, e);
