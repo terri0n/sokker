@@ -103,14 +103,14 @@ public final class TeamPlayerRecord {
 
     public static TeamPlayerRecord fromEntity(Jugador player) {
         if (player == null || player.getPid() == null || player.getTid() == null
-                || player.getPid().intValue() <= 0 || player.getTid().intValue() <= 0) {
+                || player.getTid().intValue() <= 0) {
             throw new IllegalArgumentException("A persisted player requires positive PID and TID");
         }
         boolean junior = player instanceof Juvenil;
         List<Snapshot> snapshots = new ArrayList<Snapshot>();
         Jugador cursor = player;
         while (cursor != null) {
-            snapshots.add(Snapshot.fromEntity(cursor));
+            snapshots.add(fromEntitySnapshot(cursor));
             // The link from this object to its original is an external,
             // read-only seller history. It must never be copied into this TID.
             if (cursor.isOriginalCompartido()) break;
@@ -203,10 +203,6 @@ public final class TeamPlayerRecord {
         return value == null ? null : new Date(value.getTime());
     }
 
-    private static final class SnapshotFactory {
-        private SnapshotFactory() {}
-    }
-
     private static Snapshot fromEntitySnapshot(Jugador entity) {
         Snapshot data = new Snapshot();
         data.round = entity.getJornada();
@@ -238,9 +234,4 @@ public final class TeamPlayerRecord {
         return data;
     }
 
-    private static final class Snapshot {
-        private static Snapshot fromEntity(Jugador entity) {
-            return fromEntitySnapshot(entity);
-        }
-    }
 }
