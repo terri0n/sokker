@@ -18,16 +18,17 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 16)
+## Current-state findings (schema version 16; user cutover in progress)
 
-The current SQLite migration is not yet native relational persistence:
+The user/account domain has now moved to relational runtime persistence, while player and junior persistence remains serialized:
 
-- `team_player` stores `tid,pid,record_type,snapshot_round,serialized_data`. `TeamPlayerDAO` reads and writes CSV strings; its summary query truncates serialized fields in SQL.
-- `app_user` stores a serialized `Usuario` payload. `UserDAO` also stores training rows as `user_training.serialized_data`.
-- `AsistenteBO` constructs `Jugador` and `Juvenil` from comma-separated strings and calls their `serializar` methods on writes.
-- `UsuarioBO` reconstructs `Usuario` from a comma-separated payload and serializes it on save. Training configuration is also stored as comma-separated values.
-- `team_player_extension`, `user_property_extension`, and the generic `legacy_properties_entry` preserve arbitrary property keys. These are migration/compatibility mechanisms, not the desired final runtime model.
-- `SqlitePropertiesStore` exposes a Properties-compatible database facade. It must be restricted to the legacy import path and removed from normal application persistence.
+- `team_player` still stores `tid,pid,record_type,snapshot_round,serialized_data`. `TeamPlayerDAO` and the current `AsistenteBO` roster paths still read/write player and junior CSV payloads. The summary query still truncates serialized fields in SQL.
+- `app_user` stores account identity/metadata and references `app_user_account`, whose known values are stored in named columns. Unknown future account values remain in the ordered `app_user_account_extension` relation.
+- Training configuration is stored in `user_training_round` with typed formation, demarcation, coach-skill and level columns; unknown trailing values are kept in `user_training_extension`. The old `user_training` table is consumed only by the upgrade/import path and removed after successful conversion.
+- `UsuarioBO` reads typed account fields and typed training-round records and writes them through `UserDAO.SaveData.fromRelationalData`; runtime account/training writes no longer build comma-delimited payloads. `UserAccountCodec` and `UserTrainingRoundCodec` retain legacy parsing/diagnostic views for import and compatibility tests.
+- `Usuario` still exposes its legacy list constructor and `serializar()` compatibility method. The application persistence path no longer calls the string serializer, but replacing the positional model hydration boundary with a fully named account DTO remains a cleanup item.
+- `team_player_extension`, `user_property_extension`, and the generic `legacy_properties_entry` preserve arbitrary property keys. Their remaining runtime consumers must be inventoried before removing the generic Properties facade.
+- `SqlitePropertiesStore` still exposes a Properties-compatible database facade. It must be restricted to the legacy import path and removed from normal application persistence.
 - FactorX already has a more relational representation in `factorx_player` and `factorx_formation`; its remaining property-extension and import paths need separate review before cleanup.
 
 ## Entity inventory discovered
@@ -50,15 +51,14 @@ Their current CSV layout is much smaller than `Jugador`: name and field-player f
 
 ### Usuario
 
-Declared fields include account identity and Sokker credentials, team identifiers, current rounds, locale/country, account flags, training-by-round configuration, coach and assistant levels, skill projection factors, display preferences, sum-skill thresholds, scout relationships, notes, and automatic-update credentials.
+Declared fields include account identity and Sokker credentials, team identifiers, current rounds, locale/country, account flags, training-by-round configuration, coach and assistant levels, skill projection factors, display preferences, sum-skill thresholds, scout relationships, and notes.
 
-The existing user CSV includes many optional/versioned sections and uses `*` as a format boundary. Training maps are currently separately stored as another comma-separated payload per round, with formation variants and a serialized coach. They must become normalized child rows. Scout membership is currently stored through the generic `NTDB` properties document and must be mapped to a relational relationship. Sensitive credentials need an explicit storage decision; automatic-update plaintext must not be carried forward by default.
+The runtime account table is `app_user_account`; it stores the 69 known non-login fields in named columns, while `app_user` holds login, notes, deletion metadata and account/test-user relationships. Unknown fields beyond the known account columns remain ordered in `app_user_account_extension`. The former automatic-update credential and obsolete plaintext-password slot are cleared during import and never emitted by the runtime field writer. Training is normalized separately into `user_training_round` and `user_training_extension`; scout membership is normalized into `user_scout_owner` and `user_scout`. The legacy `*` sentinel is retained as metadata for compatibility views, not used as a runtime payload boundary.
 
 ## Target model (to be finalized from source semantics)
 
-- `app_user`: one row per account, typed columns for identity, credentials, team selection, locale, flags, notes and preferences.
-- `user_training`: one row per user and round, with typed training/formation fields.
-- `user_training_coach`: coach reference and related training levels by user and round, if the source model requires separate relations.
+- `app_user` plus `app_user_account`: account identity/metadata and named account fields.
+- `user_training_round` plus `user_training_extension`: one typed row per user and round, with independent formation values, legacy demarcation, coach skills and assistant/junior levels.
 - `team_player`: one current player row per team/player, typed columns for all persisted player attributes.
 - `player_history`: typed snapshot rows keyed by team, player and round/edition, including original-player/transfer semantics.
 - `team_junior` and `junior_history`: typed junior-specific attributes, with a defined FK to the relevant player snapshot/current player.
@@ -198,10 +198,11 @@ Therefore the one-way importer must first parse each legacy document with the ex
 The native cutover must preserve this atomicity and optimistic concurrency contract with typed row sets. Comparing serialized maps is not an acceptable substitute after the cutover; compare canonical typed records (including nullable fields and ordered snapshots) and reject the entire update if any dataset or the account changed concurrently. Summary reads must use a typed projection and remain lazy for older snapshots; per-player expansion may load the full snapshot chain.
 ### Current schema/DAO blockers
 
-- `team_player.serialized_data` is `NOT NULL`; `TeamPlayerDAO.save/load/loadSummary` operate exclusively on CSV strings. `loadSummary` uses a recursive SQL CTE to cut the serialized payload to 78 fields. Replace this with a typed projection query, not a string-parsing equivalent.
-- `app_user.serialized_data` is nullable, but `UserDAO` treats it as the account payload. `user_training.serialized_data` is `NOT NULL`.
-- `UsuarioBO.leer_usuario` still splits both user and training CSV strings; `preparar_guardado` still calls `Usuario.serializar()` and preserves unknown trailing fields by positional merge.
-- `SqliteDatabase` is schema version 7. Existing `team_player_extension` and `user_property_extension` are separate from the serialized entity payload; their import/usage semantics must be traced before removal.
+- `team_player.serialized_data` remains `NOT NULL`; `TeamPlayerDAO.save/load/loadSummary` still operate on player/junior CSV strings. `loadSummary` uses a recursive SQL CTE to cut the serialized payload to 78 fields. Replace this with typed projection queries.
+- `app_user.serialized_data` is removed after the account import. Known account values are in `app_user_account`; ordered unknown values are in `app_user_account_extension`.
+- `user_training.serialized_data` is removed after conversion. Runtime reads/writes use `user_training_round` and `user_training_extension`.
+- `UsuarioBO` no longer splits account or training CSV strings and no longer calls `Usuario.serializar()` on runtime saves. The remaining positional list constructor is a model-hydration compatibility boundary, not a persisted payload.
+- `SqliteDatabase` is schema version 16. Existing player/property extension tables remain separate from the serialized player entity payload; their import/usage semantics must be traced before removal.
 - `player_group_assignment` keys player assignment by `(tid,pid)` and enforces user ownership with triggers. A new canonical player identity must preserve default/shared groups and per-user groups without weakening those constraints.
 
 ### Next implementation boundary
@@ -346,7 +347,7 @@ The existing `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` paths cal
 
 ### Implementation boundary
 
-The user DAO cannot be safely converted by adding typed columns while continuing to use `UsuarioBO.preparar_guardado`'s CSV preservation logic. The cutover must replace the account payload and training payload together, add typed scout edges, and update account deletion/IP penalty consumers as part of the same coherent migration. Existing v7 rows remain readable by the legacy importer during this transition; do not drop or rewrite source columns before validation.
+The account/training runtime cutover is now implemented with named account columns and typed training-round rows. Remaining user-domain cleanup is the positional `Usuario` hydration adapter, generic property consumers, and full production-data migration verification. Player/junior persistence remains the major serialized domain; existing player rows must remain readable until typed row sets and the four-way update transaction are fully validated.
 
 ### Scheduled IP cleanup timing
 
@@ -362,7 +363,7 @@ The current user and team-player importers previously called `retireImportedSour
 
 `.github/harness/SqliteUserRoundTripHarness.java` now verifies that the original account properties file still exists and that its bytes are unchanged after import. The Java 8 workflow was triggered for this change (run 1145); its result is pending at the time of this documentation update.
 
-This is a safety fix to the existing staged migration, not yet the native relational user cutover. `app_user.serialized_data` and `user_training.serialized_data` are still present and remain the next implementation target.
+The account/training relational runtime cutover is now implemented: `app_user.serialized_data` and `user_training.serialized_data` are removed after successful import, and normal reads/writes use named account columns and typed training-round rows. The old format remains supported only for importing existing installations and compatibility diagnostics.
 
 The same source-retention correction also covers Factor X: `FactorxDAO.migrateLegacy` no longer retires current, historical, snapshot or formation files after import. `FactorxPlayerModelHarness` now asserts that all four source document types remain present. Thus none of the three entity import paths (users, team players, Factor X) deletes production source files as a side effect of migration.
 
