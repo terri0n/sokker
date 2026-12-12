@@ -243,6 +243,45 @@ public final class TeamPlayerDAO {
         return result;
     }
 
+    /** Players whose transfer provenance lookup failed and must be retried. */
+    public java.util.Set<Integer> loadPendingTransferLookups(int destinationTid) throws SQLException {
+        if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
+        java.util.Set<Integer> result = new java.util.LinkedHashSet<Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT pid FROM player_transfer_lookup_pending WHERE destination_tid=? ORDER BY pid")) {
+            q.setInt(1, destinationTid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) result.add(Integer.valueOf(r.getInt(1)));
+            }
+        }
+        return result;
+    }
+
+    public void markTransferLookupPending(int destinationTid, int pid, String error) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) throw new IllegalArgumentException("destination tid and pid must be positive");
+        try (Connection c = database.openConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "INSERT INTO player_transfer_lookup_pending(destination_tid,pid,last_attempt_at,error_message) VALUES(?,?,?,?) " +
+                     "ON CONFLICT(destination_tid,pid) DO UPDATE SET last_attempt_at=excluded.last_attempt_at,error_message=excluded.error_message")) {
+            p.setInt(1, destinationTid);
+            p.setInt(2, pid);
+            p.setLong(3, System.currentTimeMillis());
+            p.setString(4, error == null ? "Transfer lookup failed" : error);
+            p.executeUpdate();
+        }
+    }
+
+    public void clearTransferLookupPending(int destinationTid, int pid) throws SQLException {
+        if (destinationTid <= 0 || pid <= 0) return;
+        try (Connection c = database.openConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "DELETE FROM player_transfer_lookup_pending WHERE destination_tid=? AND pid=?")) {
+            p.setInt(1, destinationTid);
+            p.setInt(2, pid);
+            p.executeUpdate();
+        }
+    }
     public Integer loadTransferSellerTid(int destinationTid, int pid) throws SQLException {
         if (destinationTid <= 0 || pid <= 0) return null;
         try (Connection c = database.openConnection();
