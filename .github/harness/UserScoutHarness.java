@@ -14,13 +14,13 @@ public final class UserScoutHarness {
         UserDAO users = new UserDAO(database);
         UserScoutDAO scouts = new UserScoutDAO(database);
         Properties extensions = new Properties();
-        users.save(new UserDAO.SaveData("owner", null, "payload", "", null,
+        users.save(new UserDAO.SaveData("owner", null, "owner", "", null,
                 Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("scout", null, "payload", "", null,
+        users.save(new UserDAO.SaveData("scout", null, "scout", "", null,
                 Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("scout2", null, "payload", "", null,
+        users.save(new UserDAO.SaveData("scout2", null, "scout2", "", null,
                 Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("never", null, "payload", "", null,
+        users.save(new UserDAO.SaveData("never", null, "never", "", null,
                 Collections.<Integer, String>emptyMap(), extensions));
 
         require(scouts.loadOutgoing("never") == null,
