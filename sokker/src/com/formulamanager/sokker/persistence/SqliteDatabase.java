@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 12;
+    private static final int SCHEMA_VERSION = 13;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -248,6 +248,12 @@ public final class SqliteDatabase {
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(user_id,property_key))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_app_user_updated ON app_user(updated_at)");
+            // Login penalties are shared operational state, updated atomically
+            // by concurrent servlet requests and decremented by the daily worker.
+            statement.execute("CREATE TABLE IF NOT EXISTS login_ip_penalty (" +
+                    "ip TEXT PRIMARY KEY NOT NULL," +
+                    "penalty INTEGER NOT NULL CHECK(penalty>0)," +
+                    "updated_at INTEGER NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS player_group (" +
                     "group_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE," +
