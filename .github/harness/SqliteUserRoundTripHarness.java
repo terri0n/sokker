@@ -104,7 +104,7 @@ public final class SqliteUserRoundTripHarness {
                     || !"false".equals(r.getString(13)))
                 throw new AssertionError("Known Usuario fields were not mapped to their named account columns");
         }
-        if (!"nota original".equals(record.getNotes())) throw new AssertionError("Legacy account notes were lost");
+        if (!"nota original".equals(record.getNotes())) throw new AssertionError("Legacy account notes were lost: " + record.getNotes());
 
         // Exercise the new runtime write path: a field list goes directly
         // to named columns without constructing the old comma-delimited payload.
