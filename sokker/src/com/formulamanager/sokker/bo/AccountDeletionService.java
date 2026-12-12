@@ -256,9 +256,14 @@ public final class AccountDeletionService {
             files.deleteIfExists(manifest.personalLog);
         }
 
-        // El fichero de cuenta se borra siempre el último. Si cualquier paso anterior falla,
-        // la cuenta y su marca de solicitud siguen presentes para poder reintentar.
-        files.deleteIfExists(manifest.accountFile);
+        // The account row is removed last. The original .properties file is
+        // retained as a backup after SQLite cutover; before cutover, preserve
+        // the historical file-based deletion behavior.
+        if (SqlitePersistence.isInitialized()) {
+            UsuarioBO.borrar_usuario(manifest.login);
+        } else {
+            files.deleteIfExists(manifest.accountFile);
+        }
     }
 
 }
