@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.entity.Usuario;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 
 public abstract class SERVLET_SETE extends HttpServlet {
@@ -127,11 +128,9 @@ public abstract class SERVLET_SETE extends HttpServlet {
 				// Error al acceder a Sokker: contrase�a err�nea, usuario baneado, sin equipo, en bancarrota...
 				synchronized (request.getSession().getServletContext()) {
 					String ip = getIP(request);
-					HashMap<String, String> ips = Util.leer_hashmap("IPs");
-					ips.put(ip, String.valueOf(Integer.valueOf(ips.getOrDefault(ip, "0")) + 4));
-					Util.guardar_hashmap(ips, "IPs");
+					int penalizacionActual = LoginIpPenaltyDAO.incrementApplication(ip, 4);
 
-					if (Integer.valueOf(ips.get(ip)) >= 8) {
+					if (penalizacionActual >= 8) {
 						Usuario usuario = getUsuario(request);
 _log(request, "IP deshabilitada: " + ip);
 _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " + usuario.getLogin()));
