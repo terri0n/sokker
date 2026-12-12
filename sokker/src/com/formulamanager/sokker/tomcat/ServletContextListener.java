@@ -30,6 +30,7 @@ import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
 
@@ -164,29 +165,10 @@ System.out.print("Borrando backups...");
     		new Navegador(true, null) {
     			@Override
     			protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-    				// IPs
-    				// Restamos una unidad a cada entrada
-    				synchronized (SERVLET_ASISTENTE.class) {
-	    				HashMap<String, String> ips = Util.leer_hashmap("IPs");
-	    				List<String> borrar = new ArrayList<>();
-	    				for (String key : ips.keySet()) {
-							Integer n = Integer.valueOf(ips.get(key)) - 1;
-							if (n <= 0) {
-								borrar.add(key);
-							} else {
-								ips.put(key, n + "");
-							}
-						}
-						
-						for (String key : borrar) {
-							ips.remove(key);
-						}
-						
-						Util.guardar_hashmap(ips, "IPs");
-    				}
+    				// Preserve the existing daily one-point decay using atomic SQL updates.
+				LoginIpPenaltyDAO.decrementApplication();
 
-
-    				// Backup
+				// Backup
 					// Borramos los archivos anteriores al último mes
 //    				for (String archivo : obtener_archivos("backup/")) {
 //   					File f2 = new File(AsistenteBO.PATH_BACKUP + archivo);
