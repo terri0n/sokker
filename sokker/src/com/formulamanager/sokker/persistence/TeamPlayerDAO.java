@@ -7,11 +7,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -347,6 +350,231 @@ public final class TeamPlayerDAO {
                 return r.next() ? Integer.valueOf(r.getInt(1)) : null;
             }
         }
+    }
+
+    /** Saves normalized player/junior rows without producing a serialized payload. */
+    public void saveRelational(int tid, String recordType, Map<Integer, TeamPlayerRecord> records)
+            throws SQLException {
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveRelationalWithinTransaction(c, tid, recordType, records);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    public void saveRelationalWithinTransaction(Connection c, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records) throws SQLException {
+        validate(tid, recordType, 0);
+        if (records == null) throw new IllegalArgumentException("Player records are required");
+        try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM team_player_relational WHERE tid=? AND record_type=?")) {
+            d.setInt(1, tid);
+            d.setString(2, recordType);
+            d.executeUpdate();
+        }
+        String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,is_junior,name," +
+                "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player) " +
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_index,round_no,age,value," +
+                "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
+                "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
+                "junior_level,junior_weeks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String extensionSql = "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_index,ordinal,value) " +
+                "VALUES(?,?,?,?,?,?)";
+        try (PreparedStatement core = c.prepareStatement(coreSql);
+             PreparedStatement snapshot = c.prepareStatement(snapshotSql);
+             PreparedStatement extension = c.prepareStatement(extensionSql)) {
+            for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
+                TeamPlayerRecord record = entry.getValue();
+                if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
+                        || record.tid != tid || record.snapshots.isEmpty()) {
+                    throw new IllegalArgumentException("Invalid typed player record for TID " + tid);
+                }
+                core.setInt(1, tid);
+                core.setInt(2, record.pid);
+                core.setString(3, recordType);
+                core.setInt(4, record.junior ? 1 : 0);
+                core.setString(5, record.name);
+                core.setString(6, record.assistantDemarcation);
+                setInteger(core, 7, record.countryId);
+                if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
+                else core.setLong(8, record.updatedAt.getTime());
+                core.setInt(9, record.updated ? 1 : 0);
+                setInteger(core, 10, record.cards);
+                setInteger(core, 11, record.nationalTeam);
+                setInteger(core, 12, record.injury);
+                setInteger(core, 13, record.saleStatus);
+                core.setString(14, record.notes);
+                setInteger(core, 15, record.salary);
+                setInteger(core, 16, record.height);
+                setInteger(core, 17, record.weight);
+                setInteger(core, 18, record.bmi);
+                if (record.talent == null) core.setNull(19, java.sql.Types.REAL);
+                else core.setDouble(19, record.talent.doubleValue());
+                core.setInt(20, record.highlight ? 1 : 0);
+                core.setString(21, record.color);
+                core.setString(22, record.formerOwnerLogin);
+                core.setInt(23, record.bot ? 1 : 0);
+                setInteger(core, 24, record.edition);
+                core.setInt(25, record.fieldPlayer ? 1 : 0);
+                core.executeUpdate();
+
+                for (int i = 0; i < record.snapshots.size(); i++) {
+                    TeamPlayerRecord.Snapshot row = record.snapshots.get(i);
+                    snapshot.setInt(1, tid);
+                    snapshot.setInt(2, record.pid);
+                    snapshot.setString(3, recordType);
+                    snapshot.setInt(4, i);
+                    setInteger(snapshot, 5, row.round);
+                    setInteger(snapshot, 6, row.age);
+                    setInteger(snapshot, 7, row.value);
+                    setInteger(snapshot, 8, row.condition);
+                    setInteger(snapshot, 9, row.speed);
+                    setInteger(snapshot, 10, row.technique);
+                    setInteger(snapshot, 11, row.passing);
+                    setInteger(snapshot, 12, row.goalkeeping);
+                    setInteger(snapshot, 13, row.defending);
+                    setInteger(snapshot, 14, row.playmaking);
+                    setInteger(snapshot, 15, row.scoring);
+                    setInteger(snapshot, 16, row.injury);
+                    setInteger(snapshot, 17, row.form);
+                    snapshot.setString(18, row.trainingPosition);
+                    if (row.trainingMinutes == null) snapshot.setNull(19, java.sql.Types.REAL);
+                    else snapshot.setFloat(19, row.trainingMinutes.floatValue());
+                    setInteger(snapshot, 20, row.experience);
+                    setInteger(snapshot, 21, row.tacticalDiscipline);
+                    setInteger(snapshot, 22, row.teamwork);
+                    snapshot.setInt(23, row.advancedTraining ? 1 : 0);
+                    setInteger(snapshot, 24, row.juniorLevel);
+                    setInteger(snapshot, 25, row.juniorWeeks);
+                    snapshot.executeUpdate();
+                    for (int ordinal = 0; ordinal < row.extensions.size(); ordinal++) {
+                        extension.setInt(1, tid);
+                        extension.setInt(2, record.pid);
+                        extension.setString(3, recordType);
+                        extension.setInt(4, i);
+                        extension.setInt(5, ordinal);
+                        extension.setString(6, row.extensions.get(ordinal));
+                        extension.addBatch();
+                    }
+                }
+            }
+            extension.executeBatch();
+        }
+    }
+
+    /** Loads normalized records. An empty result means that this record set has not been backfilled yet. */
+    public Map<Integer, TeamPlayerRecord> loadRelational(int tid, String recordType) throws SQLException {
+        validate(tid, recordType, 0);
+        Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
+                new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
+        Map<String, TeamPlayerRecord.Snapshot> snapshotIndex =
+                new HashMap<String, TeamPlayerRecord.Snapshot>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT pid,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing," +
+                     "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
+                     "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
+                     "FROM team_player_snapshot WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index")) {
+            q.setInt(1, tid);
+            q.setString(2, recordType);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    int pid = r.getInt(1);
+                    int index = r.getInt(2);
+                    TeamPlayerRecord.Snapshot row = new TeamPlayerRecord.Snapshot();
+                    row.round = getInteger(r, 3);
+                    row.age = getInteger(r, 4);
+                    row.value = getInteger(r, 5);
+                    row.condition = getInteger(r, 6);
+                    row.speed = getInteger(r, 7);
+                    row.technique = getInteger(r, 8);
+                    row.passing = getInteger(r, 9);
+                    row.goalkeeping = getInteger(r, 10);
+                    row.defending = getInteger(r, 11);
+                    row.playmaking = getInteger(r, 12);
+                    row.scoring = getInteger(r, 13);
+                    row.injury = getInteger(r, 14);
+                    row.form = getInteger(r, 15);
+                    row.trainingPosition = r.getString(16);
+                    float minutes = r.getFloat(17);
+                    row.trainingMinutes = r.wasNull() ? null : Float.valueOf(minutes);
+                    row.experience = getInteger(r, 18);
+                    row.tacticalDiscipline = getInteger(r, 19);
+                    row.teamwork = getInteger(r, 20);
+                    row.advancedTraining = r.getInt(21) != 0;
+                    row.juniorLevel = getInteger(r, 22);
+                    row.juniorWeeks = getInteger(r, 23);
+                    List<TeamPlayerRecord.Snapshot> list = snapshots.get(Integer.valueOf(pid));
+                    if (list == null) {
+                        list = new ArrayList<TeamPlayerRecord.Snapshot>();
+                        snapshots.put(Integer.valueOf(pid), list);
+                    }
+                    while (list.size() < index) list.add(null);
+                    list.add(row);
+                    snapshotIndex.put(pid + ":" + index, row);
+                }
+            }
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
+                    "WHERE tid=? AND record_type=? ORDER BY pid,snapshot_index,ordinal")) {
+                q.setInt(1, tid);
+                q.setString(2, recordType);
+                try (ResultSet r = q.executeQuery()) {
+                    while (r.next()) {
+                        TeamPlayerRecord.Snapshot row = snapshotIndex.get(r.getInt(1) + ":" + r.getInt(2));
+                        if (row != null) row.extensions.add(r.getString(3));
+                    }
+                }
+            }
+
+            Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
+                    "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
+                    "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? ORDER BY pid")) {
+                q.setInt(1, tid);
+                q.setString(2, recordType);
+                try (ResultSet r = q.executeQuery()) {
+                    while (r.next()) {
+                        int pid = r.getInt(1);
+                        List<TeamPlayerRecord.Snapshot> rows = snapshots.get(Integer.valueOf(pid));
+                        if (rows == null) rows = Collections.emptyList();
+                        long updatedAt = r.getLong(6);
+                        Date date = r.wasNull() ? null : new Date(updatedAt);
+                        double talentValue = r.getDouble(17);
+                        Double talent = r.wasNull() ? null : Double.valueOf(talentValue);
+                        TeamPlayerRecord record = new TeamPlayerRecord(pid, tid, r.getInt(2) != 0,
+                                r.getString(3), r.getString(4), getInteger(r, 5), date, r.getInt(7) != 0,
+                                getInteger(r, 8), getInteger(r, 9), getInteger(r, 10), getInteger(r, 11),
+                                r.getString(12), getInteger(r, 13), getInteger(r, 14), getInteger(r, 15),
+                                getInteger(r, 16), talent, r.getInt(18) != 0, r.getString(19),
+                                r.getString(20), r.getInt(21) != 0, getInteger(r, 22),
+                                r.getInt(23) != 0, rows);
+                        records.put(Integer.valueOf(pid), record);
+                    }
+                }
+            }
+            return records;
+        }
+    }
+
+    private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
+        if (value == null) statement.setNull(index, java.sql.Types.INTEGER);
+        else statement.setInt(index, value.intValue());
+    }
+
+    private static Integer getInteger(ResultSet result, int index) throws SQLException {
+        int value = result.getInt(index);
+        return result.wasNull() ? null : Integer.valueOf(value);
     }
 
     public Map<Integer,String> load(int tid,String recordType,int snapshotRound) throws SQLException {
