@@ -38,7 +38,6 @@ public final class UserDAO {
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
-        private final Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds;
         private final Properties extensions;
 
         public SaveData(String login, String serialized, String notes, Long deletionRequestedAt,
@@ -95,6 +94,7 @@ public final class UserDAO {
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
+        private final Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds;
         private final Properties extensions;
         private final long updatedAt;
         private final String userType;
