@@ -240,12 +240,25 @@ public class UsuarioBO {
 		return String.join(",", valores);
 	}
 
+	private static List<String> conservar_campos_usuario_desconocidos(String anterior, List<String> campos) {
+		if (anterior == null) return new ArrayList<String>(campos);
+		List<String> anteriores = Arrays.asList(anterior.split(",", -1));
+		int finAnterior = anteriores.indexOf("*");
+		int finActual = campos.indexOf("*");
+		if (finAnterior < 0 || finActual < 0 || finAnterior <= finActual)
+			return new ArrayList<String>(campos);
+		List<String> resultado = new ArrayList<String>(campos.subList(0, finActual));
+		resultado.addAll(anteriores.subList(finActual, finAnterior));
+		resultado.add("*");
+		return resultado;
+	}
+
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
 		String usuarioAnterior = previous == null ? null : previous.getSerialized();
-		String serialized = purgar_secreto_actualizacion_automatica(usuario.serializar());
-		serialized = conservar_valores_usuario_desconocidos(usuarioAnterior, serialized);
+		List<String> accountFields = conservar_campos_usuario_desconocidos(
+				usuarioAnterior, usuario.serializar_campos());
 
 		java.util.Map<Integer, String> training = new java.util.TreeMap<Integer, String>();
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
@@ -275,8 +288,9 @@ public class UsuarioBO {
 		}
 		String principalLogin = usuario.getUsuario_principal();
 		if (principalLogin == null && previous != null) principalLogin = previous.getParentLogin();
-		return new UserDAO.SaveData(login, principalLogin, serialized, Util.nvl(usuario.getNotas()),
-			previous == null ? null : previous.getDeletionRequestedAt(), training, extensions);
+		return UserDAO.SaveData.fromAccountFields(login, principalLogin, accountFields,
+				Util.nvl(usuario.getNotas()), previous == null ? null : previous.getDeletionRequestedAt(),
+				training, extensions);
 	}
 
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
