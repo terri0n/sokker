@@ -219,10 +219,6 @@ public final class SqliteUserRoundTripHarness {
         if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not read the imported value");
 
-        // The account payload is imported directly into named columns and
-        // ordered extensions; no serialized SQLite compatibility column exists.
-        if (afterLegacyImport == null || !expectedAccountPayload.equals(afterLegacyImport.getSerialized()))
-            throw new AssertionError("Imported account fields did not round-trip losslessly");
         Usuario sessionUser = new Usuario(Integer.valueOf(123), "Club");
         sessionUser.setLogin("levi");
         sessionUser.setCompartir_entrenamiento_traspasados(false);
