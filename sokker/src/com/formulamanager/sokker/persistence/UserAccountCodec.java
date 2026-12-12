@@ -42,6 +42,8 @@ final class UserAccountCodec {
             List<String> fields = new ArrayList<String>();
             for (int i = 0; i < fieldCount; i++)
                 fields.add(i == 0 ? login : (values[i] == null ? "" : values[i]));
+            fields.addAll(extensions);
+            if (sentinelPresent) fields.add("*");
             return java.util.Collections.unmodifiableList(fields);
         }
 
