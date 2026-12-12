@@ -22,6 +22,7 @@ public final class SqlitePersistence {
     private static volatile File asistenteDatabaseFile;
     private static volatile File factorxDatabaseFile;
     private static volatile File factorxRoot;
+    private static volatile File factorxSourceRoot;
 
     private SqlitePersistence() {}
 
@@ -62,6 +63,7 @@ public final class SqlitePersistence {
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
+        factorxSourceRoot = factorxDataRoot;
         asistenteMigrationSource = newAsistenteSource;
 
         // A previously completed migration is recognized on every restart;
@@ -89,12 +91,12 @@ public final class SqlitePersistence {
     public static synchronized void migrateLegacy(MigrationProgressListener progress)
             throws IOException, SQLException {
         if (asistenteDatabase == null || factorxDatabase == null
-                || asistenteMigrationSource == null || factorxMigrationSource == null) {
+                || asistenteMigrationSource == null || factorxSourceRoot == null) {
             throw new IllegalStateException("SQLite schemas have not been initialized");
         }
 
         File asistenteRoot = asistenteMigrationSource.getRoot();
-        File currentFactorxRoot = factorxMigrationSource.getRoot();
+        File currentFactorxRoot = factorxSourceRoot;
 
         boolean asistenteLegacyImported =
                 migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
@@ -291,5 +293,6 @@ public final class SqlitePersistence {
         asistenteDatabaseFile = null;
         factorxDatabaseFile = null;
         factorxRoot = null;
+        factorxSourceRoot = null;
     }
 }
