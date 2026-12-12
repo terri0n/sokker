@@ -1399,25 +1399,52 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 			}
 		}
 
-        // Reutilizamos las cuatro lecturas iniciales: además de evitar consultas
-        // duplicadas, estos mapas son exactamente los que se validarán al confirmar.
+        // Prefer normalized player rows when their PID set is complete.
+        // The serialized maps remain a one-way fallback while old installations
+        // are being lazily backfilled.
         List<Jugador> jugadores = new ArrayList<Jugador>();
-        for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
-            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, null, _usuario, null, null);
-            Integer transferRound = transferRounds.get(record.getKey());
-            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-            jugador.setEquipo(_usuario.getDef_equipo());
-            jugadores.add(jugador);
+        boolean typedCurrentComplete = !expectedTypedCurrentPlayers.isEmpty()
+                && (expectedCurrentPlayers.isEmpty()
+                        || expectedTypedCurrentPlayers.keySet().equals(expectedCurrentPlayers.keySet()));
+        if (typedCurrentComplete) {
+            for (TeamPlayerRecord record : expectedTypedCurrentPlayers.values()) {
+                Jugador jugador = record.toEntity(_usuario, null);
+                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                jugador.setEquipo(_usuario.getDef_equipo());
+                jugadores.add(jugador);
+            }
+        } else {
+            for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
+                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                        true, null, null, _usuario, null, null);
+                Integer transferRound = transferRounds.get(record.getKey());
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                jugador.setEquipo(_usuario.getDef_equipo());
+                jugadores.add(jugador);
+            }
         }
         List<Jugador> jugadores_historico = new ArrayList<Jugador>();
-        for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
-            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, null, _usuario, null, null);
-            Integer transferRound = expectedTransferRounds.get(record.getKey());
-            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-            jugador.setEquipo(_usuario.getDef_equipo());
-            jugadores_historico.add(jugador);
+        boolean typedHistoryComplete = !expectedTypedHistoricalPlayers.isEmpty()
+                && (expectedHistoricalPlayers.isEmpty()
+                        || expectedTypedHistoricalPlayers.keySet().equals(expectedHistoricalPlayers.keySet()));
+        if (typedHistoryComplete) {
+            for (TeamPlayerRecord record : expectedTypedHistoricalPlayers.values()) {
+                Jugador jugador = record.toEntity(_usuario, null);
+                Integer transferRound = expectedTransferRounds.get(Integer.valueOf(record.pid));
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                jugador.setEquipo(_usuario.getDef_equipo());
+                jugadores_historico.add(jugador);
+            }
+        } else {
+            for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
+                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                        true, null, null, _usuario, null, null);
+                Integer transferRound = expectedTransferRounds.get(record.getKey());
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                jugador.setEquipo(_usuario.getDef_equipo());
+                jugadores_historico.add(jugador);
+            }
         }
         // These objects were loaded from the persisted pre-update state. Restore
         // their seller references from that same snapshot; transferSellerTids may
@@ -1519,14 +1546,30 @@ if (nuevo.getLesion() > 0) {
 			}
 		}
         List<Juvenil> juveniles = new ArrayList<Juvenil>();
-        for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
-            juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, _usuario));
+        boolean typedJuniorsComplete = !expectedTypedCurrentJuniors.isEmpty()
+                && (expectedCurrentJuniors.isEmpty()
+                        || expectedTypedCurrentJuniors.keySet().equals(expectedCurrentJuniors.keySet()));
+        if (typedJuniorsComplete) {
+            for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values())
+                juveniles.add((Juvenil) record.toEntity(_usuario, null));
+        } else {
+            for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
+                juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                        true, null, _usuario));
+            }
         }
         List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
-        for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
-            juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, _usuario));
+        boolean typedJuniorHistoryComplete = !expectedTypedHistoricalJuniors.isEmpty()
+                && (expectedHistoricalJuniors.isEmpty()
+                        || expectedTypedHistoricalJuniors.keySet().equals(expectedHistoricalJuniors.keySet()));
+        if (typedJuniorHistoryComplete) {
+            for (TeamPlayerRecord record : expectedTypedHistoricalJuniors.values())
+                juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
+        } else {
+            for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
+                juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
+                        true, null, _usuario));
+            }
         }
 		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
 		
