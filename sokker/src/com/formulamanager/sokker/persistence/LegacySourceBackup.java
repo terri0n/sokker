@@ -99,6 +99,14 @@ final class LegacySourceBackup {
                 } catch (NumberFormatException invalid) {
                     throw new IOException("Invalid source size in migration backup: " + path, invalid);
                 }
+                long modified;
+                try {
+                    modified = Long.parseLong(manifest.getProperty(prefix + "modified", "-1"));
+                } catch (NumberFormatException invalid) {
+                    throw new IOException("Invalid source timestamp in migration backup: " + path, invalid);
+                }
+                if (modified < 0 || archived.getSize() != size || Files.size(source.toPath()) != size)
+                    throw new IOException("Migration backup size or timestamp metadata is invalid: " + path);
                 String expectedHash = manifest.getProperty(prefix + "sha256");
                 byte[] archivedBytes;
                 try (InputStream input = zip.getInputStream(archived)) {
@@ -147,9 +155,11 @@ final class LegacySourceBackup {
                 }
             }
             try {
-                Files.move(temporary.toPath(), archive.toPath(), StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary.toPath(), archive.toPath());
+                try {
+                    Files.move(temporary.toPath(), archive.toPath(), StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temporary.toPath(), archive.toPath());
+                }
             } catch (FileAlreadyExistsException raced) {
                 // Another application instance created the immutable archive first.
             }

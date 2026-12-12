@@ -44,6 +44,9 @@ final class LegacyPropertiesFiles {
         File[] children = directory.listFiles();
         if (children == null) throw new IOException("Cannot enumerate legacy directory: " + directory);
         for (File child : children) {
+            if (Files.isSymbolicLink(child.toPath())) {
+                throw new IOException("Symbolic links are not allowed in the legacy properties inventory: " + child);
+            }
             if (child.isDirectory() && recursive) {
                 collect(child, filter, true, files);
             } else if (child.isFile()) {
