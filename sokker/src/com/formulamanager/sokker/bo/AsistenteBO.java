@@ -1213,14 +1213,15 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 			for (Integer pidConsultado : lookup.getAttempted()) {
 				if (!lookup.getFailures().containsKey(pidConsultado)) {
 					try {
-						playerDao.clearTransferLookupPending(tid, pidConsultado.intValue());
 						if (procedencias.containsKey(pidConsultado)) {
 							// A confirmed transfer supersedes a previous NONE result.
 							playerDao.clearTransferLookupNone(tid, pidConsultado.intValue());
 						} else {
 							// Keep older transfer episodes, but hide them from the current roster.
+							// Write NONE first so a failed write leaves PENDING in place.
 							playerDao.markTransferLookupNone(tid, pidConsultado.intValue());
 						}
+						playerDao.clearTransferLookupPending(tid, pidConsultado.intValue());
 					} catch (SQLException e) {
 						System.err.println("No se pudo actualizar el estado de procedencia del PID " + pidConsultado + ": " + e);
 					}
