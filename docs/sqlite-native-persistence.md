@@ -16,9 +16,9 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 ## Working branch
 
-`feature/sqlite-native-relational-persistence`, based on `feature/sqlite-client-sync-full-migration`.
+`feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 7)
+## Current-state findings (schema version 11)
 
 The current SQLite migration is not yet native relational persistence:
 
@@ -637,6 +637,14 @@ The current `Juvenil` source confirms that the persisted junior payload is delib
 - The junior model inherits many senior-player fields that are not part of the junior serializer. Do not create junior columns for those inherited defaults unless a separate junior workflow demonstrably assigns and persists them.
 
 Therefore the typed junior model should store the junior-specific values plus the shared identity/context required by the roster relation, and recompute level bounds/regression/talent after loading the ordered history. Tests must compare these derived values before and after a full legacy-import -> relational-load conversion, including histories with one observation (where talent remains unavailable) and histories with repeated levels.
+### Transfer lookup retry behavior (implemented on schema version 11)
+
+During a roster refresh, transfer provenance is looked up only for player IDs absent from the previously stored current roster. A per-player API or payload failure no longer aborts the roster update. The failed `(destination_tid,pid)` is stored in `player_transfer_lookup_pending` with its last-attempt timestamp and error text.
+
+On later refreshes, pending PIDs are removed from the known-player skip set and queried again even though they are already present in the roster. Successful lookups, including a confirmed non-transfer origin such as youth promotion, clear the pending row. Removing a player from both current and archived player datasets also removes its pending lookup.
+
+The `TransferLookupRetryHarness` verifies that pending markers survive DAO reloads, can be updated without duplication, and are cleared after a successful retry. This does not replace production-data verification of the Sokker endpoint or transfer-round boundary.
+
 ### Former-club training sharing: functional contract
 
 The transfer-training feature is opt-in and requires consent on both sides. One account preference controls participation in this exchange:
