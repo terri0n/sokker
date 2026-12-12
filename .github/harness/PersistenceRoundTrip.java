@@ -404,6 +404,13 @@ public final class PersistenceRoundTrip {
         String entrenamiento = saved.getTraining().get(1200);
         require(entrenamiento != null && entrenamiento.endsWith(",future-training,*"),
                 "Future entrenamiento fields were lost");
+        com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData typed =
+                saved.getTrainingRounds().get(Integer.valueOf(1200));
+        require(typed != null && typed.getFormatVersion() == 1
+                        && "Rapidez".equals(typed.getTraining(0))
+                        && "Pases".equals(typed.getTraining(1))
+                        && typed.getExtensions().contains("future-training"),
+                "Runtime save did not retain typed training fields and their unknown extensions");
         require(userFile.isFile(), "Legacy user file was deleted during SQLite migration");
         require(Arrays.equals(originalUserBytes, Files.readAllBytes(userFile.toPath())),
                 "Legacy user file was modified during SQLite migration");
