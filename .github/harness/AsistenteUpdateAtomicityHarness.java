@@ -212,6 +212,40 @@ public final class AsistenteUpdateAtomicityHarness {
                         players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221)).getTransferRound()),
                 "A pending lookup removed the historical episode");
 
+        // Typed records now participate in optimistic concurrency independently
+        // of the transitional CSV table. A concurrent typed-only change must
+        // reject the entire update even when the legacy map is unchanged.
+        Map<Integer, String> expectedLegacyCurrent = players.load(123, "PLAYER", 0);
+        Map<Integer, String> expectedLegacyHistory = players.load(123, "PLAYER_HISTORY", 0);
+        Map<Integer, String> expectedLegacyJuniors = players.load(123, "JUVENILE", 0);
+        Map<Integer, String> expectedLegacyJuniorHistory = players.load(123, "JUVENILE_HISTORY", 0);
+        Map<Integer, TeamPlayerRecord> expectedTypedCurrent = players.loadRelational(123, "PLAYER");
+        Map<Integer, TeamPlayerRecord> expectedTypedHistory = players.loadRelational(123, "PLAYER_HISTORY");
+        Map<Integer, TeamPlayerRecord> expectedTypedJuniors = players.loadRelational(123, "JUVENILE");
+        Map<Integer, TeamPlayerRecord> expectedTypedJuniorHistory = players.loadRelational(123, "JUVENILE_HISTORY");
+        Map<Integer, Integer> effectiveRounds = players.loadTransferRounds(123);
+        Map<Integer, Integer> effectiveSellers = players.loadTransferSellerTids(123);
+        long versionBeforeTypedConflict = users.load("atomic").getUpdatedAt();
+        Map<Integer, TeamPlayerRecord> concurrentTyped = typedPlayer(123, 77, 1400);
+        players.saveRelational(123, "PLAYER", concurrentTyped);
+        boolean typedConflictRejected = false;
+        try {
+            update.save(123, expectedLegacyCurrent, expectedLegacyHistory, expectedLegacyJuniors,
+                    expectedLegacyJuniorHistory, effectiveRounds, effectiveSellers,
+                    effectiveRounds, effectiveSellers, expectedLegacyCurrent, expectedLegacyHistory,
+                    expectedLegacyJuniors, expectedLegacyJuniorHistory,
+                    new UserDAO.SaveData("atomic", "atomic,*", "stale typed update", null,
+                            training, extensions), versionBeforeTypedConflict,
+                    expectedTypedCurrent, expectedTypedHistory, expectedTypedJuniors, expectedTypedJuniorHistory,
+                    expectedTypedCurrent, expectedTypedHistory, expectedTypedJuniors, expectedTypedJuniorHistory);
+        } catch (SQLException expected) {
+            typedConflictRejected = true;
+        }
+        require(typedConflictRejected, "A typed-only concurrent player update was overwritten");
+        require(players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(77))
+                        && !players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(20)),
+                "Typed optimistic conflict detection did not preserve the concurrent record");
+
         SqlitePersistence.shutdown();
         delete(root.toFile());
         delete(factorx.toFile());
