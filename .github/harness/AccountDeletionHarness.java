@@ -52,7 +52,13 @@ public final class AccountDeletionHarness {
         ntdb.put("alice", "bob,charlie");
         ntdb.put("owner", "alice,bob");
         ntdb.put("owner2", "malice,ALICE,charlie");
-        Util.guardar_hashmap(ntdb, "NTDB");
+        Properties ntdbProperties = new Properties();
+        for (java.util.Map.Entry<String, String> entry : ntdb.entrySet()) {
+            ntdbProperties.setProperty(entry.getKey(), entry.getValue());
+        }
+        try (FileOutputStream output = new FileOutputStream(data.resolve("NTDB.properties").toFile())) {
+            ntdbProperties.store(output, null);
+        }
         byte[] originalNtdb = Files.readAllBytes(data.resolve("NTDB.properties"));
         initializeSqlite(data);
         require(hasTestUser(123, "alice"), "Test training user was not imported with its principal account");
