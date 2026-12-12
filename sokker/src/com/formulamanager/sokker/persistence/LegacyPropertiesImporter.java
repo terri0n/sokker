@@ -58,6 +58,7 @@ public final class LegacyPropertiesImporter {
                     properties.load(new ByteArrayInputStream(bytes));
                     storeFile(connection, path, checksum, canonicalSource.lastModified());
                     storeEntries(connection, path, properties);
+                    verifyEntries(connection, path, properties);
                 }
                 connection.commit();
             } catch (Exception e) {
