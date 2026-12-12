@@ -65,7 +65,7 @@ public final class AccountDeletionHarness {
         byte[] originalNtdb = Files.readAllBytes(data.resolve("NTDB.properties"));
         initializeSqlite(data);
         require(hasTestUser(123, "alice"), "Test training user was not imported with its principal account");
-        require(hasTestPlayer(123), "Test player PID 0 was not imported into team_player");
+        require(hasTestPlayer(123), "Test player PID 0 was not imported into relational player tables");
         Usuario owner = UsuarioBO.leer_usuario("alice", false);
         List<Jugador> loadedPlayers = AsistenteBO.leer_jugadores(123, null, false, owner);
         Jugador loadedTestPlayer = null;
@@ -301,7 +301,7 @@ public final class AccountDeletionHarness {
     private static boolean hasTestPlayer(int tid) throws Exception {
         try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
              java.sql.PreparedStatement query = connection.prepareStatement(
-                 "SELECT COUNT(*) FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER' AND snapshot_round=0")) {
+                 "SELECT COUNT(*) FROM team_player_relational WHERE tid=? AND pid=0 AND record_type='PLAYER' AND snapshot_round=0")) {
             query.setInt(1, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
                 return result.next() && result.getInt(1) > 0;
@@ -312,10 +312,14 @@ public final class AccountDeletionHarness {
     private static boolean hasTeamData(int tid) throws Exception {
         try (java.sql.Connection connection = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
              java.sql.PreparedStatement query = connection.prepareStatement(
-                 "SELECT (SELECT COUNT(*) FROM team_player WHERE tid=?) + " +
+                 "SELECT (SELECT COUNT(*) FROM team_player_relational WHERE tid=?) + " +
+                 "(SELECT COUNT(*) FROM team_player_snapshot WHERE tid=?) + " +
+                 "(SELECT COUNT(*) FROM team_player_document WHERE tid=?) + " +
                  "(SELECT COUNT(*) FROM team_player_extension WHERE tid=?)")) {
             query.setInt(1, tid);
             query.setInt(2, tid);
+            query.setInt(3, tid);
+            query.setInt(4, tid);
             try (java.sql.ResultSet result = query.executeQuery()) {
                 return result.next() && result.getInt(1) > 0;
             }
