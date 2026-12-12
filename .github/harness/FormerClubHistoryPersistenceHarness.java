@@ -55,28 +55,24 @@ public final class FormerClubHistoryPersistenceHarness {
             sellerRoot.setOriginal(sellerPreviousWeek);
             sellerRoot.setUsuario2(olderSellerUser);
             sellerRoot.setJornada_traspaso(Integer.valueOf(1210));
-            String sellerSerialized = sellerRoot.serializar(true);
-            dao.save(SELLER_TID, "PLAYER_HISTORY", 0,
-                    Collections.singletonMap(Integer.valueOf(PID), sellerSerialized));
-            dao.saveRelational(SELLER_TID, "PLAYER_HISTORY",
-                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(sellerRoot)));
+            Map<Integer, TeamPlayerRecord> sellerHistory =
+                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(sellerRoot));
+            dao.saveRelational(SELLER_TID, "PLAYER_HISTORY", sellerHistory);
 
             Jugador olderSellerRoot = player(olderSellerUser, 1209);
             Jugador olderSellerPreviousWeek = player(olderSellerUser, 1208);
             olderSellerRoot.setOriginal(olderSellerPreviousWeek);
-            String olderSellerSerialized = olderSellerRoot.serializar(true);
-            dao.save(OLDER_SELLER_TID, "PLAYER_HISTORY", 0,
-                    Collections.singletonMap(Integer.valueOf(PID), olderSellerSerialized));
-            dao.saveRelational(OLDER_SELLER_TID, "PLAYER_HISTORY",
-                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(olderSellerRoot)));
+            Map<Integer, TeamPlayerRecord> olderSellerHistory =
+                    Collections.singletonMap(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(olderSellerRoot));
+            dao.saveRelational(OLDER_SELLER_TID, "PLAYER_HISTORY", olderSellerHistory);
             Map<Integer, Integer> sellerEntryRounds =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1210));
             Map<Integer, Integer> olderSellerTids =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(OLDER_SELLER_TID));
             try (Connection connection = database.openConnection()) {
                 connection.setAutoCommit(false);
-                dao.saveWithinTransaction(connection, SELLER_TID, "PLAYER", 0,
-                        Collections.<Integer, String>emptyMap(), sellerEntryRounds, olderSellerTids, false);
+                dao.saveTransferProvenanceWithinTransaction(connection, SELLER_TID,
+                        sellerEntryRounds, olderSellerTids, true);
                 connection.commit();
             }
 
@@ -84,33 +80,27 @@ public final class FormerClubHistoryPersistenceHarness {
             destinationRoot.setUsuario2(sellerUser);
             destinationRoot.setJornada_traspaso(Integer.valueOf(1221));
             destinationRoot.setOriginal(player(destinationUser, 1221));
-            String destinationSerialized = destinationRoot.serializar(true);
-            Map<Integer, String> destinationRecord = new HashMap<Integer, String>();
-            destinationRecord.put(Integer.valueOf(PID), destinationSerialized);
             Jugador malformedTransfer = player(destinationUser, 1222);
             malformedTransfer.setUsuario2(sellerUser);
-            destinationRecord.put(Integer.valueOf(INVALID_PID), malformedTransfer.serializar(true));
+            Map<Integer, TeamPlayerRecord> destinationRecord = new HashMap<Integer, TeamPlayerRecord>();
+            destinationRecord.put(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(destinationRoot));
+            destinationRecord.put(Integer.valueOf(INVALID_PID), TeamPlayerRecord.fromEntity(malformedTransfer));
             Map<Integer, Integer> transferRounds =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1221));
             Map<Integer, Integer> sellerTids =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(SELLER_TID));
-            try (Connection connection = database.openConnection()) {
-                connection.setAutoCommit(false);
-                dao.saveWithinTransaction(connection, DESTINATION_TID, "PLAYER", 0,
-                        destinationRecord, transferRounds, sellerTids, false);
-                connection.commit();
-            }
+            dao.saveRelationalAndClearLegacy(DESTINATION_TID, "PLAYER", destinationRecord,
+                    transferRounds, sellerTids);
 
-            TeamPlayerDAO.PlayerTransferRecord destinationTransferRecord =
-                    dao.loadPlayerTransferRecord(DESTINATION_TID, PID, "PLAYER");
+            TeamPlayerRecord destinationTransferRecord =
+                    dao.loadRelational(DESTINATION_TID, "PLAYER").get(Integer.valueOf(PID));
             require(destinationTransferRecord != null
-                    && Integer.valueOf(1221).equals(destinationTransferRecord.getTransferRound())
-                    && Integer.valueOf(SELLER_TID).equals(destinationTransferRecord.getSellerTid()),
-                    "A single-query destination read must return the snapshot and its complete transfer provenance");
+                    && Integer.valueOf(1221).equals(dao.loadTransferRound(DESTINATION_TID, PID))
+                    && Integer.valueOf(SELLER_TID).equals(dao.loadTransferSellerTid(DESTINATION_TID, PID)),
+                    "Destination relational player and transfer provenance must be loaded together");
             TeamPlayerDAO.FormerClubPlayerRecord sellerTransferRecord =
                     dao.loadFormerClubPlayerRecord(SELLER_TID, PID);
-            require(sellerTransferRecord != null && sellerTransferRecord.getCurrent() == null
-                    && sellerSerialized.equals(sellerTransferRecord.getHistorical())
+            require(sellerTransferRecord != null && sellerTransferRecord.getCurrentRecord() == null
                     && sellerTransferRecord.getHistoricalRecord() != null
                     && sellerTransferRecord.getHistoricalRecord().snapshots.size() == 2
                     && Integer.valueOf(1210).equals(sellerTransferRecord.getTransferRound())
@@ -118,7 +108,7 @@ public final class FormerClubHistoryPersistenceHarness {
                     "Seller read must return the typed history chain and its independent incoming provenance");
             TeamPlayerDAO.FormerClubPlayerRecord legacySellerRecord =
                     dao.loadFormerClubPlayerRecord(DESTINATION_TID, INVALID_PID);
-            require(legacySellerRecord != null && legacySellerRecord.getCurrent() != null
+            require(legacySellerRecord != null && legacySellerRecord.getCurrentRecord() != null
                     && legacySellerRecord.getTransferRound() == null && legacySellerRecord.getSellerTid() == null,
                     "Legacy snapshots without a provenance row must remain readable with null metadata");
 
@@ -178,20 +168,14 @@ public final class FormerClubHistoryPersistenceHarness {
                             && afterPendingLookup.getOriginal().getOriginal() == null,
                     "PENDING lookup state exposed stale former-club snapshots");
             dao.clearTransferLookupPending(DESTINATION_TID, PID);
-            require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
+            require(destinationTransferRecord.equals(
+                            dao.loadRelational(DESTINATION_TID, "PLAYER").get(Integer.valueOf(PID))),
                     "Reading shared history must not rewrite the destination player record");
-            Jugador serializedView = new Jugador(Integer.valueOf(PID),
-                    Arrays.asList(loaded.serializar(true).split(",", -1)), true, null, null,
-                    UsuarioBO.leer_usuario("destination", false), null, null);
-            require(serializedView.getOriginal() != null
-                    && Integer.valueOf(1221).equals(serializedView.getOriginal().getJornada())
-                    && serializedView.getOriginal().getOriginal() == null,
-                    "Serializing the read-only view must not leak any former-club snapshots into the buyer record");
-            require(dao.load(DESTINATION_TID, PID, "PLAYER_HISTORY") == null,
+            require(dao.loadRelational(DESTINATION_TID, "PLAYER_HISTORY").isEmpty(),
                     "Former-club snapshots must never be copied into destination history");
-            require(sellerSerialized.equals(dao.load(SELLER_TID, PID, "PLAYER_HISTORY")),
+            require(sellerHistory.equals(dao.loadRelational(SELLER_TID, "PLAYER_HISTORY")),
                     "Reading shared history must not mutate the seller's persisted record");
-            require(olderSellerSerialized.equals(dao.load(OLDER_SELLER_TID, PID, "PLAYER_HISTORY")),
+            require(olderSellerHistory.equals(dao.loadRelational(OLDER_SELLER_TID, "PLAYER_HISTORY")),
                     "Reading recursive history must not mutate the older seller's persisted record");
             require(Integer.valueOf(1210).equals(dao.loadTransferRound(SELLER_TID, PID))
                     && Integer.valueOf(OLDER_SELLER_TID).equals(dao.loadTransferSellerTid(SELLER_TID, PID)),
@@ -205,7 +189,7 @@ public final class FormerClubHistoryPersistenceHarness {
                 missingTransferBoundaryRejected = expected.getMessage().contains("carece de jornada de traspaso");
             }
             require(missingTransferBoundaryRejected,
-                    "A serialized former-club account without its transfer boundary must be rejected");
+                    "A former-owner link without its transfer boundary must be rejected");
 
             // Consent is checked independently at each edge in the ownership chain.
             olderSellerUser.setCompartir_entrenamiento_traspasados(false);
@@ -258,14 +242,14 @@ public final class FormerClubHistoryPersistenceHarness {
             firstATenure.setOriginal(player(destinationUser, 100, RETURN_PID));
             firstATenure.setUsuario2(sellerUser);
             firstATenure.setJornada_traspaso(Integer.valueOf(150));
-            dao.save(DESTINATION_TID, "PLAYER_HISTORY", 0,
-                    Collections.singletonMap(Integer.valueOf(RETURN_PID), firstATenure.serializar(true)));
+            dao.saveRelational(DESTINATION_TID, "PLAYER_HISTORY",
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), TeamPlayerRecord.fromEntity(firstATenure)));
 
             Jugador bTenure = player(sellerUser, 130, RETURN_PID);
             bTenure.setUsuario2(destinationUser);
             bTenure.setJornada_traspaso(Integer.valueOf(120));
-            dao.save(SELLER_TID, "PLAYER_HISTORY", 0,
-                    Collections.singletonMap(Integer.valueOf(RETURN_PID), bTenure.serializar(true)));
+            dao.saveRelational(SELLER_TID, "PLAYER_HISTORY",
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), TeamPlayerRecord.fromEntity(bTenure)));
 
             Jugador cTenure = player(thirdClubUser, 260, RETURN_PID);
             cTenure.setUsuario2(destinationUser);
@@ -278,8 +262,8 @@ public final class FormerClubHistoryPersistenceHarness {
                     Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(250));
             Map<Integer, Integer> cSellerTids =
                     Collections.singletonMap(Integer.valueOf(RETURN_PID), Integer.valueOf(DESTINATION_TID));
-            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
-                    Collections.singletonMap(Integer.valueOf(RETURN_PID), cTenure.serializar(true)),
+            dao.saveRelationalAndClearLegacy(THIRD_CLUB_TID, "PLAYER",
+                    Collections.singletonMap(Integer.valueOf(RETURN_PID), TeamPlayerRecord.fromEntity(cTenure)),
                     cTransferRounds, cSellerTids);
 
             TeamPlayerDAO.FormerClubPlayerRecord firstATenureRecord =
@@ -312,9 +296,10 @@ public final class FormerClubHistoryPersistenceHarness {
                             && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario().getTid())
                             && Integer.valueOf(DESTINATION_TID).equals(aSecondTenure.getUsuario_jornada().getTid()),
                     "Training calculation overwrote the owner of a shared former-club snapshot");
-            require(dao.load(DESTINATION_TID, RETURN_PID, "PLAYER_HISTORY")
-                    .equals(firstATenure.serializar(true))
-                    && dao.load(SELLER_TID, RETURN_PID, "PLAYER_HISTORY").equals(bTenure.serializar(true)),
+            require(dao.loadRelational(DESTINATION_TID, "PLAYER_HISTORY")
+                            .get(Integer.valueOf(RETURN_PID)).equals(TeamPlayerRecord.fromEntity(firstATenure))
+                    && dao.loadRelational(SELLER_TID, "PLAYER_HISTORY")
+                            .get(Integer.valueOf(RETURN_PID)).equals(TeamPlayerRecord.fromEntity(bTenure)),
                     "Reconstructing repeated club tenures must not rewrite either account's source history");
 
             // A -> B (no training record) -> A -> C. B is deliberately absent
@@ -325,9 +310,9 @@ public final class FormerClubHistoryPersistenceHarness {
             aReturnedWithoutBTraining.setOriginal(player(destinationUser, 100, NO_TRAINING_PID));
             aReturnedWithoutBTraining.setUsuario2(sellerUser);
             aReturnedWithoutBTraining.setJornada_traspaso(Integer.valueOf(250));
-            dao.save(DESTINATION_TID, "PLAYER_HISTORY", 0,
+            dao.saveRelational(DESTINATION_TID, "PLAYER_HISTORY",
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID),
-                            aReturnedWithoutBTraining.serializar(true)));
+                            TeamPlayerRecord.fromEntity(aReturnedWithoutBTraining)));
             saveProvenance(dao, database, DESTINATION_TID, NO_TRAINING_PID, 250, SELLER_TID);
 
             Jugador cWithoutBTraining = player(thirdClubUser, 400, NO_TRAINING_PID);
@@ -338,8 +323,8 @@ public final class FormerClubHistoryPersistenceHarness {
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(350));
             Map<Integer, Integer> noTrainingSellers =
                     Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(DESTINATION_TID));
-            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
-                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), cWithoutBTraining.serializar(true)),
+            dao.saveRelationalAndClearLegacy(THIRD_CLUB_TID, "PLAYER",
+                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), TeamPlayerRecord.fromEntity(cWithoutBTraining)),
                     noTrainingRounds, noTrainingSellers);
 
             Jugador noTrainingChain = AsistenteBO.leer_jugador(THIRD_CLUB_TID, "Third Club", false,
@@ -393,8 +378,7 @@ public final class FormerClubHistoryPersistenceHarness {
         Map<Integer, Integer> sellers = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(sellerTid));
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            dao.saveWithinTransaction(connection, destinationTid, "PLAYER", 0,
-                    Collections.<Integer, String>emptyMap(), rounds, sellers, false);
+            dao.saveTransferProvenanceWithinTransaction(connection, destinationTid, rounds, sellers, true);
             connection.commit();
         }
     }
