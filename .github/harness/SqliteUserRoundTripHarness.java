@@ -153,34 +153,11 @@ public final class SqliteUserRoundTripHarness {
         if (!"Porteria-Defensa---,,1;2;3;4;5;6;7;8,5.500,4.250,new-extra,*".equals(record.getTraining().get(993)))
             throw new AssertionError("Four-formation training or exact decimal levels were lost: " + record.getTraining().get(993));
 
-        // Simulate a database created by the previous application version:
-        // a serialized training row exists in the staging table after account
-        // migration has already completed.
-        try (java.sql.Connection connection = database.openConnection();
-             java.sql.Statement createLegacyTable = connection.createStatement()) {
-            createLegacyTable.execute("CREATE TABLE user_training (" +
-                    "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
-                    "round_no INTEGER NOT NULL,serialized_data TEXT NOT NULL,PRIMARY KEY(user_id,round_no))");
-        }
-        try (java.sql.Connection connection = database.openConnection();
-             java.sql.PreparedStatement legacyTraining = connection.prepareStatement(
-                     "INSERT INTO user_training(user_id,round_no,serialized_data) " +
-                     "SELECT user_id,90,? FROM app_user WHERE login='levi'")) {
-            legacyTraining.setString(1, "Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*");
-            legacyTraining.executeUpdate();
-        }
-        dao.migrateLegacy(legacyStore, root);
+        // No intermediate SQLite training table is supported. All rounds are
+        // imported directly from the original account .properties document.
         UserDAO.UserRecord afterLegacyImport = dao.load("levi");
-        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*".equals(
-                afterLegacyImport.getTraining().get(90)))
-            throw new AssertionError("Previously persisted serialized SQLite training row was not converted");
-        try (java.sql.Connection connection = database.openConnection();
-             java.sql.PreparedStatement q = connection.prepareStatement(
-                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='user_training'");
-             java.sql.ResultSet r = q.executeQuery()) {
-            if (!r.next() || r.getInt(1) != 0)
-                throw new AssertionError("Legacy serialized training table was not dropped after conversion");
-        }
+        if (afterLegacyImport.getTrainingRounds().size() != 4)
+            throw new AssertionError("Legacy .properties training rounds were not all imported");
 
         // Exercise the normal typed write path used by UsuarioBO. No training
         // row is serialized to a comma-delimited payload on this path.
@@ -242,28 +219,10 @@ public final class SqliteUserRoundTripHarness {
         if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not read the imported value");
 
-        // Simulate an older SQLite schema where app_user still held the
-        // positional payload. Remove the typed row and verify atomic conversion
-        // plus DROP COLUMN during the next migration pass.
-        try (java.sql.Connection connection = database.openConnection();
-             java.sql.Statement statement = connection.createStatement()) {
-            statement.execute("ALTER TABLE app_user ADD COLUMN serialized_data TEXT");
-            try (java.sql.PreparedStatement update = connection.prepareStatement(
-                    "UPDATE app_user SET serialized_data=? WHERE login='levi'")) {
-                update.setString(1, expectedAccountPayload);
-                update.executeUpdate();
-            }
-            statement.execute("DELETE FROM app_user_account WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
-        }
-        dao.migrateLegacy(legacyStore, root);
-        UserDAO.UserRecord afterAccountUpgrade = dao.load("levi");
-        if (afterAccountUpgrade == null || !expectedAccountPayload.equals(afterAccountUpgrade.getSerialized()))
-            throw new AssertionError("Legacy app_user serialized_data column was not migrated losslessly");
-        try (java.sql.Connection connection = database.openConnection();
-             java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(app_user)")) {
-            while (columns.next()) if ("serialized_data".equals(columns.getString("name")))
-                throw new AssertionError("Legacy app_user.serialized_data column was not removed after conversion");
-        }
+        // The account payload is imported directly into named columns and
+        // ordered extensions; no serialized SQLite compatibility column exists.
+        if (afterLegacyImport == null || !expectedAccountPayload.equals(afterLegacyImport.getSerialized()))
+            throw new AssertionError("Imported account fields did not round-trip losslessly");
         Usuario sessionUser = new Usuario(Integer.valueOf(123), "Club");
         sessionUser.setLogin("levi");
         sessionUser.setCompartir_entrenamiento_traspasados(false);
@@ -290,16 +249,14 @@ public final class SqliteUserRoundTripHarness {
         if (!"Defensa,,,,,*".equals(reloaded.getTraining().get(89))) throw new AssertionError("New training row missing");
         if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*".equals(reloaded.getTraining().get(12)))
             throw new AssertionError("Legacy training unknown tokens were not round-tripped");
-        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,sqlite-extra,*".equals(reloaded.getTraining().get(90)))
-            throw new AssertionError("Upgraded SQLite training history was not round-tripped");
         if (!"Defensa-Porteria---,,8;7;6;5;4;3;2;1,6.25,4.75,new-extra,*".equals(reloaded.getTraining().get(993)))
             throw new AssertionError("Edited current training round lost typed fields or opaque extensions");
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
                      "SELECT COUNT(*) FROM user_training_round WHERE user_id=(SELECT user_id FROM app_user WHERE login='levi')");
              java.sql.ResultSet r = q.executeQuery()) {
-            if (!r.next() || r.getInt(1) != 7)
-                throw new AssertionError("Expected seven normalized training rounds after preserving the unknown-only round");
+            if (!r.next() || r.getInt(1) != 6)
+                throw new AssertionError("Expected six normalized training rounds after preserving the unknown-only round");
         }
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(

@@ -57,13 +57,13 @@ public final class SqliteSchemaUpgradeHarness {
             new SqliteDatabase(intermediateFile.toFile(), true).initialize();
         } catch (SQLException expected) {
             rejected = expected.getMessage().contains("Unsupported SQLite schema");
-                    // A intermediate test database is deliberately not an upgrade source.
+                    // An intermediate test database is deliberately not an upgrade source.
         }
         if (!rejected) throw new AssertionError("Intermediate SQLite databases must not be upgraded");
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
              Statement statement = connection.createStatement();
              java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            if (!result.next() || result.getInt(1) != 18)
+            if (!result.next() || result.getInt(1) != 2)
                 throw new AssertionError("Rejected intermediate database was modified");
         }
 

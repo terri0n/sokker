@@ -18,6 +18,9 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
+import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
+import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.UserScoutDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
@@ -176,20 +179,27 @@ public final class AccountDeletionHarness {
         SqliteDatabase assistantDatabase =
                 new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
-        // The earlier one-shot import has already normalized the principal
-        // account. This test only verifies that the independent test-user and
-        // PID-zero documents are still imported when their markers are absent.
+        SqlitePropertiesStore legacyStore = new SqlitePropertiesStore(assistantDatabase, data.toFile());
+
+        // Complete the normal account/player import first, but deliberately
+        // leave the independent test-user and PID-zero documents pending.
         try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement marker = connection.prepareStatement(
                  "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-            marker.setString(1, "legacy_properties_migrated");
-            marker.setLong(2, System.currentTimeMillis());
-            marker.executeUpdate();
-            marker.setString(1, "team_players_legacy_imported");
-            marker.setLong(2, System.currentTimeMillis());
-            marker.executeUpdate();
-            marker.setString(1, "users_legacy_imported");
-            marker.setLong(2, System.currentTimeMillis());
+            for (String name : new String[] {"test_players_legacy_imported",
+                    "test_users_legacy_imported", "legacy_properties_migrated"}) {
+                marker.setString(1, name);
+                marker.setLong(2, System.currentTimeMillis());
+                marker.addBatch();
+            }
+            marker.executeBatch();
+        }
+        new TeamPlayerDAO(assistantDatabase).migrateLegacy(legacyStore, data.toFile());
+        new UserDAO(assistantDatabase).migrateLegacy(legacyStore, data.toFile());
+
+        try (java.sql.Connection connection = assistantDatabase.openConnection();
+             java.sql.PreparedStatement marker = connection.prepareStatement(
+                 "DELETE FROM migration_marker WHERE name IN ('test_players_legacy_imported','test_users_legacy_imported')")) {
             marker.executeUpdate();
         }
 
