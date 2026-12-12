@@ -844,6 +844,26 @@ public final class TeamPlayerDAO {
                 d.executeUpdate();
             }
             try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM team_player_snapshot_extension WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM team_player_snapshot WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM team_player_relational WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            try (PreparedStatement d = c.prepareStatement(
+                    "DELETE FROM player_group_assignment WHERE tid=? AND pid=0")) {
+                d.setInt(1, tid);
+                d.executeUpdate();
+            }
+            try (PreparedStatement d = c.prepareStatement(
                     "DELETE FROM team_player_document WHERE tid=? AND source_path LIKE 'prueba/%'")) {
                 d.setInt(1, tid);
                 d.executeUpdate();
@@ -859,7 +879,7 @@ public final class TeamPlayerDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                String[] tables = {"team_player", "team_player_extension", "team_player_document", "player_group_assignment"};
+                String[] tables = {"team_player", "team_player_extension", "team_player_document", "team_player_relational", "team_player_snapshot", "team_player_snapshot_extension", "player_group_assignment", "player_transfer_lookup_pending", "player_transfer_lookup_none"};
                 for (String table : tables) {
                     try (PreparedStatement d = c.prepareStatement("DELETE FROM " + table + " WHERE tid=?")) {
                         d.setInt(1, tid);
