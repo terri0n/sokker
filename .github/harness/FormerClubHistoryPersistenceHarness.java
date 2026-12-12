@@ -80,7 +80,7 @@ public final class FormerClubHistoryPersistenceHarness {
             destinationRoot.setUsuario2(sellerUser);
             destinationRoot.setJornada_traspaso(Integer.valueOf(1221));
             destinationRoot.setOriginal(player(destinationUser, 1221));
-            Jugador malformedTransfer = player(destinationUser, 1222);
+            Jugador malformedTransfer = player(destinationUser, 1222, INVALID_PID);
             malformedTransfer.setUsuario2(sellerUser);
             Map<Integer, TeamPlayerRecord> destinationRecord = new HashMap<Integer, TeamPlayerRecord>();
             destinationRecord.put(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(destinationRoot));
