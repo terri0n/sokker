@@ -635,8 +635,10 @@ public final class UserDAO {
             throws SQLException {
         if (serialized == null) throw new SQLException("Missing serialized account data for " + path);
         int separator = serialized.indexOf(',');
-        if (separator <= 0) throw new SQLException("Invalid serialized account login in " + path);
-        return login + serialized.substring(separator);
+        if (separator == 0) throw new SQLException("Invalid serialized account login in " + path);
+        // A few old/test account documents contain only the login token.
+        // They are valid minimal payloads and must remain importable.
+        return separator < 0 ? login : login + serialized.substring(separator);
     }
 
     private UserAccountCodec.AccountData loadAccountData(Connection c, long userId, String login) throws SQLException {
