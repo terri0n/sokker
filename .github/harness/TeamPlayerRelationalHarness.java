@@ -64,6 +64,9 @@ public final class TeamPlayerRelationalHarness {
         TeamPlayerRecord loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
         require(loaded != null && loaded.snapshots.size() == 2,
                 "Current and previous player snapshots were not stored as separate rows");
+        require(players.get(Integer.valueOf(9001)).equals(loaded)
+                        && players.get(Integer.valueOf(9001)).hashCode() == loaded.hashCode(),
+                "Typed player records are not value-comparable after a relational round trip");
         Jugador restored = loaded.toEntity(owner, former);
         require("Relational Player".equals(restored.getNombre())
                         && Integer.valueOf(20).equals(restored.getEdad())
