@@ -1323,40 +1323,20 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		if (database == null) throw new IOException("Asistente SQLite no está inicializado");
 		long expectedUserUpdatedAt = UsuarioBO.obtener_ultima_actualizacion(_usuario.getLogin());
 		TeamPlayerDAO playerDao = new TeamPlayerDAO(new SqliteDatabase(database, true));
-		Map<Integer, String> expectedCurrentPlayers;
-		Map<Integer, String> expectedHistoricalPlayers;
-		Map<Integer, String> expectedCurrentJuniors;
-		Map<Integer, String> expectedHistoricalJuniors;
-		Map<Integer, Integer> expectedTransferRounds;
+        Map<Integer, Integer> expectedTransferRounds;
         Map<Integer, Integer> expectedTransferSellerTids;
         Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers;
         Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers;
         Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors;
         Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors;
-        Map<Integer, TeamPlayerRecord> initialTypedCurrentPlayers;
-        Map<Integer, TeamPlayerRecord> initialTypedHistoricalPlayers;
-        Map<Integer, TeamPlayerRecord> initialTypedCurrentJuniors;
-        Map<Integer, TeamPlayerRecord> initialTypedHistoricalJuniors;
-		try {
-			expectedCurrentPlayers = playerDao.load(tid, "PLAYER", 0);
-			expectedHistoricalPlayers = playerDao.load(tid, "PLAYER_HISTORY", 0);
-			expectedCurrentJuniors = playerDao.load(tid, "JUVENILE", 0);
-			expectedHistoricalJuniors = playerDao.load(tid, "JUVENILE_HISTORY", 0);
+        try {
             expectedTypedCurrentPlayers = playerDao.loadRelational(tid, "PLAYER");
             expectedTypedHistoricalPlayers = playerDao.loadRelational(tid, "PLAYER_HISTORY");
             expectedTypedCurrentJuniors = playerDao.loadRelational(tid, "JUVENILE");
             expectedTypedHistoricalJuniors = playerDao.loadRelational(tid, "JUVENILE_HISTORY");
-			expectedTransferRounds = playerDao.loadTransferRounds(tid);
+            expectedTransferRounds = playerDao.loadTransferRounds(tid);
             expectedTransferSellerTids = playerDao.loadTransferSellerTids(tid);
-            initialTypedCurrentPlayers = completar_registros_relacionales(tid, "PLAYER",
-                    expectedCurrentPlayers, expectedTypedCurrentPlayers, _usuario, _usuario.getDef_equipo());
-            initialTypedHistoricalPlayers = completar_registros_relacionales(tid, "PLAYER_HISTORY",
-                    expectedHistoricalPlayers, expectedTypedHistoricalPlayers, _usuario, _usuario.getDef_equipo());
-            initialTypedCurrentJuniors = completar_registros_relacionales(tid, "JUVENILE",
-                    expectedCurrentJuniors, expectedTypedCurrentJuniors, _usuario, _usuario.getDef_equipo());
-            initialTypedHistoricalJuniors = completar_registros_relacionales(tid, "JUVENILE_HISTORY",
-                    expectedHistoricalJuniors, expectedTypedHistoricalJuniors, _usuario, _usuario.getDef_equipo());
-		} catch (SQLException e) {
+        } catch (SQLException e) {
 			throw new IOException("No se pudo leer el estado inicial del equipo " + tid, e);
 		}
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>(expectedTransferRounds);
@@ -1381,8 +1361,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 			} catch (SQLException e) {
 				throw new IOException("No se pudieron leer los reintentos de procedencia del equipo " + tid, e);
 			}
-			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedCurrentPlayers.keySet());
-            pidsExistentes.addAll(expectedTypedCurrentPlayers.keySet());
+			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedTypedCurrentPlayers.keySet());
 			// A player already present in the roster is queried again only when a
 			// previous transfer lookup failed and is explicitly pending.
 			pidsExistentes.removeAll(reintentosPendientes);
@@ -1456,48 +1435,20 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
         // The serialized maps remain a one-way fallback while old installations
         // are being lazily backfilled.
         List<Jugador> jugadores = new ArrayList<Jugador>();
-        boolean typedCurrentComplete = !initialTypedCurrentPlayers.isEmpty()
-                && (expectedCurrentPlayers.isEmpty()
-                        || initialTypedCurrentPlayers.keySet().equals(expectedCurrentPlayers.keySet()));
-        if (typedCurrentComplete) {
-            for (TeamPlayerRecord record : initialTypedCurrentPlayers.values()) {
-                Jugador jugador = record.toEntity(_usuario, null);
-                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                jugador.setEquipo(_usuario.getDef_equipo());
-                jugadores.add(jugador);
-            }
-        } else {
-            for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
-                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, null, _usuario, null, null);
-                Integer transferRound = transferRounds.get(record.getKey());
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                jugador.setEquipo(_usuario.getDef_equipo());
-                jugadores.add(jugador);
-            }
+        for (TeamPlayerRecord record : expectedTypedCurrentPlayers.values()) {
+            Jugador jugador = record.toEntity(_usuario, null);
+            Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            jugador.setEquipo(_usuario.getDef_equipo());
+            jugadores.add(jugador);
         }
         List<Jugador> jugadores_historico = new ArrayList<Jugador>();
-        boolean typedHistoryComplete = !initialTypedHistoricalPlayers.isEmpty()
-                && (expectedHistoricalPlayers.isEmpty()
-                        || initialTypedHistoricalPlayers.keySet().equals(expectedHistoricalPlayers.keySet()));
-        if (typedHistoryComplete) {
-            for (TeamPlayerRecord record : initialTypedHistoricalPlayers.values()) {
-                Jugador jugador = record.toEntity(_usuario, null);
-                Integer transferRound = expectedTransferRounds.get(Integer.valueOf(record.pid));
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                jugador.setEquipo(_usuario.getDef_equipo());
-                jugadores_historico.add(jugador);
-            }
-        } else {
-            for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
-                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, null, _usuario, null, null);
-                Integer transferRound = expectedTransferRounds.get(record.getKey());
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
-                jugador.setEquipo(_usuario.getDef_equipo());
-                jugadores_historico.add(jugador);
-            }
+        for (TeamPlayerRecord record : expectedTypedHistoricalPlayers.values()) {
+            Jugador jugador = record.toEntity(_usuario, null);
+            Integer transferRound = expectedTransferRounds.get(Integer.valueOf(record.pid));
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            jugador.setEquipo(_usuario.getDef_equipo());
+            jugadores_historico.add(jugador);
         }
         // These objects were loaded from the persisted pre-update state. Restore
         // their seller references from that same snapshot; transferSellerTids may
@@ -1599,30 +1550,15 @@ if (nuevo.getLesion() > 0) {
 			}
 		}
         List<Juvenil> juveniles = new ArrayList<Juvenil>();
-        boolean typedJuniorsComplete = !initialTypedCurrentJuniors.isEmpty()
-                && (expectedCurrentJuniors.isEmpty()
-                        || initialTypedCurrentJuniors.keySet().equals(expectedCurrentJuniors.keySet()));
-        if (typedJuniorsComplete) {
-            for (TeamPlayerRecord record : initialTypedCurrentJuniors.values())
-                juveniles.add((Juvenil) record.toEntity(_usuario, null));
-        } else {
-            for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
-                juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, _usuario));
-            }
+        List<Juvenil> juveniles = new ArrayList<Juvenil>();
+        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
+            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
+            juveniles.add((Juvenil) record.toEntity(_usuario, null));
         }
         List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
-        boolean typedJuniorHistoryComplete = !initialTypedHistoricalJuniors.isEmpty()
-                && (expectedHistoricalJuniors.isEmpty()
-                        || initialTypedHistoricalJuniors.keySet().equals(expectedHistoricalJuniors.keySet()));
-        if (typedJuniorHistoryComplete) {
-            for (TeamPlayerRecord record : initialTypedHistoricalJuniors.values())
-                juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
-        } else {
-            for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
-                juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, _usuario));
-            }
+        for (TeamPlayerRecord record : expectedTypedHistoricalJuniors.values()) {
+            if (!record.junior) throw new IllegalStateException("Non-junior record in historical junior dataset: " + record.pid);
+            juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
         }
 		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
 		
@@ -1670,12 +1606,11 @@ if (nuevo.getLesion() > 0) {
 			}
 			try {
 				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).saveTyped(tid,
-					expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors, expectedHistoricalJuniors,
-					expectedTransferRounds, expectedTransferSellerTids, transferRounds, transferSellerTids,
-					expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
-					expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
-					typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
-					userData, expectedUserUpdatedAt);
+                    expectedTransferRounds, expectedTransferSellerTids, transferRounds, transferSellerTids,
+                    expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
+                    expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
+                    typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
+                    userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("No se pudo confirmar la actualización completa del equipo " + tid, e);
