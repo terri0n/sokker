@@ -126,6 +126,7 @@ public final class SqlitePersistence {
 
         reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
         new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
 
         if (!asistenteLegacyImported) {
             reportPhase(progress, "Confirmando migración de Sokker Asistente");
