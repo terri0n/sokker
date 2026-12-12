@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 16;
+    private static final int SCHEMA_VERSION = 17;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -192,6 +192,39 @@ public final class SqliteDatabase {
                     "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
             migrateTeamPlayerPidZero(connection);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_lookup ON team_player(tid,record_type,snapshot_round,pid)");
+            // Typed player/junior rows are introduced alongside the legacy
+            // payload during the verified cutover. The legacy table remains
+            // the import/rollback source until all readers and writers switch.
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
+                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
+                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
+                    "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
+                    "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
+                    "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
+                    "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
+                    "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
+                    "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
+                    "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
+                    "PRIMARY KEY(tid,pid,record_type))");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
+                    "ON team_player_relational(tid,record_type,pid)");
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
+                    "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
+                    "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
+                    "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
+                    "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
+                    "junior_level INTEGER, junior_weeks INTEGER," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_index)," +
+                    "FOREIGN KEY(tid,pid,record_type) REFERENCES team_player_relational(tid,pid,record_type) ON DELETE CASCADE)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
+                    "ON team_player_snapshot(tid,record_type,pid,round_no)");
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot_extension (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_index,ordinal)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_index) REFERENCES team_player_snapshot(tid,pid,record_type,snapshot_index) ON DELETE CASCADE)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_document (" +
                     "source_path TEXT PRIMARY KEY NOT NULL, tid INTEGER NOT NULL, " +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
