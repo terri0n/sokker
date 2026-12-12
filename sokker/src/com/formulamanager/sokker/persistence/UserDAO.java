@@ -306,6 +306,11 @@ public final class UserDAO {
                 "DELETE FROM user_training WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
         }
+        // Explicitly clear children as well as parents. This also handles
+        // databases created before the extension FK was introduced.
+        try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_extension WHERE user_id=?")) {
+            d.setLong(1, id); d.executeUpdate();
+        }
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_round WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
         }
@@ -767,6 +772,12 @@ public final class UserDAO {
 
     private void insertTrainingRound(Connection c, long userId, int round,
             UserTrainingRoundCodec.RoundData data, boolean replace) throws SQLException {
+        if (replace) try (PreparedStatement d = c.prepareStatement(
+                "DELETE FROM user_training_extension WHERE user_id=? AND round_no=?")) {
+            d.setLong(1, userId);
+            d.setInt(2, round);
+            d.executeUpdate();
+        }
         String insertMode = replace ? "INSERT OR REPLACE" : "INSERT OR IGNORE";
         String sql = insertMode + " INTO user_training_round(user_id,round_no,format_version,base_field_count," +
                 "sentinel_present,training_0,training_1,training_2,training_3,training_type_overflow,demarcation," +
