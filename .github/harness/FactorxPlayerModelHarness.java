@@ -55,7 +55,22 @@ public final class FactorxPlayerModelHarness {
                 List<JugadorFactorX> importedCurrent=FactorxJugadorBO.leer_jugadores(type,FactorxBO.getEdicion(1100),true);
                 require(importedCurrent.size()==1 && importedCurrent.get(0).getPid()==7000+type.ordinal(),"Legacy current players were not migrated for "+type);
                 List<JugadorFactorX> importedHistory=FactorxJugadorBO.leer_jugadores(type,30,false);
-                require(importedHistory.size()==1,"Legacy history was not migrated for "+type);
+                if (importedHistory.size() != 1) {
+                    StringBuilder diagnostic = new StringBuilder();
+                    try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
+                            + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
+                         PreparedStatement query = connection.prepareStatement(
+                            "SELECT scope,record_type,edition,snapshot_round,age FROM factorx_player WHERE pid=?")) {
+                        query.setInt(1, 7000 + type.ordinal());
+                        try (ResultSet rows = query.executeQuery()) {
+                            while (rows.next()) diagnostic.append(rows.getString(1)).append('/')
+                                    .append(rows.getString(2)).append('/').append(rows.getInt(3)).append('/')
+                                    .append(rows.getInt(4)).append('/').append(rows.getInt(5)).append(';');
+                        }
+                    }
+                    throw new AssertionError("Legacy history was not migrated for " + type
+                            + "; stored rows=" + diagnostic);
+                }
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);
                 require(Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current source was not retained for "+type);
                 require(Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history source was not retained for "+type);
