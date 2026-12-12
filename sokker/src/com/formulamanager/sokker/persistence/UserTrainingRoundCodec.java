@@ -11,8 +11,8 @@ import java.util.List;
  * skills, levels and ordered unknown tokens separately. This codec exists
  * only at the boundary with the current Usuario model.
  */
-final class UserTrainingRoundCodec {
-    static final class RoundData {
+public final class UserTrainingRoundCodec {
+    public static final class RoundData {
         int formatVersion;
         int baseFieldCount;
         boolean sentinelPresent;
@@ -25,7 +25,22 @@ final class UserTrainingRoundCodec {
         String juniorLevel;
         final List<String> extensions = new ArrayList<String>();
 
-        String toLegacyPayload() {
+        public int getFormatVersion() { return formatVersion; }
+        public int getBaseFieldCount() { return baseFieldCount; }
+        public boolean isSentinelPresent() { return sentinelPresent; }
+        public String getTraining(int formation) {
+            if (formation < 0 || formation >= training.length) throw new IndexOutOfBoundsException("formation");
+            return training[formation];
+        }
+        public String getDemarcation() { return demarcation; }
+        public Integer[] getCoachSkills() { return coachSkills.clone(); }
+        public String getCoachPayloadFallback() { return coachPayloadFallback; }
+        public String getAssistantLevel() { return assistantLevel; }
+        public String getJuniorLevel() { return juniorLevel; }
+        public List<String> getExtensions() {
+            return java.util.Collections.unmodifiableList(new ArrayList<String>(extensions));
+        }
+        public String toLegacyPayload() {
             List<String> fields = new ArrayList<String>();
             String types;
             if (formatVersion == 0) {
@@ -50,7 +65,7 @@ final class UserTrainingRoundCodec {
 
     private UserTrainingRoundCodec() {}
 
-    static RoundData parse(String serialized) throws IllegalArgumentException {
+    public static RoundData parse(String serialized) throws IllegalArgumentException {
         if (serialized == null) throw new IllegalArgumentException("Training payload is null");
         String[] fields = serialized.split(",", -1);
         int sentinel = -1;
