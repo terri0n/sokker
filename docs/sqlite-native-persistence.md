@@ -18,7 +18,7 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 15)
+## Current-state findings (schema version 16)
 
 The current SQLite migration is not yet native relational persistence:
 
@@ -729,3 +729,12 @@ The relational round stores the four formation-specific training types, the lega
 `UserDAO.load` reconstructs the current in-memory training payload from typed rows, so existing `UsuarioBO` parsing remains compatible while persistence no longer stores the serialized row. The loader has a temporary fallback to the old table for partially upgraded databases. `UserDAO.saveWithinTransaction` writes the typed tables and clears any staging rows in the same transaction.
 
 The `SqliteUserRoundTripHarness` verifies pre/post format rows, all four training types, coach vectors, nullable/decimal levels, ordered unknown fields, conversion of pre-existing SQLite serialized rows, and that the legacy staging table is empty after migration. Source `.properties` files remain unchanged.
+
+
+## Relational account fields (schema version 16)
+
+`app_user_account` now stores each known `Usuario` field in a named column, with `app_user` retaining identity, account type, parent relationship, notes, deletion request and activity timestamp. Future positional fields are held in ordinal `app_user_account_extension` rows. The account field codec preserves the original field count and sentinel, keeps empty unknown fields, and clears the two retired automatic-update credential slots.
+
+New databases do not create `app_user.serialized_data`. On upgrade, `UserDAO.migrateLegacy` detects the old column, converts every non-null account payload into named fields and ordered extensions in the same transaction, then drops the old column. A pre-existing typed row wins if an earlier upgrade attempt wrote it before interruption. Account reads, saves, list/count operations, parent-account resolution and scout relationship validation now use `app_user_account`; the old positional string is reconstructed only in memory for the current `Usuario` constructor/serializer boundary.
+
+`SqliteUserRoundTripHarness` checks the full known-field mapping, retired secret removal, unknown trailing values (including empty values), import from legacy `.properties`, upgrade from an old SQLite `serialized_data` column, and removal of that column. `AccountDeletionHarness` also simulates the old schema when validating test-user migration.
