@@ -121,6 +121,35 @@ public class SqliteLegacyImportHarness {
                         && java.util.Arrays.equals(externalBytes, Files.readAllBytes(external.toPath())),
                 "Imported external source must remain byte-for-byte intact after retries");
 
+        // The production backup can accidentally contain a second
+        // asistente_backup directory. This pass intentionally imports only
+        // the principal root, but must still recurse into unrelated folders.
+        File asistenteRoot = new File(root, "asistente_backup");
+        File nestedAsistente = new File(asistenteRoot, "asistente_backup");
+        File nestedFactorx = new File(asistenteRoot, "factorx");
+        if (!nestedAsistente.mkdirs() || !nestedFactorx.mkdirs())
+            throw new IllegalStateException("Cannot create nested Asistente inventory fixture");
+        Files.write(new File(asistenteRoot, "principal.properties").toPath(),
+                "principal=kept\\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(new File(nestedAsistente, "ignored.properties").toPath(),
+                "nested=ignored\\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(new File(nestedFactorx, "metadata.properties").toPath(),
+                "factorx=kept\\n".getBytes(StandardCharsets.ISO_8859_1));
+        SqliteDatabase principalDatabase = new SqliteDatabase(new File(root, "principal-only.db"));
+        LegacyPropertiesImporter principalImporter =
+                new LegacyPropertiesImporter(principalDatabase, asistenteRoot);
+        LegacyPropertiesImporter.ImportReport principalReport = principalImporter.importAll();
+        require(principalReport.getDiscovered() == 2 && principalReport.getImported() == 2,
+                "Principal Asistente import must skip only the accidentally nested Asistente root");
+        require("kept".equals(readProperty(principalDatabase, "principal.properties", "principal")),
+                "Principal Asistente document was not imported");
+        require("kept".equals(readProperty(principalDatabase, "factorx/metadata.properties", "factorx")),
+                "Unrelated nested Factor X document must remain importable");
+        require(readProperty(principalDatabase, "asistente_backup/ignored.properties", "nested") == null,
+                "Nested duplicate Asistente root was imported unexpectedly");
+        require(new File(nestedAsistente, "ignored.properties").isFile(),
+                "Skipping the nested tree must not delete its source files");
+
         verifyIntermediateSchemaRejected(root);
         System.out.println("SqliteLegacyImportHarness: OK");
     }
