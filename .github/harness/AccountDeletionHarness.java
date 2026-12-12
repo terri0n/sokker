@@ -331,7 +331,15 @@ public final class AccountDeletionHarness {
         for (Field field : SqlitePersistence.class.getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers()) && !Modifier.isFinal(field.getModifiers())) {
                 field.setAccessible(true);
-                field.set(null, null);
+                if (field.getType() == boolean.class) field.setBoolean(null, false);
+                else if (field.getType() == int.class) field.setInt(null, 0);
+                else if (field.getType() == long.class) field.setLong(null, 0L);
+                else if (field.getType() == double.class) field.setDouble(null, 0d);
+                else if (field.getType() == float.class) field.setFloat(null, 0f);
+                else if (field.getType() == short.class) field.setShort(null, (short) 0);
+                else if (field.getType() == byte.class) field.setByte(null, (byte) 0);
+                else if (field.getType() == char.class) field.setChar(null, (char) 0);
+                else field.set(null, null);
             }
         }
     }
