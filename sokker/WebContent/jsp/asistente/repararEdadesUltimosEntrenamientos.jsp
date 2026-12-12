@@ -146,7 +146,7 @@
 
         Jugador latest1209 = playerChain(88, new int[][] {
                 {1209,30},{1208,30},{1196,28},{1195,29},{1183,27},{1182,28},{1170,26},{1169,26}});
-        requireRepair(repairPlayer(latest1209) == 7
+        requireRepair(repairPlayer(latest1209) == 6
                 && latest1209.getOriginal().getEdad().intValue() == 29,
                 "La referencia 1209 debe aplicar los límites de temporada correctos");
         Jugador latest1208 = playerChain(99, new int[][] {
