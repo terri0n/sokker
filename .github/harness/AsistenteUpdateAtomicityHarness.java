@@ -13,6 +13,10 @@ import com.formulamanager.sokker.persistence.AsistenteUpdateDAO;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
+import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Juvenil;
+import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.UserDAO;
 
 /** Proves that player, junior and user jornada state is one SQLite transaction. */
@@ -33,6 +37,18 @@ public final class AsistenteUpdateAtomicityHarness {
         Map<Integer, Integer> oldTransferSellerTids = Collections.emptyMap();
         Map<Integer, Integer> newTransferRounds = singletonTransfer(20, 1221);
         Map<Integer, Integer> newTransferSellerTids = singletonTransfer(20, 5661);
+        Map<Integer, TeamPlayerRecord> oldTypedPlayers = typedPlayer(123, 10, 1000);
+        Map<Integer, TeamPlayerRecord> oldTypedHistory = typedPlayer(123, 11, 990);
+        Map<Integer, TeamPlayerRecord> oldTypedJuniors = typedJunior(123, 12, 1000);
+        Map<Integer, TeamPlayerRecord> oldTypedJuniorHistory = typedJunior(123, 13, 990);
+        Map<Integer, TeamPlayerRecord> newTypedPlayers = typedPlayer(123, 20, 1100);
+        Map<Integer, TeamPlayerRecord> newTypedHistory = typedPlayer(123, 21, 1090);
+        Map<Integer, TeamPlayerRecord> newTypedJuniors = typedJunior(123, 22, 1100);
+        Map<Integer, TeamPlayerRecord> newTypedJuniorHistory = typedJunior(123, 23, 1090);
+        players.saveRelational(123, "PLAYER", oldTypedPlayers);
+        players.saveRelational(123, "PLAYER_HISTORY", oldTypedHistory);
+        players.saveRelational(123, "JUVENILE", oldTypedJuniors);
+        players.saveRelational(123, "JUVENILE_HISTORY", oldTypedJuniorHistory);
         players.save(123, "PLAYER", 0, oldPlayers);
         players.save(123, "PLAYER_HISTORY", 0, oldHistory);
         players.save(123, "JUVENILE", 0, oldJuniors);
@@ -52,7 +68,8 @@ public final class AsistenteUpdateAtomicityHarness {
                     oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                     new UserDAO.SaveData("atomic", "different-login,*", "must-rollback", null,
-                            Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt);
+                            Collections.<Integer, String>emptyMap(), new Properties()), expectedUserUpdatedAt,
+                    newTypedPlayers, newTypedHistory, newTypedJuniors, newTypedJuniorHistory);
         } catch (SQLException expected) {
             failed = true;
         }
@@ -61,6 +78,12 @@ public final class AsistenteUpdateAtomicityHarness {
         require("old-history".equals(players.load(123, "PLAYER_HISTORY", 0).get(11)), "Player history was partially committed");
         require("old-junior".equals(players.load(123, "JUVENILE", 0).get(12)), "Juniors were partially committed");
         require("old-junior-history".equals(players.load(123, "JUVENILE_HISTORY", 0).get(13)), "Junior history was partially committed");
+        require(players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(10))
+                        && !players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(20)),
+                "Typed player rows were partially committed");
+        require(players.loadRelational(123, "JUVENILE").containsKey(Integer.valueOf(12))
+                        && !players.loadRelational(123, "JUVENILE").containsKey(Integer.valueOf(22)),
+                "Typed junior rows were partially committed");
         require("atomic,*".equals(users.load("atomic").getSerialized()), "User jornada/settings were partially committed");
 
         players.save(123, "PLAYER", 0, singleton(99, "concurrent-player"));
@@ -105,11 +128,16 @@ public final class AsistenteUpdateAtomicityHarness {
                 oldTransferRounds, oldTransferSellerTids, newTransferRounds, newTransferSellerTids,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                 new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
-                currentUserVersion);
+                currentUserVersion, newTypedPlayers, newTypedHistory, newTypedJuniors, newTypedJuniorHistory);
         require("new-player".equals(players.load(123, "PLAYER", 0).get(20)), "Current players were not committed");
         require("new-history".equals(players.load(123, "PLAYER_HISTORY", 0).get(21)), "Player history was not committed");
         require("new-junior".equals(players.load(123, "JUVENILE", 0).get(22)), "Juniors were not committed");
         require("new-junior-history".equals(players.load(123, "JUVENILE_HISTORY", 0).get(23)), "Junior history was not committed");
+        require(players.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(20))
+                        && players.loadRelational(123, "PLAYER_HISTORY").containsKey(Integer.valueOf(21))
+                        && players.loadRelational(123, "JUVENILE").containsKey(Integer.valueOf(22))
+                        && players.loadRelational(123, "JUVENILE_HISTORY").containsKey(Integer.valueOf(23)),
+                "The four typed player/junior datasets were not committed atomically");
         require(Integer.valueOf(1221).equals(players.loadTransferRounds(123).get(20)),
                 "Transfer round was not committed with the current roster");
         require(Integer.valueOf(5661).equals(players.loadTransferSellerTids(123).get(20)),
@@ -139,7 +167,7 @@ public final class AsistenteUpdateAtomicityHarness {
                 latestRounds, latestSellers, newTransferRounds, newTransferSellerTids,
                 newPlayers, newHistory, newJuniors, newJuniorHistory,
                 new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
-                versionAfterEpisodeSetup);
+                versionAfterEpisodeSetup, newTypedPlayers, newTypedHistory, newTypedJuniors, newTypedJuniorHistory);
         TeamPlayerDAO.FormerClubPlayerRecord earlierEpisode =
                 players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221));
         require(earlierEpisode != null
@@ -150,6 +178,30 @@ public final class AsistenteUpdateAtomicityHarness {
         SqlitePersistence.shutdown();
         delete(root.toFile());
         delete(factorx.toFile());
+    }
+
+    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round) {
+        Usuario owner = new Usuario(Integer.valueOf(tid), "Owner");
+        Jugador player = new Jugador();
+        player.setPid(Integer.valueOf(pid));
+        player.setTid(Integer.valueOf(tid));
+        player.setNombre("Player " + pid);
+        player.setUsuario(owner);
+        player.setJornada(Integer.valueOf(round));
+        player.setEdad(Integer.valueOf(20));
+        player.setValor(Integer.valueOf(1000 + pid));
+        Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
+        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player));
+        return result;
+    }
+
+    private static Map<Integer, TeamPlayerRecord> typedJunior(int tid, int pid, int round) {
+        Usuario owner = new Usuario(Integer.valueOf(tid), "Owner");
+        Juvenil junior = new Juvenil(pid, "Junior " + pid, round, 16, 8, 2, true, owner);
+        junior.setTid(Integer.valueOf(tid));
+        Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
+        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(junior));
+        return result;
     }
 
     private static Map<Integer, String> singleton(int pid, String value) {
