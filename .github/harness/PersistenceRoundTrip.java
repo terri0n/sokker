@@ -68,9 +68,9 @@ public final class PersistenceRoundTrip {
     }
 
     private static void juniorPositionsReadFromSerializedRecords() {
-        Map<Integer, String> juniors = new HashMap<Integer, String>();
-        juniors.put(Integer.valueOf(12), "Junior,true,1200,16,5,10");
-        juniors.put(Integer.valueOf(13), "Junior,false,1200,16,5,10");
+        Properties juniors = new Properties();
+        juniors.setProperty("12", "Junior,true,1200,16,5,10");
+        juniors.setProperty("13", "Junior,false,1200,16,5,10");
         Map<Integer, Boolean> positions = SokkerJuniorsXmlCompat.readSavedPositions(juniors);
         require(Boolean.TRUE.equals(positions.get(12)), "SQLite junior position true was not read");
         require(Boolean.FALSE.equals(positions.get(13)), "SQLite junior position false was not read");
@@ -171,7 +171,7 @@ public final class PersistenceRoundTrip {
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             require(dao.loadRelational(123, "PLAYER").size() == 2
                             && dao.loadRelational(123, "PLAYER").containsKey(0)
-                            && dao.load(123, "PLAYER", 0).isEmpty(),
+                            && !dao.loadRelational(123, "PLAYER").isEmpty(),
                     "Managed player rows, including the synthetic test player, were not cut over to typed SQLite");
             require(dao.loadRelational(124, "PLAYER").size() == 1, "Same PID in a different tid was not isolated");
             require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2 && dao.loadRelational(123, "PLAYER_HISTORY").containsKey(0), "Player history was not migrated");
@@ -183,8 +183,8 @@ public final class PersistenceRoundTrip {
                             && dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1
                             && dao.loadRelational(123, "PLAYER", 1200).size() == 2,
                     "Migration did not normalize all four current datasets and the numbered backup");
-            require(dao.load(123, "PLAYER", 1200).isEmpty(),
-                    "Serialized backup payload remains in operational SQLite storage");
+            require(dao.loadRelational(123, "PLAYER", 1200).size() == 2,
+                    "Numbered backup was not stored as a typed relational snapshot");
             try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
                  java.sql.PreparedStatement query = connection.prepareStatement(

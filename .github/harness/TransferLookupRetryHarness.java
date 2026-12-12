@@ -25,12 +25,22 @@ public final class TransferLookupRetryHarness {
                 "A successful retry must clear the pending marker");
 
         dao.markTransferLookupPending(5588, 40426869, "retry after archive");
-        dao.save(5588, "PLAYER_HISTORY", 0, Collections.singletonMap(Integer.valueOf(40426869), "legacy"));
-        dao.save(5588, "PLAYER", 0, Collections.<Integer, String>emptyMap());
+        com.formulamanager.sokker.entity.Usuario owner =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(5588), "Retry Club");
+        com.formulamanager.sokker.entity.Jugador archived = new com.formulamanager.sokker.entity.Jugador();
+        archived.setPid(Integer.valueOf(40426869));
+        archived.setTid(Integer.valueOf(5588));
+        archived.setNombre("Archived player");
+        archived.setUsuario(owner);
+        archived.setJornada(Integer.valueOf(1200));
+        java.util.Map<Integer, TeamPlayerRecord> archivedRecord = Collections.singletonMap(
+                Integer.valueOf(40426869), TeamPlayerRecord.fromEntity(archived));
+        dao.saveRelational(5588, "PLAYER_HISTORY", archivedRecord);
+        dao.saveRelationalSnapshot(5588, "PLAYER", Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null);
         require(dao.loadPendingTransferLookups(5588).contains(Integer.valueOf(40426869)),
                 "Archiving a player must not discard a retry while its history record remains");
-        dao.save(5588, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
-        dao.save(5588, "PLAYER", 0, Collections.<Integer, String>emptyMap());
+        dao.saveRelational(5588, "PLAYER_HISTORY", Collections.<Integer, TeamPlayerRecord>emptyMap());
+        dao.saveRelationalSnapshot(5588, "PLAYER", Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null);
         require(dao.loadPendingTransferLookups(5588).isEmpty(),
                 "Removing the player from current and history must clean up its pending lookup");
         System.out.println("Transfer lookup retry harness passed");

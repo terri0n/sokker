@@ -25,7 +25,7 @@ public final class SqliteSchemaUpgradeHarness {
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
-                if (!result.next() || !"sokker-native-relational-initial".equals(result.getString(1)))
+                if (!result.next() || !"sokker-native-relational-import-final".equals(result.getString(1)))
                     throw new AssertionError("Fresh schema identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
@@ -42,14 +42,23 @@ public final class SqliteSchemaUpgradeHarness {
         }
 
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
-        java.util.Map<Integer, String> players = new java.util.LinkedHashMap<Integer, String>();
-        players.put(Integer.valueOf(42), "player");
-        players.put(Integer.valueOf(0), "test-player");
-        dao.save(123, "PLAYER", 0, players);
-        if (!"test-player".equals(dao.load(123, "PLAYER", 0).get(Integer.valueOf(0))))
+        com.formulamanager.sokker.entity.Usuario owner =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(123), "Schema test");
+        java.util.Map<Integer, TeamPlayerRecord> players = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+        players.put(Integer.valueOf(42), typedPlayer(123, 42, owner));
+        players.put(Integer.valueOf(0), typedPlayer(123, 0, owner));
+        dao.saveRelational(123, "PLAYER", players);
+        if (!dao.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(0)))
             throw new AssertionError("Fresh schema must accept synthetic PID zero");
-        if (!"player".equals(dao.load(123, "PLAYER", 0).get(Integer.valueOf(42))))
+        if (!dao.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(42)))
             throw new AssertionError("Saving PID zero lost the ordinary player");
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery(
+                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'")) {
+            if (!result.next() || result.getInt(1) != 0)
+                throw new AssertionError("Definitive schema must not contain the serialized player table");
+        }
 
         Path intermediateFile = root.resolve("intermediate.db");
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
@@ -102,6 +111,19 @@ public final class SqliteSchemaUpgradeHarness {
                 throw new AssertionError("Fresh SQLite schema failed integrity_check");
         }
         delete(root.toFile());
+    }
+
+    private static TeamPlayerRecord typedPlayer(int tid, int pid,
+            com.formulamanager.sokker.entity.Usuario owner) {
+        com.formulamanager.sokker.entity.Jugador player = new com.formulamanager.sokker.entity.Jugador();
+        player.setPid(Integer.valueOf(pid));
+        player.setTid(Integer.valueOf(tid));
+        player.setNombre("Player " + pid);
+        player.setUsuario(owner);
+        player.setJornada(Integer.valueOf(1200));
+        player.setEdad(Integer.valueOf(20));
+        player.setValor(Integer.valueOf(1000));
+        return TeamPlayerRecord.fromEntity(player);
     }
 
     private static void assertColumn(Connection connection, String table, String expected) throws Exception {

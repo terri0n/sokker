@@ -186,15 +186,19 @@ public final class TeamPlayerRelationalHarness {
                         && restoredJunior.getCamposExtraSerializacion().contains("future-junior-field"),
                 "Junior-specific fields or history were not restored");
 
-        // Transfer provenance must remain while either the legacy or typed
-        // player row exists, and be removed only after both datasets disappear.
-        dao.save(123, "PLAYER", 0, java.util.Collections.singletonMap(
-                Integer.valueOf(9001), "legacy-player"), java.util.Collections.singletonMap(
-                Integer.valueOf(9001), Integer.valueOf(1100)));
-        dao.save(123, "PLAYER", 0, java.util.Collections.<Integer, String>emptyMap());
+        // Transfer provenance remains while either typed current or history
+        // dataset contains the player, and is removed after both disappear.
+        TeamPlayerRecord transferRecord = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
+        require(transferRecord != null, "The typed player fixture is missing");
+        Map<Integer, TeamPlayerRecord> transferPlayer =
+                java.util.Collections.singletonMap(Integer.valueOf(9001), transferRecord);
+        dao.saveRelationalSnapshot(123, "PLAYER", transferPlayer,
+                java.util.Collections.singletonMap(Integer.valueOf(9001), Integer.valueOf(1100)), null);
+        dao.saveRelational(123, "PLAYER_HISTORY", transferPlayer);
+        dao.saveRelationalSnapshot(123, "PLAYER", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null);
         require(Integer.valueOf(1100).equals(dao.loadTransferRound(123, 9001)),
-                "Legacy cleanup removed provenance while a typed player row still existed");
-        dao.saveRelational(123, "PLAYER", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
+                "Transfer cleanup removed provenance while a typed history row still existed");
+        dao.saveRelational(123, "PLAYER_HISTORY", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
         try (java.sql.Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             dao.cleanupTransferProvenanceWithinTransaction(connection, 123);

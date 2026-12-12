@@ -53,16 +53,16 @@ public final class SqlitePlayerGroupHarness {
             SqlitePersistence.migrateLegacy();
             TeamPlayerDAO teamPlayers = new TeamPlayerDAO(
                     new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
-            require(teamPlayers.load(123, "PLAYER", 0).isEmpty(),
-                    "Group-only numeric properties were incorrectly imported as serialized players");
+            require(teamPlayers.loadRelational(123, "PLAYER").isEmpty(),
+                    "Group-only numeric properties were incorrectly imported as players");
             Map<Integer, TeamPlayerRecord> directlyImported = teamPlayers.loadRelational(124, "PLAYER");
             require(directlyImported.containsKey(Integer.valueOf(20)),
                     "Player properties were not imported directly into typed relational rows");
             require(Integer.valueOf(1187).equals(directlyImported.get(Integer.valueOf(20))
                             .toEntity(null, null).getOriginal().getJornada()),
                     "Direct player import lost the serialized historical snapshot chain");
-            require(teamPlayers.load(124, "PLAYER", 0).isEmpty(),
-                    "Direct player import retained an operational serialized payload");
+            require(directlyImported.size() == 1,
+                    "Direct player import did not retain exactly one typed player");
 
             List<GrupoJugador> aliceGroups = GrupoJugadorDAO.obtenerGrupos("alice");
             require(aliceGroups.size() == 6, "Expected six shared default groups");
@@ -77,12 +77,13 @@ public final class SqlitePlayerGroupHarness {
             require(initialAlice.get(10).getId() == goalkeeperId, "Legacy GK assignment was not migrated");
             require(initialBob.get(10).getId() == goalkeeperId, "Default assignment was not shared");
 
-            Map<Integer, String> historicalPlayers = new java.util.LinkedHashMap<Integer, String>();
-            historicalPlayers.put(Integer.valueOf(10), "Test Player,123,DEF,1,2026-01-01,true");
-            historicalPlayers.put(Integer.valueOf(11), "Historical Player,123,DEF,1,2025-01-01,true");
-            historicalPlayers.put(Integer.valueOf(12), "Typed Null Position,123,GK,1,2025-01-01,true");
-            teamPlayers.save(123, "PLAYER_HISTORY", 0, historicalPlayers);
             Usuario owner = new Usuario(Integer.valueOf(123), "Team");
+            Jugador historicalUnlabelled = new Jugador();
+            historicalUnlabelled.setPid(Integer.valueOf(10));
+            historicalUnlabelled.setTid(Integer.valueOf(123));
+            historicalUnlabelled.setNombre("Test Player");
+            historicalUnlabelled.setUsuario(owner);
+            historicalUnlabelled.setJornada(Integer.valueOf(1200));
             Jugador typedPosition = new Jugador();
             typedPosition.setPid(Integer.valueOf(11));
             typedPosition.setTid(Integer.valueOf(123));
@@ -97,6 +98,7 @@ public final class SqlitePlayerGroupHarness {
             typedNullPosition.setUsuario(owner);
             typedNullPosition.setJornada(Integer.valueOf(1200));
             Map<Integer, TeamPlayerRecord> typedHistory = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+            typedHistory.put(Integer.valueOf(10), TeamPlayerRecord.fromEntity(historicalUnlabelled));
             typedHistory.put(Integer.valueOf(11), TeamPlayerRecord.fromEntity(typedPosition));
             typedHistory.put(Integer.valueOf(12), TeamPlayerRecord.fromEntity(typedNullPosition));
             teamPlayers.saveRelational(123, "PLAYER_HISTORY", typedHistory);
