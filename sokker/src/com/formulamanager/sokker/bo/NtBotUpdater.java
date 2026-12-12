@@ -14,6 +14,7 @@ import javax.security.auth.login.LoginException;
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.SokkerApiHttp;
 import com.formulamanager.sokker.entity.Jugador;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -98,8 +99,17 @@ public final class NtBotUpdater {
 
     static Integer obtener_tid(WebClient navegador, Integer pid)
             throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-        Object json = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
-        return JsonPath.read(json, "$.info.team.id");
+        try {
+            Object json = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
+            return JsonPath.read(json, "$.info.team.id");
+        } catch (SokkerApiHttp.HttpStatusException e) {
+            // Los jugadores que ya no existen pueden seguir presentes en la caché local.
+            // Es una situación normal durante la actualización de una NT.
+            if (e.getStatusCode() == 404) {
+                return null;
+            }
+            throw e;
+        }
     }
 
     static boolean es_bot(WebClient navegador, Integer tid)
@@ -107,8 +117,12 @@ public final class NtBotUpdater {
         try {
             JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/team/" + tid + "/owner");
             return false;
-        } catch (FailingHttpStatusCodeException e) {
-            return true;
+        } catch (SokkerApiHttp.HttpStatusException e) {
+            // Sokker responde 404 cuando el equipo no tiene un propietario humano (bot).
+            if (e.getStatusCode() == 404) {
+                return true;
+            }
+            throw e;
         }
     }
 }
