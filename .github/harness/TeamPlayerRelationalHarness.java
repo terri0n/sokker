@@ -105,6 +105,14 @@ public final class TeamPlayerRelationalHarness {
         shared.setOriginalCompartido(sellerSnapshot);
         require(TeamPlayerRecord.fromEntity(shared).snapshots.size() == 1,
                 "External former-club history must not be copied into the destination record");
+        Jugador localSnapshot = new Jugador();
+        localSnapshot.setPid(Integer.valueOf(9002));
+        localSnapshot.setTid(Integer.valueOf(123));
+        localSnapshot.setJornada(Integer.valueOf(1050));
+        shared.setOriginal(localSnapshot);
+        localSnapshot.setOriginalCompartido(sellerSnapshot);
+        require(TeamPlayerRecord.fromEntity(shared).snapshots.size() == 2,
+                "The locally owned chain must stop exactly at the external seller-history boundary");
 
         Juvenil junior = new Juvenil(9100, "Relational Junior", 1100, 16, 8, 3, true, owner);
         junior.setTid(Integer.valueOf(123));
