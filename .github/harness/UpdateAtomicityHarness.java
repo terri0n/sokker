@@ -19,7 +19,7 @@ public class UpdateAtomicityHarness {
     private static void nationalTeamsDoNotHaveJuniorSchools() throws Exception {
         Method method = AsistenteBO.class.getDeclaredMethod("debe_actualizar_juveniles", int.class);
         method.setAccessible(true);
-        if (Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(995)))) {
+        if (Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(400)))) {
             throw new AssertionError("National teams must not load or persist junior-school data");
         }
         if (!Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(995)))) {
