@@ -298,6 +298,54 @@ public final class SqliteUserRoundTripHarness {
         delete(factorxRoot);
         rejectDuplicateNormalizedAccounts();
         rejectDuplicateTestUsers();
+        preserveIndependentAccountsWithSameTeamTid();
+    }
+
+    private static void preserveIndependentAccountsWithSameTeamTid() throws Exception {
+        File root = Files.createTempDirectory("sa-same-team-accounts-").toFile();
+        Properties first = new Properties();
+        first.setProperty("usuario", "overmind,shared-hash,sokker,143649");
+        first.setProperty("notas", "configuración de Overmind");
+        first.setProperty("entrenamiento1100",
+                "Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,*");
+        first.setProperty("national_selection", "overmind-selection");
+        Properties second = new Properties();
+        // Real-backup regression: the filename is a distinct local identity,
+        // although the old positional Usuario payload still says "overmind".
+        second.setProperty("usuario", "overmind,shared-hash,sokker,143649");
+        second.setProperty("notas", "configuración de SkywalkerPUCP");
+        second.setProperty("entrenamiento1100",
+                "Porteria,DEF,8;7;6;5;4;3;2;1,4.50,3.50,*");
+        second.setProperty("national_selection", "skywalker-selection");
+        try (FileOutputStream output = new FileOutputStream(new File(root, "_overmind.properties"))) {
+            first.store(output, null);
+        }
+        try (FileOutputStream output = new FileOutputStream(new File(root, "_skywalkerpucp.properties"))) {
+            second.store(output, null);
+        }
+
+        SqliteDatabase database = new SqliteDatabase(new File(root, "asistente.db"), true);
+        database.initialize();
+        UserDAO dao = new UserDAO(database);
+        dao.migrateLegacy(root);
+        if (dao.count() != 2) throw new AssertionError("Accounts sharing a club TID must remain independent");
+        UserDAO.UserRecord overmind = dao.load("overmind");
+        UserDAO.UserRecord skywalker = dao.load("skywalkerpucp");
+        if (overmind == null || skywalker == null)
+            throw new AssertionError("Both local accounts sharing a club TID must be imported");
+        if (!"overmind".equals(overmind.getAccountFields().get(0))
+                || !"skywalkerpucp".equals(skywalker.getAccountFields().get(0)))
+            throw new AssertionError("Account identity must come from each source filename");
+        if (!"143649".equals(overmind.getAccountFields().get(3))
+                || !"143649".equals(skywalker.getAccountFields().get(3)))
+            throw new AssertionError("Shared Sokker club identity was not preserved");
+        if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,*".equals(overmind.getTraining().get(1100))
+                || !"Porteria,DEF,8;7;6;5;4;3;2;1,4.50,3.50,*".equals(skywalker.getTraining().get(1100)))
+            throw new AssertionError("Training histories of accounts sharing a club were merged or overwritten");
+        if (!"overmind-selection".equals(overmind.getExtensions().getProperty("national_selection"))
+                || !"skywalker-selection".equals(skywalker.getExtensions().getProperty("national_selection")))
+            throw new AssertionError("Account-specific selection settings were not preserved independently");
+        delete(root);
     }
 
     private static void rejectDuplicateNormalizedAccounts() throws Exception {
