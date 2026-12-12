@@ -38,6 +38,13 @@ final class UserAccountCodec {
         boolean sentinelPresent;
         final List<String> extensions = new ArrayList<String>();
 
+        List<String> toFields(String login) {
+            List<String> fields = new ArrayList<String>();
+            for (int i = 0; i < fieldCount; i++)
+                fields.add(i == 0 ? login : (values[i] == null ? "" : values[i]));
+            return java.util.Collections.unmodifiableList(fields);
+        }
+
         String toLegacyPayload(String login) {
             List<String> fields = new ArrayList<String>();
             for (int i = 0; i < fieldCount; i++) {
