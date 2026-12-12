@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Atomic persistence for the shared login-IP penalty counter.
@@ -87,6 +89,56 @@ public final class LoginIpPenaltyDAO {
              PreparedStatement q = c.prepareStatement("SELECT penalty FROM login_ip_penalty WHERE ip=?")) {
             q.setString(1, ip);
             try (ResultSet r = q.executeQuery()) { return r.next() ? r.getInt(1) : 0; }
+        }
+    }
+
+    public Map<String, String> loadAll() throws SQLException {
+        Map<String, String> result = new LinkedHashMap<String, String>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement("SELECT ip,penalty FROM login_ip_penalty ORDER BY ip");
+             ResultSet r = q.executeQuery()) {
+            while (r.next()) result.put(r.getString(1), Integer.toString(r.getInt(2)));
+        }
+        return result;
+    }
+
+    public void replaceAll(Map<String, String> penalties) throws SQLException {
+        if (penalties == null) throw new IllegalArgumentException("IP penalties are required");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement delete = c.prepareStatement("DELETE FROM login_ip_penalty")) {
+                    delete.executeUpdate();
+                }
+                try (PreparedStatement insert = c.prepareStatement(
+                        "INSERT INTO login_ip_penalty(ip,penalty,updated_at) VALUES(?,?,?)")) {
+                    for (Map.Entry<String, String> entry : penalties.entrySet()) {
+                        String ip = entry.getKey();
+                        if (ip == null || ip.trim().length() == 0 || entry.getValue() == null)
+                            throw new IllegalArgumentException("Invalid IP penalty entry");
+                        int penalty;
+                        try { penalty = Integer.parseInt(entry.getValue()); }
+                        catch (NumberFormatException invalid) {
+                            throw new IllegalArgumentException("Invalid IP penalty for " + ip, invalid);
+                        }
+                        if (penalty < 0) throw new IllegalArgumentException("Negative IP penalty for " + ip);
+                        if (penalty == 0) continue;
+                        insert.setString(1, ip);
+                        insert.setInt(2, penalty);
+                        insert.setLong(3, System.currentTimeMillis());
+                        insert.addBatch();
+                    }
+                    insert.executeBatch();
+                }
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
+                throw new SQLException("Cannot replace IP penalties", e);
+            } finally {
+                c.setAutoCommit(true);
+            }
         }
     }
 
