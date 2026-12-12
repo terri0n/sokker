@@ -114,6 +114,39 @@ public final class FactorxPlayerModelHarness {
             FactorxJugadorBO.PATH_BASE=previousRoot;
         }
         rejectAliasedSources();
+        rejectNumericSnapshotAliases();
+    }
+
+    private static void rejectNumericSnapshotAliases() throws Exception {
+        Path root = Files.createTempDirectory("factorx-round-alias-collision-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-round-alias-collision-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            Properties snapshot = new Properties();
+            snapshot.setProperty("formation", "_541");
+            for (String name : new String[] {"config.properties01", "config.properties1"}) {
+                try (FileOutputStream output = new FileOutputStream(factorx.resolve(name).toFile())) {
+                    snapshot.store(output, null);
+                }
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            boolean rejected = false;
+            try {
+                SqlitePersistence.migrateLegacy();
+            } catch (java.sql.SQLException expected) {
+                rejected = expected.getMessage().contains("same dataset");
+            }
+            require(rejected, "Factor X rounds with leading zeroes must not overwrite the same snapshot");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "A colliding Factor X snapshot inventory must not activate SQLite");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
     }
 
     private static void rejectAliasedSources() throws Exception {

@@ -134,13 +134,51 @@ public final class FactorxDAO {
         Map<String, String> canonicalSources = new HashMap<String, String>();
         for (String path : documents) {
             if (!isFactorxDocument(path)) continue;
-            String canonical = path.toLowerCase(java.util.Locale.ROOT).replaceFirst("_inter$", "_venezuela");
+            String canonical = canonicalFactorxDataset(path);
             String previous = canonicalSources.put(canonical, path);
             if (previous != null) {
                 throw new SQLException("Multiple Factor X source files map to the same dataset: "
                         + previous + " and " + path);
             }
         }
+    }
+
+    private static String canonicalFactorxDataset(String path) throws SQLException {
+        String normalized = path.toLowerCase(java.util.Locale.ROOT);
+        String suffix;
+        if (normalized.startsWith("factorx.properties")) {
+            suffix = normalized.substring("factorx.properties".length());
+            return "FORMATION:" + normalizeFactorxSuffix(suffix);
+        }
+        if (normalized.startsWith("historico.properties")) {
+            String tail = normalized.substring("historico.properties".length());
+            Matcher match = Pattern.compile("([0-9]+)(.*)").matcher(tail);
+            if (!match.matches()) throw new SQLException("Invalid Factor X history path: " + path);
+            return "HISTORY:" + normalizeFactorxNumber(match.group(1), path)
+                    + ":" + normalizeFactorxSuffix(match.group(2));
+        }
+        if (normalized.startsWith("config.properties")) {
+            String tail = normalized.substring("config.properties".length());
+            Matcher match = Pattern.compile("([0-9]+)(.*)").matcher(tail);
+            if (match.matches()) {
+                return "SNAPSHOT:" + normalizeFactorxNumber(match.group(1), path)
+                        + ":" + normalizeFactorxSuffix(match.group(2));
+            }
+            return "CURRENT:" + normalizeFactorxSuffix(tail);
+        }
+        throw new SQLException("Unrecognized Factor X source path: " + path);
+    }
+
+    private static String normalizeFactorxNumber(String value, String path) throws SQLException {
+        try {
+            return String.valueOf(Integer.parseInt(value));
+        } catch (NumberFormatException invalid) {
+            throw new SQLException("Invalid Factor X round/edition in " + path, invalid);
+        }
+    }
+
+    private static String normalizeFactorxSuffix(String suffix) {
+        return suffix.replaceFirst("_inter$", "_venezuela");
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
