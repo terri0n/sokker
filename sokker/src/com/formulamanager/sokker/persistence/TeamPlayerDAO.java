@@ -583,7 +583,12 @@ public final class TeamPlayerDAO {
                         Date date = r.wasNull() ? null : new Date(updatedAt);
                         double talentValue = r.getDouble(17);
                         Double talent = r.wasNull() ? null : Double.valueOf(talentValue);
-                        TeamPlayerRecord record = new TeamPlayerRecord(pid, tid, r.getInt(2) != 0,
+                        boolean juniorRecord = r.getInt(2) != 0;
+                        boolean juniorRecordType = "JUVENILE".equals(recordType)
+                                || "JUVENILE_HISTORY".equals(recordType);
+                        if (juniorRecord != juniorRecordType)
+                            throw new SQLException("Typed player record has the wrong model type for PID " + pid);
+                        TeamPlayerRecord record = new TeamPlayerRecord(pid, tid, juniorRecord,
                                 r.getString(3), r.getString(4), getInteger(r, 5), date, r.getInt(7) != 0,
                                 getInteger(r, 8), getInteger(r, 9), getInteger(r, 10), getInteger(r, 11),
                                 r.getString(12), getInteger(r, 13), getInteger(r, 14), getInteger(r, 15),
