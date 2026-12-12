@@ -492,13 +492,28 @@ public final class UserDAO {
 
     private static void validateUniqueAccountPaths(List<String> paths) throws SQLException {
         Map<String, String> sourceByLogin = new HashMap<String, String>();
+        Map<Integer, String> testSourceByTid = new HashMap<Integer, String>();
         for (String path : paths) {
-            if (!path.matches("_[^/]+\\.properties")) continue;
-            String login = normalizeLogin(path.substring(1, path.length() - ".properties".length()));
-            String previous = sourceByLogin.put(login, path);
-            if (previous != null) {
-                throw new SQLException("Multiple account source files normalize to login '" + login
-                        + "': " + previous + " and " + path);
+            if (path.matches("_[^/]+\\.properties")) {
+                String login = normalizeLogin(path.substring(1, path.length() - ".properties".length()));
+                String previous = sourceByLogin.put(login, path);
+                if (previous != null) {
+                    throw new SQLException("Multiple account source files normalize to login '" + login
+                            + "': " + previous + " and " + path);
+                }
+            } else if (path.matches("prueba/[0-9]+\\.properties")) {
+                String value = path.substring("prueba/".length(), path.length() - ".properties".length());
+                final int tid;
+                try {
+                    tid = Integer.parseInt(value);
+                } catch (NumberFormatException invalid) {
+                    throw new SQLException("Invalid test-user TID in " + path, invalid);
+                }
+                String previous = testSourceByTid.put(Integer.valueOf(tid), path);
+                if (previous != null) {
+                    throw new SQLException("Multiple test-user source files normalize to TID " + tid
+                            + ": " + previous + " and " + path);
+                }
             }
         }
     }

@@ -297,6 +297,7 @@ public final class SqliteUserRoundTripHarness {
         delete(root);
         delete(factorxRoot);
         rejectDuplicateNormalizedAccounts();
+        rejectDuplicateTestUsers();
     }
 
     private static void rejectDuplicateNormalizedAccounts() throws Exception {
@@ -325,6 +326,36 @@ public final class SqliteUserRoundTripHarness {
              java.sql.ResultSet result = query.executeQuery()) {
             if (!result.next() || result.getInt(1) != 0)
                 throw new AssertionError("A rejected duplicate account inventory wrote partial account data");
+        }
+        delete(root);
+    }
+
+    private static void rejectDuplicateTestUsers() throws Exception {
+        File root = Files.createTempDirectory("sa-test-user-tid-collision-").toFile();
+        File testDirectory = new File(root, "prueba");
+        if (!testDirectory.mkdirs()) throw new AssertionError("Could not create test-user source directory");
+        Properties first = new Properties();
+        Properties second = new Properties();
+        try (FileOutputStream output = new FileOutputStream(new File(testDirectory, "123.properties"))) {
+            first.store(output, null);
+        }
+        try (FileOutputStream output = new FileOutputStream(new File(testDirectory, "00123.properties"))) {
+            second.store(output, null);
+        }
+        SqliteDatabase database = new SqliteDatabase(new File(root, "asistente.db"), true);
+        database.initialize();
+        boolean rejected = false;
+        try {
+            new UserDAO(database).migrateLegacy(root);
+        } catch (java.sql.SQLException expected) {
+            rejected = expected.getMessage().contains("Multiple test-user source files normalize to TID");
+        }
+        if (!rejected) throw new AssertionError("Leading-zero test-user paths must not overwrite one test user");
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement("SELECT COUNT(*) FROM app_user");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next() || result.getInt(1) != 0)
+                throw new AssertionError("Rejected test-user source collision wrote partial user data");
         }
         delete(root);
     }
