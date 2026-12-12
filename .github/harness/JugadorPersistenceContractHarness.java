@@ -16,6 +16,20 @@ public final class JugadorPersistenceContractHarness {
         require(Integer.valueOf(42).equals(current.getJornada_traspaso()),
                 "Transfer boundary did not round-trip");
 
+        Jugador formerOwner = new Jugador();
+        formerOwner.setUsuario2Login("former-account");
+        require("former-account".equals(formerOwner.getUsuario2Login()),
+                "Former-owner login must survive when the account object is unavailable");
+        Jugador copiedFormerOwner = new Jugador(formerOwner);
+        require("former-account".equals(copiedFormerOwner.getUsuario2Login()),
+                "Copying a player must retain its unresolved former-owner login");
+        formerOwner.setUsuario2(originForLoginTest());
+        require("origin".equals(formerOwner.getUsuario2Login()),
+                "Setting the former-owner account must synchronize its login");
+        formerOwner.setUsuario2(null);
+        require(formerOwner.getUsuario2Login() == null,
+                "Clearing the former-owner account must clear its login reference");
+
 
         // A transfer keeps the origin account's training strictly before the
         // boundary; the boundary round itself belongs to the destination.
@@ -135,6 +149,12 @@ public final class JugadorPersistenceContractHarness {
                 "Opaque fields on historical snapshots are not accessible");
 
         System.out.println("JugadorPersistenceContractHarness: OK");
+    }
+
+    private static com.formulamanager.sokker.entity.Usuario originForLoginTest() {
+        return new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(998), "Origin") {{
+            setLogin("origin");
+        }};
     }
 
     private static void verifyFormerClubTrainingUsesItsOwnConfiguration() {
