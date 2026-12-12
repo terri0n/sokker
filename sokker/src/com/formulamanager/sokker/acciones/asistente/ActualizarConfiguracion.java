@@ -174,7 +174,9 @@ _log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilid
 			// la configuración de un equipo de club no debe borrar sus scouts NT.
 			if (configuracion_scouts_enviada) {
 				try {
-					UserScoutDAO.forApplication().replaceOutgoing(usuario.getLogin(), scouts);
+					UserScoutDAO scoutDao = UserScoutDAO.forApplication();
+					scoutDao.replaceOutgoing(usuario.getLogin(), scouts);
+					usuario.setScouts(scoutDao.loadOutgoing(usuario.getLogin()));
 				} catch (java.sql.SQLException e) {
 					throw new IOException("No se pudieron guardar las relaciones de scouts", e);
 				}
