@@ -802,47 +802,47 @@ if (nuevo.getLesion() > 0) {
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
 		if (debe_actualizar_juveniles(tid)) {
-		// Juveniles
-		List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
-		if (ajuste_edad < 0) {
-			for (Juvenil juvenil : juveniles_nuevos) {
-				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
-			}
-		}
-		List<Juvenil> juveniles = leer_juveniles(tid, false, _usuario);
-		List<Juvenil> juveniles_historico = leer_juveniles(tid, true, _usuario);
-		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
-		
-		// Añado o actualizo juveniles
-/*		if (registro) {
-			// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
-			for (Juvenil nuevo : juveniles_nuevos) {
-				AsistenteDAO.obtener_juvenil(nuevo, navegador);
-			}
-			juveniles_actualizados = juveniles_nuevos;
-		} else {
-*/			for (Juvenil nuevo : juveniles_nuevos) {
-				Juvenil anyadir = nuevo;
-				if (juveniles != null) {
-					if (juveniles.contains(nuevo)) {
-						Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
-						anyadir = combinar_juveniles(nuevo, j);
-					}
+			// Juveniles
+			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
+			if (ajuste_edad < 0) {
+				for (Juvenil juvenil : juveniles_nuevos) {
+					juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 				}
-				
-				// Obtenemos semanas previas
-				AsistenteDAO.obtener_juvenil(anyadir, navegador);
-	
-				juveniles_actualizados.add(anyadir);
-//			}
-		}
+			}
+			List<Juvenil> juveniles = leer_juveniles(tid, false, _usuario);
+			List<Juvenil> juveniles_historico = leer_juveniles(tid, true, _usuario);
+			List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
+			
+			// Añado o actualizo juveniles
+	/*		if (registro) {
+				// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
+				for (Juvenil nuevo : juveniles_nuevos) {
+					AsistenteDAO.obtener_juvenil(nuevo, navegador);
+				}
+				juveniles_actualizados = juveniles_nuevos;
+			} else {
+	*/			for (Juvenil nuevo : juveniles_nuevos) {
+					Juvenil anyadir = nuevo;
+					if (juveniles != null) {
+						if (juveniles.contains(nuevo)) {
+							Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
+							anyadir = combinar_juveniles(nuevo, j);
+						}
+					}
+					
+					// Obtenemos semanas previas
+					AsistenteDAO.obtener_juvenil(anyadir, navegador);
 		
-		// Archivamos los juveniles desaparecidos
-		juveniles.removeAll(juveniles_actualizados);
-		juveniles_historico.addAll(juveniles);
-
-			grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
-			grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
+					juveniles_actualizados.add(anyadir);
+	//			}
+			}
+			
+			// Archivamos los juveniles desaparecidos
+			juveniles.removeAll(juveniles_actualizados);
+			juveniles_historico.addAll(juveniles);
+	
+				grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
+				grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
 		}
 
 		// Guardamos jugadores y usuario para clubes y selecciones.
