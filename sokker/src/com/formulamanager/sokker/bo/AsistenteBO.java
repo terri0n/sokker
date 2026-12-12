@@ -151,7 +151,7 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 				// malformed or not-yet-supported player cannot be represented safely.
 				if (!jugadores.isEmpty()) {
 					try {
-						dao.saveRelational(tid, tipo, snapshotRound, crear_registros_relacionales(jugadores));
+						dao.backfillRelationalSnapshot(tid, tipo, snapshotRound, crear_registros_relacionales(jugadores));
 					} catch (Exception migrationError) {
 						try {
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
@@ -868,12 +868,17 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
      */
     private static Map<Integer, TeamPlayerRecord> completar_registros_relacionales(
             int tid, String recordType, Map<Integer, String> legacy,
-            Map<Integer, TeamPlayerRecord> typed, Usuario usuario, String equipo,
-            Map<Integer, Integer> transferRounds, Map<Integer, Integer> sellerTids)
+            Map<Integer, TeamPlayerRecord> typed, Usuario usuario, String equipo)
             throws SQLException, IOException {
         if (legacy == null || typed == null) throw new IllegalArgumentException("Player datasets are required");
         if (legacy.isEmpty() || typed.keySet().equals(legacy.keySet())) return typed;
+        return convertir_registros_relacionales(tid, recordType, legacy, usuario, equipo);
+    }
 
+    private static Map<Integer, TeamPlayerRecord> convertir_registros_relacionales(
+            int tid, String recordType, Map<Integer, String> legacy, Usuario usuario, String equipo)
+            throws SQLException, IOException {
+        if (legacy == null) throw new IllegalArgumentException("Legacy player dataset is required");
         boolean junior = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
         try {
             List<Jugador> entities = new ArrayList<Jugador>();
@@ -886,14 +891,11 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
                     entity = new Jugador(entry.getKey(),
                             Arrays.asList(entry.getValue().split(",", -1)), true, null, null,
                             usuario, null, null);
-                    Integer transferRound = transferRounds == null ? null : transferRounds.get(entry.getKey());
-                    if (transferRound != null) entity.setJornada_traspaso(transferRound);
                 }
                 entity.setTid(Integer.valueOf(tid));
                 if (equipo != null) entity.setEquipo(equipo);
                 entities.add(entity);
             }
-            if (!junior) restaurar_cuentas_vendedoras(entities, null, sellerTids);
             Map<Integer, TeamPlayerRecord> converted = crear_registros_relacionales(entities);
             if (!converted.keySet().equals(legacy.keySet())) {
                 throw new SQLException("Relational conversion verification failed for tid " + tid
@@ -904,6 +906,55 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
             throw new SQLException("Cannot convert legacy team data for tid " + tid
                     + " and record type " + recordType, e);
         }
+    }
+
+    /**
+     * Converts every imported current and numbered player/junior document.
+     * Legacy payloads are retained as recovery sources; typed rows are read
+     * back and compared before a document is considered migrated.
+     */
+    public static int migrar_registros_relacionales() throws IOException, SQLException {
+        File database = SqlitePersistence.getAsistenteDatabaseFile();
+        if (database == null) throw new IOException("SQLite Asistente database is not initialized");
+        TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(database, true));
+        Map<Integer, Usuario> owners = new HashMap<Integer, Usuario>();
+        for (Usuario usuario : UsuarioBO.leer_usuarios()) {
+            if (usuario == null || usuario.getUsuario_principal() != null
+                    || usuario.getDef_tid() == null || usuario.getDef_tid().intValue() <= 0) continue;
+            if (!owners.containsKey(usuario.getDef_tid())) owners.put(usuario.getDef_tid(), usuario);
+        }
+
+        int migrated = 0;
+        String[] recordTypes = {"PLAYER", "PLAYER_HISTORY", "JUVENILE", "JUVENILE_HISTORY"};
+        for (Integer tidValue : dao.listManagedTeamIds()) {
+            int tid = tidValue.intValue();
+            Usuario owner = owners.get(tidValue);
+            if (owner == null) owner = new Usuario(Integer.valueOf(tid), null);
+            List<Integer> rounds = new ArrayList<Integer>();
+            rounds.add(Integer.valueOf(0));
+            rounds.addAll(dao.listBackupRounds(tid));
+
+            for (Integer roundValue : rounds) {
+                int round = roundValue.intValue();
+                for (String recordType : recordTypes) {
+                    Map<Integer, String> legacy = dao.load(tid, recordType, round);
+                    if (legacy.isEmpty()) continue;
+                    Map<Integer, TeamPlayerRecord> converted = convertir_registros_relacionales(
+                            tid, recordType, legacy, owner, owner.getDef_equipo());
+                    Map<Integer, TeamPlayerRecord> existing = dao.loadRelational(tid, recordType, round);
+                    if (!existing.equals(converted)) {
+                        dao.backfillRelationalSnapshot(tid, recordType, round, converted);
+                    }
+                    Map<Integer, TeamPlayerRecord> verified = dao.loadRelational(tid, recordType, round);
+                    if (!verified.equals(converted)) {
+                        throw new SQLException("Relational migration verification failed for tid " + tid
+                                + ", recordType " + recordType + ", snapshotRound " + round);
+                    }
+                    migrated++;
+                }
+            }
+        }
+        return migrated;
     }
 
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
@@ -1359,17 +1410,13 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 			expectedTransferRounds = playerDao.loadTransferRounds(tid);
             expectedTransferSellerTids = playerDao.loadTransferSellerTids(tid);
             initialTypedCurrentPlayers = completar_registros_relacionales(tid, "PLAYER",
-                    expectedCurrentPlayers, expectedTypedCurrentPlayers, _usuario,
-                    _usuario.getDef_equipo(), expectedTransferRounds, expectedTransferSellerTids);
+                    expectedCurrentPlayers, expectedTypedCurrentPlayers, _usuario, _usuario.getDef_equipo());
             initialTypedHistoricalPlayers = completar_registros_relacionales(tid, "PLAYER_HISTORY",
-                    expectedHistoricalPlayers, expectedTypedHistoricalPlayers, _usuario,
-                    _usuario.getDef_equipo(), expectedTransferRounds, expectedTransferSellerTids);
+                    expectedHistoricalPlayers, expectedTypedHistoricalPlayers, _usuario, _usuario.getDef_equipo());
             initialTypedCurrentJuniors = completar_registros_relacionales(tid, "JUVENILE",
-                    expectedCurrentJuniors, expectedTypedCurrentJuniors, _usuario,
-                    _usuario.getDef_equipo(), null, null);
+                    expectedCurrentJuniors, expectedTypedCurrentJuniors, _usuario, _usuario.getDef_equipo());
             initialTypedHistoricalJuniors = completar_registros_relacionales(tid, "JUVENILE_HISTORY",
-                    expectedHistoricalJuniors, expectedTypedHistoricalJuniors, _usuario,
-                    _usuario.getDef_equipo(), null, null);
+                    expectedHistoricalJuniors, expectedTypedHistoricalJuniors, _usuario, _usuario.getDef_equipo());
 		} catch (SQLException e) {
 			throw new IOException("No se pudo leer el estado inicial del equipo " + tid, e);
 		}
@@ -1749,7 +1796,7 @@ if (nuevo.getLesion() > 0) {
 				}
 				if (!imported.isEmpty()) {
 					try {
-						dao.saveRelational(tid, tipo, snapshotRound, crear_registros_relacionales(imported));
+						dao.backfillRelationalSnapshot(tid, tipo, snapshotRound, crear_registros_relacionales(imported));
 					} catch (Exception migrationError) {
 						try {
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",

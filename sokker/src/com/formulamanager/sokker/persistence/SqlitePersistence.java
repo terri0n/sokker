@@ -9,7 +9,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Properties;
 
-import com.formulamanager.sokker.bo.JugadorBO;
+import com.formulamanager.sokker.bo.AsistenteBO;
 
 /**
  * Owns the two independent persistence domains used by the application.
@@ -109,8 +109,6 @@ public final class SqlitePersistence {
             reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
                     new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
-            File legacyIberica = new File(JugadorBO.PATH_BASE, "iberica.properties");
-            importer.importExternal(legacyIberica, "iberica.properties");
             importer.importAll();
         }
 
@@ -127,6 +125,14 @@ public final class SqlitePersistence {
         reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
         new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
         new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
+
+        if (!migrationCompleted(asistenteDatabase, "migration_marker",
+                "team_players_relational_backfilled")) {
+            reportPhase(progress, "Normalizando jugadores, históricos y backups en SQLite");
+            AsistenteBO.migrar_registros_relacionales();
+            markMigrationCompleted(asistenteDatabase, "migration_marker",
+                    "team_players_relational_backfilled");
+        }
 
         if (!asistenteLegacyImported) {
             reportPhase(progress, "Confirmando migración de Sokker Asistente");

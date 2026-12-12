@@ -178,6 +178,22 @@ public final class PersistenceRoundTrip {
             require(dao.load(123, "JUVENILE", 0).size() == 1, "Juveniles were not migrated");
             require(dao.load(123, "JUVENILE_HISTORY", 0).size() == 1, "Juvenile history was not migrated");
             require(dao.load(123, "PLAYER", 1200).size() == 2 && dao.load(123, "PLAYER", 1200).containsKey(0), "Round snapshot was not migrated");
+            require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2
+                            && dao.loadRelational(123, "JUVENILE").size() == 1
+                            && dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1
+                            && dao.loadRelational(123, "PLAYER", 1200).size() == 2,
+                    "Migration did not normalize all four current datasets and the numbered backup");
+            require(dao.load(123, "PLAYER", 1200).size() == 2,
+                    "Relational backfill removed the recoverable legacy backup payload");
+            try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
+                 java.sql.PreparedStatement query = connection.prepareStatement(
+                    "SELECT 1 FROM migration_marker WHERE name=?")) {
+                query.setString(1, "team_players_relational_backfilled");
+                try (java.sql.ResultSet result = query.executeQuery()) {
+                    require(result.next(), "Relational player migration marker was not committed");
+                }
+            }
             require(AsistenteBO.obtener_equipos().length == 2, "Team listing did not use migrated team documents");
             require(AsistenteBO.obtener_ultimos_equipos().length == 2, "Recent team listing lost migrated timestamps");
             require(Arrays.asList(UsuarioBO.obtener_backups(123)).contains("123_1200.properties"),

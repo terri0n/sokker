@@ -489,6 +489,51 @@ public final class TeamPlayerDAO {
         }
     }
 
+
+    /**
+     * Backfills one imported legacy document without changing its original
+     * document timestamp. The caller's transaction is verified by reading
+     * the typed rows back before commit.
+     */
+    public void backfillRelationalSnapshot(int tid, String recordType, int snapshotRound,
+            Map<Integer, TeamPlayerRecord> records) throws SQLException {
+        validate(tid, recordType, snapshotRound);
+        if (records == null) throw new IllegalArgumentException("Player records are required");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement d = c.prepareStatement(
+                        "DELETE FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=?")) {
+                    d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, snapshotRound);
+                    d.executeUpdate();
+                }
+                insertRelationalRecords(c, tid, recordType, snapshotRound, records);
+                try (PreparedStatement document = c.prepareStatement(
+                        "INSERT OR IGNORE INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) " +
+                        "VALUES(?,?,?,?,?)")) {
+                    document.setString(1, canonicalPath(tid, recordType, snapshotRound));
+                    document.setInt(2, tid);
+                    document.setString(3, recordType);
+                    document.setInt(4, snapshotRound);
+                    document.setLong(5, System.currentTimeMillis());
+                    document.executeUpdate();
+                }
+                Map<Integer, TeamPlayerRecord> verified = loadRelational(c, tid, recordType,
+                        snapshotRound, null);
+                if (!verified.equals(records)) {
+                    throw new SQLException("Relational backfill verification failed for tid " + tid
+                            + ", recordType " + recordType + ", snapshotRound " + snapshotRound);
+                }
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     /** Upserts one player without replacing the rest of its team/record-type dataset. */
     public void upsertRelationalPlayer(int tid, String recordType, TeamPlayerRecord record)
             throws SQLException {
@@ -1196,6 +1241,36 @@ public final class TeamPlayerDAO {
             }
             insert.executeBatch();
         }
+    }
+
+
+    /** All teams with any managed player/junior document, including backup-only teams. */
+    public List<Integer> listManagedTeamIds() throws SQLException {
+        List<Integer> tids = new ArrayList<Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT DISTINCT tid FROM team_player_document " +
+                 "WHERE record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY') ORDER BY tid");
+             ResultSet r = q.executeQuery()) {
+            while (r.next()) tids.add(Integer.valueOf(r.getInt(1)));
+        }
+        return Collections.unmodifiableList(tids);
+    }
+
+    /** Distinct numbered backup rounds for every player/junior document of a team. */
+    public List<Integer> listBackupRounds(int tid) throws SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        List<Integer> rounds = new ArrayList<Integer>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT DISTINCT snapshot_round FROM team_player_document " +
+                 "WHERE tid=? AND snapshot_round>0 AND source_path LIKE 'backup/%' ORDER BY snapshot_round")) {
+            q.setInt(1, tid);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) rounds.add(Integer.valueOf(r.getInt(1)));
+            }
+        }
+        return Collections.unmodifiableList(rounds);
     }
 
     public List<Integer> listTeamIds() throws SQLException {
