@@ -175,6 +175,43 @@ public final class AsistenteUpdateAtomicityHarness {
                         && Integer.valueOf(5000).equals(earlierEpisode.getSellerTid()),
                 "Atomic team refresh overwrote the player's earlier club tenure");
 
+        // The optimistic concurrency snapshot must compare the effective
+        // current provenance, not historical episodes hidden by NONE/PENDING.
+        players.markTransferLookupNone(123, 20);
+        Map<Integer, Integer> noCurrentTransfer = players.loadTransferRounds(123);
+        Map<Integer, Integer> noCurrentSeller = players.loadTransferSellerTids(123);
+        require(noCurrentTransfer.isEmpty() && noCurrentSeller.isEmpty(),
+                "NONE state did not suppress stale current transfer metadata");
+        long versionWithNone = users.load("atomic").getUpdatedAt();
+        update.save(123, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                noCurrentTransfer, noCurrentSeller, Collections.<Integer, Integer>emptyMap(),
+                Collections.<Integer, Integer>emptyMap(), newPlayers, newHistory, newJuniors,
+                newJuniorHistory,
+                new UserDAO.SaveData("atomic", "atomic,*", "none-state-update", null,
+                        training, extensions), versionWithNone,
+                newTypedPlayers, newTypedHistory, newTypedJuniors, newTypedJuniorHistory);
+        require(Integer.valueOf(1200).equals(
+                        players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221)).getTransferRound()),
+                "A successful update removed the historical episode hidden by NONE");
+
+        players.clearTransferLookupNone(123, 20);
+        players.markTransferLookupPending(123, 20, "temporary failure");
+        Map<Integer, Integer> pendingRounds = players.loadTransferRounds(123);
+        Map<Integer, Integer> pendingSellers = players.loadTransferSellerTids(123);
+        require(pendingRounds.isEmpty() && pendingSellers.isEmpty(),
+                "PENDING state did not suppress stale current transfer metadata");
+        long versionWithPending = users.load("atomic").getUpdatedAt();
+        update.save(123, newPlayers, newHistory, newJuniors, newJuniorHistory,
+                pendingRounds, pendingSellers, Collections.<Integer, Integer>emptyMap(),
+                Collections.<Integer, Integer>emptyMap(), newPlayers, newHistory, newJuniors,
+                newJuniorHistory,
+                new UserDAO.SaveData("atomic", "atomic,*", "pending-state-update", null,
+                        training, extensions), versionWithPending,
+                newTypedPlayers, newTypedHistory, newTypedJuniors, newTypedJuniorHistory);
+        require(Integer.valueOf(1200).equals(
+                        players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221)).getTransferRound()),
+                "A pending lookup removed the historical episode");
+
         SqlitePersistence.shutdown();
         delete(root.toFile());
         delete(factorx.toFile());
