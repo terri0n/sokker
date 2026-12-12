@@ -1203,6 +1203,12 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 					// Provenance is optional for this refresh; keep the roster update running.
 					System.err.println("No se pudo guardar el reintento de traspaso para PID " + fallo.getKey() + ": " + e);
 				}
+				try {
+					SERVLET_ASISTENTE._log_linea(_usuario.getLogin(), "No se pudo consultar el traspaso del jugador "
+							+ fallo.getKey() + "; se reintentará en la próxima actualización: " + fallo.getValue());
+				} catch (IOException ignored) {
+					// Logging must not turn an optional provenance lookup into a failed roster refresh.
+				}
 			}
 			for (Integer pidConsultado : lookup.getAttempted()) {
 				if (!lookup.getFailures().containsKey(pidConsultado)) {
