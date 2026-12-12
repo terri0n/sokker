@@ -29,12 +29,40 @@ public final class SqlitePlayerGroupHarness {
             store(asistente.resolve("_alice.properties"), "usuario", "alice");
             store(asistente.resolve("_bob.properties"), "usuario", "bob");
             store(asistente.resolve("123.properties"), "10", "Test Player,123,GK,1,2026-01-01,true");
+
+            Usuario migrationOwner = new Usuario(Integer.valueOf(124), "Migration Team");
+            Jugador importedPlayer = new Jugador(Integer.valueOf(20), "Imported Player",
+                    Integer.valueOf(19), Integer.valueOf(900), Integer.valueOf(124), migrationOwner);
+            importedPlayer.setJornada(Integer.valueOf(1200));
+            importedPlayer.setPais(Integer.valueOf(1));
+            importedPlayer.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            importedPlayer.setCondicion(Integer.valueOf(12));
+            importedPlayer.setRapidez(Integer.valueOf(13));
+            importedPlayer.setTecnica(Integer.valueOf(14));
+            importedPlayer.setPases(Integer.valueOf(15));
+            Jugador importedPrevious = new Jugador(Integer.valueOf(20), "Imported Player",
+                    Integer.valueOf(18), Integer.valueOf(800), Integer.valueOf(124), migrationOwner);
+            importedPrevious.setJornada(Integer.valueOf(1187));
+            importedPrevious.setPais(Integer.valueOf(1));
+            importedPrevious.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            importedPrevious.setCondicion(Integer.valueOf(11));
+            importedPlayer.setOriginal(importedPrevious);
+            store(asistente.resolve("124.properties"), "20", importedPlayer.serializar(true));
+
             SqlitePersistence.initialize(asistente.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
             TeamPlayerDAO teamPlayers = new TeamPlayerDAO(
                     new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             require(teamPlayers.load(123, "PLAYER", 0).isEmpty(),
                     "Group-only numeric properties were incorrectly imported as serialized players");
+            Map<Integer, TeamPlayerRecord> directlyImported = teamPlayers.loadRelational(124, "PLAYER");
+            require(directlyImported.containsKey(Integer.valueOf(20)),
+                    "Player properties were not imported directly into typed relational rows");
+            require(Integer.valueOf(1187).equals(directlyImported.get(Integer.valueOf(20))
+                            .toEntity(null, null).getOriginal().getJornada()),
+                    "Direct player import lost the serialized historical snapshot chain");
+            require(teamPlayers.load(124, "PLAYER", 0).isEmpty(),
+                    "Direct player import retained an operational serialized payload");
 
             List<GrupoJugador> aliceGroups = GrupoJugadorDAO.obtenerGrupos("alice");
             require(aliceGroups.size() == 6, "Expected six shared default groups");
