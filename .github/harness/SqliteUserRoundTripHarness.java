@@ -28,6 +28,23 @@ public final class SqliteUserRoundTripHarness {
         if (baseUserFields.length <= 70 || !"*".equals(baseUserFields[baseUserFields.length - 1]))
             throw new AssertionError("Legacy Usuario fixture does not match the audited serialization layout");
         String[] userFields = baseUserFields.clone();
+        // Supply a valid historical Usuario model payload so the normal
+        // BO hydration/save path exercises the real constructor contract.
+        userFields[18] = "-1.094";
+        userFields[19] = "1.094";
+        userFields[20] = "1.0";
+        userFields[21] = "0.15";
+        userFields[22] = "-0.14";
+        userFields[23] = "0.662";
+        userFields[24] = "0.882";
+        userFields[25] = "1.0";
+        userFields[26] = "1.0";
+        userFields[27] = "0.809";
+        userFields[28] = "1.0";
+        userFields[29] = "0.809";
+        for (int i = 30; i <= 57; i++) userFields[i] = "50";
+        for (int i = 58; i <= 66; i++) userFields[i] = "false";
+        userFields[68] = "1.1";
         userFields[70] = "future-account-field";
         userFields[71] = "";
         userFields[67] = "obsolete-plaintext-secret";
