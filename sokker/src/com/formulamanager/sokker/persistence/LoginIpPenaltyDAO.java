@@ -29,6 +29,22 @@ public final class LoginIpPenaltyDAO {
         return new LoginIpPenaltyDAO(new SqliteDatabase(file, true));
     }
 
+    public static int incrementApplication(String ip, int amount) throws IOException {
+        try { return forApplication().increment(ip, amount); }
+        catch (SQLException e) { throw new IOException("Cannot update login IP penalty", e); }
+    }
+
+    public static void decrementApplication() throws IOException {
+        try { forApplication().decrementAll(); }
+        catch (SQLException e) { throw new IOException("Cannot decay login IP penalties", e); }
+    }
+
+    public static void clearApplication() throws IOException {
+        try { forApplication().clear(); }
+        catch (SQLException e) { throw new IOException("Cannot clear login IP penalties", e); }
+    }
+
+
     /** Atomically adds a positive penalty and returns the resulting total. */
     public int increment(String ip, int amount) throws SQLException {
         validateIp(ip);
