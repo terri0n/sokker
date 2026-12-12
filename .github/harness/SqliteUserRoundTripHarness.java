@@ -176,15 +176,15 @@ public final class SqliteUserRoundTripHarness {
                 afterSqliteUpgrade.getNotes(), afterSqliteUpgrade.getDeletionRequestedAt(),
                 typedRounds, afterSqliteUpgrade.getExtensions()));
         afterSqliteUpgrade = dao.load("levi");
-        UserTrainingRoundCodec.RoundData typedRound = afterSqliteUpgrade.getTrainingRounds().get(Integer.valueOf(994));
-        if (typedRound == null || typedRound.getFormatVersion() != 1
-                || !"Porteria".equals(typedRound.getTrainingTypes()[0])
-                || !"Defensa".equals(typedRound.getTrainingTypes()[1])
-                || typedRound.getCoachSkills()[0].intValue() != 1
-                || typedRound.getCoachSkills()[7].intValue() != 8
-                || !"7.50".equals(typedRound.getAssistantLevel())
-                || !"6.25".equals(typedRound.getJuniorLevel())
-                || !typedRound.getExtensions().equals(java.util.Arrays.asList("typed-extra", "")))
+        UserTrainingRoundCodec.RoundData typedCurrentRound = afterSqliteUpgrade.getTrainingRounds().get(Integer.valueOf(994));
+        if (typedCurrentRound == null || typedCurrentRound.getFormatVersion() != 1
+                || !"Porteria".equals(typedCurrentRound.getTrainingTypes()[0])
+                || !"Defensa".equals(typedCurrentRound.getTrainingTypes()[1])
+                || typedCurrentRound.getCoachSkills()[0].intValue() != 1
+                || typedCurrentRound.getCoachSkills()[7].intValue() != 8
+                || !"7.50".equals(typedCurrentRound.getAssistantLevel())
+                || !"6.25".equals(typedCurrentRound.getJuniorLevel())
+                || !typedCurrentRound.getExtensions().equals(java.util.Arrays.asList("typed-extra", "")))
             throw new AssertionError("Typed training round save did not preserve its fields and opaque extensions");
 
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
