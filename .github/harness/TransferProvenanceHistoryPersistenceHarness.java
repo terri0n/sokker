@@ -50,7 +50,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                         && dao.loadTransferSellerTid(tid, pid) == null,
                 "A confirmed no-transfer result must hide older transfer metadata from the current player");
         TeamPlayerDAO.PlayerTransferRecord noTransferCurrent =
-                dao.loadPlayerTransferRecord(tid, pid, "PLAYER");
+                dao.loadPlayerTransferRecord(tid, pid, "PLAYER_HISTORY");
         require(noTransferCurrent != null && noTransferCurrent.getTransferRound() == null
                         && noTransferCurrent.getSellerTid() == null,
                 "Current player detail must not expose a stale incoming transfer after a NONE result");
