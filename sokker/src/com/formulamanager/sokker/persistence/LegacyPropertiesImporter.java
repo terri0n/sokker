@@ -240,6 +240,12 @@ public final class LegacyPropertiesImporter {
             throw new IOException("Cannot list legacy data directory: " + directory);
         }
         for (File child : children) {
+            // Keep the generic importer aligned with LegacyPropertiesFiles:
+            // a ZIP may accidentally contain the Asistente root directory
+            // inside itself. That nested copy is deliberately out of scope
+            // for this migration pass, while other nested folders (for
+            // example Factor X datasets) remain importable.
+            if (isAccidentallyNestedAsistenteRoot(directory, child)) continue;
             if (child.isDirectory()) {
                 collect(child, files);
             } else if (child.isFile()
@@ -249,6 +255,13 @@ public final class LegacyPropertiesImporter {
                 files.add(child);
             }
         }
+    }
+
+    private boolean isAccidentallyNestedAsistenteRoot(File directory, File child) {
+        return directory.equals(sourceDirectory)
+                && "asistente_backup".equalsIgnoreCase(sourceDirectory.getName())
+                && child.isDirectory()
+                && "asistente_backup".equalsIgnoreCase(child.getName());
     }
 
 
