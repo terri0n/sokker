@@ -42,6 +42,34 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         require(Integer.valueOf(5000).equals(dao.loadTransferSellerTid(tid, pid)),
                 "Refreshing a transfer round must preserve the seller TID");
 
+        // A successful lookup may confirm that the current tenure has no
+        // incoming transfer. It must hide stale current metadata without
+        // deleting the historical episode used by older training views.
+        dao.markTransferLookupNone(tid, pid);
+        require(dao.loadTransferRound(tid, pid) == null
+                        && dao.loadTransferSellerTid(tid, pid) == null,
+                "A confirmed no-transfer result must hide older transfer metadata from the current player");
+        TeamPlayerDAO.PlayerTransferRecord noTransferCurrent =
+                dao.loadPlayerTransferRecord(tid, pid, "PLAYER");
+        require(noTransferCurrent != null && noTransferCurrent.getTransferRound() == null
+                        && noTransferCurrent.getSellerTid() == null,
+                "Current player detail must not expose a stale incoming transfer after a NONE result");
+        TeamPlayerDAO.FormerClubPlayerRecord preservedEpisode =
+                dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1250));
+        require(Integer.valueOf(1210).equals(preservedEpisode.getTransferRound())
+                        && Integer.valueOf(5000).equals(preservedEpisode.getSellerTid()),
+                "A NONE result must not delete historical transfer episodes");
+        dao.clearTransferLookupNone(tid, pid);
+        require(Integer.valueOf(1210).equals(dao.loadTransferRound(tid, pid)),
+                "Clearing NONE when a transfer is confirmed must restore the current transfer metadata");
+
+        // A transient failure also suppresses stale metadata until the retry succeeds.
+        dao.markTransferLookupPending(tid, pid, "temporary API failure");
+        require(dao.loadTransferRound(tid, pid) == null,
+                "Pending lookups must not expose an older transfer as current");
+        dao.clearTransferLookupPending(tid, pid);
+
+
         // The same club can receive the player again. Keep both incoming
         // episodes and select the one that existed before a later transfer.
         dao.save(tid, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
