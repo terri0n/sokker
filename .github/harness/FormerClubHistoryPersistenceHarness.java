@@ -183,6 +183,18 @@ public final class FormerClubHistoryPersistenceHarness {
                     && remainingSellerSnapshot.getOriginal().getOriginal() == null,
                     "Revoking the older club must cut the chain at that club's boundary");
 
+            // Revocation at the destination edge must also take effect for an
+            // already-open session; do not trust its cached consent flag.
+            Usuario staleDestinationSession = UsuarioBO.leer_usuario("destination", false);
+            destinationUser.setCompartir_entrenamiento_traspasados(false);
+            UsuarioBO.grabar_usuario(destinationUser);
+            Jugador afterDestinationRevocation = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
+                    false, staleDestinationSession, PID);
+            require(afterDestinationRevocation.getOriginal().getOriginal() == null,
+                    "Revoked destination consent must hide seller history from an already-open session");
+            destinationUser.setCompartir_entrenamiento_traspasados(true);
+            UsuarioBO.grabar_usuario(destinationUser);
+
             // Revocation at the immediate seller edge must hide all former-club
             // history on the next read, even if the buyer session was already open.
             sellerUser.setCompartir_entrenamiento_traspasados(false);
