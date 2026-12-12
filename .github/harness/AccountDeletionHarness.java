@@ -104,6 +104,7 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(manifest);
 
         require(UsuarioBO.leer_usuario("alice", false) == null, "Account row still exists in SQLite");
+        require(Files.exists(data.resolve("_alice.properties")), "Deleted account source file was not retained as backup");
         require(!Files.exists(data.getParent().resolve("asistente-logs/_alice.log")), "Personal log still exists");
         require(!hasTeamData(123), "Team-owned SQLite data still exists");
         require(hasTestPlayerFile(data, 123), "Legacy test-player source was not retained as a backup");
