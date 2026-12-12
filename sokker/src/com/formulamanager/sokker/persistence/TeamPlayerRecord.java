@@ -68,7 +68,7 @@ public final class TeamPlayerRecord {
     public final boolean fieldPlayer;
     public final List<Snapshot> snapshots;
 
-    private TeamPlayerRecord(int pid, int tid, boolean junior, String name,
+    TeamPlayerRecord(int pid, int tid, boolean junior, String name,
             String assistantDemarcation, Integer countryId, Date updatedAt, boolean updated,
             Integer cards, Integer nationalTeam, Integer injury, Integer saleStatus, String notes,
             Integer salary, Integer height, Integer weight, Integer bmi, Double talent,
