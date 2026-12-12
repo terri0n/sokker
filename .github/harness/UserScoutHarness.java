@@ -55,7 +55,7 @@ public final class UserScoutHarness {
         require("scout".equals(scouts.loadOutgoing("scout2")),
                 "Legacy NTDB entries must import only resolved account references");
         scouts.replaceOutgoing("scout2", "");
-        scouts.migrateLegacy(legacy);
+        scouts.migrateLegacy(dir);
         require("".equals(scouts.loadOutgoing("scout2")),
                 "Legacy scout import must be idempotent and not overwrite live changes");
         require(java.util.Arrays.equals(legacyBefore, Files.readAllBytes(legacyFile.toPath())),

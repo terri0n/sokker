@@ -279,6 +279,14 @@ public final class SqlitePersistence {
         SqlitePropertiesStore currentAsistente = asistente;
         if (currentAsistente != null && canonical.toPath().startsWith(currentAsistente.getRoot().toPath())) {
             String relative = currentAsistente.relativePath(canonical);
+            if (relative.matches("_[^/]+\\.properties")) {
+                throw new IllegalStateException("Account data must be accessed through UserDAO: " + file);
+            }
+            if ("IPs.properties".equalsIgnoreCase(relative)
+                    || "URLs.properties".equalsIgnoreCase(relative)
+                    || "NTDB.properties".equalsIgnoreCase(relative)) {
+                throw new IllegalStateException("Typed application catalogue must use its dedicated DAO: " + file);
+            }
             if (TeamPlayerDAO.isManagedPath(relative)) {
                 throw new IllegalStateException("Team player data must be accessed through TeamPlayerDAO: " + file);
             }

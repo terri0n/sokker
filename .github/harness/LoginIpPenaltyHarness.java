@@ -23,7 +23,7 @@ public final class LoginIpPenaltyHarness {
         require(dao.get("198.51.100.1") == 7 && dao.get("198.51.100.2") == 0,
                 "Legacy IP counters must be imported into the relational table");
         dao.increment("198.51.100.1", 2);
-        dao.migrateLegacy(legacy);
+        dao.migrateLegacy(dir);
         require(dao.get("198.51.100.1") == 9,
                 "Re-running the importer must not overwrite live counters");
         require(java.util.Arrays.equals(legacyBefore, Files.readAllBytes(legacyFile)),
