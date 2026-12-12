@@ -183,10 +183,11 @@ public final class SqlitePersistence {
                     throw new SQLException("Unclassified or changed Asistente properties source: " + path);
                 }
             }
-            try (PreparedStatement count = connection.prepareStatement("SELECT COUNT(*) FROM team_player");
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
                  ResultSet result = count.executeQuery()) {
                 if (!result.next() || result.getLong(1) != 0L)
-                    throw new SQLException("Serialized team_player payloads remain after relational import");
+                    throw new SQLException("Obsolete serialized team_player table remains in the definitive schema");
             }
         }
 
