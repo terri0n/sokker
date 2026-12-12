@@ -918,7 +918,16 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
         if (database == null) throw new IOException("SQLite Asistente database is not initialized");
         TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(database, true));
         Map<Integer, Usuario> owners = new HashMap<Integer, Usuario>();
-        for (Usuario usuario : UsuarioBO.leer_usuarios()) {
+        UserDAO userDao = new UserDAO(new SqliteDatabase(database, true));
+        for (String login : userDao.listLogins()) {
+            Usuario usuario;
+            try {
+                usuario = UsuarioBO.leer_usuario(login, false);
+            } catch (IndexOutOfBoundsException | IllegalArgumentException malformedAccount) {
+                // Some historical group-import placeholders are not complete
+                // Usuario documents; use a transient team owner for those TIDs.
+                continue;
+            }
             if (usuario == null || usuario.getUsuario_principal() != null
                     || usuario.getDef_tid() == null || usuario.getDef_tid().intValue() <= 0) continue;
             if (!owners.containsKey(usuario.getDef_tid())) owners.put(usuario.getDef_tid(), usuario);
