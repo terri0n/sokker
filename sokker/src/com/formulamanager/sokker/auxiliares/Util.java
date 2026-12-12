@@ -305,6 +305,8 @@ public class Util {
 					hashmap.putAll(ApplicationUrlDAO.forApplication().loadAll());
 				else if ("IPs".equalsIgnoreCase(nombre))
 					hashmap.putAll(LoginIpPenaltyDAO.forApplication().loadAll());
+				else if ("NTDB".equalsIgnoreCase(nombre))
+					hashmap.putAll(UserScoutDAO.forApplication().loadAll());
 				else throw new IOException("No existe un DAO tipado para el catálogo " + nombre);
 			} catch (java.sql.SQLException e) {
 				throw new IOException("No se pudo leer el catálogo " + nombre + " desde SQLite", e);
@@ -321,6 +323,10 @@ public class Util {
 			}
 			if ("IPs".equalsIgnoreCase(nombre)) {
 				LoginIpPenaltyDAO.forApplication().replaceAll(hashmap);
+				return;
+			}
+			if ("NTDB".equalsIgnoreCase(nombre)) {
+				UserScoutDAO.forApplication().replaceAll(hashmap);
 				return;
 			}
 			throw new IOException("No existe un DAO tipado para el catálogo " + nombre);

@@ -98,6 +98,87 @@ public final class UserScoutDAO {
         }
     }
 
+    /** Loads the legacy NTDB map shape from normalized owner/scout rows. */
+    public java.util.Map<String, String> loadAll() throws SQLException {
+        java.util.Map<String, StringBuilder> values = new java.util.LinkedHashMap<String, StringBuilder>();
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "SELECT owner.login, scout.login FROM user_scout_owner configured " +
+                     "JOIN app_user owner ON owner.user_id=configured.owner_user_id " +
+                     "LEFT JOIN user_scout relation ON relation.owner_user_id=configured.owner_user_id " +
+                     "LEFT JOIN app_user scout ON scout.user_id=relation.scout_user_id " +
+                     "ORDER BY owner.login COLLATE NOCASE,relation.ordinal,relation.scout_user_id");
+             ResultSet r = q.executeQuery()) {
+            while (r.next()) {
+                String owner = r.getString(1);
+                String scout = r.getString(2);
+                StringBuilder list = values.get(owner);
+                if (list == null) {
+                    list = new StringBuilder();
+                    values.put(owner, list);
+                }
+                if (scout != null) {
+                    if (list.length() > 0) list.append(',');
+                    list.append(scout);
+                }
+            }
+        }
+        java.util.Map<String, String> result = new java.util.LinkedHashMap<String, String>();
+        for (java.util.Map.Entry<String, StringBuilder> entry : values.entrySet())
+            result.put(entry.getKey(), entry.getValue().toString());
+        return result;
+    }
+
+    /** Atomically replaces the complete legacy NTDB map using normalized relationships. */
+    public void replaceAll(java.util.Map<String, String> catalogue) throws SQLException {
+        if (catalogue == null) throw new IllegalArgumentException("Scout catalogue is required");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement deleteRelations = c.prepareStatement("DELETE FROM user_scout");
+                     PreparedStatement deleteOwners = c.prepareStatement("DELETE FROM user_scout_owner")) {
+                    deleteRelations.executeUpdate();
+                    deleteOwners.executeUpdate();
+                }
+                try (PreparedStatement ownerInsert = c.prepareStatement(
+                            "INSERT OR IGNORE INTO user_scout_owner(owner_user_id) VALUES(?)");
+                     PreparedStatement relationInsert = c.prepareStatement(
+                            "INSERT OR IGNORE INTO user_scout(owner_user_id,scout_user_id,ordinal) VALUES(?,?,?)")) {
+                    for (java.util.Map.Entry<String, String> entry : catalogue.entrySet()) {
+                        if (entry.getKey() == null || entry.getKey().trim().isEmpty())
+                            throw new IllegalArgumentException("Invalid scout owner login");
+                        Long ownerId = findAccount(c, entry.getKey());
+                        if (ownerId == null) continue;
+                        ownerInsert.setLong(1, ownerId.longValue());
+                        ownerInsert.executeUpdate();
+                        String csv = entry.getValue();
+                        if (csv == null || csv.trim().isEmpty()) continue;
+                        String[] tokens = csv.split(",", -1);
+                        for (int i = 0; i < tokens.length; i++) {
+                            String token = tokens[i].trim();
+                            if (token.isEmpty()) continue;
+                            Long scoutId = findAccount(c, token);
+                            if (scoutId == null) continue;
+                            relationInsert.setLong(1, ownerId.longValue());
+                            relationInsert.setLong(2, scoutId.longValue());
+                            relationInsert.setInt(3, i);
+                            relationInsert.addBatch();
+                        }
+                    }
+                    relationInsert.executeBatch();
+                }
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException)e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
+                throw new SQLException("Cannot replace scout catalogue", e);
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     /** Owner logins whose configured list contains the requested scout account. */
     public List<String> loadOwners(String scoutLogin) throws SQLException {
         String scout = normalize(scoutLogin);
