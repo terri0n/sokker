@@ -232,6 +232,8 @@ public final class SqliteUserRoundTripHarness {
                 afterNormalSave.getTrainingRounds().get(Integer.valueOf(995));
         if (unknownOnlyRound == null || !unknownOnlyRound.getExtensions().contains("future-only"))
             throw new AssertionError("Normal UsuarioBO save discarded a training round containing only unknown fields");
+        if (!dao.delete("save-test"))
+            throw new AssertionError("Could not clean up the isolated normal-save test account");
 
         if (!"keep-me".equals(record.getExtensions().getProperty("future_user_field")))
             throw new AssertionError("Unknown user property was lost");
