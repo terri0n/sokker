@@ -66,8 +66,9 @@ public final class AccountDeletionService {
 
         @Override
         public void deleteAccount(String login, File file) throws IOException {
-            if (SqlitePersistence.isInitialized()) UsuarioBO.borrar_usuario(login);
-            else deleteIfExists(file);
+            if (SqlitePersistence.isInitialized()) {
+                if (UsuarioBO.leer_usuario(login, false) != null) UsuarioBO.borrar_usuario(login);
+            } else deleteIfExists(file);
         }
     };
 
