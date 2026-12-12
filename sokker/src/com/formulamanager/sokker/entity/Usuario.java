@@ -283,7 +283,7 @@ public class Usuario {
 		nivel_juveniles = new HashMap<Integer, BigDecimal>();
 	}
 	
-	public String serializar() {
+	public List<String> serializar_campos() {
 		List<String> valores = new ArrayList<String>();
 
 		valores.add(login.toLowerCase());
@@ -358,7 +358,13 @@ public class Usuario {
 		valores.add(actualizacion_automatica == null ? "" : Base64.getEncoder().encodeToString(actualizacion_automatica.getBytes()));
 
 		// NOTA: es necesario acabar con ",*" porque String.split no añade las últimas cadenas al array si están vacías
-		return String.join(",", valores) + ",*";
+		valores.add("*");
+		return valores;
+	}
+
+	/** Legacy compatibility view. Runtime persistence should use serializar_campos(). */
+	public String serializar() {
+		return String.join(",", serializar_campos());
 	}
 
 	private void inicializar_residual_formacion() {
