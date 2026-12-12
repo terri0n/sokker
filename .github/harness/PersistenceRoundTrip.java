@@ -169,8 +169,10 @@ public final class PersistenceRoundTrip {
                         "Legacy source file was modified: " + source.getKey());
             }
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
-            require(dao.load(123, "PLAYER", 0).size() == 2 && dao.load(123, "PLAYER", 0).containsKey(0),
-                    "Managed player rows, including the synthetic test player, were not persisted in SQLite");
+            require(dao.loadRelational(123, "PLAYER").size() == 2
+                            && dao.loadRelational(123, "PLAYER").containsKey(0)
+                            && dao.load(123, "PLAYER", 0).isEmpty(),
+                    "Managed player rows, including the synthetic test player, were not cut over to typed SQLite");
             require(dao.load(124, "PLAYER", 0).size() == 1, "Same PID in a different tid was not isolated");
             require(dao.load(123, "PLAYER_HISTORY", 0).size() == 2 && dao.load(123, "PLAYER_HISTORY", 0).containsKey(0), "Player history was not migrated");
             require(dao.load(123, "JUVENILE", 0).size() == 1, "Juveniles were not migrated");
