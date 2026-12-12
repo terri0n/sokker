@@ -25,6 +25,8 @@ public final class LoginIpPenaltyHarness {
         require(legacy.load("IPs.properties") != null,
                 "Legacy IP source document must remain available after import");
 
+        dao.clear();
+
         require(dao.get("192.0.2.10") == 0, "Unknown IP must start at zero");
         require(dao.increment("192.0.2.10", 1) == 1, "Login failure increment must be one");
         require(dao.increment("192.0.2.10", 4) == 5, "SETE/other failure increment must be four");
