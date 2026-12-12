@@ -9,6 +9,22 @@ public final class LoginIpPenaltyHarness {
         File dir = Files.createTempDirectory("sokker-ip-penalty-").toFile();
         LoginIpPenaltyDAO dao = new LoginIpPenaltyDAO(
                 new SqliteDatabase(new File(dir, "asistente.db"), true));
+        SqlitePropertiesStore legacy = new SqlitePropertiesStore(
+                new SqliteDatabase(new File(dir, "asistente.db"), true), dir);
+        java.util.Properties oldCounters = new java.util.Properties();
+        oldCounters.setProperty("198.51.100.1", "7");
+        oldCounters.setProperty("198.51.100.2", "0");
+        legacy.save("IPs.properties", oldCounters);
+        dao.migrateLegacy(legacy);
+        require(dao.get("198.51.100.1") == 7 && dao.get("198.51.100.2") == 0,
+                "Legacy IP counters must be imported into the relational table");
+        dao.increment("198.51.100.1", 2);
+        dao.migrateLegacy(legacy);
+        require(dao.get("198.51.100.1") == 9,
+                "Re-running the importer must not overwrite live counters");
+        require(legacy.load("IPs.properties") != null,
+                "Legacy IP source document must remain available after import");
+
         require(dao.get("192.0.2.10") == 0, "Unknown IP must start at zero");
         require(dao.increment("192.0.2.10", 1) == 1, "Login failure increment must be one");
         require(dao.increment("192.0.2.10", 4) == 5, "SETE/other failure increment must be four");
