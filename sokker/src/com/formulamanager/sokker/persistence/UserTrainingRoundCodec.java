@@ -2,7 +2,6 @@ package com.formulamanager.sokker.persistence;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -96,6 +95,10 @@ final class UserTrainingRoundCodec {
             for (int i = 0; i < values.length; i++) {
                 data.coachSkills[i] = values[i].isEmpty() ? null : Integer.valueOf(values[i]);
             }
+            // Preserve lexical details such as leading zeroes and an explicitly
+            // empty eight-slot vector while still exposing typed skill columns.
+            if (!serializeCoach(data.coachSkills).equals(serialized))
+                data.coachPayloadFallback = serialized;
         } catch (NumberFormatException e) {
             Arrays.fill(data.coachSkills, null);
             data.coachPayloadFallback = serialized;
