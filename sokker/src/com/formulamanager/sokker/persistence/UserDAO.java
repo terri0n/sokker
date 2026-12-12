@@ -309,10 +309,18 @@ public final class UserDAO {
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training_round WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
         }
-        for (Map.Entry<Integer, String> entry : data.getTraining().entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null)
-                throw new IllegalArgumentException("Invalid training record");
-            insertTrainingRound(c, id, entry.getKey().intValue(), entry.getValue(), true);
+        if (data.getTrainingRounds() != null) {
+            for (Map.Entry<Integer, UserTrainingRoundCodec.RoundData> entry : data.getTrainingRounds().entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null)
+                    throw new IllegalArgumentException("Invalid typed training record");
+                insertTrainingRound(c, id, entry.getKey().intValue(), entry.getValue(), true);
+            }
+        } else {
+            for (Map.Entry<Integer, String> entry : data.getTraining().entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null)
+                    throw new IllegalArgumentException("Invalid training record");
+                insertTrainingRound(c, id, entry.getKey().intValue(), entry.getValue(), true);
+            }
         }
         try (PreparedStatement d = c.prepareStatement("DELETE FROM user_property_extension WHERE user_id=?")) {
             d.setLong(1, id); d.executeUpdate();
@@ -750,6 +758,11 @@ public final class UserDAO {
             throw new SQLException("Invalid training configuration for user_id " + userId
                     + " round " + round, e);
         }
+        insertTrainingRound(c, userId, round, data, replace);
+    }
+
+    private void insertTrainingRound(Connection c, long userId, int round,
+            UserTrainingRoundCodec.RoundData data, boolean replace) throws SQLException {
         String insertMode = replace ? "INSERT OR REPLACE" : "INSERT OR IGNORE";
         String sql = insertMode + " INTO user_training_round(user_id,round_no,format_version,base_field_count," +
                 "sentinel_present,training_0,training_1,training_2,training_3,training_type_overflow,demarcation," +
