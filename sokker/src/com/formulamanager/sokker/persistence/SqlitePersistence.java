@@ -49,6 +49,7 @@ public final class SqlitePersistence {
                     || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
                 throw new IllegalStateException("SQLite persistence is already configured for different directories");
             }
+            activateIfComplete();
             return;
         }
 
@@ -69,13 +70,21 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationSource = newAsistenteSource;
 
-        // A previously completed migration is recognized on every restart;
-        // startup still performs no import or source-file modification.
-        if (migrationCompleted(newAsistenteDatabase, "migration_marker", "legacy_properties_migrated")
-                && migrationCompleted(newFactorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
-            asistente = newAsistenteSource;
-            factorxRoot = factorxDataRoot;
-        }
+        // A previously completed migration is recognized only after its
+        // manifests, source hashes and database integrity are revalidated.
+        activateIfComplete();
+    }
+
+    private static void activateIfComplete() throws IOException, SQLException {
+        if (asistente != null && factorxRoot != null) return;
+        if (asistenteDatabase == null || factorxDatabase == null
+                || asistenteMigrationSource == null || factorxSourceRoot == null) return;
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
+
+        verifyBeforeActivation(asistenteMigrationSource.getRoot(), factorxSourceRoot);
+        asistente = asistenteMigrationSource;
+        factorxRoot = factorxSourceRoot;
     }
 
     /**

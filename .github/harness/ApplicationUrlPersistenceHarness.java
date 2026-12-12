@@ -55,8 +55,19 @@ public final class ApplicationUrlPersistenceHarness {
                     "URL catalogue writes did not reach the relational table");
             require(java.util.Arrays.equals(before, Files.readAllBytes(source)),
                     "The original URLs.properties backup was modified during import or updates");
+
             SqlitePersistence.shutdown();
+            Files.write(source, (original + "tampered=true\\n").getBytes(StandardCharsets.ISO_8859_1));
+            boolean restartRejected = false;
+            try {
+                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+            } catch (Exception expected) {
+                restartRejected = true;
+            }
+            require(restartRejected && !SqlitePersistence.isMigrationCompleted(),
+                    "Restart must not activate SQLite when a retained source hash no longer matches");
         } finally {
+            SqlitePersistence.shutdown();
             delete(root.toFile());
             delete(factorx.toFile());
         }
