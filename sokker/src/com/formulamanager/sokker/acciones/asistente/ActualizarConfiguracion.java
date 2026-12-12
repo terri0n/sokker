@@ -1,7 +1,6 @@
 package com.formulamanager.sokker.acciones.asistente;
 
 import java.io.IOException;
-import java.util.HashMap;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -14,6 +13,7 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 /**
  * Servlet implementation class ActualizarConfiguracion
@@ -173,10 +173,10 @@ _log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilid
 			// y realmente ha enviado el campo. Si no existe, conservar el valor previo:
 			// la configuración de un equipo de club no debe borrar sus scouts NT.
 			if (configuracion_scouts_enviada) {
-				synchronized (NtdbBO.class) {
-					HashMap<String, String> map = Util.leer_hashmap("NTDB");
-					map.put(usuario.getLogin(), scouts);
-					Util.guardar_hashmap(map, "NTDB");
+				try {
+					UserScoutDAO.forApplication().replaceOutgoing(usuario.getLogin(), scouts);
+				} catch (java.sql.SQLException e) {
+					throw new IOException("No se pudieron guardar las relaciones de scouts", e);
 				}
 			}
 		}
