@@ -221,9 +221,11 @@ public final class SqlitePlayerSummaryHarness {
             dao.save(457, "PLAYER", 0, oneLegacyRow);
             Jugador backfilledSingle = AsistenteBO.leer_jugador(
                     Integer.valueOf(457), "Legacy Club", false, legacyOwner, Integer.valueOf(131));
+            Map<Integer, TeamPlayerRecord> typedAfterSingleBackfill = dao.loadRelational(457, "PLAYER");
             require(backfilledSingle != null && Integer.valueOf(1201).equals(backfilledSingle.getJornada())
-                            && dao.loadRelationalPlayer(457, "PLAYER", 131) != null,
-                    "Single-player legacy fallback did not backfill its typed row");
+                            && typedAfterSingleBackfill.containsKey(Integer.valueOf(130))
+                            && typedAfterSingleBackfill.containsKey(Integer.valueOf(131)),
+                    "Single-player legacy fallback did not backfill without deleting other typed players");
 
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
