@@ -33,7 +33,7 @@ final class UserTrainingRoundCodec {
             } else {
                 types = empty(training[0]) + "-" + empty(training[1]) + "-"
                         + empty(training[2]) + "-" + empty(training[3]);
-                if (trainingTypeOverflow != null && !trainingTypeOverflow.isEmpty())
+                if (trainingTypeOverflow != null)
                     types += "-" + trainingTypeOverflow;
             }
             fields.add(types);
