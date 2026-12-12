@@ -358,6 +358,7 @@ public final class UserDAO {
                     q.setString(1, "test_users_legacy_imported");
                     try (ResultSet r = q.executeQuery()) { testUsersDone = r.next(); }
                 }
+                migrateExistingAccountData(c);
                 for (String path : paths) {
                     boolean testPath = path.startsWith("prueba/");
                     if (testPath ? !testUsersDone : !accountsDone) {
@@ -408,18 +409,20 @@ public final class UserDAO {
             throw new SQLException("Invalid account deletion timestamp for " + login, e);
         }
         long id;
+        String serialized = purgeLegacyAutomaticUpdateSecrets(p.getProperty("usuario"));
         try (PreparedStatement i = c.prepareStatement(
-                "INSERT INTO app_user(login,serialized_data,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) VALUES(?,?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) " +
-                "ON CONFLICT(login) DO UPDATE SET serialized_data=excluded.serialized_data,notes=excluded.notes," +
+                "INSERT INTO app_user(login,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) VALUES(?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) " +
+                "ON CONFLICT(login) DO UPDATE SET notes=excluded.notes," +
                 "account_deletion_requested_at=excluded.account_deletion_requested_at,updated_at=excluded.updated_at," +
                 "user_type=excluded.user_type,parent_user_id=excluded.parent_user_id")) {
-            i.setString(1, login); i.setString(2, purgeLegacyAutomaticUpdateSecrets(p.getProperty("usuario"))); i.setString(3, p.getProperty("notas", ""));
-            if (deletion == null) i.setNull(4, java.sql.Types.BIGINT); else i.setLong(4, deletion.longValue());
-            i.setLong(5, updatedAt); i.setString(6, testUser ? "TEST" : "ACCOUNT"); i.setString(7, parentLogin); i.executeUpdate();
+            i.setString(1, login); i.setString(2, p.getProperty("notas", ""));
+            if (deletion == null) i.setNull(3, java.sql.Types.BIGINT); else i.setLong(3, deletion.longValue());
+            i.setLong(4, updatedAt); i.setString(5, testUser ? "TEST" : "ACCOUNT"); i.setString(6, parentLogin); i.executeUpdate();
         }
         try (PreparedStatement q = c.prepareStatement("SELECT user_id FROM app_user WHERE login=?")) {
             q.setString(1, login); try (ResultSet r = q.executeQuery()) { r.next(); id = r.getLong(1); }
         }
+        insertAccountData(c, id, serialized, login, true);
         try (PreparedStatement e = c.prepareStatement("INSERT INTO user_property_extension(user_id,property_key,property_value) VALUES(?,?,?)")) {
             for (String key : p.stringPropertyNames()) {
                 if (key.matches("entrenamiento[0-9]+")) {
@@ -601,15 +604,11 @@ public final class UserDAO {
         // Several real accounts may legitimately share a TID. They represent
         // the same team for this relationship, so choose one deterministically.
         try (PreparedStatement q = c.prepareStatement(
-                "SELECT login,serialized_data FROM app_user WHERE user_type='ACCOUNT' ORDER BY login")) {
+                "SELECT u.login FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.user_type='ACCOUNT' AND a.club_tid=? ORDER BY u.login")) {
+            q.setString(1, tid);
             try (ResultSet r = q.executeQuery()) {
-                while (r.next()) {
-                    String accountData = r.getString("serialized_data");
-                    if (accountData == null) continue;
-                    String[] accountFields = accountData.split(",", -1);
-                    if (accountFields.length > 3 && tid.equals(accountFields[3]))
-                        return r.getString("login");
-                }
+                if (r.next()) return r.getString(1);
             }
         }
         return null;
