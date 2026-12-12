@@ -300,11 +300,6 @@ public class UsuarioBO {
 				trainingRounds, extensions);
 	}
 
-	private static boolean hasCoachSkills(Integer[] skills) {
-		for (Integer skill : skills) if (skill != null) return true;
-		return false;
-	}
-
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
 		UserDAO.SaveData data = preparar_guardado(usuario);
 		try {
