@@ -31,6 +31,7 @@ public final class AccountDeletionHarness {
     public static void main(String[] args) throws Exception {
         uniqueUserDeletesOwnedData();
         testUserPlayerMergesWithRealRoster();
+        duplicateTeamDatasetSourcesAreRejected();
         testUserMigrationAllowsMultiplePrincipalAccounts();
         sharedTidPreservesTeamData();
         nationalTeamReferencePreservesTeamData();
@@ -166,6 +167,31 @@ public final class AccountDeletionHarness {
              java.sql.ResultSet result = query.executeQuery()) {
             require(result.next() && "123.properties".equals(result.getString(1)),
                     "Test-user import replaced the principal roster document identity");
+        }
+        SqlitePersistence.shutdown();
+    }
+
+    private static void duplicateTeamDatasetSourcesAreRejected() throws Exception {
+        Path data = configure("sokker-team-source-collision-", "admin");
+        seedUser(data, "alice", 123, null, false);
+        touch(data.resolve("123.properties"));
+        touch(data.resolve("00123.properties"));
+        boolean rejected = false;
+        try {
+            initializeSqlite(data);
+        } catch (java.sql.SQLException expected) {
+            rejected = expected.getMessage().contains("same typed team dataset");
+        }
+        require(rejected, "Leading-zero team paths must not silently overwrite the same TID dataset");
+        require(!SqlitePersistence.isMigrationCompleted(),
+                "A colliding team source inventory must not activate SQLite");
+        try (java.sql.Connection connection = new SqliteDatabase(
+                SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT COUNT(*) FROM team_player_relational");
+             java.sql.ResultSet result = query.executeQuery()) {
+            require(result.next() && result.getInt(1) == 0,
+                    "A rejected duplicate team inventory wrote partial player rows");
         }
         SqlitePersistence.shutdown();
     }

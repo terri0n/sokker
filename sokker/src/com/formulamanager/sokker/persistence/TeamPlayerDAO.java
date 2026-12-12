@@ -830,6 +830,7 @@ public final class TeamPlayerDAO {
         Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
         List<String> documents = new ArrayList<String>();
         for (String path : sourceFiles.keySet()) if (isManagedPath(path)) documents.add(path);
+        validateUniqueManagedDocuments(sourceFiles, documents);
 
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
@@ -891,6 +892,53 @@ public final class TeamPlayerDAO {
             }
         }
         return true;
+    }
+
+    private static void validateUniqueManagedDocuments(Map<String, File> sourceFiles, List<String> documents)
+            throws IOException, SQLException {
+        Map<String, List<String>> byDataset = new HashMap<String, List<String>>();
+        for (String path : documents) {
+            File source = sourceFiles.get(path);
+            Properties properties = LegacyPropertiesFiles.load(source);
+            if (isPlayerGroupAssignmentDocument(properties)) continue;
+            Matcher matcher = PATH.matcher(path.replace('\\', '/'));
+            if (!matcher.matches()) continue;
+            final int tid;
+            final int round;
+            try {
+                tid = Integer.parseInt(matcher.group(1));
+                round = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
+            } catch (NumberFormatException invalid) {
+                throw new SQLException("Invalid team or snapshot round in " + path, invalid);
+            }
+            boolean historical = matcher.group(3) != null || matcher.group(6) != null;
+            boolean juvenile = matcher.group(4) != null || matcher.group(5) != null;
+            String type = juvenile ? (historical ? "JUVENILE_HISTORY" : "JUVENILE")
+                    : (historical ? "PLAYER_HISTORY" : "PLAYER");
+            String key = tid + ":" + type + ":" + round;
+            List<String> paths = byDataset.get(key);
+            if (paths == null) {
+                paths = new ArrayList<String>();
+                byDataset.put(key, paths);
+            }
+            paths.add(path);
+        }
+        for (Map.Entry<String, List<String>> entry : byDataset.entrySet()) {
+            List<String> paths = entry.getValue();
+            if (paths.size() <= 1) continue;
+            boolean hasPrincipal = false;
+            boolean hasTestUser = false;
+            boolean allowedTestMerge = paths.size() == 2 && entry.getKey().contains(":PLAYER:0");
+            for (String path : paths) {
+                boolean test = path.replace('\\', '/').startsWith("prueba/");
+                if (test) hasTestUser = true;
+                else hasPrincipal = true;
+            }
+            if (!allowedTestMerge || !hasPrincipal || !hasTestUser) {
+                throw new SQLException("Multiple legacy documents map to the same typed team dataset "
+                        + entry.getKey() + ": " + paths);
+            }
+        }
     }
 
     private void migrateDocument(Connection c, String path, Properties properties, File source)
