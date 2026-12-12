@@ -17,7 +17,7 @@ import java.sql.Statement;
  * rows; the importer does not retain a second copy of each file's bytes.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 13;
+    private static final int SCHEMA_VERSION = 14;
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -244,6 +244,15 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS user_training (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "round_no INTEGER NOT NULL, serialized_data TEXT NOT NULL, PRIMARY KEY(user_id,round_no))");
+            statement.execute("CREATE TABLE IF NOT EXISTS user_scout_owner (" +
+                    "owner_user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE)");
+            statement.execute("CREATE TABLE IF NOT EXISTS user_scout (" +
+                    "owner_user_id INTEGER NOT NULL REFERENCES user_scout_owner(owner_user_id) ON DELETE CASCADE," +
+                    "scout_user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0)," +
+                    "PRIMARY KEY(owner_user_id,scout_user_id)," +
+                    "UNIQUE(owner_user_id,ordinal))");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_user_scout_target ON user_scout(scout_user_id,owner_user_id)");
             statement.execute("CREATE TABLE IF NOT EXISTS user_property_extension (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(user_id,property_key))");
