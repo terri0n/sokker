@@ -67,6 +67,9 @@ public final class TeamPlayerRelationalHarness {
         require(players.get(Integer.valueOf(9001)).equals(loaded)
                         && players.get(Integer.valueOf(9001)).hashCode() == loaded.hashCode(),
                 "Typed player records are not value-comparable after a relational round trip");
+        require(dao.listTeamIds().contains(Integer.valueOf(123))
+                        && dao.listRecentTeamIds(System.currentTimeMillis() - 60000L).contains(Integer.valueOf(123)),
+                "Typed-only writes did not maintain team document discovery metadata");
         Jugador restored = loaded.toEntity(owner, former);
         require("Relational Player".equals(restored.getNombre())
                         && Integer.valueOf(20).equals(restored.getEdad())
