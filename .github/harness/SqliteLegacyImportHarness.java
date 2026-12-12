@@ -23,9 +23,9 @@ public class SqliteLegacyImportHarness {
                 "future_field=must survive\n" +
                 "entrenamiento1200=Porteria-Defensa---,\n" +
                 "notas=áéíóú\n").getBytes(StandardCharsets.ISO_8859_1);
-        File fixture = new File(source, "_alice.properties");
+        File fixture = new File(source, "settings.properties");
         Files.write(fixture.toPath(), original);
-        Files.write(new File(nested, "config.properties").toPath(),
+        Files.write(new File(nested, "metadata.properties").toPath(),
                 "0_pid=123\n0_future_skill=17\n".getBytes(StandardCharsets.ISO_8859_1));
 
         File dbFile = new File(root, "db/sokker.db");
@@ -34,13 +34,13 @@ public class SqliteLegacyImportHarness {
         LegacyPropertiesImporter.ImportReport first = importer.importAll();
         require(first.getDiscovered() == 2, "Expected both root and nested properties files");
         require(first.getImported() == 2, "Expected two files imported");
-        require("alice,secret,".equals(readProperty(database, "_alice.properties", "usuario")),
+        require("alice,secret,".equals(readProperty(database, "settings.properties", "usuario")),
                 "Known property was not preserved");
         require("must survive".equals(readProperty(database, "_alice.properties", "future_field")),
                 "Unknown property was not preserved");
         require("áéíóú".equals(readProperty(database, "_alice.properties", "notas")),
                 "ISO-8859-1 property value was not preserved");
-        require("17".equals(readProperty(database, "factorx/config.properties", "0_future_skill")),
+        require("17".equals(readProperty(database, "factorx/metadata.properties", "0_future_skill")),
                 "Nested FactorX property was not preserved");
         require(!hasColumn(database, "legacy_properties_file", "content"),
                 "Original file BLOB duplicates the parsed key/value data");
@@ -65,7 +65,7 @@ public class SqliteLegacyImportHarness {
         require("actualizado".equals(roundTrip.getProperty("notas")),
                 "Properties round-trip did not save the changed value");
         require(store.exists("_alice.properties"), "Saved properties document is not discoverable");
-        require(store.list("_", ".properties").size() == 1,
+        require(store.list("settings", ".properties").size() == 1,
                 "SQLite path listing did not apply exact prefix/suffix filters");
 
         LegacyPropertiesImporter.ImportReport second = importer.importAll();
