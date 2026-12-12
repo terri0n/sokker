@@ -498,18 +498,18 @@ public final class UserDAO {
 
     private void insertAccountFields(Connection c, long userId, String login,
             List<String> fields) throws SQLException {
-        if (fields == null || fields.isEmpty())
-            throw new SQLException("Account fields are required for " + login);
-        UserAccountCodec.AccountData data = new UserAccountCodec.AccountData();
-        data.fieldCount = Math.min(70, fields.size());
-        data.sentinelPresent = true;
-        for (int i = 0; i < data.fieldCount; i++) data.values[i] = fields.get(i);
-        if (!login.equalsIgnoreCase(data.values[0]))
-            throw new SQLException("Account fields login does not match app_user.login for " + login);
-        if (data.fieldCount > 67) data.values[67] = "";
-        if (data.fieldCount > 69) data.values[69] = "";
-        UserAccountCodec.AccountData previous = loadAccountData(c, userId, login);
-        if (previous != null) data.extensions.addAll(previous.extensions);
+        final UserAccountCodec.AccountData data;
+        try {
+            data = UserAccountCodec.parseFields(fields, login);
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Invalid account fields for " + login, e);
+        }
+        // A caller may update only the known model fields. Preserve extensions
+        // already stored relationally when that caller has no extension tail.
+        if (data.extensions.isEmpty()) {
+            UserAccountCodec.AccountData previous = loadAccountData(c, userId, login);
+            if (previous != null) data.extensions.addAll(previous.extensions);
+        }
         writeAccountData(c, userId, data, true);
     }
 
