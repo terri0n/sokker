@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
 
@@ -286,8 +287,13 @@ public class UsuarioBO {
 				TIPO_ENTRENAMIENTO type = usuario.getTipo_entrenamiento(i).get(jornada);
 				types[i] = legacyFormat && i > 0 ? null : (type == null ? null : type.name());
 			}
-			String demarcation = legacyFormat && usuario.getDemarcacion().get(jornada) != null
-					? usuario.getDemarcacion().get(jornada).name() : null;
+			String demarcation;
+			if (legacyFormat) {
+				DEMARCACION selected = usuario.getDemarcacion().get(jornada);
+				demarcation = selected == null ? null : selected.name();
+			} else {
+				demarcation = oldRound == null ? null : oldRound.getDemarcation();
+			}
 			Jugador coach = usuario.getEntrenador_principal().get(jornada);
 			Integer[] coachSkills = new Integer[8];
 			if (coach != null) {
