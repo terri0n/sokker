@@ -9,7 +9,6 @@ import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.bo.UsuarioBO;
-import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.UserTrainingRoundCodec;
 import com.formulamanager.sokker.entity.Usuario;
@@ -63,14 +62,13 @@ public final class SqliteUserRoundTripHarness {
 
         SqliteDatabase database = new SqliteDatabase(databaseFile);
         new LegacyPropertiesImporter(database, root).importAll();
-        SqlitePropertiesStore legacyStore = new SqlitePropertiesStore(database, root);
         UserDAO dao = new UserDAO(database);
         try (java.sql.Connection connection = database.openConnection();
              java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(app_user)")) {
             while (columns.next()) if ("serialized_data".equals(columns.getString("name")))
                 throw new AssertionError("New databases must not create app_user.serialized_data");
         }
-        dao.migrateLegacy(legacyStore, root);
+        dao.migrateLegacy(root);
         try (java.sql.Connection connection = database.openConnection();
              java.sql.PreparedStatement q = connection.prepareStatement(
                      "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='user_training'");
