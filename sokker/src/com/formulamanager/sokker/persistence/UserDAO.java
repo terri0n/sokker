@@ -526,6 +526,61 @@ public final class UserDAO {
             }
             e.executeBatch();
         }
+
+        // Verify the complete typed account, every training round and all
+        // unknown property extensions before the document transaction commits.
+        UserAccountCodec.AccountData expectedAccount;
+        UserAccountCodec.AccountData actualAccount = loadAccountData(c, id, login);
+        try {
+            expectedAccount = UserAccountCodec.parse(serialized, login);
+        } catch (IllegalArgumentException malformed) {
+            throw new SQLException("Cannot verify account fields for " + login, malformed);
+        }
+        if (actualAccount == null
+                || !expectedAccount.toLegacyPayload(login).equals(actualAccount.toLegacyPayload(login))) {
+            throw new SQLException("Account field round-trip mismatch for " + login);
+        }
+
+        Map<Integer, UserTrainingRoundCodec.RoundData> expectedTraining =
+                new TreeMap<Integer, UserTrainingRoundCodec.RoundData>();
+        for (String key : p.stringPropertyNames()) {
+            if (!key.matches("entrenamiento[0-9]+")) continue;
+            int round = Integer.parseInt(key.substring("entrenamiento".length()));
+            try {
+                expectedTraining.put(Integer.valueOf(round), UserTrainingRoundCodec.parse(p.getProperty(key)));
+            } catch (IllegalArgumentException malformed) {
+                throw new SQLException("Cannot verify training round " + round + " for " + login, malformed);
+            }
+        }
+        Map<Integer, UserTrainingRoundCodec.RoundData> actualTraining = loadTrainingRounds(c, id);
+        if (!expectedTraining.keySet().equals(actualTraining.keySet())) {
+            throw new SQLException("Training round set mismatch for " + login);
+        }
+        for (Integer round : expectedTraining.keySet()) {
+            if (!expectedTraining.get(round).toLegacyPayload().equals(actualTraining.get(round).toLegacyPayload())) {
+                throw new SQLException("Training round round-trip mismatch for " + login + " at " + round);
+            }
+        }
+
+        Properties expectedExtensions = new Properties();
+        for (String key : p.stringPropertyNames()) {
+            if (!"usuario".equals(key) && !"notas".equals(key) && !ACCOUNT_DELETION_KEY.equals(key)
+                    && !key.matches("entrenamiento[0-9]+")
+                    && !(testUser && key.matches("[0-9]+"))) {
+                expectedExtensions.setProperty(key, p.getProperty(key));
+            }
+        }
+        Properties actualExtensions = new Properties();
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT property_key,property_value FROM user_property_extension WHERE user_id=?")) {
+            q.setLong(1, id);
+            try (ResultSet rows = q.executeQuery()) {
+                while (rows.next()) actualExtensions.setProperty(rows.getString(1), rows.getString(2));
+            }
+        }
+        if (!expectedExtensions.equals(actualExtensions)) {
+            throw new SQLException("Unknown account property round-trip mismatch for " + login);
+        }
     }
 
     private UserAccountCodec.AccountData loadAccountData(Connection c, long userId, String login) throws SQLException {
