@@ -432,6 +432,152 @@ public final class UserDAO {
         }
     }
 
+    private Map<Integer, String> loadTraining(Connection c, long userId) throws SQLException {
+        Map<Integer, List<String>> extensions = new HashMap<Integer, List<String>>();
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT round_no,value FROM user_training_extension WHERE user_id=? ORDER BY round_no,ordinal")) {
+            q.setLong(1, userId);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    Integer round = Integer.valueOf(r.getInt(1));
+                    List<String> values = extensions.get(round);
+                    if (values == null) {
+                        values = new ArrayList<String>();
+                        extensions.put(round, values);
+                    }
+                    values.add(r.getString(2));
+                }
+            }
+        }
+
+        Map<Integer, String> training = new TreeMap<Integer, String>();
+        String sql = "SELECT round_no,format_version,base_field_count,sentinel_present," +
+                "training_0,training_1,training_2,training_3,training_type_overflow,demarcation," +
+                "coach_condition,coach_rapidez,coach_tecnica,coach_pases,coach_porteria,coach_defensa," +
+                "coach_creacion,coach_anotacion,coach_payload_fallback,assistant_level,junior_level " +
+                "FROM user_training_round WHERE user_id=? ORDER BY round_no";
+        try (PreparedStatement q = c.prepareStatement(sql)) {
+            q.setLong(1, userId);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    UserTrainingRoundCodec.RoundData data = new UserTrainingRoundCodec.RoundData();
+                    data.formatVersion = r.getInt("format_version");
+                    data.baseFieldCount = r.getInt("base_field_count");
+                    data.sentinelPresent = r.getInt("sentinel_present") != 0;
+                    for (int i = 0; i < 4; i++) data.training[i] = r.getString("training_" + i);
+                    data.trainingTypeOverflow = r.getString("training_type_overflow");
+                    data.demarcation = r.getString("demarcation");
+                    String[] coachColumns = {"coach_condition", "coach_rapidez", "coach_tecnica",
+                            "coach_pases", "coach_porteria", "coach_defensa", "coach_creacion", "coach_anotacion"};
+                    for (int i = 0; i < coachColumns.length; i++) {
+                        int value = r.getInt(coachColumns[i]);
+                        data.coachSkills[i] = r.wasNull() ? null : Integer.valueOf(value);
+                    }
+                    data.coachPayloadFallback = r.getString("coach_payload_fallback");
+                    data.assistantLevel = r.getString("assistant_level");
+                    data.juniorLevel = r.getString("junior_level");
+                    List<String> extra = extensions.get(Integer.valueOf(r.getInt("round_no")));
+                    if (extra != null) data.extensions.addAll(extra);
+                    training.put(Integer.valueOf(r.getInt("round_no")), data.toLegacyPayload());
+                }
+            }
+        }
+
+        // Transitional fallback for rows written by an older application
+        // between schema upgrade and the one-time relational import.
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT round_no,serialized_data FROM user_training WHERE user_id=? ORDER BY round_no")) {
+            q.setLong(1, userId);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    Integer round = Integer.valueOf(r.getInt(1));
+                    if (!training.containsKey(round)) training.put(round, r.getString(2));
+                }
+            }
+        }
+        return training;
+    }
+
+    private void insertTrainingRound(Connection c, long userId, int round,
+            String serialized, boolean replace) throws SQLException {
+        final UserTrainingRoundCodec.RoundData data;
+        try {
+            data = UserTrainingRoundCodec.parse(serialized);
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Invalid training configuration for user_id " + userId
+                    + " round " + round, e);
+        }
+        String insertMode = replace ? "INSERT OR REPLACE" : "INSERT OR IGNORE";
+        String sql = insertMode + " INTO user_training_round(user_id,round_no,format_version,base_field_count," +
+                "sentinel_present,training_0,training_1,training_2,training_3,training_type_overflow,demarcation," +
+                "coach_condition,coach_rapidez,coach_tecnica,coach_pases,coach_porteria,coach_defensa," +
+                "coach_creacion,coach_anotacion,coach_payload_fallback,assistant_level,junior_level) " +
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        int inserted;
+        try (PreparedStatement p = c.prepareStatement(sql)) {
+            p.setLong(1, userId);
+            p.setInt(2, round);
+            p.setInt(3, data.formatVersion);
+            p.setInt(4, data.baseFieldCount);
+            p.setInt(5, data.sentinelPresent ? 1 : 0);
+            for (int i = 0; i < 4; i++) p.setString(6 + i, data.training[i]);
+            p.setString(10, data.trainingTypeOverflow);
+            p.setString(11, data.demarcation);
+            for (int i = 0; i < 8; i++) {
+                Integer skill = data.coachSkills[i];
+                if (skill == null) p.setNull(12 + i, java.sql.Types.INTEGER);
+                else p.setInt(12 + i, skill.intValue());
+            }
+            p.setString(20, data.coachPayloadFallback);
+            p.setString(21, data.assistantLevel);
+            p.setString(22, data.juniorLevel);
+            inserted = p.executeUpdate();
+        }
+        if (inserted == 0) return;
+        if (!data.extensions.isEmpty()) try (PreparedStatement e = c.prepareStatement(
+                "INSERT INTO user_training_extension(user_id,round_no,ordinal,value) VALUES(?,?,?,?)")) {
+            for (int i = 0; i < data.extensions.size(); i++) {
+                e.setLong(1, userId);
+                e.setInt(2, round);
+                e.setInt(3, i);
+                e.setString(4, data.extensions.get(i));
+                e.addBatch();
+            }
+            e.executeBatch();
+        }
+    }
+
+    private void migrateExistingTraining(Connection c) throws SQLException {
+        final class LegacyTrainingRow {
+            final long userId;
+            final int round;
+            final String payload;
+            LegacyTrainingRow(long userId, int round, String payload) {
+                this.userId = userId;
+                this.round = round;
+                this.payload = payload;
+            }
+        }
+        List<LegacyTrainingRow> legacyRows = new ArrayList<LegacyTrainingRow>();
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT user_id,round_no,serialized_data FROM user_training ORDER BY user_id,round_no");
+             ResultSet r = q.executeQuery()) {
+            while (r.next()) legacyRows.add(new LegacyTrainingRow(r.getLong(1), r.getInt(2), r.getString(3)));
+        }
+        for (LegacyTrainingRow row : legacyRows) {
+            // Typed rows win if a newer save already replaced this round.
+            insertTrainingRound(c, row.userId, row.round, row.payload, false);
+        }
+        try (PreparedStatement d = c.prepareStatement("DELETE FROM user_training")) {
+            d.executeUpdate();
+        }
+        try (PreparedStatement marker = c.prepareStatement(
+                "INSERT OR IGNORE INTO migration_marker(name,completed_at) VALUES('user_training_relational_imported',?)")) {
+            marker.setLong(1, System.currentTimeMillis());
+            marker.executeUpdate();
+        }
+    }
+
     private String findParentLogin(Connection c, Properties testProperties) throws SQLException {
         String serialized = testProperties.getProperty("usuario");
         if (serialized == null) return null;
