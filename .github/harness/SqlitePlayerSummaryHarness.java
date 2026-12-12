@@ -211,8 +211,9 @@ public final class SqlitePlayerSummaryHarness {
             require(singleTyped != null && Integer.valueOf(1187).equals(singleTyped.getOriginal().getJornada()),
                     "Single-player endpoint did not hydrate the typed snapshot chain");
 
-            Jugador singleLegacy = new Jugador(Integer.valueOf(131), "Single Legacy",
-                    Integer.valueOf(19), Integer.valueOf(950), Integer.valueOf(457), legacyOwner);
+            Jugador singleLegacy = new Jugador(Integer.valueOf(131),
+                    java.util.Arrays.asList(legacyPlayer.serializar(true).split(",", -1)),
+                    true, null, null, legacyOwner, null, null);
             singleLegacy.setTid(Integer.valueOf(457));
             singleLegacy.setJornada(Integer.valueOf(1201));
             Map<Integer, String> oneLegacyRow = new LinkedHashMap<Integer, String>();
