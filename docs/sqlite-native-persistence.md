@@ -1,6 +1,6 @@
 # Native SQLite persistence
 
-> **Esquema de instalación: inicial y único.** La versión de producción se crea directamente desde los ficheros `.properties` existentes. No se soportan ni se ejecutan actualizaciones entre esquemas SQLite de desarrollo. La tabla `schema_version` contiene únicamente el identificador del esquema inicial (`1`) para detectar y rechazar una base de pruebas incompatible; no es una cadena de migraciones. Los marcadores `migration_marker` de los importadores son distintos: permiten completar de forma segura la importación inicial de los ficheros `.properties`.
+> **Esquema de instalación: inicial y único.** La versión de producción se crea directamente desde los ficheros `.properties` existentes. No se soportan ni se ejecutan actualizaciones entre esquemas SQLite de desarrollo. Las tablas `schema_version` (`1`) y `schema_identity` identifican el esquema inicial y rechazan cualquier base de pruebas anterior, incluso si reutiliza el número `1`; no son una cadena de migraciones. Los marcadores `migration_marker` de los importadores son distintos: permiten completar de forma segura la importación inicial de los ficheros `.properties`.
 
 > La SQLite creada durante las pruebas locales es desechable. Si tiene otro esquema, la aplicación la rechazará sin transformarla. La fuente de datos para una instalación nueva son los ficheros `.properties`; no se deben copiar ni actualizar bases SQLite intermedias.
 

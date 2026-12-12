@@ -18,6 +18,7 @@ import java.sql.Statement;
  */
 public final class SqliteDatabase {
     private static final int SCHEMA_VERSION = 1;
+    private static final String SCHEMA_ID = "sokker-native-relational-initial";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -95,6 +96,23 @@ public final class SqliteDatabase {
                                 + ". This release creates schema " + SCHEMA_VERSION
                                 + " directly from legacy .properties files; remove only the disposable test database.");
                     }
+                    String existingSchemaId = null;
+                    try (PreparedStatement query = connection.prepareStatement(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_identity'");
+                         ResultSet result = query.executeQuery()) {
+                        if (!result.next()) {
+                            throw new SQLException("SQLite schema 1 belongs to an earlier development database. "
+                                    + "It is not upgraded; initialize a fresh database from legacy .properties files.");
+                        }
+                    }
+                    try (Statement statement = connection.createStatement();
+                         ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
+                        if (result.next()) existingSchemaId = result.getString(1);
+                    }
+                    if (!SCHEMA_ID.equals(existingSchemaId)) {
+                        throw new SQLException("SQLite schema identity is incompatible with this release. "
+                                + "Intermediate test databases are not upgraded.");
+                    }
                 } else {
                     try (Statement query = connection.createStatement();
                          ResultSet result = query.executeQuery(
@@ -106,6 +124,12 @@ public final class SqliteDatabase {
                     try (Statement statement = connection.createStatement()) {
                         statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=1))");
                         statement.execute("INSERT INTO schema_version(version) VALUES(" + SCHEMA_VERSION + ")");
+                        statement.execute("CREATE TABLE schema_identity (schema_id TEXT PRIMARY KEY NOT NULL)");
+                        try (PreparedStatement identity = connection.prepareStatement(
+                                "INSERT INTO schema_identity(schema_id) VALUES(?)")) {
+                            identity.setString(1, SCHEMA_ID);
+                            identity.executeUpdate();
+                        }
                     }
                 }
                 try (Statement statement = connection.createStatement()) {

@@ -22,6 +22,12 @@ public final class SqliteSchemaUpgradeHarness {
                 if (!result.next() || result.getInt(1) != 1)
                     throw new AssertionError("A fresh installation must create schema 1 directly");
             }
+            assertColumn(connection, "schema_identity", "schema_id");
+            try (Statement statement = connection.createStatement();
+                 java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
+                if (!result.next() || !"sokker-native-relational-initial".equals(result.getString(1)))
+                    throw new AssertionError("Fresh schema identity is missing");
+            }
             assertColumn(connection, "team_player_relational", "snapshot_round");
             assertColumn(connection, "player_transfer_provenance", "seller_tid");
             assertColumn(connection, "app_user", "parent_user_id");
@@ -65,6 +71,28 @@ public final class SqliteSchemaUpgradeHarness {
              java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
             if (!result.next() || result.getInt(1) != 2)
                 throw new AssertionError("Rejected intermediate database was modified");
+        }
+
+        Path oldV1File = root.resolve("old-v1.db");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldV1File);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(1)");
+            statement.execute("CREATE TABLE legacy_properties_file(path TEXT PRIMARY KEY, content BLOB)");
+            statement.execute("INSERT INTO legacy_properties_file(path,content) VALUES('old.properties',X'61')");
+        }
+        boolean oldV1Rejected = false;
+        try {
+            new SqliteDatabase(oldV1File.toFile(), true).initialize();
+        } catch (SQLException expected) {
+            oldV1Rejected = expected.getMessage().contains("earlier development database");
+        }
+        if (!oldV1Rejected) throw new AssertionError("An earlier schema 1 test database must not be reused");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldV1File);
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery("SELECT content FROM legacy_properties_file")) {
+            if (!result.next() || result.getBytes(1).length != 1)
+                throw new AssertionError("Rejecting an earlier schema 1 database modified its data");
         }
 
         try (Connection connection = database.openConnection();
