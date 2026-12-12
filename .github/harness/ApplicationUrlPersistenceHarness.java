@@ -31,6 +31,14 @@ public final class ApplicationUrlPersistenceHarness {
                     "URLs.properties was not imported into application_url");
             require(Util.leer_hashmap("URLs").equals(imported),
                     "The application URL consumer is not reading the typed DAO");
+            requireTypedDaoOwnership(root.resolve("URLs.properties").toFile(),
+                    "URL catalogue must not be accessible through the generic properties store");
+            requireTypedDaoOwnership(root.resolve("IPs.properties").toFile(),
+                    "IP catalogue must not be accessible through the generic properties store");
+            requireTypedDaoOwnership(root.resolve("NTDB.properties").toFile(),
+                    "Scout catalogue must not be accessible through the generic properties store");
+            requireTypedDaoOwnership(root.resolve("_destination.properties").toFile(),
+                    "Account documents must not be accessible through the generic properties store");
 
             HashMap<String, String> updated = new HashMap<String, String>(imported);
             updated.put("training", "https://sokker.org/training/");
@@ -45,6 +53,16 @@ public final class ApplicationUrlPersistenceHarness {
             delete(factorx.toFile());
         }
         System.out.println("ApplicationUrlPersistenceHarness: OK");
+    }
+
+    private static void requireTypedDaoOwnership(File file, String message) throws Exception {
+        boolean rejected = false;
+        try {
+            SqlitePersistence.forFile(file);
+        } catch (IllegalStateException expected) {
+            rejected = true;
+        }
+        require(rejected, message);
     }
 
     private static void delete(File file) {
