@@ -825,7 +825,7 @@ public final class TeamPlayerDAO {
     }
 
     /** Imports team and junior documents directly into their typed relational tables. */
-    public void migrateLegacy(SqlitePropertiesStore legacy, File root) throws IOException, SQLException {
+    public void migrateLegacy(File root) throws IOException, SQLException {
         if (root == null) throw new IllegalArgumentException("root is required");
         Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
         List<String> documents = new ArrayList<String>();

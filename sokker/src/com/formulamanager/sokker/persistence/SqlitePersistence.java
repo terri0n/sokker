@@ -17,7 +17,7 @@ import java.util.Properties;
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
-    private static volatile SqlitePropertiesStore asistenteMigrationSource;
+    private static volatile File asistenteMigrationRoot;
     private static volatile SqliteDatabase asistenteDatabase;
     private static volatile SqliteDatabase factorxDatabase;
     private static volatile File asistenteDatabaseFile;
@@ -62,14 +62,12 @@ public final class SqlitePersistence {
         // Both independent schemas are initialized directly; only Asistente
         // retains the generic auxiliary-properties store.
         newFactorxDatabase.initialize();
-        SqlitePropertiesStore newAsistenteSource =
-                new SqlitePropertiesStore(newAsistenteDatabase, asistenteRoot);
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
         factorxSourceRoot = factorxDataRoot;
-        asistenteMigrationSource = newAsistenteSource;
+        asistenteMigrationRoot = asistenteRoot;
 
         // A previously completed migration is recognized only after its
         // manifests, source hashes and database integrity are revalidated.
@@ -79,12 +77,12 @@ public final class SqlitePersistence {
     private static void activateIfComplete() throws IOException, SQLException {
         if (asistente != null && factorxRoot != null) return;
         if (asistenteDatabase == null || factorxDatabase == null
-                || asistenteMigrationSource == null || factorxSourceRoot == null) return;
+                || asistenteMigrationRoot == null || factorxSourceRoot == null) return;
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        verifyBeforeActivation(asistenteMigrationSource.getRoot(), factorxSourceRoot);
-        asistente = asistenteMigrationSource;
+        verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
     }
 
@@ -115,11 +113,11 @@ public final class SqlitePersistence {
     private static void migrateLegacyInternal(MigrationProgressListener progress)
             throws IOException, SQLException {
         if (asistenteDatabase == null || factorxDatabase == null
-                || asistenteMigrationSource == null || factorxSourceRoot == null) {
+                || asistenteMigrationRoot == null || factorxSourceRoot == null) {
             throw new IllegalStateException("SQLite schemas have not been initialized");
         }
 
-        File asistenteRoot = asistenteMigrationSource.getRoot();
+        File asistenteRoot = asistenteMigrationRoot;
         File currentFactorxRoot = factorxSourceRoot;
 
         // Once both domains have been activated, repeated servlet submissions
@@ -158,10 +156,10 @@ public final class SqlitePersistence {
         // the general import was completed by an earlier application version:
         // this allows new, separately managed legacy documents to be imported.
         reportPhase(progress, "Importando jugadores, juveniles, históricos y backups en tablas relacionales");
-        new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
         reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
-        new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        new UserDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
         new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
         // Player, junior, history and backup files are imported directly by
@@ -189,7 +187,7 @@ public final class SqlitePersistence {
         }
 
         // Activate SQLite routing only after both domains have completed.
-        asistente = asistenteMigrationSource;
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = currentFactorxRoot;
         reportPhase(progress, "Migración completada correctamente");
     }
@@ -448,7 +446,7 @@ public final class SqlitePersistence {
 
     public static synchronized void shutdown() {
         asistente = null;
-        asistenteMigrationSource = null;
+        asistenteMigrationRoot = null;
         asistenteDatabase = null;
         factorxDatabase = null;
         asistenteDatabaseFile = null;

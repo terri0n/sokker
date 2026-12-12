@@ -18,7 +18,6 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.LegacyPropertiesImporter;
-import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.UserScoutDAO;
@@ -181,8 +180,6 @@ public final class AccountDeletionHarness {
         SqliteDatabase assistantDatabase =
                 new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
-        SqlitePropertiesStore legacyStore = new SqlitePropertiesStore(assistantDatabase, data.toFile());
-
         // Complete the normal account/player import first, but deliberately
         // leave the independent test-user and PID-zero documents pending.
         try (java.sql.Connection connection = assistantDatabase.openConnection();
@@ -196,8 +193,8 @@ public final class AccountDeletionHarness {
             }
             marker.executeBatch();
         }
-        new TeamPlayerDAO(assistantDatabase).migrateLegacy(legacyStore, data.toFile());
-        new UserDAO(assistantDatabase).migrateLegacy(legacyStore, data.toFile());
+        new TeamPlayerDAO(assistantDatabase).migrateLegacy(data.toFile());
+        new UserDAO(assistantDatabase).migrateLegacy(data.toFile());
 
         try (java.sql.Connection connection = assistantDatabase.openConnection();
              java.sql.PreparedStatement marker = connection.prepareStatement(

@@ -427,9 +427,9 @@ public final class UserDAO {
      * Moves imported legacy user documents into normalized user tables. Source
      * files are retained as recoverable backups.
      */
-    public void migrateLegacy(SqlitePropertiesStore legacy, File root) throws IOException, SQLException {
-        if (legacy == null || root == null) {
-            throw new IllegalArgumentException("legacy store and root are required");
+    public void migrateLegacy(File root) throws IOException, SQLException {
+        if (root == null) {
+            throw new IllegalArgumentException("root is required");
         }
 
         java.util.Map<String, File> allSourceFiles = LegacyPropertiesFiles.list(root, null, true);
