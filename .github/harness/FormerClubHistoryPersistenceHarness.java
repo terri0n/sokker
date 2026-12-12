@@ -153,6 +153,24 @@ public final class FormerClubHistoryPersistenceHarness {
                             && fullRosterPlayer.getOriginal().getOriginal() != null
                             && Integer.valueOf(1220).equals(fullRosterPlayer.getOriginal().getOriginal().getJornada()),
                     "Full roster read did not attach consent-authorized former-club history");
+
+            // NONE/PENDING deliberately hide old transfer metadata. The
+            // serialized former-owner login must not resurrect that episode
+            // or be misreported as a missing transfer boundary.
+            dao.markTransferLookupNone(DESTINATION_TID, PID);
+            Jugador afterNoneLookup = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
+                    false, destinationSession, PID);
+            require(afterNoneLookup.getOriginal() != null
+                            && afterNoneLookup.getOriginal().getOriginal() == null,
+                    "NONE lookup state exposed stale former-club snapshots");
+            dao.clearTransferLookupNone(DESTINATION_TID, PID);
+            dao.markTransferLookupPending(DESTINATION_TID, PID, "temporary lookup failure");
+            Jugador afterPendingLookup = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
+                    false, destinationSession, PID);
+            require(afterPendingLookup.getOriginal() != null
+                            && afterPendingLookup.getOriginal().getOriginal() == null,
+                    "PENDING lookup state exposed stale former-club snapshots");
+            dao.clearTransferLookupPending(DESTINATION_TID, PID);
             require(destinationSerialized.equals(dao.load(DESTINATION_TID, PID, "PLAYER")),
                     "Reading shared history must not rewrite the destination player record");
             Jugador serializedView = new Jugador(Integer.valueOf(PID),
