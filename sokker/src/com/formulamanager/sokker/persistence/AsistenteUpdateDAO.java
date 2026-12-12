@@ -114,10 +114,6 @@ public final class AsistenteUpdateDAO {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
-                assertUnchanged(connection, tid, "PLAYER", expectedCurrentPlayers);
-                assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
-                assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
-                assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
                 if (expectedTypedProvided) {
                     assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
                     assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
@@ -158,15 +154,10 @@ public final class AsistenteUpdateDAO {
 
 
     /**
-     * Commits the live team using typed records only. Legacy maps are read
-     * solely as optimistic-concurrency snapshots; their payload rows are
-     * deleted atomically after all four typed datasets have been replaced.
+     * Commits the live team using typed records only. All four datasets,
+     * transfer provenance and the account's jornada marker share one transaction.
      */
     public void saveTyped(int tid,
-            Map<Integer, String> expectedCurrentPlayers,
-            Map<Integer, String> expectedHistoricalPlayers,
-            Map<Integer, String> expectedCurrentJuniors,
-            Map<Integer, String> expectedHistoricalJuniors,
             Map<Integer, Integer> expectedTransferRounds,
             Map<Integer, Integer> expectedTransferSellerTids,
             Map<Integer, Integer> transferRounds,
