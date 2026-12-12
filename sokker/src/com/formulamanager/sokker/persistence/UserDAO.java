@@ -89,7 +89,8 @@ public final class UserDAO {
     }
 
     public static final class UserRecord {
-        private final String serialized;
+        private final String login;
+        private final UserAccountCodec.AccountData accountData;
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
@@ -98,9 +99,10 @@ public final class UserDAO {
         private final String userType;
         private final String parentLogin;
 
-        private UserRecord(String serialized, String notes, Long deletionRequestedAt,
+        private UserRecord(String login, UserAccountCodec.AccountData accountData, String notes, Long deletionRequestedAt,
                 Map<Integer, String> training, Properties extensions, long updatedAt, String userType, String parentLogin) {
-            this.serialized = serialized;
+            this.login = login;
+            this.accountData = accountData;
             this.notes = notes;
             this.deletionRequestedAt = deletionRequestedAt;
             this.training = Collections.unmodifiableMap(training);
@@ -111,7 +113,9 @@ public final class UserDAO {
         }
         public String getUserType() { return userType; }
         public String getParentLogin() { return parentLogin; }
-        public String getSerialized() { return serialized; }
+        /** Legacy diagnostic/export view; runtime model loading uses getAccountFields(). */
+        public String getSerialized() { return accountData.toLegacyPayload(login); }
+        public List<String> getAccountFields() { return accountData.toFields(login); }
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
         public Map<Integer, String> getTraining() { return training; }
@@ -139,8 +143,8 @@ public final class UserDAO {
                         while (er.next()) extensions.setProperty(er.getString(1), er.getString(2));
                     }
                 }
-                String serialized = loadAccountData(c, id, normalized);
-                if (serialized == null) return null;
+                UserAccountCodec.AccountData accountData = loadAccountData(c, id, normalized);
+                if (accountData == null) return null;
                 String parentLogin = null;
                 long parentId = r.getLong("parent_user_id");
                 if (!r.wasNull()) try (PreparedStatement parent = c.prepareStatement("SELECT login FROM app_user WHERE user_id=?")) {
@@ -152,7 +156,7 @@ public final class UserDAO {
                     throw new SQLException("Test user has no principal account: " + normalized);
                 if ("ACCOUNT".equals(userType) && parentLogin != null)
                     throw new SQLException("Principal account cannot have a parent: " + normalized);
-                return new UserRecord(serialized, r.getString("notes"),
+                return new UserRecord(normalized, accountData, r.getString("notes"),
                         deletion, training, extensions, r.getLong("updated_at"), userType, parentLogin);
             }
         }
