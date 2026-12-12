@@ -108,8 +108,8 @@ public final class UserScoutDAO {
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT owner.login FROM user_scout s " +
                     "JOIN app_user owner ON owner.user_id=s.owner_user_id " +
-                    "WHERE s.scout_user_id=? AND owner.user_type='ACCOUNT' " +
-                    "AND owner.serialized_data IS NOT NULL ORDER BY owner.login COLLATE NOCASE")) {
+                    "JOIN app_user_account owner_data ON owner_data.user_id=owner.user_id " +
+                    "WHERE s.scout_user_id=? AND owner.user_type='ACCOUNT' ORDER BY owner.login COLLATE NOCASE")) {
                 q.setLong(1, scoutId.longValue());
                 try (ResultSet r = q.executeQuery()) { while (r.next()) owners.add(r.getString(1)); }
             }
@@ -209,7 +209,8 @@ public final class UserScoutDAO {
 
     private static Long findAccount(Connection c, String login) throws SQLException {
         try (PreparedStatement q = c.prepareStatement(
-                "SELECT user_id FROM app_user WHERE login=? AND user_type='ACCOUNT' AND serialized_data IS NOT NULL")) {
+                "SELECT u.user_id FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.login=? AND u.user_type='ACCOUNT'")) {
             q.setString(1, normalize(login));
             try (ResultSet r = q.executeQuery()) { return r.next() ? Long.valueOf(r.getLong(1)) : null; }
         }
