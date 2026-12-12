@@ -137,6 +137,15 @@ public final class FactorxDAO {
                 s.setString(1,scope.name()); s.setString(2,formation); s.executeUpdate();
             }
             preserveUnknown(connection,path,properties);
+            verifyUnknown(connection,path,properties);
+            try (PreparedStatement q = connection.prepareStatement(
+                    "SELECT formation FROM factorx_formation WHERE scope=?")) {
+                q.setString(1,scope.name());
+                try (ResultSet result = q.executeQuery()) {
+                    if (formation == null ? result.next() : !result.next() || !formation.equals(result.getString(1)))
+                        throw new SQLException("Factor X formation round-trip mismatch in " + path);
+                }
+            }
             return;
         }
         String base;
@@ -157,7 +166,11 @@ public final class FactorxDAO {
             else { recordType="CURRENT"; suffix=tail; }
         } else return;
         TIPO_FACTORX scope=scope(suffix);
-        if(properties.isEmpty()) { preserveUnknown(connection,path,properties); return; }
+        if(properties.isEmpty()) {
+            preserveUnknown(connection,path,properties);
+            verifyUnknown(connection,path,properties);
+            return;
+        }
         int max=-1;
         for(String key:properties.stringPropertyNames()) {
             Matcher m=PLAYER_KEY.matcher(key);
@@ -183,7 +196,9 @@ public final class FactorxDAO {
             p.calcular_puntos(); players.add(p);
         }
         insertPlayers(connection,players,scope,recordType,edition,snapshotRound);
+        verifyPlayerRows(connection,players,scope,recordType,edition,snapshotRound,path);
         preserveUnknown(connection,path,properties);
+        verifyUnknown(connection,path,properties);
     }
 
     private static void insertPlayers(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,String kind,int edition,int snapshot)
@@ -217,20 +232,95 @@ public final class FactorxDAO {
     }
 
     private static void preserveUnknown(Connection c,String path,Properties p) throws SQLException {
-        try(PreparedStatement s=c.prepareStatement("INSERT OR REPLACE INTO factorx_property_extension(path,property_key,property_value) VALUES(?,?,?)")) {
-            for(String key:p.stringPropertyNames()) {
-                Matcher m=PLAYER_KEY.matcher(key);
-                boolean known=m.matches() && (key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
-                    key.endsWith("_tid")||key.endsWith("_edad")||key.endsWith("_valor")||key.endsWith("_jornada")||
-                    key.endsWith("_demarcacion")||key.endsWith("_condicion")||key.endsWith("_rapidez")||key.endsWith("_tecnica")||
-                    key.endsWith("_pases")||key.endsWith("_porteria")||key.endsWith("_defensa")||key.endsWith("_creacion")||
-                    key.endsWith("_anotacion")||key.endsWith("_condicion_orig")||key.endsWith("_rapidez_orig")||
-                    key.endsWith("_tecnica_orig")||key.endsWith("_pases_orig")||key.endsWith("_porteria_orig")||
-                    key.endsWith("_defensa_orig")||key.endsWith("_creacion_orig")||key.endsWith("_anotacion_orig")||
-                    key.endsWith("_jornada_orig")||key.endsWith("_valor_orig"));
-                if(!known && !"formacion".equals(key)){s.setString(1,path);s.setString(2,key);s.setString(3,p.getProperty(key));s.addBatch();}
+        Properties expected = unknownProperties(p);
+        try (PreparedStatement delete = c.prepareStatement(
+                "DELETE FROM factorx_property_extension WHERE path=?")) {
+            delete.setString(1,path);
+            delete.executeUpdate();
+        }
+        try(PreparedStatement s=c.prepareStatement(
+                "INSERT INTO factorx_property_extension(path,property_key,property_value) VALUES(?,?,?)")) {
+            for(String key:expected.stringPropertyNames()) {
+                s.setString(1,path);s.setString(2,key);s.setString(3,expected.getProperty(key));s.addBatch();
             }
             s.executeBatch();
+        }
+    }
+
+    private static Properties unknownProperties(Properties p) {
+        Properties expected = new Properties();
+        for(String key:p.stringPropertyNames()) {
+            if (!isKnownPlayerKey(key) && !"formacion".equals(key))
+                expected.setProperty(key,p.getProperty(key));
+        }
+        return expected;
+    }
+
+    private static boolean isKnownPlayerKey(String key) {
+        Matcher m=PLAYER_KEY.matcher(key);
+        return m.matches() && (key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
+            key.endsWith("_tid")||key.endsWith("_edad")||key.endsWith("_valor")||key.endsWith("_jornada")||
+            key.endsWith("_demarcacion")||key.endsWith("_condicion")||key.endsWith("_rapidez")||key.endsWith("_tecnica")||
+            key.endsWith("_pases")||key.endsWith("_porteria")||key.endsWith("_defensa")||key.endsWith("_creacion")||
+            key.endsWith("_anotacion")||key.endsWith("_condicion_orig")||key.endsWith("_rapidez_orig")||
+            key.endsWith("_tecnica_orig")||key.endsWith("_pases_orig")||key.endsWith("_porteria_orig")||
+            key.endsWith("_defensa_orig")||key.endsWith("_creacion_orig")||key.endsWith("_anotacion_orig")||
+            key.endsWith("_jornada_orig")||key.endsWith("_valor_orig"));
+    }
+
+    private static void verifyUnknown(Connection c,String path,Properties source) throws SQLException {
+        Properties expected = unknownProperties(source);
+        Properties actual = new Properties();
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT property_key,property_value FROM factorx_property_extension WHERE path=?")) {
+            q.setString(1,path);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) actual.setProperty(r.getString(1),r.getString(2));
+            }
+        }
+        if (!expected.equals(actual))
+            throw new SQLException("Factor X extension round-trip mismatch in " + path);
+    }
+
+    private static void verifyPlayerRows(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,
+            String kind,int edition,int snapshot,String path) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT * FROM factorx_player WHERE scope=? AND record_type=? AND edition=? AND snapshot_round=? ORDER BY pid")) {
+            q.setString(1,scope.name());q.setString(2,kind);q.setInt(3,edition);q.setInt(4,snapshot);
+            try (ResultSet r = q.executeQuery()) {
+                int index=0;
+                while (r.next()) {
+                    if (index>=players.size())
+                        throw new SQLException("Unexpected extra Factor X player row in " + path);
+                    JugadorFactorX expected=players.get(index++);
+                    JugadorFactorX original=expected.getOriginal();
+                    if (r.getInt("pid")!=expected.getPid().intValue()
+                            || !java.util.Objects.equals(r.getString("name"),expected.getNombre())
+                            || !java.util.Objects.equals(r.getString("team"),expected.getEquipo())
+                            || !java.util.Objects.equals(nullableInt(r,"tid"),expected.getTid())
+                            || !java.util.Objects.equals(nullableInt(r,"age"),expected.getEdad())
+                            || !java.util.Objects.equals(nullableInt(r,"value"),expected.getValor())
+                            || !java.util.Objects.equals(nullableInt(r,"round_no"),expected.getJornada())
+                            || !java.util.Objects.equals(r.getString("position"),expected.getDemarcacion()==null?null:expected.getDemarcacion().name())) {
+                        throw new SQLException("Factor X player core round-trip mismatch in " + path + " at PID " + expected.getPid());
+                    }
+                    for (String skill : SKILLS) {
+                        if (!java.util.Objects.equals(nullableInt(r,skill),getSkill(expected,skill))
+                                || !java.util.Objects.equals(nullableInt(r,"original_"+skill),original==null?null:getSkill(original,skill))) {
+                            throw new SQLException("Factor X skill round-trip mismatch in " + path
+                                    + " at PID " + expected.getPid() + " for " + skill);
+                        }
+                    }
+                    if (!java.util.Objects.equals(nullableInt(r,"original_value"),original==null?null:original.getValor())
+                            || !java.util.Objects.equals(nullableInt(r,"original_round"),original==null?null:original.getJornada())) {
+                        throw new SQLException("Factor X original snapshot round-trip mismatch in " + path
+                                + " at PID " + expected.getPid());
+                    }
+                }
+                if (index!=players.size())
+                    throw new SQLException("Factor X player count mismatch in " + path
+                            + ": expected " + players.size() + ", got " + index);
+            }
         }
     }
 
