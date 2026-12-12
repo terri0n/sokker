@@ -217,10 +217,12 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 sellerTids.put(pid, sellerTid);
                 restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
             }
-            if (jugador.getJornada_traspaso() != null || sellerTid != null || jugador.getUsuario2() != null
-                    || jugador.getUsuario2Login() != null) {
+            boolean lookupSuppressed = dao.isTransferLookupSuppressed(tid.intValue(), pid.intValue());
+            if (jugador.getJornada_traspaso() != null
+                    || (!lookupSuppressed && (sellerTid != null || jugador.getUsuario2() != null
+                            || jugador.getUsuario2Login() != null))) {
                 // The single-player detail endpoint reports inconsistent
-                // provenance instead of silently hiding the malformed link.
+                // provenance instead of silently hiding a malformed legacy link.
                 cargar_historial_compartido_traspaso(jugador, sellerTid);
             }
             return jugador;
@@ -561,11 +563,8 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Map<Integer, Integer> sellerTids) {
         if (jugadores == null) return;
         for (Jugador jugador : jugadores) {
-            if (jugador == null) continue;
+            if (jugador == null || jugador.getJornada_traspaso() == null) continue;
             Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
-            if (jugador.getJornada_traspaso() == null && sellerTid == null && jugador.getUsuario2() == null
-                    && jugador.getUsuario2Login() == null)
-                continue;
             cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
         }
     }
