@@ -122,6 +122,7 @@ public final class LegacyPropertiesImporter {
                     properties.load(new ByteArrayInputStream(bytes));
                     storeFile(connection, relativePath, checksum, file.lastModified());
                     storeEntries(connection, relativePath, properties);
+                    verifyEntries(connection, relativePath, properties);
                     LegacyPropertiesFiles.recordImport(connection, relativePath, file, "GENERIC");
                     imported++;
                 }
@@ -287,6 +288,19 @@ public final class LegacyPropertiesImporter {
             statement.setLong(3, modifiedAt);
             statement.executeUpdate();
         }
+    }
+
+    private void verifyEntries(Connection connection, String path, Properties expected) throws SQLException {
+        Properties actual = new Properties();
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT property_key,property_value FROM legacy_properties_entry WHERE path=?")) {
+            query.setString(1, path);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) actual.setProperty(result.getString(1), result.getString(2));
+            }
+        }
+        if (!expected.equals(actual))
+            throw new SQLException("Generic properties round-trip mismatch in " + path);
     }
 
     private void storeEntries(Connection connection, String path, Properties properties) throws SQLException {
