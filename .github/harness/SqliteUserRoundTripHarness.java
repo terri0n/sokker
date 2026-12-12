@@ -84,6 +84,8 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Legacy user source was modified during import");
         UserDAO.UserRecord record = dao.load("LEVI");
         if (record == null) throw new AssertionError("Migrated user missing");
+        if (!record.matchesPasswordHash("md5") || record.matchesPasswordHash("wrong"))
+            throw new AssertionError("Typed administrator credential verification is incorrect");
         com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData typedRound =
                 record.getTrainingRounds().get(Integer.valueOf(12));
         if (typedRound == null || typedRound.getFormatVersion() != 0

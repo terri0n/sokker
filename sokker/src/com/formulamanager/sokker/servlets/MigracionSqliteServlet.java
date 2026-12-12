@@ -160,28 +160,29 @@ public class MigracionSqliteServlet extends HttpServlet {
         String configuredAdmin = SystemUtil.getVar(SystemUtil.LOGIN);
         if (configuredAdmin == null || !configuredAdmin.equalsIgnoreCase(login)) return false;
 
-        String serializedUser = null;
-        File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
-        if (databaseFile != null && databaseFile.isFile()) {
+        if (SqlitePersistence.isMigrationCompleted()) {
+            File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
+            if (databaseFile == null || !databaseFile.isFile()) return false;
             try {
                 UserDAO.UserRecord record = new UserDAO(new SqliteDatabase(databaseFile, true)).load(configuredAdmin);
-                if (record != null) serializedUser = record.getSerialized();
-            } catch (Exception ignored) {
-                // Fall back to the legacy account file if no normalized user exists yet.
+                return record != null && record.matchesPasswordHash(Util.getMD5(password));
+            } catch (Exception e) {
+                // Once activated, a missing/corrupt relational account is an
+                // authentication failure; never fall back to the retained source file.
+                return false;
             }
         }
 
-        if (serializedUser == null) {
-            File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
-                    "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
-            if (!accountFile.isFile()) return false;
-            Properties account = new Properties();
-            try (FileInputStream input = new FileInputStream(accountFile)) {
-                account.load(input);
-            }
-            serializedUser = account.getProperty("usuario");
+        // Before cutover, the source account file is the only authoritative
+        // credential store and is needed to authenticate the migration admin.
+        File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
+                "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
+        if (!accountFile.isFile()) return false;
+        Properties account = new Properties();
+        try (FileInputStream input = new FileInputStream(accountFile)) {
+            account.load(input);
         }
-
+        String serializedUser = account.getProperty("usuario");
         if (serializedUser == null) return false;
         String[] fields = serializedUser.split(",", -1);
         return fields.length > 1 && Util.getMD5(password).equals(fields[1]);

@@ -131,6 +131,11 @@ public final class UserDAO {
         }
         public String getUserType() { return userType; }
         public String getParentLogin() { return parentLogin; }
+        /** Checks the stored credential hash without rebuilding the legacy positional payload. */
+        public boolean matchesPasswordHash(String candidateHash) {
+            return candidateHash != null && accountData != null
+                    && accountData.fieldCount > 1 && candidateHash.equals(accountData.values[1]);
+        }
         /** Legacy diagnostic/export view; runtime model loading uses getAccountFields(). */
         public String getSerialized() { return accountData.toLegacyPayload(login); }
         public List<String> getAccountFields() { return accountData.toFields(login); }
