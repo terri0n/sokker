@@ -162,6 +162,7 @@ public final class UserScoutDAO {
                 }
                 File source = new File(root, "NTDB.properties");
                 Properties properties = source.isFile() ? LegacyPropertiesFiles.load(source) : null;
+                if (source.isFile()) LegacyPropertiesFiles.recordImport(c, "NTDB.properties", source, "USER_SCOUT");
                 if (properties != null) {
                     for (String ownerLogin : properties.stringPropertyNames()) {
                         Long ownerId = findAccount(c, ownerLogin);

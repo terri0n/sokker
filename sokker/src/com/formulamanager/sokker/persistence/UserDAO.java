@@ -455,7 +455,7 @@ public final class UserDAO {
                     if (testPath ? !testUsersDone : !accountsDone) {
                         File source = sourceFiles.get(path);
                         Properties properties = LegacyPropertiesFiles.load(source);
-                        migrateOne(c, path, properties, source.lastModified());
+                        migrateOne(c, path, properties, source);
                     }
                 }
                 if (!accountsDone) try (PreparedStatement marker = c.prepareStatement(
@@ -484,7 +484,8 @@ public final class UserDAO {
         // Legacy account files remain untouched as recoverable source copies.
     }
 
-    private void migrateOne(Connection c, String path, Properties p, long updatedAt) throws SQLException {
+    private void migrateOne(Connection c, String path, Properties p, File source) throws SQLException {
+        long updatedAt = source.lastModified();
         if (p == null || p.getProperty("usuario") == null)
             throw new SQLException("Invalid legacy user document: " + path);
         boolean testUser = path.startsWith("prueba/");
@@ -580,6 +581,11 @@ public final class UserDAO {
         }
         if (!expectedExtensions.equals(actualExtensions)) {
             throw new SQLException("Unknown account property round-trip mismatch for " + login);
+        }
+        try {
+            LegacyPropertiesFiles.recordImport(c, path, source, "USER");
+        } catch (IOException changedSource) {
+            throw new SQLException("Cannot checksum user source " + path, changedSource);
         }
     }
 

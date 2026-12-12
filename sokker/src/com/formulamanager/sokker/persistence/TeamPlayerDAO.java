@@ -1187,7 +1187,7 @@ public final class TeamPlayerDAO {
                     boolean testPath = path.replace('\\', '/').startsWith("prueba/");
                     if (testPath ? !testPlayersDone : !done) {
                         File source = sourceFiles.get(path);
-                        migrateDocument(c, path, LegacyPropertiesFiles.load(source), source.lastModified());
+                        migrateDocument(c, path, LegacyPropertiesFiles.load(source), source);
                     }
                 }
                 if (!done) try (PreparedStatement i = c.prepareStatement(
@@ -1232,7 +1232,7 @@ public final class TeamPlayerDAO {
         return true;
     }
 
-    private void migrateDocument(Connection c, String path, Properties properties, long updatedAt)
+    private void migrateDocument(Connection c, String path, Properties properties, File source)
             throws SQLException {
         if (properties == null) throw new SQLException("Missing team player source file: " + path);
         Matcher m = PATH.matcher(path.replace('\\', '/'));
@@ -1297,7 +1297,7 @@ public final class TeamPlayerDAO {
         try (PreparedStatement document = c.prepareStatement(
                 "INSERT INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) VALUES(?,?,?,?,?)")) {
             document.setString(1, path); document.setInt(2, tid); document.setString(3, type);
-            document.setInt(4, round); document.setLong(5, updatedAt); document.executeUpdate();
+            document.setInt(4, round); document.setLong(5, source.lastModified()); document.executeUpdate();
         }
 
         Properties expectedExtensions = new Properties();
@@ -1336,6 +1336,11 @@ public final class TeamPlayerDAO {
         }
         if (!expectedExtensions.equals(actualExtensions)) {
             throw new SQLException("Document extension round-trip mismatch in " + path);
+        }
+        try {
+            LegacyPropertiesFiles.recordImport(c, path, source, "TEAM_PLAYER");
+        } catch (IOException changedSource) {
+            throw new SQLException("Cannot checksum player source " + path, changedSource);
         }
     }
 

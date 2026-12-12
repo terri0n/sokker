@@ -114,6 +114,7 @@ public final class LoginIpPenaltyDAO {
                 }
                 File source = new File(root, "IPs.properties");
                 java.util.Properties properties = source.isFile() ? LegacyPropertiesFiles.load(source) : null;
+                if (source.isFile()) LegacyPropertiesFiles.recordImport(c, "IPs.properties", source, "IP_PENALTY");
                 if (properties != null && !properties.isEmpty()) {
                     try (PreparedStatement insert = c.prepareStatement(
                             "INSERT OR IGNORE INTO login_ip_penalty(ip,penalty,updated_at) VALUES(?,?,?)")) {

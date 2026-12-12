@@ -107,7 +107,7 @@ public final class FactorxDAO {
                 }
                 for(String path:documents) {
                     if(!isFactorxDocument(path)) continue;
-                    if(!done) migrateDocument(connection,path,LegacyPropertiesFiles.load(sourceFiles.get(path)));
+                    if(!done) migrateDocument(connection,path,LegacyPropertiesFiles.load(sourceFiles.get(path)),sourceFiles.get(path));
                 }
                 if(!done) try(PreparedStatement insert=connection.prepareStatement(
                         "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {
@@ -127,7 +127,7 @@ public final class FactorxDAO {
 
     }
 
-    private void migrateDocument(Connection connection,String path,Properties properties) throws SQLException {
+    private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
         if(properties==null) throw new SQLException("Missing imported Factor X document: "+path);
         if(path.startsWith("factorx.properties")) {
             TIPO_FACTORX scope=scope(path.substring("factorx.properties".length()));
@@ -145,6 +145,11 @@ public final class FactorxDAO {
                     if (formation == null ? result.next() : !result.next() || !formation.equals(result.getString(1)))
                         throw new SQLException("Factor X formation round-trip mismatch in " + path);
                 }
+            }
+            try {
+                LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+            } catch (IOException changedSource) {
+                throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
             }
             return;
         }
@@ -169,6 +174,11 @@ public final class FactorxDAO {
         if(properties.isEmpty()) {
             preserveUnknown(connection,path,properties);
             verifyUnknown(connection,path,properties);
+            try {
+                LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+            } catch (IOException changedSource) {
+                throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
+            }
             return;
         }
         int max=-1;
@@ -199,6 +209,11 @@ public final class FactorxDAO {
         verifyPlayerRows(connection,players,scope,recordType,edition,snapshotRound,path);
         preserveUnknown(connection,path,properties);
         verifyUnknown(connection,path,properties);
+        try {
+            LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+        } catch (IOException changedSource) {
+            throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
+        }
     }
 
     private static void insertPlayers(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,String kind,int edition,int snapshot)
