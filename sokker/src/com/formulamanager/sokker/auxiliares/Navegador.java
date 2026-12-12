@@ -74,26 +74,22 @@ public abstract class Navegador {
 
 	public WebClient hacer_login(String login, String password) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
 		WebClient navegador = crear_navegador();
-
-		//Proceso de login.
-		URL url = new URL(AsistenteBO.SOKKER_URL + "/api/auth/login");
-		WebRequest requestSettings = new WebRequest(url, HttpMethod.POST);
-		requestSettings.setRequestBody("{\"login\" : \"" + login + "\", \"password\" : \"" + password + "\", \"remember\" : false }");
-		requestSettings.setAdditionalHeader("Content-Type", "application/json; charset=utf-8");
 		try {
-			Page paginaLogin = navegador.getPage(requestSettings);
-//System.out.println(paginaLogin.getWebResponse().getContentAsString());
-		} catch (FailingHttpStatusCodeException e) {
+			SokkerApiHttp.login(navegador, AsistenteBO.SOKKER_URL + "/api/auth/login", login, password);
+		} catch (SokkerApiHttp.HttpStatusException e) {
 			navegador.close();
-			if (e.getStatusCode() == 401) {
-				throw new LoginExceptionExt("Error when logging in to Sokker: bad password", login);
-			}
+			if (e.getStatusCode() == 401) throw new LoginExceptionExt("Error when logging in to Sokker: bad password", login);
 			throw e;
 		} catch (IOException e) {
 			navegador.close();
 			throw e;
 		}
-
+		try {
+			startXmlSession(navegador, AsistenteBO.SOKKER_URL, login, password);
+		} catch (IOException | LoginException e) {
+			navegador.close();
+			throw e;
+		}
 		return navegador;
 	}
 

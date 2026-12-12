@@ -660,7 +660,11 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
-	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
+	static boolean debe_actualizar_juveniles(int tid) {
+		return tid > NtdbBO.MAX_ID_SELECCION;
+	}
+
+public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		return actualizar_equipo(_usuario, jornada_actual, incrementar_edad ? 1 : 0, registro, navegadorXML, navegador);
 	}
 
@@ -795,62 +799,42 @@ if (nuevo.getLesion() > 0) {
 		// Actualizamos entrenadores
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
-		// Juveniles
-		List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
-		if (ajuste_edad < 0) {
-			for (Juvenil juvenil : juveniles_nuevos) {
-				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
+		Map<Integer, String> currentJuniors = new LinkedHashMap<Integer, String>(expectedCurrentJuniors);
+		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>(expectedHistoricalJuniors);
+		if (debe_actualizar_juveniles(tid)) {
+			// Solo los clubes tienen escuela de juveniles. En selecciones se preserva íntegro el estado existente.
+			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
+			if (ajuste_edad < 0) {
+				for (Juvenil juvenil : juveniles_nuevos) juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 			}
-		}
-        List<Juvenil> juveniles = new ArrayList<Juvenil>();
-        for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
-            juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, _usuario));
-        }
-        List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
-        for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
-            juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, _usuario));
-        }
-		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
-		
-		// Añado o actualizo juveniles
-/*		if (registro) {
-			// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
+			List<Juvenil> juveniles = new ArrayList<Juvenil>();
+			for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
+				juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)), true, null, _usuario));
+			}
+			List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
+			for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
+				juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)), true, null, _usuario));
+			}
+			List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
 			for (Juvenil nuevo : juveniles_nuevos) {
-				AsistenteDAO.obtener_juvenil(nuevo, navegador);
-			}
-			juveniles_actualizados = juveniles_nuevos;
-		} else {
-*/			for (Juvenil nuevo : juveniles_nuevos) {
 				Juvenil anyadir = nuevo;
-				if (juveniles != null) {
-					if (juveniles.contains(nuevo)) {
-						Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
-						anyadir = combinar_juveniles(nuevo, j);
-					}
-				}
-				
-				// Obtenemos semanas previas
+				if (juveniles.contains(nuevo)) anyadir = combinar_juveniles(nuevo, juveniles.get(juveniles.indexOf(nuevo)));
 				AsistenteDAO.obtener_juvenil(anyadir, navegador);
-	
 				juveniles_actualizados.add(anyadir);
-//			}
+			}
+			juveniles.removeAll(juveniles_actualizados);
+			juveniles_historico.addAll(juveniles);
+			currentJuniors.clear();
+			for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
+			historicalJuniors.clear();
+			for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
 		}
-		
-		// Archivamos los juveniles desaparecidos
-		juveniles.removeAll(juveniles_actualizados);
-		juveniles_historico.addAll(juveniles);
 
 		// Los cuatro conjuntos y el marcador de jornada se confirman en una única transacción.
 		Map<Integer, String> currentPlayers = new LinkedHashMap<Integer, String>();
 		for (Jugador jugador : jugadores_actualizados) currentPlayers.put(jugador.getPid(), jugador.serializar(true));
 		Map<Integer, String> historicalPlayers = new LinkedHashMap<Integer, String>();
 		for (Jugador jugador : jugadores_historico) historicalPlayers.put(jugador.getPid(), jugador.serializar(true));
-		Map<Integer, String> currentJuniors = new LinkedHashMap<Integer, String>();
-		for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
-		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>();
-		for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
 
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;

@@ -142,8 +142,10 @@ public class EquipoBO {
 				navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/trainers.xml");
 			}
 
-			// Un fallo de juveniles no puede convertirse después en una lista vacía y archivar datos.
-			navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/juniors.xml");
+			// Solo los clubes tienen escuela de juveniles; las selecciones no consultan este recurso.
+			if (AsistenteBO.debe_actualizar_juveniles(usuario.getDef_tid())) {
+				navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/juniors.xml");
+			}
 
 			// Aplicamos los datos solo después de haber validado todas las respuestas necesarias.
 			usuario.setDef_jornada(jornada_actual);
