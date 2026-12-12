@@ -88,8 +88,10 @@ public final class FormerClubHistoryHarness {
         Jugador noSharedHistory = player(destinationUser, 1222);
         noSharedHistory.setOriginal(player(destinationUser, 1221));
         AsistenteBO.enlazar_historial_traspaso(noSharedHistory, null, 1222, null);
-        require(noSharedHistory.getOriginal() == null,
-                "Without an authorized source record, pre-transfer destination snapshots must be excluded");
+        require(noSharedHistory.getOriginal() != null
+                        && Integer.valueOf(1221).equals(noSharedHistory.getOriginal().getJornada())
+                        && noSharedHistory.getOriginal().getUsuario_jornada() == destinationUser,
+                "Without a seller-owned training week, an earlier destination tenure must remain visible");
 
         Jugador noBoundaryDestination = player(destinationUser, 1222);
         Jugador destinationPreTransfer = player(destinationUser, 1221);
