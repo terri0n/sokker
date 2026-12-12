@@ -149,23 +149,35 @@ public class UsuarioBO {
 			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(
 				record.getExtensions().getProperty(FORMER_CLUB_SHARING_PROPERTY, "false")));
 
-			for (Entry<Integer, String> e : record.getTraining().entrySet()) {
+			for (Entry<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> e
+					: record.getTrainingRounds().entrySet()) {
 				int jornada = e.getKey().intValue();
-				String[] split = e.getValue().split(",");
-				if (split.length < 2) throw new IOException("Entrenamiento inválido para " + login + " jornada " + jornada);
-				if (!split[0].contains("-")) {
-					if (Util.nnvl(split[0]) != null) usuario.getTipo_entrenamiento(0).put(jornada, TIPO_ENTRENAMIENTO.valueOf(split[0]));
-					if (Util.nnvl(split[1]) != null) usuario.getDemarcacion().put(jornada, DEMARCACION.valueOf(split[1]));
+				com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData round = e.getValue();
+				if (round.getFormatVersion() == 0) {
+					if (Util.nnvl(round.getTraining(0)) != null)
+						usuario.getTipo_entrenamiento(0).put(jornada, TIPO_ENTRENAMIENTO.valueOf(round.getTraining(0)));
+					if (Util.nnvl(round.getDemarcation()) != null)
+						usuario.getDemarcacion().put(jornada, DEMARCACION.valueOf(round.getDemarcation()));
 				} else {
-					String[] tipos = (split[0] + "-*").split("-");
-					for (int i = 0; i < 4; i++) if (Util.nnvl(tipos[i]) != null)
-						usuario.getTipo_entrenamiento(i).put(jornada, TIPO_ENTRENAMIENTO.valueOf(tipos[i]));
+					for (int i = 0; i < 4; i++) {
+						String tipo = round.getTraining(i);
+						if (Util.nnvl(tipo) != null)
+							usuario.getTipo_entrenamiento(i).put(jornada, TIPO_ENTRENAMIENTO.valueOf(tipo));
+					}
 				}
-				if (split.length > 2 && split[2].length() > 0) {
-					usuario.getEntrenador_principal().put(jornada, new Jugador(split[2]));
-					if (split.length > 3) usuario.getNivel_asistentes().put(jornada, Util.stringToBigDecimal(split[3]));
-					if (split.length > 4) usuario.getNivel_juveniles().put(jornada, Util.stringToBigDecimal(split[4]));
+				Integer[] coachSkills = round.getCoachSkills();
+				boolean hasCoach = false;
+				for (Integer skill : coachSkills) if (skill != null) { hasCoach = true; break; }
+				if (hasCoach) {
+					usuario.getEntrenador_principal().put(jornada, new Jugador(coachSkills));
+				} else if (Util.nnvl(round.getCoachPayloadFallback()) != null) {
+					// Preserve the old failure/compatibility behavior for malformed coach payloads.
+					usuario.getEntrenador_principal().put(jornada, new Jugador(round.getCoachPayloadFallback()));
 				}
+				if (Util.nnvl(round.getAssistantLevel()) != null)
+					usuario.getNivel_asistentes().put(jornada, Util.stringToBigDecimal(round.getAssistantLevel()));
+				if (Util.nnvl(round.getJuniorLevel()) != null)
+					usuario.getNivel_juveniles().put(jornada, Util.stringToBigDecimal(round.getJuniorLevel()));
 			}
 			if (leer_scouts) cargar_scouts(usuario);
 			return usuario;
