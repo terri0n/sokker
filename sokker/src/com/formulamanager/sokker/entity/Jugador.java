@@ -2066,6 +2066,11 @@ public class Jugador implements Comparable<Jugador> {
 		return original;
 	}
 
+	/** True when the attached original chain is external, read-only transfer history. */
+	public boolean isOriginalCompartido() {
+		return originalCompartido;
+	}
+
 	public void setOriginal(Jugador original) {
 		// Snapshot ownership and transfer provenance are local to each real-player
 		// tenure. Test players (PID <= 0) are synthetic and keep one auxiliary
