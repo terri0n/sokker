@@ -931,9 +931,8 @@ public final class TeamPlayerDAO {
             boolean allowedTestMerge = paths.size() == 2 && entry.getKey().contains(":PLAYER:0");
             for (String path : paths) {
                 String normalizedPath = path.replace('\\', '/');
-                boolean test = normalizedPath.startsWith("prueba/");
-                if (test) hasTestUser = true;
-                else if (!normalizedPath.startsWith("backup/")) hasPrincipal = true;
+                if (normalizedPath.matches("prueba/[0-9]+\\.properties")) hasTestUser = true;
+                else if (normalizedPath.matches("[0-9]+\\.properties")) hasPrincipal = true;
             }
             if (!allowedTestMerge || !hasPrincipal || !hasTestUser) {
                 throw new SQLException("Multiple legacy documents map to the same typed team dataset "
@@ -998,7 +997,12 @@ public final class TeamPlayerDAO {
             }
         }
 
-        boolean testUserDocument = path.replace('\\', '/').startsWith("prueba/");
+        String normalizedSourcePath = path.replace('\\', '/');
+        boolean testUserDocument = normalizedSourcePath.startsWith("prueba/");
+        if (testUserDocument && (!normalizedSourcePath.matches("prueba/[0-9]+\\.properties")
+                || !"PLAYER".equals(type) || round != 0)) {
+            throw new SQLException("Unsupported test-user player document path: " + path);
+        }
         String preservedDocumentPath = null;
         if (testUserDocument) {
             try (PreparedStatement query = c.prepareStatement(
