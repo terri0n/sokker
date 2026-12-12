@@ -949,36 +949,74 @@ public final class TeamPlayerDAO {
             }
         }
 
+        boolean testUserDocument = path.replace('\\', '/').startsWith("prueba/");
+        String preservedDocumentPath = null;
+        if (testUserDocument) {
+            try (PreparedStatement query = c.prepareStatement(
+                    "SELECT source_path FROM team_player_document WHERE tid=? AND record_type=? AND snapshot_round=?")) {
+                query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
+                try (ResultSet result = query.executeQuery()) {
+                    if (result.next()) preservedDocumentPath = result.getString(1);
+                }
+            }
+            for (Integer pid : records.keySet()) {
+                if (pid.intValue() != 0)
+                    throw new SQLException("Test-user document contains a non-synthetic player PID "
+                            + pid + " in " + path);
+            }
+            Map<Integer, TeamPlayerRecord> existing = loadRelational(c, tid, type, round, null);
+            TeamPlayerRecord existingSynthetic = existing.get(Integer.valueOf(0));
+            TeamPlayerRecord importedSynthetic = records.get(Integer.valueOf(0));
+            if (existingSynthetic != null && importedSynthetic != null
+                    && !existingSynthetic.equals(importedSynthetic)) {
+                throw new SQLException("Conflicting PID 0 records in team and test-user documents for TID " + tid);
+            }
+            if (importedSynthetic != null) existing.put(Integer.valueOf(0), importedSynthetic);
+            records = existing;
+        } else if ("PLAYER".equals(type) && round == 0) {
+            // A test-user import may have completed before the principal roster
+            // import was resumed. Never let the principal file erase PID 0.
+            Map<Integer, TeamPlayerRecord> existing = loadRelational(c, tid, type, round, null);
+            TeamPlayerRecord existingSynthetic = existing.get(Integer.valueOf(0));
+            if (existingSynthetic != null) {
+                TeamPlayerRecord importedSynthetic = records.get(Integer.valueOf(0));
+                if (importedSynthetic != null && !existingSynthetic.equals(importedSynthetic))
+                    throw new SQLException("Conflicting PID 0 records in team and test-user documents for TID " + tid);
+                records.put(Integer.valueOf(0), existingSynthetic);
+            }
+        }
+
         saveRelationalWithinTransaction(c, tid, type, round, records);
-        // Preserve the actual source identity (including backup/ and prueba/ prefixes).
+        // Keep the principal roster document as the dataset's identity when
+        // the prueba file contributes only its synthetic PID 0.
+        String documentPath = testUserDocument && preservedDocumentPath != null
+                ? preservedDocumentPath : path;
         try (PreparedStatement d = c.prepareStatement(
                 "DELETE FROM team_player_document WHERE tid=? AND record_type=? AND snapshot_round=?")) {
             d.setInt(1, tid); d.setString(2, type); d.setInt(3, round); d.executeUpdate();
         }
         try (PreparedStatement document = c.prepareStatement(
                 "INSERT INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) VALUES(?,?,?,?,?)")) {
-            document.setString(1, path); document.setInt(2, tid); document.setString(3, type);
+            document.setString(1, documentPath); document.setInt(2, tid); document.setString(3, type);
             document.setInt(4, round); document.setLong(5, source.lastModified()); document.executeUpdate();
         }
 
         Properties expectedExtensions = new Properties();
-        try (PreparedStatement delete = c.prepareStatement(
-                "DELETE FROM team_player_extension WHERE tid=? AND record_type=? AND snapshot_round=?");
-             PreparedStatement insert = c.prepareStatement(
-                "INSERT INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
-            delete.setInt(1, tid); delete.setString(2, type); delete.setInt(3, round); delete.executeUpdate();
-            boolean testUserDocument = path.replace('\\', '/').startsWith("prueba/");
-            for (String key : properties.stringPropertyNames()) {
-                // prueba/<tid>.properties is a shared legacy container: numeric
-                // keys are team players, while every non-numeric key belongs
-                // to the test Usuario and is normalized by UserDAO.
-                if (PID.matcher(key).matches() || testUserDocument) continue;
-                String value = properties.getProperty(key);
-                expectedExtensions.setProperty(key, value);
-                insert.setInt(1, tid); insert.setString(2, type); insert.setInt(3, round);
-                insert.setString(4, key); insert.setString(5, value); insert.addBatch();
+        if (!testUserDocument) {
+            try (PreparedStatement delete = c.prepareStatement(
+                    "DELETE FROM team_player_extension WHERE tid=? AND record_type=? AND snapshot_round=?");
+                 PreparedStatement insert = c.prepareStatement(
+                    "INSERT INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
+                delete.setInt(1, tid); delete.setString(2, type); delete.setInt(3, round); delete.executeUpdate();
+                for (String key : properties.stringPropertyNames()) {
+                    if (PID.matcher(key).matches()) continue;
+                    String value = properties.getProperty(key);
+                    expectedExtensions.setProperty(key, value);
+                    insert.setInt(1, tid); insert.setString(2, type); insert.setInt(3, round);
+                    insert.setString(4, key); insert.setString(5, value); insert.addBatch();
+                }
+                insert.executeBatch();
             }
-            insert.executeBatch();
         }
 
         Map<Integer, TeamPlayerRecord> verified = loadRelational(c, tid, type, round, null);
@@ -986,17 +1024,19 @@ public final class TeamPlayerDAO {
             throw new SQLException("Typed player round-trip mismatch in " + path
                     + " (TID " + tid + ", type " + type + ", snapshot " + round + ")");
         }
-        Properties actualExtensions = new Properties();
-        try (PreparedStatement query = c.prepareStatement(
-                "SELECT property_key,property_value FROM team_player_extension " +
-                "WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-            query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
-            try (ResultSet result = query.executeQuery()) {
-                while (result.next()) actualExtensions.setProperty(result.getString(1), result.getString(2));
+        if (!testUserDocument) {
+            Properties actualExtensions = new Properties();
+            try (PreparedStatement query = c.prepareStatement(
+                    "SELECT property_key,property_value FROM team_player_extension " +
+                    "WHERE tid=? AND record_type=? AND snapshot_round=?")) {
+                query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
+                try (ResultSet result = query.executeQuery()) {
+                    while (result.next()) actualExtensions.setProperty(result.getString(1), result.getString(2));
+                }
             }
-        }
-        if (!expectedExtensions.equals(actualExtensions)) {
-            throw new SQLException("Document extension round-trip mismatch in " + path);
+            if (!expectedExtensions.equals(actualExtensions)) {
+                throw new SQLException("Document extension round-trip mismatch in " + path);
+            }
         }
         try {
             LegacyPropertiesFiles.recordImport(c, path, source, "TEAM_PLAYER");

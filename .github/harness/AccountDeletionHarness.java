@@ -29,6 +29,7 @@ public final class AccountDeletionHarness {
 
     public static void main(String[] args) throws Exception {
         uniqueUserDeletesOwnedData();
+        testUserPlayerMergesWithRealRoster();
         testUserMigrationAllowsMultiplePrincipalAccounts();
         sharedTidPreservesTeamData();
         nationalTeamReferencePreservesTeamData();
@@ -121,6 +122,51 @@ public final class AccountDeletionHarness {
                 "Scout cleanup removed a partial login or missed case-insensitive exact token");
         require(java.util.Arrays.equals(originalNtdb, Files.readAllBytes(data.resolve("NTDB.properties"))),
                 "Legacy NTDB source was modified during account deletion");
+    }
+
+    private static void testUserPlayerMergesWithRealRoster() throws Exception {
+        Path data = configure("sokker-test-player-merge-", "admin");
+        seedUser(data, "alice", 123, null, false);
+        seedTeamFiles(data, 123);
+
+        Usuario owner = new Usuario(Integer.valueOf(123), "Team 123");
+        owner.setJornada(Integer.valueOf(0));
+        Jugador realPlayer = new Jugador(42, "Real player", Integer.valueOf(20), 250000, 123, owner);
+        realPlayer.setJornada(Integer.valueOf(1200));
+        realPlayer.setPais(Integer.valueOf(0));
+        realPlayer.setFecha(new java.util.Date(0L));
+        Properties roster = new Properties();
+        roster.setProperty("42", realPlayer.serializar(true));
+        roster.setProperty("future_team_meta", "keep-me");
+        try (FileOutputStream output = new FileOutputStream(data.resolve("123.properties").toFile())) {
+            roster.store(output, null);
+        }
+
+        initializeSqlite(data);
+        TeamPlayerDAO dao = new TeamPlayerDAO(
+                new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
+        Map<Integer, com.formulamanager.sokker.persistence.TeamPlayerRecord> players =
+                dao.loadRelational(123, "PLAYER");
+        require(players.containsKey(Integer.valueOf(42)) && players.containsKey(Integer.valueOf(0)),
+                "Importing prueba/<tid>.properties replaced the real roster instead of merging PID 0");
+        try (java.sql.Connection connection = new SqliteDatabase(
+                SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT property_value FROM team_player_extension WHERE tid=123 AND record_type='PLAYER' " +
+                "AND snapshot_round=0 AND property_key='future_team_meta'");
+             java.sql.ResultSet result = query.executeQuery()) {
+            require(result.next() && "keep-me".equals(result.getString(1)),
+                    "Test-user import erased extensions from the principal roster document");
+        }
+        try (java.sql.Connection connection = new SqliteDatabase(
+                SqlitePersistence.getAsistenteDatabaseFile(), true).openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT source_path FROM team_player_document WHERE tid=123 AND record_type='PLAYER' AND snapshot_round=0");
+             java.sql.ResultSet result = query.executeQuery()) {
+            require(result.next() && "123.properties".equals(result.getString(1)),
+                    "Test-user import replaced the principal roster document identity");
+        }
+        SqlitePersistence.shutdown();
     }
 
     private static void testUserMigrationAllowsMultiplePrincipalAccounts() throws Exception {
