@@ -130,11 +130,11 @@ public class SqliteLegacyImportHarness {
         if (!nestedAsistente.mkdirs() || !nestedFactorx.mkdirs())
             throw new IllegalStateException("Cannot create nested Asistente inventory fixture");
         Files.write(new File(asistenteRoot, "principal.properties").toPath(),
-                "principal=kept\\n".getBytes(StandardCharsets.ISO_8859_1));
+                "principal=kept\n".getBytes(StandardCharsets.ISO_8859_1));
         Files.write(new File(nestedAsistente, "ignored.properties").toPath(),
-                "nested=ignored\\n".getBytes(StandardCharsets.ISO_8859_1));
+                "nested=ignored\n".getBytes(StandardCharsets.ISO_8859_1));
         Files.write(new File(nestedFactorx, "metadata.properties").toPath(),
-                "factorx=kept\\n".getBytes(StandardCharsets.ISO_8859_1));
+                "factorx=kept\n".getBytes(StandardCharsets.ISO_8859_1));
         SqliteDatabase principalDatabase = new SqliteDatabase(new File(root, "principal-only.db"));
         LegacyPropertiesImporter principalImporter =
                 new LegacyPropertiesImporter(principalDatabase, asistenteRoot);
