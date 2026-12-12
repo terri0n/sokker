@@ -216,7 +216,7 @@ The parser must first apply the exact `Jugador` constructor compatibility gramma
 - Summary player reads select only fields needed by the table; training/history remain lazy.
 - All multi-table writes are transactional.
 - Migration can be safely re-run or detects completion without duplicating records.
-- Original production files are not deleted as part of import; retirement is an explicit operational step after verification.
+- Original production files are never deleted or modified by import or activation; no source-retirement operation is exposed.
 
 ## Detailed serialization audit (source inspection)
 
@@ -361,9 +361,9 @@ Call-site search found these remaining named documents and their concrete semant
 
 `Util.cargar_properties/guardar_properties` route generic file-shaped APIs to `SqlitePropertiesStore`; replacing this facade requires changing all of the above callers, not only the entity BOs.
 
-### Source-retirement risk discovered
+### Source-retention risk discovered and removed
 
-`TeamPlayerDAO.migrateLegacy` calls `legacy.retireImportedSource` after its migration loop. `SqlitePersistence.migrateLegacy` imports generic documents, then invokes the team and user migrations before setting the global completion markers. The final native-relational importer must not delete or overwrite original production files as part of the import transaction. Retain immutable source copies until the relational import report has been independently verified and an explicit retirement step is approved. A migration marker alone is not proof of data equivalence.
+The earlier implementation exposed `retireImportedSource` and could delete files after checking their checksum. Those destructive methods have now been removed. The native importer and activation path never delete or overwrite original production files. A migration marker alone is not proof of data equivalence, so source copies remain available for independent verification.
 
 ## Proposed relational schema boundaries
 
@@ -417,7 +417,7 @@ IP penalties are updated in both `SERVLET_ASISTENTE.doPost` and `SERVLET_SETE.do
 
 ### Import safety correction
 
-The existing `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` paths call `retireImportedSource` after migration. That behavior is incompatible with the new migration requirement: original production files must remain untouched until a separate verification and explicit retirement operation. The native importer must not reuse this source-retirement side effect. A completed migration marker alone is insufficient evidence to delete source files.
+The earlier `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` implementations had source-retirement side effects. Those calls and the retirement API have been removed. Original production files remain untouched; a completed migration marker alone is insufficient evidence of data equivalence.
 
 ### Implementation boundary
 
@@ -429,11 +429,11 @@ The IP penalty decrement is not a generic periodic task: `ServletContextListener
 
 ### Source retention behavior verified
 
-Although `SqlitePersistence.migrateLegacy` describes legacy files as retained, `SqlitePropertiesStore.retireImportedSource` verifies the source checksum and then deletes the original file. Both `UserDAO.migrateLegacy` and `TeamPlayerDAO.migrateLegacy` call it after import. This is a real destructive behavior, not merely stale documentation. The native migration must bypass these methods and retain original files until an explicit, separately invoked retirement operation.
+The old `SqlitePropertiesStore.retireImportedSource` implementation verified a checksum and then deleted the original file. This was a real destructive behavior. Both retirement methods have now been removed from the store, and no import path can invoke them.
 
 ## First migration-safety correction implemented
 
-The current user and team-player importers previously called `retireImportedSource` after committing their imported rows. That deletion has now been removed from both import paths. The source files remain byte-for-byte intact after migration; retirement remains available only as an explicit operation and is not part of normal migration.
+The user, team-player, Factor X and generic import paths retain their source files byte-for-byte. The source-retirement methods themselves have been removed, not merely omitted from the normal migration path.
 
 `.github/harness/SqliteUserRoundTripHarness.java` now verifies that the original account properties file still exists and that its bytes are unchanged after import. The Java 8 workflow was triggered for this change (run 1145); its result is pending at the time of this documentation update.
 
