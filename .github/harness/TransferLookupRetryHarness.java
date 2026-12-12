@@ -3,6 +3,7 @@ package com.formulamanager.sokker.persistence;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Set;
+import java.util.Collections;
 
 /** Verifies failed transfer lookups remain retryable across DAO instances. */
 public final class TransferLookupRetryHarness {
@@ -22,6 +23,16 @@ public final class TransferLookupRetryHarness {
         dao.clearTransferLookupPending(5588, 40426869);
         require(dao.loadPendingTransferLookups(5588).isEmpty(),
                 "A successful retry must clear the pending marker");
+
+        dao.markTransferLookupPending(5588, 40426869, "retry after archive");
+        dao.save(5588, "PLAYER_HISTORY", 0, Collections.singletonMap(Integer.valueOf(40426869), "legacy"));
+        dao.save(5588, "PLAYER", 0, Collections.<Integer, String>emptyMap());
+        require(dao.loadPendingTransferLookups(5588).contains(Integer.valueOf(40426869)),
+                "Archiving a player must not discard a retry while its history record remains");
+        dao.save(5588, "PLAYER_HISTORY", 0, Collections.<Integer, String>emptyMap());
+        dao.save(5588, "PLAYER", 0, Collections.<Integer, String>emptyMap());
+        require(dao.loadPendingTransferLookups(5588).isEmpty(),
+                "Removing the player from current and history must clean up its pending lookup");
         System.out.println("Transfer lookup retry harness passed");
     }
 
