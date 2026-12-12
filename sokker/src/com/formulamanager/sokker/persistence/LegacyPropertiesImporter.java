@@ -206,25 +206,27 @@ public final class LegacyPropertiesImporter {
                 } catch (NumberFormatException invalidTid) {
                     throw new SQLException("Invalid team data filename: " + file.getName(), invalidTid);
                 }
+                Properties document = new Properties();
                 entries.setString(1, file.getName());
                 try (java.sql.ResultSet result = entries.executeQuery()) {
-                    while (result.next()) {
-                        String key = result.getString(1);
-                        if (!key.matches("[0-9]+")) continue;
-                        int pid = Integer.parseInt(key);
-                        if (pid <= 0) continue;
-                        String[] fields = result.getString(2).split(",", 4);
-                        if (fields.length < 3 || fields[2].isEmpty()) continue;
-                        Integer groupId = defaultGroups.get(fields[2]);
-                        if (groupId == null) {
-                            throw new SQLException("Unknown legacy player group '" + fields[2]
-                                    + "' for " + tid + "/" + pid);
-                        }
-                        assignment.setInt(1, tid);
-                        assignment.setInt(2, pid);
-                        assignment.setInt(3, groupId.intValue());
-                        assignment.addBatch();
+                    while (result.next()) document.setProperty(result.getString(1), result.getString(2));
+                }
+                // Numeric team files also contain player payloads. Only the
+                // short, explicitly group-shaped format belongs to this importer.
+                if (!TeamPlayerDAO.isPlayerGroupAssignmentDocument(document)) continue;
+                for (String key : document.stringPropertyNames()) {
+                    int pid = Integer.parseInt(key);
+                    if (pid <= 0) continue;
+                    String[] fields = document.getProperty(key).split(",", -1);
+                    Integer groupId = defaultGroups.get(fields[2]);
+                    if (groupId == null) {
+                        throw new SQLException("Unknown legacy player group '" + fields[2]
+                                + "' for " + tid + "/" + pid);
                     }
+                    assignment.setInt(1, tid);
+                    assignment.setInt(2, pid);
+                    assignment.setInt(3, groupId.intValue());
+                    assignment.addBatch();
                 }
             }
             assignment.executeBatch();
