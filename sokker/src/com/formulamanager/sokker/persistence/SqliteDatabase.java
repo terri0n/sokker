@@ -190,12 +190,6 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS migration_marker (" +
                     "name TEXT PRIMARY KEY NOT NULL," +
                     "completed_at INTEGER NOT NULL)");
-            statement.execute("CREATE TABLE IF NOT EXISTS team_player (" +
-                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
-                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL," +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_lookup ON team_player(tid,record_type,snapshot_round,pid)");
             // Canonical typed player/junior rows are the runtime store.
             // Serialized payloads are retained only as import/recovery input
             // for installations being initialized from legacy property files.

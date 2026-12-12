@@ -55,190 +55,28 @@ public final class TeamPlayerDAO {
         return path!=null && PATH.matcher(path.replace('\\','/')).matches();
     }
 
-    public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players) throws SQLException {
-        save(tid, recordType, snapshotRound, players, null);
-    }
-
-    /**
-     * Saves player snapshots and any known transfer-round metadata atomically.
-     * Missing metadata never deletes an already known transfer boundary.
-     */
-    public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
-            Map<Integer,Integer> transferRounds) throws SQLException {
-        save(tid, recordType, snapshotRound, players, transferRounds, null);
-    }
-
-    /** Atomically writes the compatibility payload and its normalized typed counterpart. */
-    public void saveWithRelational(int tid, String recordType, int snapshotRound,
-            Map<Integer, String> players, Map<Integer, TeamPlayerRecord> relationalPlayers,
-            Map<Integer, Integer> transferRounds) throws SQLException {
-        if (players == null || relationalPlayers == null || !players.keySet().equals(relationalPlayers.keySet()))
-            throw new IllegalArgumentException("Legacy and relational player IDs must match");
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, false);
-                saveRelationalWithinTransaction(c, tid, recordType, snapshotRound, relationalPlayers);
-                c.commit();
-            } catch (Exception e) {
-                c.rollback();
-                if (e instanceof SQLException) throw (SQLException) e;
-                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
-                throw new SQLException("Cannot save relational team players for tid " + tid, e);
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-    }
-
-    public void save(int tid,String recordType,int snapshotRound,Map<Integer,String> players,
-            Map<Integer,Integer> transferRounds, Map<Integer,Integer> sellerTids) throws SQLException {
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                saveWithinTransaction(c, tid, recordType, snapshotRound, players,
-                        transferRounds, sellerTids, false);
-                c.commit();
-            } catch (Exception e) {
-                c.rollback();
-                if (e instanceof SQLException) throw (SQLException)e;
-                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
-                throw new SQLException("Cannot save team players for tid " + tid, e);
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-    }
-
-    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
-            Map<Integer,String> players) throws SQLException {
-        saveWithinTransaction(c, tid, recordType, snapshotRound, players, null);
-    }
-
-    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
-            Map<Integer,String> players, Map<Integer,Integer> transferRounds) throws SQLException {
-        saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, false);
-    }
-
-    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
-            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
-            boolean deferTransferCleanup) throws SQLException {
-        saveWithinTransaction(c, tid, recordType, snapshotRound, players, transferRounds, null, deferTransferCleanup);
-    }
-
-    public void saveWithinTransaction(Connection c,int tid,String recordType,int snapshotRound,
-            Map<Integer,String> players, Map<Integer,Integer> transferRounds,
-            Map<Integer,Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
-        validate(tid,recordType,snapshotRound);
-        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
-        try(PreparedStatement d=c.prepareStatement(
-                "DELETE FROM team_player WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-            d.setInt(1,tid); d.setString(2,recordType); d.setInt(3,snapshotRound); d.executeUpdate();
-        }
-        try(PreparedStatement d=c.prepareStatement(
-                "DELETE FROM team_player_document WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-            d.setInt(1,tid); d.setString(2,recordType); d.setInt(3,snapshotRound); d.executeUpdate();
-        }
-        try(PreparedStatement doc=c.prepareStatement(
-                "INSERT INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) VALUES(?,?,?,?,?)")) {
-            doc.setString(1,canonicalPath(tid,recordType,snapshotRound));
-            doc.setInt(2,tid); doc.setString(3,recordType); doc.setInt(4,snapshotRound);
-            doc.setLong(5,System.currentTimeMillis()); doc.executeUpdate();
-        }
-        try(PreparedStatement i=c.prepareStatement(
-                "INSERT INTO team_player(tid,pid,record_type,snapshot_round,serialized_data) VALUES(?,?,?,?,?)")) {
-            for(Map.Entry<Integer,String> player:players.entrySet()) {
-                if(player.getKey()==null || player.getKey().intValue()<0 || player.getValue()==null)
-                    throw new IllegalArgumentException("Invalid player record");
-                i.setInt(1,tid); i.setInt(2,player.getKey()); i.setString(3,recordType);
-                i.setInt(4,snapshotRound); i.setString(5,player.getValue()); i.addBatch();
-            }
-            i.executeBatch();
-        }
-        // Transfer provenance is needed while the player remains in either
-        // the current roster or the historical roster. Atomic team updates defer
-        // cleanup until both snapshots have been replaced.
-        if ("PLAYER".equals(recordType) && snapshotRound == 0 && tid > 0 && !deferTransferCleanup) {
-            cleanupTransferProvenanceWithinTransaction(c, tid);
-        }
-        if (transferRounds != null && tid > 0) {
-            // Never REPLACE the row: doing so would erase seller_tid when a
-            // caller only refreshes the transfer round.
-            try (PreparedStatement insert = c.prepareStatement(
-                    "INSERT OR IGNORE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)");
-                 PreparedStatement update = c.prepareStatement(
-                    "UPDATE player_transfer_provenance SET updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
-                for (Map.Entry<Integer,Integer> transfer : transferRounds.entrySet()) {
-                    if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
-                            || transfer.getValue() == null || transfer.getValue().intValue() < 0) {
-                        throw new IllegalArgumentException("Invalid player transfer provenance");
-                    }
-                    long now = System.currentTimeMillis();
-                    insert.setInt(1, tid);
-                    insert.setInt(2, transfer.getKey().intValue());
-                    insert.setInt(3, transfer.getValue().intValue());
-                    insert.setLong(4, now);
-                    insert.addBatch();
-
-                    update.setLong(1, now);
-                    update.setInt(2, tid);
-                    update.setInt(3, transfer.getKey().intValue());
-                    update.setInt(4, transfer.getValue().intValue());
-                    update.addBatch();
-                }
-                insert.executeBatch();
-                update.executeBatch();
-            }
-        }
-        if (sellerTids != null && tid > 0) {
-            try (PreparedStatement p = c.prepareStatement(
-                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
-                for (Map.Entry<Integer,Integer> seller : sellerTids.entrySet()) {
-                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
-                            || seller.getValue() == null || seller.getValue().intValue() <= 0
-                            || transferRounds == null || !transferRounds.containsKey(seller.getKey())) {
-                        throw new IllegalArgumentException("Invalid or incomplete seller team provenance");
-                    }
-                    p.setInt(1, seller.getValue().intValue());
-                    p.setLong(2, System.currentTimeMillis());
-                    p.setInt(3, tid);
-                    p.setInt(4, seller.getKey().intValue());
-                    p.setInt(5, transferRounds.get(seller.getKey()).intValue());
-                    p.addBatch();
-                }
-                int[] updated = p.executeBatch();
-                for (int count : updated) {
-                    if (count == 0) throw new SQLException("Seller provenance has no matching transfer boundary");
-                }
-            }
-        }
-    }
-
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
-            p.setInt(3, tid);
             p.executeUpdate();
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_pending WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
-            p.setInt(3, tid);
             p.executeUpdate();
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_none WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
-            p.setInt(3, tid);
             p.executeUpdate();
         }
     }
@@ -521,105 +359,6 @@ public final class TeamPlayerDAO {
         }
     }
 
-    /**
-     * Backfills one imported legacy document without changing its original
-     * document timestamp. The caller's transaction is verified by reading
-     * the typed rows back before commit.
-     */
-    public void backfillRelationalSnapshot(int tid, String recordType, int snapshotRound,
-            Map<Integer, TeamPlayerRecord> records) throws SQLException {
-        validate(tid, recordType, snapshotRound);
-        if (records == null) throw new IllegalArgumentException("Player records are required");
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                try (PreparedStatement d = c.prepareStatement(
-                        "DELETE FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-                    d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, snapshotRound);
-                    d.executeUpdate();
-                }
-                insertRelationalRecords(c, tid, recordType, snapshotRound, records);
-                try (PreparedStatement document = c.prepareStatement(
-                        "INSERT OR IGNORE INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) " +
-                        "VALUES(?,?,?,?,?)")) {
-                    document.setString(1, canonicalPath(tid, recordType, snapshotRound));
-                    document.setInt(2, tid);
-                    document.setString(3, recordType);
-                    document.setInt(4, snapshotRound);
-                    document.setLong(5, System.currentTimeMillis());
-                    document.executeUpdate();
-                }
-                Map<Integer, TeamPlayerRecord> verified = loadRelational(c, tid, recordType,
-                        snapshotRound, null);
-                if (!verified.equals(records)) {
-                    throw new SQLException("Relational backfill verification failed for tid " + tid
-                            + ", recordType " + recordType + ", snapshotRound " + snapshotRound);
-                }
-                c.commit();
-            } catch (SQLException | RuntimeException e) {
-                c.rollback();
-                throw e;
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-    }
-
-    /** Upserts one player without replacing the rest of its team/record-type dataset. */
-    public void upsertRelationalPlayer(int tid, String recordType, TeamPlayerRecord record)
-            throws SQLException {
-        upsertRelationalPlayer(tid, recordType, 0, record);
-    }
-
-    public void upsertRelationalPlayer(int tid, String recordType, int snapshotRound,
-            TeamPlayerRecord record) throws SQLException {
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                upsertRelationalPlayerWithinTransaction(c, tid, recordType, snapshotRound, record);
-                c.commit();
-            } catch (SQLException | RuntimeException e) {
-                c.rollback();
-                throw e;
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-    }
-
-    public void upsertRelationalPlayerWithinTransaction(Connection c, int tid, String recordType,
-            TeamPlayerRecord record) throws SQLException {
-        upsertRelationalPlayerWithinTransaction(c, tid, recordType, 0, record);
-    }
-
-    public void upsertRelationalPlayerWithinTransaction(Connection c, int tid, String recordType,
-            int snapshotRound, TeamPlayerRecord record) throws SQLException {
-        validate(tid, recordType, snapshotRound);
-        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
-        if (record == null) throw new IllegalArgumentException("Player record is required");
-        boolean juniorRecordType = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
-        if (record.pid < 0 || record.tid != tid || record.snapshots.isEmpty()
-                || record.junior != juniorRecordType) {
-            throw new IllegalArgumentException("Invalid typed player record for TID " + tid
-                    + " and record type " + recordType);
-        }
-        try (PreparedStatement d = c.prepareStatement(
-                "DELETE FROM team_player_snapshot_extension WHERE tid=? AND record_type=? AND snapshot_round=? AND pid=?")) {
-            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, snapshotRound); d.setInt(4, record.pid); d.executeUpdate();
-        }
-        try (PreparedStatement d = c.prepareStatement(
-                "DELETE FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? AND pid=?")) {
-            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, snapshotRound); d.setInt(4, record.pid); d.executeUpdate();
-        }
-        try (PreparedStatement d = c.prepareStatement(
-                "DELETE FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? AND pid=?")) {
-            d.setInt(1, tid); d.setString(2, recordType); d.setInt(3, snapshotRound); d.setInt(4, record.pid); d.executeUpdate();
-        }
-        insertRelationalRecords(c, tid, recordType, snapshotRound,
-                Collections.singletonMap(Integer.valueOf(record.pid), record));
-        upsertTeamPlayerDocument(c, tid, recordType, snapshotRound);
-    }
-
     private void upsertTeamPlayerDocument(Connection c, int tid, String recordType, int snapshotRound)
             throws SQLException {
         try (PreparedStatement document = c.prepareStatement(
@@ -896,96 +635,6 @@ public final class TeamPlayerDAO {
         return result.wasNull() ? null : Integer.valueOf(value);
     }
 
-    public Map<Integer,String> load(int tid,String recordType,int snapshotRound) throws SQLException {
-        try (Connection c = database.openConnection()) {
-            return loadWithinTransaction(c, tid, recordType, snapshotRound);
-        }
-    }
-
-    /** Reads one legacy compatibility row for lazy migration of a single player. */
-    public String loadPlayer(int tid, String recordType, int pid) throws SQLException {
-        validate(tid, recordType, 0);
-        if (pid < 0) throw new IllegalArgumentException("pid must be non-negative");
-        try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement(
-                     "SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0")) {
-            q.setInt(1, tid);
-            q.setInt(2, pid);
-            q.setString(3, recordType);
-            try (ResultSet r = q.executeQuery()) {
-                return r.next() ? r.getString(1) : null;
-            }
-        }
-    }
-
-    /**
-     * Loads only the current and immediately previous player snapshots.
-     * Older training history is fetched separately when the user expands it.
-     * The recursive query caps the returned serialized fields, avoiding the
-     * transfer and parsing of the complete historical chain on the main page.
-     */
-    public Map<Integer,String> loadSummary(int tid,String recordType,int snapshotRound) throws SQLException {
-        validate(tid,recordType,snapshotRound);
-        Map<Integer,String> result=new LinkedHashMap<Integer,String>();
-        final int maxFields=78;
-        String sql =
-            "WITH RECURSIVE fields(pid,rest,n,prefix) AS (" +
-            " SELECT pid,serialized_data || ',',0,'' FROM team_player" +
-            " WHERE tid=? AND record_type=? AND snapshot_round=?" +
-            " UNION ALL" +
-            " SELECT pid,substr(rest,instr(rest,',')+1),n+1," +
-            " CASE WHEN n=0 THEN substr(rest,1,instr(rest,',')-1)" +
-            " ELSE prefix || ',' || substr(rest,1,instr(rest,',')-1) END" +
-            " FROM fields WHERE instr(rest,',')>0 AND n<" + maxFields +
-            ") SELECT pid,prefix FROM fields" +
-            " WHERE n=" + maxFields + " OR instr(rest,',')=0 ORDER BY pid";
-        try(Connection c=database.openConnection();
-            PreparedStatement q=c.prepareStatement(sql)) {
-            q.setInt(1,tid); q.setString(2,recordType); q.setInt(3,snapshotRound);
-            try(ResultSet r=q.executeQuery()) {
-                while(r.next()) result.put(r.getInt(1),r.getString(2));
-            }
-        }
-        return result;
-    }
-
-    public Map<Integer,String> loadWithinTransaction(Connection c,int tid,String recordType,int snapshotRound)
-            throws SQLException {
-        validate(tid,recordType,snapshotRound);
-        Map<Integer,String> result=new LinkedHashMap<Integer,String>();
-        try(PreparedStatement q=c.prepareStatement(
-                "SELECT pid,serialized_data FROM team_player WHERE tid=? AND record_type=? AND snapshot_round=? ORDER BY pid")) {
-            q.setInt(1,tid);q.setString(2,recordType);q.setInt(3,snapshotRound);
-            try(ResultSet r=q.executeQuery()){while(r.next())result.put(r.getInt(1),r.getString(2));}
-        }
-        return result;
-    }
-
-    public boolean replacePlayersIfUnchanged(int tid,Map<Integer,String> expected,Map<Integer,String> updated)
-            throws SQLException {
-        if (expected == null || updated == null) throw new IllegalArgumentException("Player maps are required");
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                Map<Integer,String> current = loadWithinTransaction(c, tid, "PLAYER", 0);
-                if (!current.equals(expected)) {
-                    c.rollback();
-                    return false;
-                }
-                saveWithinTransaction(c, tid, "PLAYER", 0, updated);
-                c.commit();
-                return true;
-            } catch (Exception e) {
-                c.rollback();
-                if (e instanceof SQLException) throw (SQLException)e;
-                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
-                throw new SQLException("Cannot safely replace player data for tid " + tid, e);
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-    }
-
     public List<String> listBackupFiles(int tid) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         List<String> paths = new ArrayList<String>();
@@ -1007,11 +656,6 @@ public final class TeamPlayerDAO {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
-            try (PreparedStatement d = c.prepareStatement(
-                    "DELETE FROM team_player WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
-                d.setInt(1, tid);
-                d.executeUpdate();
-            }
             try (PreparedStatement d = c.prepareStatement(
                     "DELETE FROM team_player_snapshot_extension WHERE tid=? AND pid=0 AND record_type='PLAYER'")) {
                 d.setInt(1, tid);
@@ -1048,7 +692,7 @@ public final class TeamPlayerDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                String[] tables = {"team_player", "team_player_extension", "team_player_document", "team_player_snapshot_extension", "team_player_snapshot", "team_player_relational", "player_group_assignment"};
+                String[] tables = {"team_player_extension", "team_player_document", "team_player_snapshot_extension", "team_player_snapshot", "team_player_relational", "player_group_assignment"};
                 for (String table : tables) {
                     try (PreparedStatement d = c.prepareStatement("DELETE FROM " + table + " WHERE tid=?")) {
                         d.setInt(1, tid);
@@ -1145,16 +789,6 @@ public final class TeamPlayerDAO {
                 return currentRecord == null && historicalRecord == null ? null
                         : new FormerClubPlayerRecord(currentRecord, historicalRecord, round, seller, nextRound);
             }
-        }
-    }
-
-    public String load(int tid,int pid,String recordType) throws SQLException {
-        validate(tid,recordType,0);
-        try(Connection c=database.openConnection();
-            PreparedStatement q=c.prepareStatement(
-                "SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0")) {
-            q.setInt(1,tid);q.setInt(2,pid);q.setString(3,recordType);
-            try(ResultSet r=q.executeQuery()){return r.next()?r.getString(1):null;}
         }
     }
 
