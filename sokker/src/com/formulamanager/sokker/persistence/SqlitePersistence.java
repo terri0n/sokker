@@ -56,7 +56,9 @@ public final class SqlitePersistence {
         SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
         SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
 
-        // Store construction initializes only the schema; it does not import data.
+        // Both independent schemas are initialized directly; only Asistente
+        // retains the generic auxiliary-properties store.
+        newFactorxDatabase.initialize();
         SqlitePropertiesStore newAsistenteSource =
                 new SqlitePropertiesStore(newAsistenteDatabase, asistenteRoot);
         asistenteDatabase = newAsistenteDatabase;
