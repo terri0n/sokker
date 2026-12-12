@@ -17,9 +17,7 @@ public final class TeamPlayerRelationalHarness {
         File file = File.createTempFile("team-player-relational", ".sqlite");
         file.deleteOnExit();
         SqliteDatabase database = new SqliteDatabase(file, true);
-        try (java.sql.Connection ignored = database.openConnection()) {
-            // Initialize the current schema.
-        }
+        database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         Usuario owner = user(123, "owner");
         Usuario former = user(456, "former");
