@@ -217,7 +217,11 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 sellerTids.put(pid, sellerTid);
                 restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
             }
-            cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
+            if (jugador.getJornada_traspaso() != null || sellerTid != null || jugador.getUsuario2() != null) {
+                // The single-player detail endpoint reports inconsistent
+                // provenance instead of silently hiding the malformed link.
+                cargar_historial_compartido_traspaso(jugador, sellerTid);
+            }
             return jugador;
         } catch (SQLException e) {
             throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
@@ -547,14 +551,16 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             Map<Integer, Integer> sellerTids) {
         if (jugadores == null) return;
         for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getJornada_traspaso() == null) continue;
+            if (jugador == null) continue;
             Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
+            if (jugador.getJornada_traspaso() == null && sellerTid == null && jugador.getUsuario2() == null)
+                continue;
             cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
         }
     }
 
     private static void cargar_historial_compartido_traspaso_seguro(Jugador jugador, Integer sellerTid) {
-        if (jugador == null || jugador.getJornada_traspaso() == null) return;
+        if (jugador == null) return;
         try {
             cargar_historial_compartido_traspaso(jugador, sellerTid);
         } catch (IOException e) {
