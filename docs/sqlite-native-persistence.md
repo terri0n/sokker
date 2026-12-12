@@ -327,8 +327,8 @@ Likewise, FactorX has its own player snapshot model and must not be conflated wi
 
 The user/training path has now been checked against the actual source methods:
 
-- `UsuarioBO.leer_usuario` reconstructs the legacy account with `new Usuario(Arrays.asList(serialized.split(",", -1)))`. It parses training rounds separately. Old rounds use `training_type_0` plus `DEMARCACION`; new rounds encode four independent training types.
-- `UsuarioBO.preparar_guardado` takes the union of the keys from all four training maps. A round with only formation 2/3 populated is valid and must survive normalization.
+- `UsuarioBO.leer_usuario` now hydrates account values from named relational columns exposed as an ordered compatibility field list, and reads training rounds from typed `RoundData` records. Old rounds use `training_type_0` plus `DEMARCACION`; new rounds encode four independent training types.
+- `UsuarioBO.preparar_guardado` builds typed round records from the union of all four training maps plus demarcation, coach and assistant/junior level maps. A round with only formation 2/3 populated, or with only coach/level data, must survive normalization.
 - `Jugador.serializar_entrenador()` emits **eight semicolon-separated integers** in this exact order: condition, speed, technique, passing, goalkeeping, defending, playmaking, scoring. It is not a player CSV row and should be mapped to eight nullable integer columns.
 - Assistant and junior levels are decimal values. Preserve their decimal precision; do not coerce them to integer/float.
 - The current account writer deliberately clears the retired automatic-update secret slot. A separate historical compliance design in the repository confirms the automatic-update feature is retired. The relational importer should discard that secret after recording a non-sensitive diagnostic count; it must never log or persist the decoded value. The normal Sokker login credential is a different concern and remains subject to its existing authentication contract.
