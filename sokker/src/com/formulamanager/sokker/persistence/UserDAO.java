@@ -536,6 +536,7 @@ public final class UserDAO {
         }
         long id;
         String serialized = purgeLegacyAutomaticUpdateSecrets(p.getProperty("usuario"));
+        if (!testUser) serialized = replaceLegacyAccountLogin(serialized, login, path);
         try (PreparedStatement i = c.prepareStatement(
                 "INSERT INTO app_user(login,notes,account_deletion_requested_at,updated_at,user_type,parent_user_id) VALUES(?,?,?,?,?,(SELECT user_id FROM app_user WHERE login=?)) " +
                 "ON CONFLICT(login) DO UPDATE SET notes=excluded.notes," +
@@ -621,6 +622,21 @@ public final class UserDAO {
         } catch (IOException changedSource) {
             throw new SQLException("Cannot checksum user source " + path, changedSource);
         }
+    }
+
+    /**
+     * The filename is the local account identity. Some real legacy backups
+     * contain a stale/different login in Usuario's first positional field
+     * (for example, two local accounts pointing at the same Sokker club).
+     * Normalize only that first field; every remaining field and extension
+     * must remain byte-for-byte unchanged for the typed round-trip.
+     */
+    private static String replaceLegacyAccountLogin(String serialized, String login, String path)
+            throws SQLException {
+        if (serialized == null) throw new SQLException("Missing serialized account data for " + path);
+        int separator = serialized.indexOf(',');
+        if (separator <= 0) throw new SQLException("Invalid serialized account login in " + path);
+        return login + serialized.substring(separator);
     }
 
     private UserAccountCodec.AccountData loadAccountData(Connection c, long userId, String login) throws SQLException {
