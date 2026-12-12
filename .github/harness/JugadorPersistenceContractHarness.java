@@ -61,6 +61,8 @@ public final class JugadorPersistenceContractHarness {
         historicalSnapshot.setJornada(Integer.valueOf(41));
         transferred.setJornada(Integer.valueOf(42));
         transferred.setOriginalCompartido(historicalSnapshot);
+        require(transferred.isOriginalCompartido(),
+                "A former-club history link must be marked as external and read-only");
         transferred.setUsuario2(origin);
         require(historicalSnapshot.getJornada_traspaso() == null,
                 "Attaching former-club history must not propagate the destination boundary");
