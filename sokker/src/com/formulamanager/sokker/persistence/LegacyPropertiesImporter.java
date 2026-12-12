@@ -71,25 +71,6 @@ public final class LegacyPropertiesImporter {
         }
     }
 
-    /**
-     * Deletes an external source only when SQLite still contains the exact
-     * source version imported earlier. This is deliberately a separate step
-     * so callers can wait until all other migrations have committed.
-     */
-    public void retireExternal(File source, String relativePath) throws IOException, SQLException {
-        if (source == null || !source.exists()) return;
-        File canonicalSource = source.getCanonicalFile();
-        if (canonicalSource.toPath().startsWith(sourceDirectory.getCanonicalFile().toPath())) return;
-        String checksum = sha256(Files.readAllBytes(canonicalSource.toPath()));
-        try (Connection connection = database.openConnection()) {
-            String imported = importedChecksum(connection, normalizeRelativePath(relativePath));
-            if (imported == null || !imported.equals(checksum)) {
-                throw new IOException("Refusing to delete an external properties file not verified in SQLite: " + canonicalSource);
-            }
-        }
-        Files.delete(canonicalSource.toPath());
-    }
-
     private String importedChecksum(Connection connection, String path) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT sha256 FROM legacy_properties_file WHERE path=?")) {
@@ -131,7 +112,7 @@ public final class LegacyPropertiesImporter {
                     String importedChecksum = importedChecksum(connection, relativePath);
                     if (importedChecksum != null) {
                         if (!importedChecksum.equals(checksum)) {
-                            throw new SQLException("Legacy properties changed after import; refusing to retire modified source: " + relativePath);
+                            throw new SQLException("Legacy properties changed after import; refusing to overwrite the imported copy: " + relativePath);
                         }
                         unchanged++;
                         continue;

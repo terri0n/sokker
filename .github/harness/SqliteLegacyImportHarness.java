@@ -117,8 +117,9 @@ public class SqliteLegacyImportHarness {
         require("2".equals(readProperty(database, "external.properties", "external_value")),
                 "Rejected external import changed SQLite data");
         Files.write(external.toPath(), externalBytes);
-        importer.retireExternal(external, "external.properties");
-        require(!external.exists(), "Verified external source was not retired");
+        require(external.isFile()
+                        && java.util.Arrays.equals(externalBytes, Files.readAllBytes(external.toPath())),
+                "Imported external source must remain byte-for-byte intact after retries");
 
         verifyIntermediateSchemaRejected(root);
         System.out.println("SqliteLegacyImportHarness: OK");

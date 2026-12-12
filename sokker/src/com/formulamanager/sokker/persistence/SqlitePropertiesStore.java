@@ -145,46 +145,6 @@ public final class SqlitePropertiesStore {
         }
     }
 
-    /**
-     * Deletes a migrated source only if its bytes still match the original
-     * import. The key/value rows remain available to the generic properties
-     * store after the legacy file has been retired.
-     */
-    public void retireImportedSourceFile(File source, String relativePath) throws IOException, SQLException {
-        String path = normalize(relativePath);
-        if (source == null || !source.exists()) return;
-        String sourceChecksum = sha256(Files.readAllBytes(source.toPath()));
-        try (Connection connection = database.openConnection();
-             PreparedStatement query = connection.prepareStatement(
-                     "SELECT sha256 FROM legacy_properties_file WHERE path=?")) {
-            query.setString(1, path);
-            try (ResultSet result = query.executeQuery()) {
-                if (!result.next() || !sourceChecksum.equals(result.getString(1))) {
-                    throw new IOException("Refusing to delete changed or unverified legacy source: " + source);
-                }
-            }
-        }
-        if (!source.delete() && source.exists()) {
-            throw new IOException("Cannot retire migrated legacy source: " + source);
-        }
-    }
-
-    /**
-     * Retires a normalized document. Its source is verified and deleted first;
-     * only then is its generic legacy record removed. If interrupted between
-     * those operations, a later startup can safely finish the cleanup.
-     */
-    public void retireImportedSource(File source, String relativePath) throws IOException, SQLException {
-        String path = normalize(relativePath);
-        retireImportedSourceFile(source, path);
-        try (Connection connection = database.openConnection();
-             PreparedStatement delete = connection.prepareStatement(
-                     "DELETE FROM legacy_properties_file WHERE path=?")) {
-            delete.setString(1, path);
-            delete.executeUpdate();
-        }
-    }
-
     public boolean delete(String relativePath) throws SQLException {
         String path = normalize(relativePath);
         if (database.isPlayerGroupsEnabled() && path.matches("_[^/]+\\.properties")) {
