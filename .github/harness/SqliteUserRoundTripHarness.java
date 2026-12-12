@@ -111,12 +111,12 @@ public final class SqliteUserRoundTripHarness {
         // to named columns without constructing the old comma-delimited payload.
         java.util.List<String> directFields = new java.util.ArrayList<String>(
                 java.util.Arrays.asList(expectedUserFields));
-        directFields.set(5, "Updated Club");
+        directFields.set(6, "Updated Club");
         dao.save(UserDAO.SaveData.fromAccountFields("levi", null, directFields,
                 "nota actualizada", record.getDeletionRequestedAt(),
                 record.getTraining(), record.getExtensions()));
         record = dao.load("levi");
-        if (!"Updated Club".equals(record.getSerialized().split(",", -1)[5])
+        if (!"Updated Club".equals(record.getSerialized().split(",", -1)[6])
                 || !"future-account-field".equals(record.getSerialized().split(",", -1)[70])
                 || !"".equals(record.getSerialized().split(",", -1)[71]))
             throw new AssertionError("Direct account-field persistence lost named values or ordered extensions");
