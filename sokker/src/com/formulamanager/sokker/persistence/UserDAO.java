@@ -321,6 +321,44 @@ public final class UserDAO {
         }
     }
 
+    /** Updates deletion metadata without rewriting or serializing account settings. */
+    public boolean requestDeletion(String login, long requestedAt) throws SQLException {
+        String normalized = normalizeLogin(login);
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                long userId;
+                long previousUpdatedAt;
+                try (PreparedStatement q = c.prepareStatement(
+                        "SELECT u.user_id,u.updated_at FROM app_user u " +
+                        "JOIN app_user_account a ON a.user_id=u.user_id WHERE u.login=? AND u.user_type='ACCOUNT'")) {
+                    q.setString(1, normalized);
+                    try (ResultSet r = q.executeQuery()) {
+                        if (!r.next()) { c.rollback(); return false; }
+                        userId = r.getLong(1);
+                        previousUpdatedAt = r.getLong(2);
+                    }
+                }
+                long nextUpdatedAt = previousUpdatedAt == Long.MAX_VALUE
+                        ? Long.MAX_VALUE : Math.max(System.currentTimeMillis(), previousUpdatedAt + 1L);
+                try (PreparedStatement u = c.prepareStatement(
+                        "UPDATE app_user SET account_deletion_requested_at=?,updated_at=? WHERE user_id=?")) {
+                    u.setLong(1, requestedAt);
+                    u.setLong(2, nextUpdatedAt);
+                    u.setLong(3, userId);
+                    if (u.executeUpdate() != 1) throw new SQLException("Account disappeared during deletion request");
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     public boolean delete(String login) throws SQLException {
         try (Connection c = database.openConnection();
              PreparedStatement d = c.prepareStatement("DELETE FROM app_user WHERE login=?")) {
