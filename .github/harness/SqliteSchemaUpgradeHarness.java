@@ -7,6 +7,7 @@ import java.sql.Statement;
 
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
 /** Verifies the single initial SQLite schema; intermediate SQLite upgrades are unsupported. */
 public final class SqliteSchemaUpgradeHarness {
