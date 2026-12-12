@@ -930,9 +930,10 @@ public final class TeamPlayerDAO {
             boolean hasTestUser = false;
             boolean allowedTestMerge = paths.size() == 2 && entry.getKey().contains(":PLAYER:0");
             for (String path : paths) {
-                boolean test = path.replace('\\', '/').startsWith("prueba/");
+                String normalizedPath = path.replace('\\', '/');
+                boolean test = normalizedPath.startsWith("prueba/");
                 if (test) hasTestUser = true;
-                else hasPrincipal = true;
+                else if (!normalizedPath.startsWith("backup/")) hasPrincipal = true;
             }
             if (!allowedTestMerge || !hasPrincipal || !hasTestUser) {
                 throw new SQLException("Multiple legacy documents map to the same typed team dataset "
