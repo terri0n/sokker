@@ -27,6 +27,18 @@ public final class ApplicationUrlPersistenceHarness {
 
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
+            File assistantBackup = root.resolve("sqlite-migration-backup.zip").toFile();
+            File factorxBackup = factorx.resolve("sqlite-migration-backup.zip").toFile();
+            require(assistantBackup.isFile() && factorxBackup.isFile(),
+                    "Migration must create immutable source archives for both persistence domains");
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(assistantBackup)) {
+                require(zip.getEntry("URLs.properties") != null && zip.getEntry("settings.properties") != null,
+                        "The assistant backup archive must contain every source properties document");
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(factorxBackup)) {
+                require(zip.getEntry("__SOKKER_SQLITE_BACKUP_MANIFEST__.txt") != null,
+                        "The Factor X backup archive must contain its inventory even when it has no source files");
+            }
             ApplicationUrlDAO dao = new ApplicationUrlDAO(
                     new com.formulamanager.sokker.persistence.SqliteDatabase(
                             SqlitePersistence.getAsistenteDatabaseFile(), true));
