@@ -79,6 +79,212 @@ public class UsuarioBO {
 		}
 	}
 
+	public static Long obtener_fecha_solicitud_borrado(String login) {
+		try {
+			UserDAO.UserRecord record = load_user_record(login);
+			return record == null ? null : record.getDeletionRequestedAt();
+		} catch (IOException e) {
+			throw new IllegalStateException("Error leyendo solicitud de borrado para " + login, e);
+		}
+	}
+
+	public static long obtener_ultima_actualizacion(String login) {
+		try {
+			UserDAO.UserRecord record = load_user_record(login);
+			return record == null ? 0L : record.getUpdatedAt();
+		} catch (IOException e) {
+			throw new IllegalStateException("Error leyendo la última actividad de " + login, e);
+		}
+	}
+
+	public static void restaurar_ultima_actualizacion(String login, long timestamp) throws IOException {
+		try {
+			user_dao().setUpdatedAt(login, timestamp);
+		} catch (java.sql.SQLException e) {
+			throw new IOException("Error restaurando la última actividad de " + login, e);
+		}
+	}
+
+	public static List<String> obtener_usuarios_con_borrado_solicitado() {
+		String[] archivos = obtener_usuarios();
+		final HashMap<String, Long> fechas = new HashMap<String, Long>();
+		List<String> usuarios = new ArrayList<String>();
+
+		for (String archivo : archivos) {
+			if (archivo == null || !archivo.startsWith("_") || !archivo.endsWith(".properties")) {
+				continue;
+			}
+			String login = archivo.substring(1, archivo.length() - ".properties".length());
+			Long fecha = obtener_fecha_solicitud_borrado(login);
+			if (fecha != null) {
+				fechas.put(login, fecha);
+				usuarios.add(login);
+			}
+		}
+
+		Collections.sort(usuarios, new Comparator<String>() {
+			@Override
+			public int compare(String a, String b) {
+				int fecha = fechas.get(a).compareTo(fechas.get(b));
+				return fecha != 0 ? fecha : a.compareToIgnoreCase(b);
+			}
+		});
+		return usuarios;
+	}
+
+	public static Usuario leer_usuario (String login, boolean leer_scouts) {
+		try {
+			UserDAO.UserRecord record = load_user_record(login);
+			if (record == null) return null;
+			Usuario usuario = new Usuario(record.getAccountFields());
+			usuario.setNotas(record.getNotes());
+			usuario.setUsuario_principal(record.getParentLogin());
+			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(
+				record.getExtensions().getProperty(FORMER_CLUB_SHARING_PROPERTY, "false")));
+
+			for (Entry<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> e
+					: record.getTrainingRounds().entrySet()) {
+				int jornada = e.getKey().intValue();
+				com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData round = e.getValue();
+				if (round.getFormatVersion() == 0) {
+					if (Util.nnvl(round.getTraining(0)) != null)
+						usuario.getTipo_entrenamiento(0).put(jornada, TIPO_ENTRENAMIENTO.valueOf(round.getTraining(0)));
+					if (Util.nnvl(round.getDemarcation()) != null)
+						usuario.getDemarcacion().put(jornada, DEMARCACION.valueOf(round.getDemarcation()));
+				} else {
+					for (int i = 0; i < 4; i++) {
+						String tipo = round.getTraining(i);
+						if (Util.nnvl(tipo) != null)
+							usuario.getTipo_entrenamiento(i).put(jornada, TIPO_ENTRENAMIENTO.valueOf(tipo));
+					}
+				}
+				Integer[] coachSkills = round.getCoachSkills();
+				boolean hasCoach = false;
+				for (Integer skill : coachSkills) if (skill != null) { hasCoach = true; break; }
+				if (hasCoach) {
+					usuario.getEntrenador_principal().put(jornada, new Jugador(coachSkills));
+				} else if (Util.nnvl(round.getCoachPayloadFallback()) != null) {
+					// Preserve the old failure/compatibility behavior for malformed coach payloads.
+					usuario.getEntrenador_principal().put(jornada, new Jugador(round.getCoachPayloadFallback()));
+				}
+				if (Util.nnvl(round.getAssistantLevel()) != null)
+					usuario.getNivel_asistentes().put(jornada, Util.stringToBigDecimal(round.getAssistantLevel()));
+				if (Util.nnvl(round.getJuniorLevel()) != null)
+					usuario.getNivel_juveniles().put(jornada, Util.stringToBigDecimal(round.getJuniorLevel()));
+			}
+			if (leer_scouts) cargar_scouts(usuario);
+			return usuario;
+		} catch (IOException ex) {
+			try { SERVLET_ASISTENTE._log_linea(login, "Error al leer usuario: " + ex); }
+			catch (IOException e) { e.printStackTrace(); }
+			throw new IllegalStateException("Error al leer usuario " + login, ex);
+		}
+	}
+
+	/**
+	 * Carga la relación de scouts de un usuario. Es independiente de la lectura
+	 * de sus datos básicos para poder diferir este trabajo hasta que sea necesario.
+	 */
+	public static void cargar_scouts(Usuario usuario) throws IOException {
+		if (usuario == null || usuario.isScouts_cargados()) {
+			return;
+		}
+
+		// Evita lecturas duplicadas de NTDB y publicar relaciones parciales
+		// cuando una sesión recibe peticiones concurrentes.
+		synchronized (usuario) {
+			if (usuario.isScouts_cargados()) {
+				return;
+			}
+
+            UserScoutDAO scouts = UserScoutDAO.forApplication();
+            try {
+                usuario.setScouts(scouts.loadOutgoing(usuario.getLogin()));
+                usuario.getScout_de().clear();
+                for (String ownerLogin : scouts.loadOwners(usuario.getLogin())) {
+                    Usuario owner = UsuarioBO.leer_usuario(ownerLogin, false);
+                    if (owner != null && owner.getTid_nt() != null) {
+                        usuario.getScout_de().put(ownerLogin, owner);
+                    }
+                }
+            } catch (java.sql.SQLException e) {
+                throw new IOException("Error leyendo las relaciones de scouts de " + usuario.getLogin(), e);
+            }
+			// Una lista vacía también es un resultado válido: no se relee en cada cambio.
+			usuario.setScouts_cargados(true);
+		}
+	}
+
+	private static String conservar_valores_usuario_desconocidos(String anterior, String serializado) {
+		if (anterior == null) {
+			return serializado;
+		}
+
+		List<String> valores_anteriores = Arrays.asList(anterior.split(",", -1));
+		List<String> valores_serializados = Arrays.asList(serializado.split(",", -1));
+		int fin_anterior = valores_anteriores.indexOf("*");
+		int fin_serializado = valores_serializados.indexOf("*");
+
+		// Las versiones nuevas añaden los campos al final, antes del asterisco.
+		// Si el fichero anterior no tiene más campos que el formato que conocemos, no hay nada que conservar.
+		if (fin_anterior < 0 || fin_serializado < 0 || fin_anterior <= fin_serializado) {
+			return serializado;
+		}
+
+		List<String> resultado = new ArrayList<String>(valores_serializados.subList(0, fin_serializado));
+		resultado.addAll(valores_anteriores.subList(fin_serializado, fin_anterior));
+		return String.join(",", resultado) + ",*";
+	}
+
+	private static String purgar_secreto_actualizacion_automatica(String serializado) {
+		List<String> valores = Arrays.asList(serializado.split(",", -1));
+		int fin = valores.indexOf("*");
+		if (fin > 0) {
+			valores.set(fin - 1, "");
+		}
+		return String.join(",", valores);
+	}
+
+
+	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
+		String login = usuario.getLogin();
+		UserDAO.UserRecord previous = load_user_record(login);
+		// Unknown future account fields are retained by UserDAO's extension rows.
+		List<String> accountFields = usuario.serializar_campos();
+
+		java.util.Map<Integer, String> training = new java.util.TreeMap<Integer, String>();
+		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
+		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY, Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
+		// Sokker stores the four formations independently. A week is valid even
+		// when formation 0 has no training type, so persist the union of all weeks.
+		java.util.Set<Integer> jornadas = new java.util.TreeSet<Integer>();
+		for (int i = 0; i < 4; i++) jornadas.addAll(usuario.getTipo_entrenamiento(i).keySet());
+		for (Integer jornada : jornadas) {
+			String tipo;
+			String value;
+			if (jornada.intValue() < AsistenteBO.JORNADA_NUEVO_ENTRENO) {
+				tipo = Util.nvl(usuario.getTipo_entrenamiento(0).get(jornada));
+				value = tipo + "," + Util.nvl(usuario.getDemarcacion().get(jornada)) + "," +
+					(usuario.getEntrenador_principal().get(jornada) == null ? "" : usuario.getEntrenador_principal().get(jornada).serializar_entrenador()) + "," +
+					Util.nvl(usuario.getNivel_asistentes().get(jornada)) + "," + Util.nvl(usuario.getNivel_juveniles().get(jornada)) + ",*";
+			} else {
+				tipo = Util.nvl(usuario.getTipo_entrenamiento(0).get(jornada)) + "-" +
+					Util.nvl(usuario.getTipo_entrenamiento(1).get(jornada)) + "-" +
+					Util.nvl(usuario.getTipo_entrenamiento(2).get(jornada)) + "-" +
+					Util.nvl(usuario.getTipo_entrenamiento(3).get(jornada));
+				value = tipo + ",," + (usuario.getEntrenador_principal().get(jornada) == null ? "" : usuario.getEntrenador_principal().get(jornada).serializar_entrenador()) + "," +
+					Util.nvl(usuario.getNivel_asistentes().get(jornada)) + "," + Util.nvl(usuario.getNivel_juveniles().get(jornada)) + ",*";
+			}
+			String old = previous == null ? null : previous.getTraining().get(jornada);
+			training.put(jornada, conservar_valores_usuario_desconocidos(old, value));
+		}
+		String principalLogin = usuario.getUsuario_principal();
+		if (principalLogin == null && previous != null) principalLogin = previous.getParentLogin();
+		return UserDAO.SaveData.fromAccountFields(login, principalLogin, accountFields,
+				Util.nvl(usuario.getNotas()), previous == null ? null : previous.getDeletionRequestedAt(),
+				training, extensions);
+	}
+
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
 		UserDAO.SaveData data = preparar_guardado(usuario);
 		try {
