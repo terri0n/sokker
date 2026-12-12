@@ -173,9 +173,7 @@ public final class AsistenteUpdateDAO {
             UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
-        if (expectedCurrentPlayers == null || expectedHistoricalPlayers == null
-                || expectedCurrentJuniors == null || expectedHistoricalJuniors == null
-                || expectedTransferRounds == null || expectedTransferSellerTids == null
+        if (expectedTransferRounds == null || expectedTransferSellerTids == null
                 || expectedTypedCurrentPlayers == null || expectedTypedHistoricalPlayers == null
                 || expectedTypedCurrentJuniors == null || expectedTypedHistoricalJuniors == null
                 || typedCurrentPlayers == null || typedHistoricalPlayers == null
@@ -185,10 +183,6 @@ public final class AsistenteUpdateDAO {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
-                assertUnchanged(connection, tid, "PLAYER", expectedCurrentPlayers);
-                assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
-                assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
-                assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
                 assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
                 assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
                 assertRelationalUnchanged(connection, tid, "JUVENILE", expectedTypedCurrentJuniors);

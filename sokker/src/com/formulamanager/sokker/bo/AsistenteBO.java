@@ -111,7 +111,11 @@ public class AsistenteBO extends JugadorBO {
 		return new TeamPlayerDAO(new SqliteDatabase(database, true));
 	}
 
-public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
+public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean historico, Usuario usuario) {
+        return leer_jugadores(tid, equipo, historico, usuario, null);
+    }
+
+    public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
@@ -1445,7 +1449,6 @@ if (nuevo.getLesion() > 0) {
 				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 			}
 		}
-        List<Juvenil> juveniles = new ArrayList<Juvenil>();
         List<Juvenil> juveniles = new ArrayList<Juvenil>();
         for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
             if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
