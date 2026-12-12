@@ -1289,11 +1289,19 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		Map<Integer, String> expectedHistoricalJuniors;
 		Map<Integer, Integer> expectedTransferRounds;
         Map<Integer, Integer> expectedTransferSellerTids;
+        Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers;
+        Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers;
+        Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors;
+        Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors;
 		try {
 			expectedCurrentPlayers = playerDao.load(tid, "PLAYER", 0);
 			expectedHistoricalPlayers = playerDao.load(tid, "PLAYER_HISTORY", 0);
 			expectedCurrentJuniors = playerDao.load(tid, "JUVENILE", 0);
 			expectedHistoricalJuniors = playerDao.load(tid, "JUVENILE_HISTORY", 0);
+            expectedTypedCurrentPlayers = playerDao.loadRelational(tid, "PLAYER");
+            expectedTypedHistoricalPlayers = playerDao.loadRelational(tid, "PLAYER_HISTORY");
+            expectedTypedCurrentJuniors = playerDao.loadRelational(tid, "JUVENILE");
+            expectedTypedHistoricalJuniors = playerDao.loadRelational(tid, "JUVENILE_HISTORY");
 			expectedTransferRounds = playerDao.loadTransferRounds(tid);
             expectedTransferSellerTids = playerDao.loadTransferSellerTids(tid);
 		} catch (SQLException e) {
@@ -1579,6 +1587,8 @@ if (nuevo.getLesion() > 0) {
                     transferRounds, transferSellerTids,
 					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
 					userData, expectedUserUpdatedAt,
+                    expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
+                    expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
 					typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
