@@ -101,6 +101,16 @@ public final class SqlitePersistence {
         File asistenteRoot = asistenteMigrationSource.getRoot();
         File currentFactorxRoot = factorxSourceRoot;
 
+        // Once both domains have been activated, repeated servlet submissions
+        // are a true no-op. New files created after cutover are not retroactively
+        // imported into a live database.
+        if (asistente != null && factorxRoot != null
+                && migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+            reportPhase(progress, "SQLite ya estaba activado; no hay nada que migrar");
+            return;
+        }
+
         boolean asistenteLegacyImported =
                 migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         if (!asistenteLegacyImported) {
