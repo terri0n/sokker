@@ -163,7 +163,7 @@ public final class UserDAO {
                 if ("ACCOUNT".equals(userType) && parentLogin != null)
                     throw new SQLException("Principal account cannot have a parent: " + normalized);
                 return new UserRecord(normalized, accountData, r.getString("notes"),
-                        deletion, training, extensions, r.getLong("updated_at"), userType, parentLogin);
+                        deletion, training, trainingRounds, extensions, r.getLong("updated_at"), userType, parentLogin);
             }
         }
     }
