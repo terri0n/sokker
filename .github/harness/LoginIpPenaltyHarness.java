@@ -7,10 +7,10 @@ import java.nio.file.Files;
 public final class LoginIpPenaltyHarness {
     public static void main(String[] args) throws Exception {
         File dir = Files.createTempDirectory("sokker-ip-penalty-").toFile();
-        LoginIpPenaltyDAO dao = new LoginIpPenaltyDAO(
-                new SqliteDatabase(new File(dir, "asistente.db"), true));
-        SqlitePropertiesStore legacy = new SqlitePropertiesStore(
-                new SqliteDatabase(new File(dir, "asistente.db"), true), dir);
+        SqliteDatabase database = new SqliteDatabase(new File(dir, "asistente.db"), true);
+        database.initialize();
+        LoginIpPenaltyDAO dao = new LoginIpPenaltyDAO(database);
+        SqlitePropertiesStore legacy = new SqlitePropertiesStore(database, dir);
         java.util.Properties oldCounters = new java.util.Properties();
         oldCounters.setProperty("198.51.100.1", "7");
         oldCounters.setProperty("198.51.100.2", "0");
