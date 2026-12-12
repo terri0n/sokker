@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Properties;
 
 /**
- * Imports a read-only snapshot of every .properties file below the configured
- * data directory. Each property is stored once as a key/value row. Unknown
- * keys are retained, and source files are never modified or deleted.
+ * Imports only unmanaged auxiliary .properties documents. User, player and
+ * Factor X files are owned by their typed DAOs and never staged here.
+ * Auxiliary properties remain key/value rows until their own relational DAO
+ * is introduced; source files are always read-only.
  */
 public final class LegacyPropertiesImporter {
     private final SqliteDatabase database;

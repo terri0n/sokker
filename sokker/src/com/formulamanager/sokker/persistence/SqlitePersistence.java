@@ -17,7 +17,6 @@ import java.util.Properties;
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
     private static volatile SqlitePropertiesStore asistenteMigrationSource;
-    private static volatile SqlitePropertiesStore factorxMigrationSource;
     private static volatile SqliteDatabase asistenteDatabase;
     private static volatile SqliteDatabase factorxDatabase;
     private static volatile File asistenteDatabaseFile;
@@ -59,15 +58,11 @@ public final class SqlitePersistence {
         // Store construction initializes only the schema; it does not import data.
         SqlitePropertiesStore newAsistenteSource =
                 new SqlitePropertiesStore(newAsistenteDatabase, asistenteRoot);
-        SqlitePropertiesStore newFactorxSource =
-                new SqlitePropertiesStore(newFactorxDatabase, factorxDataRoot);
-
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
         asistenteMigrationSource = newAsistenteSource;
-        factorxMigrationSource = newFactorxSource;
 
         // A previously completed migration is recognized on every restart;
         // startup still performs no import or source-file modification.
@@ -134,7 +129,7 @@ public final class SqlitePersistence {
 
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
             reportPhase(progress, "Importando directamente jugadores, históricos, snapshots y formaciones de Factor X");
-            new FactorxDAO(factorxDatabase).migrateLegacy(factorxMigrationSource, currentFactorxRoot);
+            new FactorxDAO(factorxDatabase).migrateLegacy(currentFactorxRoot);
             reportPhase(progress, "Confirmando migración relacional de Factor X");
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         }
@@ -291,7 +286,6 @@ public final class SqlitePersistence {
     public static synchronized void shutdown() {
         asistente = null;
         asistenteMigrationSource = null;
-        factorxMigrationSource = null;
         asistenteDatabase = null;
         factorxDatabase = null;
         asistenteDatabaseFile = null;
