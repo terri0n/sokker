@@ -346,7 +346,7 @@ public final class FactorxDAO {
             key.endsWith("_anotacion")||key.endsWith("_condicion_orig")||key.endsWith("_rapidez_orig")||
             key.endsWith("_tecnica_orig")||key.endsWith("_pases_orig")||key.endsWith("_porteria_orig")||
             key.endsWith("_defensa_orig")||key.endsWith("_creacion_orig")||key.endsWith("_anotacion_orig")||
-            key.endsWith("_jornada_orig")||key.endsWith("_valor_orig"));
+            key.endsWith("_jornada_orig")||key.endsWith("_valor_orig");
     }
 
     private static void verifyUnknown(Connection c,String path,Properties source) throws SQLException {
