@@ -18,7 +18,7 @@ Make SQLite the only runtime persistence layer. Runtime entities are loaded from
 
 `feature/sqlite-native-relational-completion`, based on the transfer-provenance work at `b8ae39a8e3ddf797f721e644f84a58a6ad84dbb7`.
 
-## Current-state findings (schema version 13)
+## Current-state findings (schema version 14)
 
 The current SQLite migration is not yet native relational persistence:
 
@@ -704,3 +704,17 @@ The Asistente and SETE login handlers now use `LoginIpPenaltyDAO` and the `login
 - Increments are atomic SQL upserts, so concurrent servlet requests cannot overwrite each other's read/modify/write updates.
 
 The `LoginIpPenaltyHarness` covers increments, persistence across DAO instances, daily decay, zero-row cleanup, administrative clearing and invalid IP input. This change migrates the live penalty read/write paths; the legacy `IPs.properties` source is no longer consulted at runtime. If a deployment still has nonzero values in that file at cutover, they require a one-time import before enabling the new code; the existing migration pipeline's generic property import is the source for that operation.
+
+
+## Relational scout relationships (schema version 14)
+
+The `NTDB.properties` scout list is now imported into `user_scout_owner` and `user_scout`:
+- `user_scout_owner` preserves the distinction between an account that has never configured scouts and one that explicitly saved an empty list.
+- `user_scout` stores resolved owner/scout account edges and their original list order.
+- Legacy owner/scout logins are resolved against principal accounts already imported into `app_user`. Unmatched names are ignored as specified; no placeholder accounts are created.
+- `UsuarioBO.cargar_scouts` reads outgoing and incoming edges from SQLite. The incoming list still filters owners to accounts with a national-team TID.
+- `ActualizarConfiguracion` replaces an owner's list only when the national-team form actually submitted the field. Saving a club configuration still leaves scout settings unchanged.
+- Account deletion queries incoming owners from the relation and removes both outgoing and incoming edges. Foreign-key cascades provide a second cleanup guarantee.
+- The one-time import runs after principal account migration. The original `NTDB.properties` file is retained and is no longer updated by runtime scout operations.
+
+`UserScoutHarness` covers import of resolved and unresolved logins, case normalization, order, duplicate removal, empty-vs-unconfigured lists, import idempotence, and deletion of both relationship directions. `AccountDeletionHarness` now verifies that account deletion cleans relational edges while leaving the legacy NTDB source bytes unchanged.
