@@ -26,10 +26,9 @@ public final class SqliteUserRoundTripHarness {
         String[] baseUserFields = serializedUser.split(",", -1);
         if (baseUserFields.length <= 70 || !"*".equals(baseUserFields[baseUserFields.length - 1]))
             throw new AssertionError("Legacy Usuario fixture does not match the audited serialization layout");
-        String[] userFields = java.util.Arrays.copyOf(baseUserFields, baseUserFields.length + 2);
+        String[] userFields = baseUserFields.clone();
         userFields[70] = "future-account-field";
         userFields[71] = "";
-        userFields[72] = "*";
         userFields[67] = "obsolete-plaintext-secret";
         userFields[69] = "bGVnYWN5LXNlY3JldA==";
         legacy.setProperty("usuario", String.join(",", userFields));
