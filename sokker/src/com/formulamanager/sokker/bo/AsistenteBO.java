@@ -172,6 +172,22 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 		}
 	}
 
+
+    /**
+     * Reads one player through the same typed/legacy hydration path as the
+     * roster. This keeps the individual-player endpoints consistent with
+     * transfer provenance, former-owner resolution and lazy legacy backfill.
+     */
+    public static Jugador leer_jugador(Integer tid, String equipo, boolean historico,
+            Usuario usuario, Integer pid) throws IOException {
+        if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
+        List<Jugador> jugadores = leer_jugadores(tid, equipo, historico, usuario);
+        for (Jugador jugador : jugadores) {
+            if (pid.equals(jugador.getPid())) return jugador;
+        }
+        return null;
+    }
+
     /**
      * Main-table read: current player data plus at most one previous snapshot
      * for the comparison indicators. Older training history is loaded only
