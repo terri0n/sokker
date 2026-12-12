@@ -230,7 +230,7 @@ public final class TeamPlayerDAO {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.setInt(3, tid);
@@ -238,7 +238,7 @@ public final class TeamPlayerDAO {
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_pending WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.setInt(3, tid);
@@ -246,7 +246,7 @@ public final class TeamPlayerDAO {
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_none WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
+                "AND pid NOT IN (SELECT pid FROM team_player WHERE tid=? AND record_type IN ('PLAYER','PLAYER_HISTORY') AND snapshot_round=0 UNION SELECT pid FROM team_player_relational WHERE tid=? AND snapshot_round=0 AND record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.setInt(3, tid);
