@@ -149,6 +149,7 @@ jobs:
             .github/harness/SqliteSchemaUpgradeHarness.java \
             .github/harness/AccountDeletionHarness.java \
             .github/harness/CredentialHygieneHarness.java \
+            .github/harness/LoginRequestJsonHarness.java \
             .github/harness/AccountDeletionUiHarness.java \
             .github/harness/AdminAccountDeletionHarness.java \
             .github/harness/PublicDeletionRequestHarness.java \
@@ -189,6 +190,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TransferProvenanceHistoryPersistenceHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteSchemaUpgradeHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.CredentialHygieneHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.LoginRequestJsonHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AccountDeletionUiHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.AdminAccountDeletionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.PublicDeletionRequestHarness
