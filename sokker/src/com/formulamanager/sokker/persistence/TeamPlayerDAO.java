@@ -24,42 +24,25 @@ public final class TeamPlayerDAO {
     private static final Pattern PID = Pattern.compile("[0-9]+");
     private final SqliteDatabase database;
 
-    /** A player snapshot and its transfer provenance read from one SQLite query. */
-    public static final class PlayerTransferRecord {
-        private final String serializedData;
-        private final Integer transferRound;
-        private final Integer sellerTid;
-        private PlayerTransferRecord(String data, Integer round, Integer seller) {
-            serializedData=data; transferRound=round; sellerTid=seller;
-        }
-        public String getSerializedData() { return serializedData; }
-        public Integer getTransferRound() { return transferRound; }
-        public Integer getSellerTid() { return sellerTid; }
-    }
-
-    /** Both possible seller snapshots plus the seller's incoming-transfer provenance. */
+    /** Former-club snapshots and the incoming-transfer boundaries that select the tenure. */
     public static final class FormerClubPlayerRecord {
-        private final String current;
-        private final String historical;
         private final TeamPlayerRecord currentRecord;
         private final TeamPlayerRecord historicalRecord;
         private final Integer transferRound;
         private final Integer sellerTid;
         private final Integer nextTransferRound;
-        private FormerClubPlayerRecord(String current, String historical,
-                TeamPlayerRecord currentRecord, TeamPlayerRecord historicalRecord,
+        private FormerClubPlayerRecord(TeamPlayerRecord currentRecord, TeamPlayerRecord historicalRecord,
                 Integer round, Integer seller, Integer nextRound) {
-            this.current=current; this.historical=historical;
-            this.currentRecord=currentRecord; this.historicalRecord=historicalRecord;
-            transferRound=round; sellerTid=seller; nextTransferRound=nextRound;
+            this.currentRecord=currentRecord;
+            this.historicalRecord=historicalRecord;
+            transferRound=round;
+            sellerTid=seller;
+            nextTransferRound=nextRound;
         }
-        public String getCurrent() { return current; }
-        public String getHistorical() { return historical; }
         public TeamPlayerRecord getCurrentRecord() { return currentRecord; }
         public TeamPlayerRecord getHistoricalRecord() { return historicalRecord; }
         public Integer getTransferRound() { return transferRound; }
         public Integer getSellerTid() { return sellerTid; }
-        /** First later tenure boundary, used to exclude snapshots from a return to this club. */
         public Integer getNextTransferRound() { return nextTransferRound; }
     }
 
@@ -1054,30 +1037,6 @@ public final class TeamPlayerDAO {
      * Loads a player snapshot and transfer metadata in one statement.
      * Missing provenance remains null for records created before provenance tracking.
      */
-    public PlayerTransferRecord loadPlayerTransferRecord(int tid, int pid, String recordType) throws SQLException {
-        validate(tid, recordType, 0);
-        try (Connection c = database.openConnection();
-             PreparedStatement q = c.prepareStatement(
-                 "SELECT tp.serialized_data,p.transfer_round,p.seller_tid " +
-                 "FROM team_player tp LEFT JOIN player_transfer_provenance p " +
-                 "ON p.destination_tid=tp.tid AND p.pid=tp.pid " +
-                 "AND p.transfer_round=(SELECT MAX(p2.transfer_round) FROM player_transfer_provenance p2 " +
-                 "WHERE p2.destination_tid=tp.tid AND p2.pid=tp.pid) " +
-                 "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=tp.tid AND x.pid=tp.pid) " +
-                 "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=tp.tid AND n.pid=tp.pid) " +
-                 "WHERE tp.tid=? AND tp.pid=? AND tp.record_type=? AND tp.snapshot_round=0")) {
-            q.setInt(1, tid); q.setInt(2, pid); q.setString(3, recordType);
-            try (ResultSet r = q.executeQuery()) {
-                if (!r.next()) return null;
-                int roundValue = r.getInt(2);
-                Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
-                int sellerValue = r.getInt(3);
-                Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                return new PlayerTransferRecord(r.getString(1), round, seller);
-            }
-        }
-    }
-
     /**
      * Loads the player record and the latest incoming-transfer episode strictly
      * before the next club's transfer boundary. A null boundary selects the
@@ -1097,10 +1056,7 @@ public final class TeamPlayerDAO {
                 " next_episode AS (" +
                 " SELECT MIN(transfer_round) AS next_round FROM player_transfer_provenance" +
                 " WHERE destination_tid=? AND pid=? AND ? IS NOT NULL AND transfer_round>=?)" +
-                " SELECT" +
-                " (SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type='PLAYER' AND snapshot_round=0)," +
-                " (SELECT serialized_data FROM team_player WHERE tid=? AND pid=? AND record_type='PLAYER_HISTORY' AND snapshot_round=0)," +
-                " (SELECT transfer_round FROM selected_episode)," +
+                " SELECT (SELECT transfer_round FROM selected_episode)," +
                 " (SELECT seller_tid FROM selected_episode)," +
                 " (SELECT next_round FROM next_episode)";
         try (Connection c = database.openConnection();
@@ -1123,32 +1079,23 @@ public final class TeamPlayerDAO {
                 q.setInt(7, beforeRound.intValue());
                 q.setInt(8, beforeRound.intValue());
             }
-            q.setInt(9, tid);
-            q.setInt(10, pid);
-            q.setInt(11, tid);
-            q.setInt(12, pid);
             try (ResultSet r = q.executeQuery()) {
                 if (!r.next()) return null;
-                String current = r.getString(1);
-                String historical = r.getString(2);
-                int roundValue = r.getInt(3);
+                int roundValue = r.getInt(1);
                 Integer round = r.wasNull() ? null : Integer.valueOf(roundValue);
-                int sellerValue = r.getInt(4);
+                int sellerValue = r.getInt(2);
                 Integer seller = r.wasNull() ? null : Integer.valueOf(sellerValue);
-                int nextValue = r.getInt(5);
+                int nextValue = r.getInt(3);
                 Integer nextRound = r.wasNull() ? null : Integer.valueOf(nextValue);
                 TeamPlayerRecord currentRecord = loadRelational(c, tid, "PLAYER", 0,
                         Integer.valueOf(pid)).get(Integer.valueOf(pid));
                 TeamPlayerRecord historicalRecord = loadRelational(c, tid, "PLAYER_HISTORY", 0,
                         Integer.valueOf(pid)).get(Integer.valueOf(pid));
-                if ((current != null || currentRecord != null)
-                        && (historical != null || historicalRecord != null)) {
+                if (currentRecord != null && historicalRecord != null) {
                     throw new SQLException("Player exists in both current and historical records for tid " + tid + ", pid " + pid);
                 }
-                return current == null && historical == null
-                        && currentRecord == null && historicalRecord == null ? null
-                        : new FormerClubPlayerRecord(current, historical, currentRecord,
-                                historicalRecord, round, seller, nextRound);
+                return currentRecord == null && historicalRecord == null ? null
+                        : new FormerClubPlayerRecord(currentRecord, historicalRecord, round, seller, nextRound);
             }
         }
     }
