@@ -7,10 +7,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -207,6 +209,24 @@ public final class GrupoJugadorDAO {
                     defaults.put(group.getCode(), group);
                 }
             }
+            Set<Integer> typedPids = new HashSet<Integer>();
+            try (PreparedStatement players = connection.prepareStatement(
+                    "SELECT pid,assistant_demarcation FROM team_player_relational " +
+                    "WHERE tid=? AND record_type=? ORDER BY pid")) {
+                players.setInt(1, tid);
+                players.setString(2, recordType);
+                try (ResultSet result = players.executeQuery()) {
+                    while (result.next()) {
+                        Integer pid = Integer.valueOf(result.getInt(1));
+                        typedPids.add(pid);
+                        GrupoJugador group = defaults.get(result.getString(2));
+                        if (group != null) groups.put(pid, group);
+                    }
+                }
+            }
+            // Legacy fallback is limited to PIDs that have not yet been
+            // backfilled. A typed NULL is authoritative and must not resurrect
+            // a stale position from the old CSV row.
             try (PreparedStatement players = connection.prepareStatement(
                     "SELECT pid,serialized_data FROM team_player " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=0 ORDER BY pid")) {
@@ -214,8 +234,10 @@ public final class GrupoJugadorDAO {
                 players.setString(2, recordType);
                 try (ResultSet result = players.executeQuery()) {
                     while (result.next()) {
+                        Integer pid = Integer.valueOf(result.getInt(1));
+                        if (typedPids.contains(pid)) continue;
                         GrupoJugador group = defaults.get(playerPositionCode(result.getString(2)));
-                        if (group != null) groups.put(Integer.valueOf(result.getInt(1)), group);
+                        if (group != null) groups.put(pid, group);
                     }
                 }
             }
