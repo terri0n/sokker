@@ -44,6 +44,13 @@ public final class SqliteUserRoundTripHarness {
         SqlitePropertiesStore legacyStore = new SqlitePropertiesStore(database, root);
         UserDAO dao = new UserDAO(database);
         dao.migrateLegacy(legacyStore, root);
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement q = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='user_training'");
+             java.sql.ResultSet r = q.executeQuery()) {
+            if (!r.next() || r.getInt(1) != 0)
+                throw new AssertionError("New databases must not create the serialized user_training table");
+        }
 
         if (!source.isFile()) throw new AssertionError("Legacy user source must remain available after import");
         if (!java.util.Arrays.equals(originalSource, Files.readAllBytes(source.toPath())))
