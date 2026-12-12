@@ -228,7 +228,17 @@ public class UsuarioBO {
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
-		List<String> accountFields = usuario.serializar_campos();
+		List<String> accountFields = new ArrayList<String>(usuario.serializar_campos());
+		// Preserve future positional fields that this version of Usuario does not
+		// understand. They are stored in the ordered account extension relation,
+		// not in user_property_extension, and must survive an ordinary user save.
+		if (previous != null) {
+			List<String> previousFields = previous.getAccountFields();
+			final int knownFieldCount = UserAccountCodecFieldCount.VALUE;
+			if (previousFields.size() > knownFieldCount) {
+				accountFields.addAll(previousFields.subList(knownFieldCount, previousFields.size()));
+			}
+		}
 
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
 		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY,
