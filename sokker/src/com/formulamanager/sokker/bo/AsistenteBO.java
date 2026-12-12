@@ -475,9 +475,11 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
     }
 
     /**
-     * Builds an in-memory, read-only history chain. Destination snapshots before
-     * the transfer boundary are discarded; seller snapshots are limited to the
-     * seller's own tenure and the transfer week itself belongs to the buyer.
+     * Builds an in-memory, read-only history chain. When seller-owned snapshots
+     * exist, they replace the destination's older chain and are limited to the
+     * seller's own tenure. With no seller week to insert, the destination's
+     * existing chain is retained because it may contain an earlier stay at the
+     * same club. The transfer week itself belongs to the buyer.
      */
     public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
             int jornadaTraspaso, Integer jornadaEntradaVendedor) throws IOException {
@@ -552,8 +554,13 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
             }
         }
 
-        if (corteDestino != null) corteDestino.setOriginal(null);
         if (primeraJornadaVendedor != null) {
+            // Only replace the destination's older chain when there are actual
+            // seller-owned snapshots to insert. If the former club has no
+            // training record (or no authorized week), older destination
+            // snapshots may belong to a previous stay at this same club.
+            if (corteDestino != null) corteDestino.setOriginal(null);
+
             // Transfer metadata was applied before recursively attaching the
             // previous owner's chain. Do not propagate it now: that chain has
             // its own independent owner boundary.
