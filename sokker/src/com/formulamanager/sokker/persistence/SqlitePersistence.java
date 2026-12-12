@@ -189,6 +189,8 @@ public final class SqlitePersistence {
                     requireManifest(connection, path, source, "IP_PENALTY");
                 } else if ("NTDB.properties".equalsIgnoreCase(path)) {
                     requireManifest(connection, path, source, "USER_SCOUT");
+                } else if ("URLs.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "APPLICATION_URL");
                 } else if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source)) {
                     throw new SQLException("Unclassified or changed Asistente properties source: " + path);
                 }
