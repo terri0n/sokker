@@ -7,8 +7,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 /** Normalized many-to-many scout relationships between principal accounts. */
 public final class UserScoutDAO {
@@ -239,17 +244,25 @@ public final class UserScoutDAO {
                 File source = new File(root, "NTDB.properties");
                 Properties properties = source.isFile() ? LegacyPropertiesFiles.load(source) : null;
                 if (source.isFile()) LegacyPropertiesFiles.recordImport(c, "NTDB.properties", source, "USER_SCOUT");
+                Set<Long> expectedOwners = new HashSet<Long>();
+                Map<Long, List<String>> expectedEdges = new HashMap<Long, List<String>>();
                 if (properties != null) {
                     for (String ownerLogin : properties.stringPropertyNames()) {
                         Long ownerId = findAccount(c, ownerLogin);
                         if (ownerId == null) continue;
+                        expectedOwners.add(ownerId);
                         try (PreparedStatement marker = c.prepareStatement(
                                 "INSERT OR IGNORE INTO user_scout_owner(owner_user_id) VALUES(?)")) {
                             marker.setLong(1, ownerId.longValue());
                             marker.executeUpdate();
                         }
                         String csv = properties.getProperty(ownerLogin, "");
-                        if (csv.trim().isEmpty()) continue;
+                        List<String> expectedScouts = new ArrayList<String>();
+                        Set<Long> seenScouts = new LinkedHashSet<Long>();
+                        if (csv.trim().isEmpty()) {
+                            expectedEdges.put(ownerId, expectedScouts);
+                            continue;
+                        }
                         String[] tokens = csv.split(",", -1);
                         try (PreparedStatement insert = c.prepareStatement(
                                 "INSERT OR IGNORE INTO user_scout(owner_user_id,scout_user_id,ordinal) VALUES(?,?,?)")) {
@@ -257,7 +270,8 @@ public final class UserScoutDAO {
                                 String token = tokens[i].trim();
                                 if (token.isEmpty()) continue;
                                 Long scoutId = findAccount(c, token);
-                                if (scoutId == null) continue;
+                                if (scoutId == null || !seenScouts.add(scoutId)) continue;
+                                expectedScouts.add(normalize(token));
                                 insert.setLong(1, ownerId.longValue());
                                 insert.setLong(2, scoutId.longValue());
                                 insert.setInt(3, i);
@@ -265,8 +279,10 @@ public final class UserScoutDAO {
                             }
                             insert.executeBatch();
                         }
+                        expectedEdges.put(ownerId, expectedScouts);
                     }
                 }
+                verifyImportedScoutRelations(c, expectedOwners, expectedEdges);
                 try (PreparedStatement marker = c.prepareStatement(
                         "INSERT INTO migration_marker(name,completed_at) VALUES('user_scout_imported',?)")) {
                     marker.setLong(1, System.currentTimeMillis());
@@ -282,6 +298,33 @@ public final class UserScoutDAO {
                 c.setAutoCommit(true);
             }
         }
+    }
+
+    private static void verifyImportedScoutRelations(Connection c, Set<Long> expectedOwners,
+            Map<Long, List<String>> expectedEdges) throws SQLException {
+        Set<Long> actualOwners = new HashSet<Long>();
+        Map<Long, List<String>> actualEdges = new HashMap<Long, List<String>>();
+        try (PreparedStatement query = c.prepareStatement("SELECT owner_user_id FROM user_scout_owner");
+             ResultSet result = query.executeQuery()) {
+            while (result.next()) {
+                Long ownerId = Long.valueOf(result.getLong(1));
+                actualOwners.add(ownerId);
+                actualEdges.put(ownerId, new ArrayList<String>());
+            }
+        }
+        try (PreparedStatement query = c.prepareStatement(
+                "SELECT s.owner_user_id,u.login FROM user_scout s " +
+                "JOIN app_user u ON u.user_id=s.scout_user_id ORDER BY s.owner_user_id,s.ordinal");
+             ResultSet result = query.executeQuery()) {
+            while (result.next()) {
+                Long ownerId = Long.valueOf(result.getLong(1));
+                List<String> scouts = actualEdges.get(ownerId);
+                if (scouts == null) throw new SQLException("Scout edge has no configured owner row: " + ownerId);
+                scouts.add(result.getString(2));
+            }
+        }
+        if (!expectedOwners.equals(actualOwners) || !expectedEdges.equals(actualEdges))
+            throw new SQLException("NTDB.properties relational round-trip mismatch");
     }
 
     private static long requireAccount(Connection c, String login) throws SQLException {

@@ -183,6 +183,23 @@ public final class LoginIpPenaltyDAO {
                         insert.executeBatch();
                     }
                 }
+                java.util.Properties expected = new java.util.Properties();
+                if (properties != null) {
+                    for (String key : properties.stringPropertyNames()) {
+                        int penalty;
+                        try { penalty = Integer.parseInt(properties.getProperty(key)); }
+                        catch (RuntimeException invalid) {
+                            throw new SQLException("Invalid legacy IP penalty for key " + key, invalid);
+                        }
+                        if (penalty > 0) expected.setProperty(key, String.valueOf(penalty));
+                    }
+                }
+                java.util.Properties actual = new java.util.Properties();
+                try (PreparedStatement query = c.prepareStatement("SELECT ip,penalty FROM login_ip_penalty");
+                     ResultSet result = query.executeQuery()) {
+                    while (result.next()) actual.setProperty(result.getString(1), String.valueOf(result.getInt(2)));
+                }
+                if (!expected.equals(actual)) throw new SQLException("IPs.properties relational round-trip mismatch");
                 try (PreparedStatement marker = c.prepareStatement(
                         "INSERT INTO migration_marker(name,completed_at) VALUES('login_ip_penalty_imported',?)")) {
                     marker.setLong(1, System.currentTimeMillis());

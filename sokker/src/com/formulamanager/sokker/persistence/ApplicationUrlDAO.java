@@ -105,6 +105,14 @@ public final class ApplicationUrlDAO {
                     }
                     insert.executeBatch();
                 }
+                Properties actual = new Properties();
+                try (PreparedStatement query = c.prepareStatement(
+                        "SELECT property_key,property_value FROM application_url");
+                     ResultSet result = query.executeQuery()) {
+                    while (result.next()) actual.setProperty(result.getString(1), result.getString(2));
+                }
+                if (!properties.equals(actual))
+                    throw new SQLException("URLs.properties relational round-trip mismatch");
                 if (source.isFile()) LegacyPropertiesFiles.recordImport(c, "URLs.properties", source, "APPLICATION_URL");
                 try (PreparedStatement complete = c.prepareStatement(
                         "INSERT INTO migration_marker(name,completed_at) VALUES('application_urls_imported',?)")) {
