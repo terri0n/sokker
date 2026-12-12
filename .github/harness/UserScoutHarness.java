@@ -28,6 +28,13 @@ public final class UserScoutHarness {
         scouts.replaceOutgoing("owner", "scout,missing,SCOUT2,scout");
         require("scout,scout2".equals(scouts.loadOutgoing("OWNER")),
                 "Scout order, case normalization, duplicate elimination and unknown-login filtering must be preserved");
+        java.util.Map<String, String> allScouts = scouts.loadAll();
+        require("scout,scout2".equals(allScouts.get("owner")),
+                "The legacy NTDB map view must be reconstructed from normalized relationships");
+        allScouts.put("owner", "scout2");
+        scouts.replaceAll(allScouts);
+        require("scout2".equals(scouts.loadOutgoing("owner")),
+                "Replacing the NTDB map must atomically replace normalized outgoing relationships");
         require(scouts.loadOwners("SCOUT").size() == 1
                         && "owner".equals(scouts.loadOwners("scout").get(0)),
                 "Incoming scout relationships must resolve to their owner accounts");

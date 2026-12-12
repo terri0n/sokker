@@ -34,6 +34,7 @@ import javax.servlet.http.HttpSession;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.ApplicationUrlDAO;
 import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 public class Util {
 	public static String ApplicationResources = "com.formulamanager.sokker.idiomas.ApplicationResources";
