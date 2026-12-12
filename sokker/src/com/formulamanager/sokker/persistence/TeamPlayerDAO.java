@@ -517,24 +517,34 @@ public final class TeamPlayerDAO {
 
     /** Loads normalized records. An empty result means that this record set has not been backfilled yet. */
     public Map<Integer, TeamPlayerRecord> loadRelational(int tid, String recordType) throws SQLException {
-        return loadRelational(tid, recordType, null);
+        try (Connection c = database.openConnection()) {
+            return loadRelational(c, tid, recordType, null);
+        }
+    }
+
+    /** Reads normalized records using the caller's active update transaction. */
+    public Map<Integer, TeamPlayerRecord> loadRelationalWithinTransaction(
+            Connection c, int tid, String recordType) throws SQLException {
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        return loadRelational(c, tid, recordType, null);
     }
 
     /** Loads one normalized player without materializing the rest of the roster. */
     public TeamPlayerRecord loadRelationalPlayer(int tid, String recordType, int pid) throws SQLException {
         if (pid < 0) throw new IllegalArgumentException("pid must be non-negative");
-        return loadRelational(tid, recordType, Integer.valueOf(pid)).get(Integer.valueOf(pid));
+        try (Connection c = database.openConnection()) {
+            return loadRelational(c, tid, recordType, Integer.valueOf(pid)).get(Integer.valueOf(pid));
+        }
     }
 
-    private Map<Integer, TeamPlayerRecord> loadRelational(int tid, String recordType, Integer onlyPid)
-            throws SQLException {
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, Integer onlyPid) throws SQLException {
         validate(tid, recordType, 0);
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
         Map<String, TeamPlayerRecord.Snapshot> snapshotIndex =
                 new HashMap<String, TeamPlayerRecord.Snapshot>();
-        try (Connection c = database.openConnection();
-             PreparedStatement snapshotQuery = c.prepareStatement(
+        try (PreparedStatement snapshotQuery = c.prepareStatement(
                      "SELECT pid,snapshot_index,round_no,age,value,condition_skill,speed,technique,passing," +
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
