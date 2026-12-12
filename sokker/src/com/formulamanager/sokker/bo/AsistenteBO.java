@@ -131,7 +131,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
 					&& (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
 			if (useRelational) {
 				for (TeamPlayerRecord record : relational.values()) {
-					Jugador jugador = record.toEntity(usuario, null);
+					Usuario formerOwner = record.formerOwnerLogin == null ? null
+							: UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+					Jugador jugador = record.toEntity(usuario, formerOwner);
 					Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
 					if (transferRound != null) jugador.setJornada_traspaso(transferRound);
 					if (equipo != null) jugador.setEquipo(equipo);
@@ -189,7 +191,9 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                     && (legacy.isEmpty() || relational.keySet().equals(legacy.keySet()));
             if (useRelational) {
                 for (TeamPlayerRecord record : relational.values()) {
-                    Jugador jugador = record.toSummaryEntity(usuario, null);
+                    Usuario formerOwner = record.formerOwnerLogin == null ? null
+                            : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                    Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
                     Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
                     if (transferRound != null) jugador.setJornada_traspaso(transferRound);
                     if (equipo != null) jugador.setEquipo(equipo);
