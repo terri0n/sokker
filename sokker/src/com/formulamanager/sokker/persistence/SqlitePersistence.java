@@ -9,8 +9,6 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Properties;
 
-import com.formulamanager.sokker.bo.AsistenteBO;
-
 /**
  * Owns the two independent persistence domains used by the application.
  * Database schemas are prepared at startup, but legacy data is imported only
@@ -119,20 +117,15 @@ public final class SqlitePersistence {
         // These domain migrations have their own markers. Run them even when
         // the general import was completed by an earlier application version:
         // this allows new, separately managed legacy documents to be imported.
-        reportPhase(progress, "Migrando jugadores, juveniles y equipos");
+        reportPhase(progress, "Importando jugadores, juveniles, históricos y backups en tablas relacionales");
         new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
 
-        reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
+        reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
         new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
         new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource);
 
-        if (!migrationCompleted(asistenteDatabase, "migration_marker",
-                "team_players_relational_backfilled")) {
-            reportPhase(progress, "Normalizando jugadores, históricos y backups en SQLite");
-            AsistenteBO.migrar_registros_relacionales();
-            markMigrationCompleted(asistenteDatabase, "migration_marker",
-                    "team_players_relational_backfilled");
-        }
+        // Player, junior, history and backup files are imported directly by
+        // TeamPlayerDAO into their normalized tables; no serialized backfill phase remains.
 
         if (!asistenteLegacyImported) {
             reportPhase(progress, "Confirmando migración de Sokker Asistente");
