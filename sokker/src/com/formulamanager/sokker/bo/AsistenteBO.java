@@ -692,6 +692,10 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
+	static boolean debe_actualizar_juveniles(int tid) {
+		return tid > NtdbBO.MAX_ID_SELECCION;
+	}
+
 	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		return actualizar_equipo(_usuario, jornada_actual, incrementar_edad ? 1 : 0, registro, navegadorXML, navegador);
 	}
@@ -797,50 +801,53 @@ if (nuevo.getLesion() > 0) {
 		// Actualizamos entrenadores
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
-		// Juveniles
-		List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
-		if (ajuste_edad < 0) {
-			for (Juvenil juvenil : juveniles_nuevos) {
-				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
-			}
-		}
-		List<Juvenil> juveniles = leer_juveniles(tid, false, _usuario);
-		List<Juvenil> juveniles_historico = leer_juveniles(tid, true, _usuario);
-		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
-		
-		// Añado o actualizo juveniles
-/*		if (registro) {
-			// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
-			for (Juvenil nuevo : juveniles_nuevos) {
-				AsistenteDAO.obtener_juvenil(nuevo, navegador);
-			}
-			juveniles_actualizados = juveniles_nuevos;
-		} else {
-*/			for (Juvenil nuevo : juveniles_nuevos) {
-				Juvenil anyadir = nuevo;
-				if (juveniles != null) {
-					if (juveniles.contains(nuevo)) {
-						Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
-						anyadir = combinar_juveniles(nuevo, j);
-					}
+		if (debe_actualizar_juveniles(tid)) {
+			// Juveniles
+			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
+			if (ajuste_edad < 0) {
+				for (Juvenil juvenil : juveniles_nuevos) {
+					juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 				}
-				
-				// Obtenemos semanas previas
-				AsistenteDAO.obtener_juvenil(anyadir, navegador);
-	
-				juveniles_actualizados.add(anyadir);
-//			}
-		}
+			}
+			List<Juvenil> juveniles = leer_juveniles(tid, false, _usuario);
+			List<Juvenil> juveniles_historico = leer_juveniles(tid, true, _usuario);
+			List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
+			
+			// Añado o actualizo juveniles
+	/*		if (registro) {
+				// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
+				for (Juvenil nuevo : juveniles_nuevos) {
+					AsistenteDAO.obtener_juvenil(nuevo, navegador);
+				}
+				juveniles_actualizados = juveniles_nuevos;
+			} else {
+	*/			for (Juvenil nuevo : juveniles_nuevos) {
+					Juvenil anyadir = nuevo;
+					if (juveniles != null) {
+						if (juveniles.contains(nuevo)) {
+							Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
+							anyadir = combinar_juveniles(nuevo, j);
+						}
+					}
+					
+					// Obtenemos semanas previas
+					AsistenteDAO.obtener_juvenil(anyadir, navegador);
 		
-		// Archivamos los juveniles desaparecidos
-		juveniles.removeAll(juveniles_actualizados);
-		juveniles_historico.addAll(juveniles);
+					juveniles_actualizados.add(anyadir);
+	//			}
+			}
+			
+			// Archivamos los juveniles desaparecidos
+			juveniles.removeAll(juveniles_actualizados);
+			juveniles_historico.addAll(juveniles);
+	
+				grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
+				grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
+		}
 
-		// Guardamos jugadores y usuario
+		// Guardamos jugadores y usuario para clubes y selecciones.
 		grabar_jugadores(jugadores_actualizados, tid, jornada_actual, false);
 		grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
-		grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
-		grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
 		UsuarioBO.grabar_usuario(_usuario);
 		
 		// Envío jugadores a las NTDB
