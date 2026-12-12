@@ -11,8 +11,20 @@ import com.gargoylesoftware.htmlunit.WebClient;
 
 public class UpdateAtomicityHarness {
     public static void main(String[] args) throws Exception {
+        nationalTeamsDoNotHaveJuniorSchools();
         juniorFailureIsNotConvertedIntoAnEmptySquad();
         trainerFailureAbortsClubUpdateAtSharedThreshold();
+    }
+
+    private static void nationalTeamsDoNotHaveJuniorSchools() throws Exception {
+        Method method = AsistenteBO.class.getDeclaredMethod("debe_actualizar_juveniles", int.class);
+        method.setAccessible(true);
+        if (Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(995)))) {
+            throw new AssertionError("National teams must not load or persist junior-school data");
+        }
+        if (!Boolean.TRUE.equals(method.invoke(null, Integer.valueOf(1001)))) {
+            throw new AssertionError("Clubs must continue loading and persisting junior-school data");
+        }
     }
 
     private static void trainerFailureAbortsClubUpdateAtSharedThreshold() throws Exception {
