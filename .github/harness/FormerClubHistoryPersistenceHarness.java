@@ -29,6 +29,7 @@ public final class FormerClubHistoryPersistenceHarness {
     private static final int SELLER_TID = 5661;
     private static final int OLDER_SELLER_TID = 5000;
     private static final int RETURN_PID = 40426871;
+    private static final int NO_TRAINING_PID = 40426872;
     private static final int THIRD_CLUB_TID = 7000;
 
     public static void main(String[] args) throws Exception {
@@ -264,6 +265,45 @@ public final class FormerClubHistoryPersistenceHarness {
                     .equals(firstATenure.serializar(true))
                     && dao.load(SELLER_TID, RETURN_PID, "PLAYER_HISTORY").equals(bTenure.serializar(true)),
                     "Reconstructing repeated club tenures must not rewrite either account's source history");
+
+            // A -> B (no training record) -> A -> C. B is deliberately absent
+            // from both player tables: it must not become a synthetic stage, and
+            // A's earlier training must not be discarded when the A2 seller link
+            // cannot find any B snapshot to insert.
+            Jugador aReturnedWithoutBTraining = player(destinationUser, 300, NO_TRAINING_PID);
+            aReturnedWithoutBTraining.setOriginal(player(destinationUser, 100, NO_TRAINING_PID));
+            aReturnedWithoutBTraining.setUsuario2(sellerUser);
+            aReturnedWithoutBTraining.setJornada_traspaso(Integer.valueOf(250));
+            dao.save(DESTINATION_TID, "PLAYER_HISTORY", 0,
+                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID),
+                            aReturnedWithoutBTraining.serializar(true)));
+            saveProvenance(dao, database, DESTINATION_TID, NO_TRAINING_PID, 250, SELLER_TID);
+
+            Jugador cWithoutBTraining = player(thirdClubUser, 400, NO_TRAINING_PID);
+            cWithoutBTraining.setUsuario2(destinationUser);
+            cWithoutBTraining.setJornada_traspaso(Integer.valueOf(350));
+            cWithoutBTraining.setOriginal(player(thirdClubUser, 350, NO_TRAINING_PID));
+            Map<Integer, Integer> noTrainingRounds =
+                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(350));
+            Map<Integer, Integer> noTrainingSellers =
+                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), Integer.valueOf(DESTINATION_TID));
+            dao.save(THIRD_CLUB_TID, "PLAYER", 0,
+                    Collections.singletonMap(Integer.valueOf(NO_TRAINING_PID), cWithoutBTraining.serializar(true)),
+                    noTrainingRounds, noTrainingSellers);
+
+            Jugador noTrainingChain = AsistenteBO.leer_jugador(THIRD_CLUB_TID, "Third Club", false,
+                    UsuarioBO.leer_usuario("third-club", false), NO_TRAINING_PID);
+            Jugador cWithoutBWeek = noTrainingChain.getOriginal();
+            Jugador aSecondStayWithoutB = cWithoutBWeek == null ? null : cWithoutBWeek.getOriginal();
+            Jugador aFirstStayWithoutB = aSecondStayWithoutB == null ? null : aSecondStayWithoutB.getOriginal();
+            require(cWithoutBWeek != null && Integer.valueOf(350).equals(cWithoutBWeek.getJornada())
+                            && aSecondStayWithoutB != null && Integer.valueOf(300).equals(aSecondStayWithoutB.getJornada())
+                            && aFirstStayWithoutB != null && Integer.valueOf(100).equals(aFirstStayWithoutB.getJornada())
+                            && aFirstStayWithoutB.getOriginal() == null,
+                    "A -> B without training -> A -> C must retain both A stays without inventing a B snapshot");
+            require(Integer.valueOf(DESTINATION_TID).equals(aSecondStayWithoutB.getUsuario_jornada().getTid())
+                            && Integer.valueOf(DESTINATION_TID).equals(aFirstStayWithoutB.getUsuario_jornada().getTid()),
+                    "Both A stays must keep A's training configuration when the intermediate club has no training record");
         } finally {
             SqlitePersistence.shutdown();
             delete(assistantRoot);
