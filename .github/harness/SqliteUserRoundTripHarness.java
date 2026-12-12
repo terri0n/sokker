@@ -61,7 +61,7 @@ public final class SqliteUserRoundTripHarness {
         if (!"Rapidez,DEF,1;2;3;4;5;6;7;8,3.50,2.50,old-extra,,*".equals(record.getTraining().get(12)))
             throw new AssertionError("Legacy training vector or ordered unknown tokens were lost");
         if (!"Porteria-Defensa---,,1;2;3;4;5;6;7;8,5.500,4.250,new-extra,*".equals(record.getTraining().get(993)))
-            throw new AssertionError("Four-formation training or exact decimal levels were lost");
+            throw new AssertionError("Four-formation training or exact decimal levels were lost: " + record.getTraining().get(993));
 
         // Simulate a database created by the previous application version:
         // a serialized training row exists in the staging table after account
