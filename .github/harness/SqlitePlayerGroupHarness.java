@@ -26,6 +26,7 @@ public final class SqlitePlayerGroupHarness {
             store(asistente.resolve("_bob.properties"), "usuario", "bob");
             store(asistente.resolve("123.properties"), "10", "Test Player,123,GK,1,2026-01-01,true");
             SqlitePersistence.initialize(asistente.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
 
             List<GrupoJugador> aliceGroups = GrupoJugadorDAO.obtenerGrupos("alice");
             require(aliceGroups.size() == 6, "Expected six shared default groups");
