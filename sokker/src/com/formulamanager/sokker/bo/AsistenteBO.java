@@ -875,30 +875,35 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
         if (legacy.isEmpty() || typed.keySet().equals(legacy.keySet())) return typed;
 
         boolean junior = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
-        List<Jugador> entities = new ArrayList<Jugador>();
-        for (Entry<Integer, String> entry : legacy.entrySet()) {
-            Jugador entity;
-            if (junior) {
-                entity = new Juvenil(entry.getKey(),
-                        Arrays.asList(entry.getValue().split(",", -1)), true, null, usuario);
-            } else {
-                entity = new Jugador(entry.getKey(),
-                        Arrays.asList(entry.getValue().split(",", -1)), true, null, null,
-                        usuario, null, null);
-                Integer transferRound = transferRounds == null ? null : transferRounds.get(entry.getKey());
-                if (transferRound != null) entity.setJornada_traspaso(transferRound);
+        try {
+            List<Jugador> entities = new ArrayList<Jugador>();
+            for (Entry<Integer, String> entry : legacy.entrySet()) {
+                Jugador entity;
+                if (junior) {
+                    entity = new Juvenil(entry.getKey(),
+                            Arrays.asList(entry.getValue().split(",", -1)), true, null, usuario);
+                } else {
+                    entity = new Jugador(entry.getKey(),
+                            Arrays.asList(entry.getValue().split(",", -1)), true, null, null,
+                            usuario, null, null);
+                    Integer transferRound = transferRounds == null ? null : transferRounds.get(entry.getKey());
+                    if (transferRound != null) entity.setJornada_traspaso(transferRound);
+                }
+                entity.setTid(Integer.valueOf(tid));
+                if (equipo != null) entity.setEquipo(equipo);
+                entities.add(entity);
             }
-            entity.setTid(Integer.valueOf(tid));
-            if (equipo != null) entity.setEquipo(equipo);
-            entities.add(entity);
+            if (!junior) restaurar_cuentas_vendedoras(entities, null, sellerTids);
+            Map<Integer, TeamPlayerRecord> converted = crear_registros_relacionales(entities);
+            if (!converted.keySet().equals(legacy.keySet())) {
+                throw new SQLException("Relational conversion verification failed for tid " + tid
+                        + " and record type " + recordType);
+            }
+            return converted;
+        } catch (RuntimeException e) {
+            throw new SQLException("Cannot convert legacy team data for tid " + tid
+                    + " and record type " + recordType, e);
         }
-        if (!junior) restaurar_cuentas_vendedoras(entities, null, sellerTids);
-        Map<Integer, TeamPlayerRecord> converted = crear_registros_relacionales(entities);
-        if (!converted.keySet().equals(legacy.keySet())) {
-            throw new SQLException("Relational conversion verification failed for tid " + tid
-                    + " and record type " + recordType);
-        }
-        return converted;
     }
 
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
