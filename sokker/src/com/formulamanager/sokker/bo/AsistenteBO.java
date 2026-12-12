@@ -841,12 +841,13 @@ if (nuevo.getLesion() > 0) {
 		juveniles.removeAll(juveniles_actualizados);
 		juveniles_historico.addAll(juveniles);
 
-		// Guardamos jugadores y usuario
+			grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
+			grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
+		}
+
+		// Guardamos jugadores y usuario para clubes y selecciones.
 		grabar_jugadores(jugadores_actualizados, tid, jornada_actual, false);
 		grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
-		grabar_juveniles(juveniles_actualizados, tid, jornada_actual, false);
-		grabar_juveniles(juveniles_historico, tid, jornada_actual, true);
-		}
 		UsuarioBO.grabar_usuario(_usuario);
 		
 		// Envío jugadores a las NTDB
