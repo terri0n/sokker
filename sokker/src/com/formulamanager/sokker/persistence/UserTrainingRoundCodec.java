@@ -33,6 +33,7 @@ public final class UserTrainingRoundCodec {
             return training[formation];
         }
         public String getDemarcation() { return demarcation; }
+        public String getTrainingTypeOverflow() { return trainingTypeOverflow; }
         public Integer[] getCoachSkills() { return coachSkills.clone(); }
         public String getCoachPayloadFallback() { return coachPayloadFallback; }
         public String getAssistantLevel() { return assistantLevel; }
@@ -69,6 +70,14 @@ public final class UserTrainingRoundCodec {
     public static RoundData create(int formatVersion, int baseFieldCount, String[] training,
             String demarcation, Integer[] coachSkills, String assistantLevel, String juniorLevel,
             List<String> extensions) {
+        return create(formatVersion, baseFieldCount, training, null, demarcation,
+                coachSkills, null, assistantLevel, juniorLevel, extensions);
+    }
+
+    public static RoundData create(int formatVersion, int baseFieldCount, String[] training,
+            String trainingTypeOverflow, String demarcation, Integer[] coachSkills,
+            String coachPayloadFallback, String assistantLevel, String juniorLevel,
+            List<String> extensions) {
         if (formatVersion < 0 || formatVersion > 1) throw new IllegalArgumentException("Unsupported training format");
         if (baseFieldCount < 1 || baseFieldCount > 5) throw new IllegalArgumentException("Invalid training field count");
         if (training == null || training.length != 4) throw new IllegalArgumentException("Four training slots are required");
@@ -78,8 +87,10 @@ public final class UserTrainingRoundCodec {
         data.baseFieldCount = baseFieldCount;
         data.sentinelPresent = true;
         System.arraycopy(training, 0, data.training, 0, 4);
+        data.trainingTypeOverflow = trainingTypeOverflow;
         data.demarcation = demarcation;
         System.arraycopy(coachSkills, 0, data.coachSkills, 0, 8);
+        data.coachPayloadFallback = coachPayloadFallback;
         data.assistantLevel = assistantLevel;
         data.juniorLevel = juniorLevel;
         if (extensions != null) data.extensions.addAll(extensions);
