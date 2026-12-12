@@ -2,6 +2,7 @@ package com.formulamanager.sokker.persistence;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** Verifies atomic increments, daily decay, and administrative clearing. */
 public final class LoginIpPenaltyHarness {
@@ -10,20 +11,23 @@ public final class LoginIpPenaltyHarness {
         SqliteDatabase database = new SqliteDatabase(new File(dir, "asistente.db"), true);
         database.initialize();
         LoginIpPenaltyDAO dao = new LoginIpPenaltyDAO(database);
-        SqlitePropertiesStore legacy = new SqlitePropertiesStore(database, dir);
         java.util.Properties oldCounters = new java.util.Properties();
         oldCounters.setProperty("198.51.100.1", "7");
         oldCounters.setProperty("198.51.100.2", "0");
-        legacy.save("IPs.properties", oldCounters);
-        dao.migrateLegacy(legacy);
+        Path legacyFile = new File(dir, "IPs.properties").toPath();
+        try (java.io.OutputStream output = Files.newOutputStream(legacyFile)) {
+            oldCounters.store(output, null);
+        }
+        byte[] legacyBefore = Files.readAllBytes(legacyFile);
+        dao.migrateLegacy(dir);
         require(dao.get("198.51.100.1") == 7 && dao.get("198.51.100.2") == 0,
                 "Legacy IP counters must be imported into the relational table");
         dao.increment("198.51.100.1", 2);
         dao.migrateLegacy(legacy);
         require(dao.get("198.51.100.1") == 9,
                 "Re-running the importer must not overwrite live counters");
-        require(legacy.load("IPs.properties") != null,
-                "Legacy IP source document must remain available after import");
+        require(java.util.Arrays.equals(legacyBefore, Files.readAllBytes(legacyFile)),
+                "Legacy IP source document must remain unchanged after import and live updates");
 
         dao.clear();
 

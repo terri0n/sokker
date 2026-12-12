@@ -43,20 +43,23 @@ public final class UserScoutHarness {
         require("".equals(scouts.loadOutgoing("owner")),
                 "An explicitly cleared scout list must remain configured and empty");
 
-        SqlitePropertiesStore legacy = new SqlitePropertiesStore(database, dir);
         Properties old = new Properties();
         old.setProperty("scout2", "scout,not-an-account");
         old.setProperty("missing-owner", "scout");
-        legacy.save("NTDB.properties", old);
-        scouts.migrateLegacy(legacy);
+        File legacyFile = new File(dir, "NTDB.properties");
+        try (java.io.OutputStream output = Files.newOutputStream(legacyFile.toPath())) {
+            old.store(output, null);
+        }
+        byte[] legacyBefore = Files.readAllBytes(legacyFile.toPath());
+        scouts.migrateLegacy(dir);
         require("scout".equals(scouts.loadOutgoing("scout2")),
                 "Legacy NTDB entries must import only resolved account references");
         scouts.replaceOutgoing("scout2", "");
         scouts.migrateLegacy(legacy);
         require("".equals(scouts.loadOutgoing("scout2")),
                 "Legacy scout import must be idempotent and not overwrite live changes");
-        require(legacy.load("NTDB.properties") != null,
-                "Legacy NTDB source must remain available after import");
+        require(java.util.Arrays.equals(legacyBefore, Files.readAllBytes(legacyFile.toPath())),
+                "Legacy NTDB source must remain unchanged after import and live updates");
 
         scouts.deleteReferences("scout");
         require(scouts.loadOwners("scout").isEmpty(),
