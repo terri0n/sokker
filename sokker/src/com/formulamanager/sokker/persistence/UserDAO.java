@@ -38,6 +38,7 @@ public final class UserDAO {
         private final String notes;
         private final Long deletionRequestedAt;
         private final Map<Integer, String> training;
+        private final Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds;
         private final Properties extensions;
 
         public SaveData(String login, String serialized, String notes, Long deletionRequestedAt,
@@ -100,12 +101,14 @@ public final class UserDAO {
         private final String parentLogin;
 
         private UserRecord(String login, UserAccountCodec.AccountData accountData, String notes, Long deletionRequestedAt,
-                Map<Integer, String> training, Properties extensions, long updatedAt, String userType, String parentLogin) {
+                Map<Integer, String> training, Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds,
+                Properties extensions, long updatedAt, String userType, String parentLogin) {
             this.login = login;
             this.accountData = accountData;
             this.notes = notes;
             this.deletionRequestedAt = deletionRequestedAt;
             this.training = Collections.unmodifiableMap(training);
+            this.trainingRounds = Collections.unmodifiableMap(trainingRounds);
             this.extensions = extensions;
             this.updatedAt = updatedAt;
             this.userType = userType;
@@ -118,7 +121,9 @@ public final class UserDAO {
         public List<String> getAccountFields() { return accountData.toFields(login); }
         public String getNotes() { return notes; }
         public Long getDeletionRequestedAt() { return deletionRequestedAt; }
+        /** Legacy view retained for import/export callers; runtime reads use typed rounds. */
         public Map<Integer, String> getTraining() { return training; }
+        public Map<Integer, UserTrainingRoundCodec.RoundData> getTrainingRounds() { return trainingRounds; }
         public Properties getExtensions() { return extensions; }
         public long getUpdatedAt() { return updatedAt; }
     }
@@ -134,7 +139,8 @@ public final class UserDAO {
                 long id = r.getLong("user_id");
                 Long deletion = r.getObject("account_deletion_requested_at") == null
                         ? null : Long.valueOf(r.getLong("account_deletion_requested_at"));
-                Map<Integer, String> training = loadTraining(c, id);
+                Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds = loadTrainingRounds(c, id);
+                Map<Integer, String> training = toLegacyTraining(trainingRounds);
                 Properties extensions = new Properties();
                 try (PreparedStatement e = c.prepareStatement(
                         "SELECT property_key,property_value FROM user_property_extension WHERE user_id=?")) {
@@ -597,7 +603,8 @@ public final class UserDAO {
         }
     }
 
-    private Map<Integer, String> loadTraining(Connection c, long userId) throws SQLException {
+    private Map<Integer, UserTrainingRoundCodec.RoundData> loadTrainingRounds(
+            Connection c, long userId) throws SQLException {
         Map<Integer, List<String>> extensions = new HashMap<Integer, List<String>>();
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT round_no,value FROM user_training_extension WHERE user_id=? ORDER BY round_no,ordinal")) {
@@ -615,7 +622,8 @@ public final class UserDAO {
             }
         }
 
-        Map<Integer, String> training = new TreeMap<Integer, String>();
+        Map<Integer, UserTrainingRoundCodec.RoundData> training =
+                new TreeMap<Integer, UserTrainingRoundCodec.RoundData>();
         String sql = "SELECT round_no,format_version,base_field_count,sentinel_present," +
                 "training_0,training_1,training_2,training_3,training_type_overflow,demarcation," +
                 "coach_condition,coach_rapidez,coach_tecnica,coach_pases,coach_porteria,coach_defensa," +
@@ -643,7 +651,7 @@ public final class UserDAO {
                     data.juniorLevel = r.getString("junior_level");
                     List<String> extra = extensions.get(Integer.valueOf(r.getInt("round_no")));
                     if (extra != null) data.extensions.addAll(extra);
-                    training.put(Integer.valueOf(r.getInt("round_no")), data.toLegacyPayload());
+                    training.put(Integer.valueOf(r.getInt("round_no")), data);
                 }
             }
         }
@@ -657,11 +665,26 @@ public final class UserDAO {
                 try (ResultSet r = q.executeQuery()) {
                     while (r.next()) {
                         Integer round = Integer.valueOf(r.getInt(1));
-                        if (!training.containsKey(round)) training.put(round, r.getString(2));
+                        if (!training.containsKey(round)) {
+                            try {
+                                training.put(round, UserTrainingRoundCodec.parse(r.getString(2)));
+                            } catch (IllegalArgumentException e) {
+                                throw new SQLException("Invalid legacy training row for user_id " + userId
+                                        + " round " + round, e);
+                            }
+                        }
                     }
                 }
             }
         }
+        return training;
+    }
+
+    private static Map<Integer, String> toLegacyTraining(
+            Map<Integer, UserTrainingRoundCodec.RoundData> trainingRounds) {
+        Map<Integer, String> training = new TreeMap<Integer, String>();
+        for (Map.Entry<Integer, UserTrainingRoundCodec.RoundData> entry : trainingRounds.entrySet())
+            training.put(entry.getKey(), entry.getValue().toLegacyPayload());
         return training;
     }
 
