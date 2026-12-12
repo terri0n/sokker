@@ -65,6 +65,27 @@ public final class UserTrainingRoundCodec {
 
     private UserTrainingRoundCodec() {}
 
+    /** Creates a typed round from the live Usuario model without a CSV payload. */
+    public static RoundData create(int formatVersion, int baseFieldCount, String[] training,
+            String demarcation, Integer[] coachSkills, String assistantLevel, String juniorLevel,
+            List<String> extensions) {
+        if (formatVersion < 0 || formatVersion > 1) throw new IllegalArgumentException("Unsupported training format");
+        if (baseFieldCount < 1 || baseFieldCount > 5) throw new IllegalArgumentException("Invalid training field count");
+        if (training == null || training.length != 4) throw new IllegalArgumentException("Four training slots are required");
+        if (coachSkills == null || coachSkills.length != 8) throw new IllegalArgumentException("Eight coach skills are required");
+        RoundData data = new RoundData();
+        data.formatVersion = formatVersion;
+        data.baseFieldCount = baseFieldCount;
+        data.sentinelPresent = true;
+        System.arraycopy(training, 0, data.training, 0, 4);
+        data.demarcation = demarcation;
+        System.arraycopy(coachSkills, 0, data.coachSkills, 0, 8);
+        data.assistantLevel = assistantLevel;
+        data.juniorLevel = juniorLevel;
+        if (extensions != null) data.extensions.addAll(extensions);
+        return data;
+    }
+
     public static RoundData parse(String serialized) throws IllegalArgumentException {
         if (serialized == null) throw new IllegalArgumentException("Training payload is null");
         String[] fields = serialized.split(",", -1);
