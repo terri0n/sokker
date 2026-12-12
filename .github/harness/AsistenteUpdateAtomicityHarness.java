@@ -262,9 +262,7 @@ public final class AsistenteUpdateAtomicityHarness {
         long cutoverUserVersion = users.load("atomic").getUpdatedAt();
         boolean typedCutoverRollback = false;
         try {
-            update.saveTyped(123, legacyCurrentForCutover, legacyHistoryForCutover,
-                    legacyJuniorsForCutover, legacyJuniorHistoryForCutover,
-                    cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
+            update.saveTyped(123, cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
                     typedCurrentForCutover, typedHistoryForCutover, typedJuniorsForCutover,
                     typedJuniorHistoryForCutover, cutoverPlayers, typedHistoryForCutover,
                     typedJuniorsForCutover, typedJuniorHistoryForCutover,
@@ -278,9 +276,7 @@ public final class AsistenteUpdateAtomicityHarness {
                         && players.loadRelational(123, "PLAYER").equals(typedCurrentForCutover),
                 "Failed typed-only cutover did not roll back legacy deletion and typed writes");
 
-        update.saveTyped(123, legacyCurrentForCutover, legacyHistoryForCutover,
-                legacyJuniorsForCutover, legacyJuniorHistoryForCutover,
-                cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
+        update.saveTyped(123, cutoverRounds, cutoverSellers, cutoverRounds, cutoverSellers,
                 typedCurrentForCutover, typedHistoryForCutover, typedJuniorsForCutover,
                 typedJuniorHistoryForCutover, cutoverPlayers, typedHistoryForCutover,
                 typedJuniorsForCutover, typedJuniorHistoryForCutover,
