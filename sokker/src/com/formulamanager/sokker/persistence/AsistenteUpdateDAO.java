@@ -129,15 +129,6 @@ public final class AsistenteUpdateDAO {
         }
     }
 
-    private void assertUnchanged(Connection connection, int tid, String recordType,
-            Map<Integer, String> expected) throws SQLException {
-        if (expected == null) throw new IllegalArgumentException("Expected player state is required");
-        Map<Integer, String> current = players.loadWithinTransaction(connection, tid, recordType, 0);
-        if (!current.equals(expected)) {
-            throw new SQLException("Team data changed during update: tid=" + tid + ", recordType=" + recordType);
-        }
-    }
-
     private static void assertUserUnchanged(Connection connection, String login, long expectedUpdatedAt)
             throws SQLException {
         try (java.sql.PreparedStatement query = connection.prepareStatement(
