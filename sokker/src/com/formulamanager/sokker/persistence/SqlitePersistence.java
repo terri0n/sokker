@@ -24,6 +24,7 @@ public final class SqlitePersistence {
     private static volatile File factorxDatabaseFile;
     private static volatile File factorxRoot;
     private static volatile File factorxSourceRoot;
+    private static volatile boolean migrationInProgress;
 
     private SqlitePersistence() {}
 
@@ -101,6 +102,17 @@ public final class SqlitePersistence {
     }
 
     public static synchronized void migrateLegacy(MigrationProgressListener progress)
+            throws IOException, SQLException {
+        if (migrationInProgress) throw new IllegalStateException("SQLite migration is already running");
+        migrationInProgress = true;
+        try {
+            migrateLegacyInternal(progress);
+        } finally {
+            migrationInProgress = false;
+        }
+    }
+
+    private static void migrateLegacyInternal(MigrationProgressListener progress)
             throws IOException, SQLException {
         if (asistenteDatabase == null || factorxDatabase == null
                 || asistenteMigrationSource == null || factorxSourceRoot == null) {
@@ -416,6 +428,10 @@ public final class SqlitePersistence {
 
     public static boolean isMigrationCompleted() {
         return asistente != null && factorxRoot != null;
+    }
+
+    public static boolean isMigrationInProgress() {
+        return migrationInProgress;
     }
 
     public static boolean isConfigured() {
