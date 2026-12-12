@@ -20,6 +20,9 @@ public final class ApplicationUrlPersistenceHarness {
             Path source = root.resolve("URLs.properties");
             String original = "player=https://sokker.org/player/\nnews=https://sokker.org/news/\n";
             Files.write(source, original.getBytes(StandardCharsets.ISO_8859_1));
+            Path settings = root.resolve("settings.properties");
+            byte[] settingsBytes = "theme=dark\\n".getBytes(StandardCharsets.ISO_8859_1);
+            Files.write(settings, settingsBytes);
             byte[] before = Files.readAllBytes(source);
 
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
@@ -58,14 +61,31 @@ public final class ApplicationUrlPersistenceHarness {
 
             SqlitePersistence.shutdown();
             Files.write(source, (original + "tampered=true\\n").getBytes(StandardCharsets.ISO_8859_1));
-            boolean restartRejected = false;
+            boolean changedSourceRejected = false;
             try {
                 SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             } catch (Exception expected) {
-                restartRejected = true;
+                changedSourceRejected = true;
             }
-            require(restartRejected && !SqlitePersistence.isMigrationCompleted(),
+            require(changedSourceRejected && !SqlitePersistence.isMigrationCompleted(),
                     "Restart must not activate SQLite when a retained source hash no longer matches");
+
+            SqlitePersistence.shutdown();
+            Files.write(source, before);
+            SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+            require(SqlitePersistence.isMigrationCompleted(),
+                    "A restart with restored source files must be able to verify and activate");
+
+            SqlitePersistence.shutdown();
+            Files.delete(settings);
+            boolean missingSourceRejected = false;
+            try {
+                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+            } catch (Exception expected) {
+                missingSourceRejected = true;
+            }
+            require(missingSourceRejected && !SqlitePersistence.isMigrationCompleted(),
+                    "Restart must reject activation when an imported source file is missing");
         } finally {
             SqlitePersistence.shutdown();
             delete(root.toFile());

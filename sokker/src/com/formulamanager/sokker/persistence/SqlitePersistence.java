@@ -194,6 +194,7 @@ public final class SqlitePersistence {
                     Properties properties = LegacyPropertiesFiles.load(source);
                     if (path.startsWith("prueba/")) requireManifest(connection, path, source, "USER");
                     if (TeamPlayerDAO.isPlayerGroupAssignmentDocument(properties)) {
+                        requireManifest(connection, path, source, "GENERIC");
                         if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source))
                             throw new SQLException("Player group source is not imported or has changed: " + path);
                     } else {
@@ -205,10 +206,14 @@ public final class SqlitePersistence {
                     requireManifest(connection, path, source, "USER_SCOUT");
                 } else if ("URLs.properties".equalsIgnoreCase(path)) {
                     requireManifest(connection, path, source, "APPLICATION_URL");
-                } else if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source)) {
-                    throw new SQLException("Unclassified or changed Asistente properties source: " + path);
+                } else {
+                    requireManifest(connection, path, source, "GENERIC");
+                    if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source))
+                        throw new SQLException("Unclassified or changed Asistente properties source: " + path);
                 }
             }
+            verifyManifestSources(connection, files, "USER", "TEAM_PLAYER", "IP_PENALTY",
+                    "USER_SCOUT", "APPLICATION_URL", "GENERIC");
             try (PreparedStatement count = connection.prepareStatement(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
                  ResultSet result = count.executeQuery()) {
@@ -224,6 +229,29 @@ public final class SqlitePersistence {
                 if (!FactorxDAO.isFactorxDocument(path))
                     throw new SQLException("Unclassified Factor X properties source: " + path);
                 requireManifest(connection, path, entry.getValue(), "FACTOR_X");
+            }
+            verifyManifestSources(connection, files, "FACTOR_X");
+        }
+    }
+
+    private static void verifyManifestSources(Connection connection, Map<String, File> sources, String... domains)
+            throws SQLException {
+        if (domains == null || domains.length == 0) return;
+        StringBuilder sql = new StringBuilder("SELECT path,domain FROM legacy_import_manifest WHERE domain IN (");
+        for (int i = 0; i < domains.length; i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(')');
+        try (PreparedStatement query = connection.prepareStatement(sql.toString())) {
+            for (int i = 0; i < domains.length; i++) query.setString(i + 1, domains[i]);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    String path = result.getString(1);
+                    if (!sources.containsKey(path))
+                        throw new SQLException("Imported source file is missing: " + path
+                                + " (" + result.getString(2) + ")");
+                }
             }
         }
     }

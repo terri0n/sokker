@@ -114,6 +114,7 @@ public final class LegacyPropertiesImporter {
                         if (!importedChecksum.equals(checksum)) {
                             throw new SQLException("Legacy properties changed after import; refusing to overwrite the imported copy: " + relativePath);
                         }
+                        LegacyPropertiesFiles.recordImport(connection, relativePath, file, "GENERIC");
                         unchanged++;
                         continue;
                     }
@@ -121,6 +122,7 @@ public final class LegacyPropertiesImporter {
                     properties.load(new ByteArrayInputStream(bytes));
                     storeFile(connection, relativePath, checksum, file.lastModified());
                     storeEntries(connection, relativePath, properties);
+                    LegacyPropertiesFiles.recordImport(connection, relativePath, file, "GENERIC");
                     imported++;
                 }
                 if (database.isPlayerGroupsEnabled()) {
