@@ -182,6 +182,9 @@
 		<br />
 
 		<div class="cabecera"><fmt:message key="ntdb.links" /></div>
+		<c:if test="${sessionScope.admin != null}">
+			<div class="fin_bloque doble"><a href="${pageContext.request.contextPath}/admin/database">Administración de la base de datos</a></div>
+		</c:if>
 		<div class="fin_bloque doble">
 			<div class="boton grande" onclick="javascript:location.href='${pageContext.request.contextPath}/asistente/horario?tid=400'">
 				<span class="material-icons azul">outlined_flag</span>
