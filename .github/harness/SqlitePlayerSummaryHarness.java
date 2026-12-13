@@ -75,6 +75,15 @@ public final class SqlitePlayerSummaryHarness {
                     "Reading a transferred player did not rehydrate the former-club account");
             require(restored.getUsuario2().isCompartir_entrenamiento_traspasados(),
                     "Reading a transferred player did not restore the former club's sharing preference");
+            List<Jugador> transferredSummary =
+                    AsistenteBO.leer_jugadores_resumen(456, null, false, owner);
+            require(transferredSummary.size() == 1
+                            && transferredSummary.get(0).getUsuario2() == null
+                            && transferredSummary.get(0).getJornada_traspaso() == null,
+                    "Main roster summary unexpectedly hydrated former-club transfer data");
+            require(restored.getUsuario2() != null
+                            && "former-club-test".equals(restored.getUsuario2().getLogin()),
+                    "Expanding the player no longer resolves the former-club account");
             require(com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases
                             == restored.getUsuario2().getTipo_entrenamiento(0).get(Integer.valueOf(86)),
                     "Reading a transferred player did not restore the former club's own training setup");
