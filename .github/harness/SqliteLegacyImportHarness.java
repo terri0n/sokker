@@ -160,7 +160,7 @@ public class SqliteLegacyImportHarness {
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement()) {
             statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
-            statement.execute("INSERT INTO schema_version(version) VALUES(2)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(3)");
             statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
             statement.execute("INSERT INTO disposable_test_data(value) VALUES('preserve')");
         }
@@ -174,7 +174,7 @@ public class SqliteLegacyImportHarness {
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement();
              ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            require(result.next() && result.getInt(1) == 2,
+            require(result.next() && result.getInt(1) == 3,
                     "Rejecting an intermediate database changed its schema marker");
         }
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
