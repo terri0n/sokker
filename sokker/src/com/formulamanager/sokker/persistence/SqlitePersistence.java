@@ -156,11 +156,14 @@ public final class SqlitePersistence {
         // These domain migrations have their own markers. Run them even when
         // the general import was completed by an earlier application version:
         // this allows new, separately managed legacy documents to be imported.
+        // Accounts must be present before player import: their club TIDs
+        // disambiguate low numeric NTDB selection filenames from club files.
+        reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
+        new UserDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
         reportPhase(progress, "Importando jugadores, juveniles, históricos y backups en tablas relacionales");
         new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
-        reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
-        new UserDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
         new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
         // Player, junior, history and backup files are imported directly by
