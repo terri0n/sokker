@@ -36,8 +36,20 @@ public final class FactorxPlayerModelHarness {
                     formation.store(out,null);
                 }
             }
+            // Newer installations may use the canonical "_venezuela" suffix
+            // although the current enum still writes the historical "_inter" suffix.
+            writeLegacyPlayerFile(factorxDirectory.resolve("config.properties_venezuela"),7999,20,1100);
             SqlitePersistence.initialize(assistant.toFile(),factorxDirectory.toFile());
             SqlitePersistence.migrateLegacy();
+            List<JugadorFactorX> canonicalVenezuela=FactorxJugadorBO.leer_jugadores(
+                    TIPO_FACTORX.Venezuela,FactorxBO.getEdicion(1100),true);
+            boolean canonicalPlayerFound=false;
+            for(JugadorFactorX imported:canonicalVenezuela) {
+                if(imported.getPid()==7999) canonicalPlayerFound=true;
+            }
+            require(canonicalPlayerFound,"Canonical _venezuela legacy suffix was not imported into Venezuela scope");
+            require(!Files.exists(factorxDirectory.resolve("config.properties_venezuela")),
+                    "Canonical Venezuela source file was not retired after verified import");
             for(TIPO_FACTORX type:TIPO_FACTORX.values()) {
                 JugadorFactorX player=new JugadorFactorX();
                 player.setPid(7000+type.ordinal()); player.setNombre("Player "+type.name());
