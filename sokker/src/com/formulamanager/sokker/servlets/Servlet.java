@@ -57,6 +57,38 @@ public class Servlet extends SERVLET_ASISTENTE {
 		}
 	}
 	
+
+	/**
+	 * Genera bajo demanda el formulario de edición de un jugador.
+	 * El PID se resuelve dentro del equipo y del ámbito (actual/histórico) de la sesión.
+	 */
+	public String editar_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
+		response.setContentType("text/html;charset=UTF-8");
+		final int pid;
+		try {
+			pid = Integer.parseInt(request.getParameter("pid"));
+		} catch (Exception e) {
+			try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignorado) {}
+			return null;
+		}
+		boolean historico = Util.getInt(request.getSession(), "historico") > 0;
+		try {
+			Jugador jugador = AsistenteBO.leer_jugador(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
+			if (jugador == null) {
+				response.sendError(HttpServletResponse.SC_NOT_FOUND);
+				return null;
+			}
+			request.setAttribute("j", jugador);
+			request.getRequestDispatcher("/WEB-INF/jsp/asistente/editar_jugador.jsp").include(request, response);
+		} catch (IOException | ServletException | RuntimeException e) {
+			e.printStackTrace();
+			try {
+				if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			} catch (IOException ignorado) {}
+		}
+		return null;
+	}
+
 	public String jugador_bbcode(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
 		int pid = Integer.valueOf(request.getParameter("pid"));
 		Jugador j = AsistenteBO.buscar_jugador(request, pid, false, false);
