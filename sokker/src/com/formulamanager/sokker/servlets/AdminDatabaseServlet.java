@@ -54,7 +54,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     }
 
     private static int page(String s){try{return Math.max(0,Integer.parseInt(s));}catch(Exception e){return 0;}}
-    private static String quote(String s){return "\""+s.replace("\"","\"\u0022")+"\"";}
+    private static String quote(String s){return "\"" + s.replace("\"", "\"\"") + "\"";}
     private static String log(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
     private static Object tables(SqliteDatabase db)throws SQLException{
         List<Object> rows=new ArrayList<Object>();
