@@ -103,6 +103,9 @@ jobs:
           test -f /tmp/sokker-war/WEB-INF/web.xml
           test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/bo/AsistenteBO.class
           test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/acciones/asistente/Cambiar_color.class
+          test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/servlets/AdminDatabaseServlet.class
+          grep -Fq '<url-pattern>/admin/database</url-pattern>' /tmp/sokker-war/WEB-INF/web.xml
+          test -f /tmp/sokker-war/WEB-INF/jsp/admin/database.jsp
           test -d /tmp/sokker-war/WEB-INF/lib
           test "$(find /tmp/sokker-war/WEB-INF/lib -type f -name '*.jar' | wc -l)" -gt 0
           jar cf /tmp/sokker.war -C /tmp/sokker-war .
