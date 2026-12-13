@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 public final class TeamPlayerDAO {
     private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
     private static final Pattern PID = Pattern.compile("[0-9]+");
-    private static final Pattern NTDB_PATH = Pattern.compile("^([0-9]+)(?:_historico)\\.properties$");
+    private static final Pattern NTDB_PATH = Pattern.compile("^([0-9]+)(?:_historico)?\\.properties$");
     private static final int NTDB_U21_OFFSET = 400;
     private static final int NTDB_COUNTRY_COUNT = 106;
     private final SqliteDatabase database;
@@ -71,8 +71,10 @@ public final class TeamPlayerDAO {
     }
 
     public static boolean isNtdbDocumentPath(String path) {
-        if (path == null || path.indexOf('/') >= 0 || path.indexOf('\\\\') >= 0) return false;
-        Matcher matcher = NTDB_PATH.matcher(path);
+        if (path == null) return false;
+        String normalized = path.replace('\\\\', '/');
+        if (normalized.indexOf('/') >= 0) return false;
+        Matcher matcher = NTDB_PATH.matcher(normalized);
         if (!matcher.matches()) return false;
         try { return isNtdbSelectionId(Integer.parseInt(matcher.group(1))); }
         catch (NumberFormatException invalid) { return false; }
