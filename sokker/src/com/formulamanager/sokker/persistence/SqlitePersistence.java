@@ -63,15 +63,9 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // Startup must not create new database files or schemas. If a database
-        // already exists, validate its definitive schema so an existing
-        // completed installation can be activated. Missing databases are
-        // created only by the administrator-triggered migration.
-        if (asistenteDatabaseFile.isFile()) newAsistenteDatabase.initialize();
-        if (factorxDatabaseFile.isFile()) newFactorxDatabase.initialize();
-
-        // A previously completed migration is recognized only after its
-        // manifests, source hashes and database integrity are revalidated.
+        // Startup is read-only with respect to SQLite: it neither creates
+        // files nor initializes schemas. A completed installation is activated
+        // only if both durable databases and their migration markers exist.
         if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
             activateIfComplete();
         }
@@ -314,6 +308,15 @@ public final class SqlitePersistence {
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
             throws SQLException {
+        if (database == null || !database.getDatabaseFile().isFile()) return false;
+        try (Connection connection = database.openConnection();
+             PreparedStatement tableQuery = connection.prepareStatement(
+                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            tableQuery.setString(1, table);
+            try (ResultSet tableResult = tableQuery.executeQuery()) {
+                if (!tableResult.next()) return false;
+            }
+        }
         try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT 1 FROM " + table + " WHERE name=?")) {
