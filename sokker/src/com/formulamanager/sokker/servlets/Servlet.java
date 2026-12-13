@@ -79,7 +79,7 @@ public class Servlet extends SERVLET_ASISTENTE {
 		}
 		boolean historico = Util.getInt(request.getSession(), "historico") > 0;
 		try {
-			Jugador jugador = AsistenteBO.leer_jugador(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
+			Jugador jugador = AsistenteBO.leer_jugador_resumen(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
 			if (jugador == null) {
 				response.sendError(HttpServletResponse.SC_NOT_FOUND);
 				return null;
