@@ -26,6 +26,9 @@ a, a:visited {
 	color: black;
 	decoration: none;
 }
+a[href] {
+	cursor: pointer;
+}
 a:hover {
 	color: blue;
 }
@@ -44,10 +47,12 @@ hr {
 }
 .boton {
 	color: black;
-	background-color: lightgray; 
-	border: 1px solid gray;
-	border-radius: 2px;
-	padding: 1px;
+	background: linear-gradient(180deg, #ffffff 0%, #e7f0f7 100%);
+	border: 1px solid #9aafbf;
+	border-radius: 6px;
+	padding: 3px 7px;
+	box-shadow: 0 1px 2px rgba(20, 50, 75, 0.12);
+	transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 	min-width: 16px;
 	min-height: 16px;
 	cursor: pointer;
@@ -63,8 +68,9 @@ hr {
 	background-color: pink;
 }
 .boton:hover {
-	background-color: cyan; 
-	border-color: Darkcyan;
+	background: linear-gradient(180deg, #ffffff 0%, #d5edfc 100%);
+	border-color: #559bc7;
+	box-shadow: 0 0 0 2px rgba(75, 157, 210, 0.16), 0 3px 8px rgba(20, 90, 135, 0.24);
 }
 .peque {
 	line-height: 10px;
@@ -93,9 +99,7 @@ tfoot th:last-child {
 	border-bottom-right-radius: 5px;
 }
 .fondo_tabla thead th, tfoot th {
-	background-color: #539bcd;
-	/*background-image: url("img/cabecera.png");
-	background-size: contain;*/
+	background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
 	color: white;
 	font-weight: bold;
 }
@@ -232,14 +236,16 @@ tfoot, .peque {
 }
 .cabecera {
 	color: white;
-	background-color: #539bcddd;
+	background: linear-gradient(100deg, #397da9dd 0%, #539bcddd 55%, #72b1d8dd 100%);
 	font-weight: bolder;
-	border-top-left-radius: 5px;
-	border-top-right-radius: 5px;
-	padding: 1px;
+	border-top-left-radius: 7px;
+	border-top-right-radius: 7px;
+	padding: 3px 6px;
+	text-shadow: 0 1px 1px rgba(0, 35, 60, 0.25);
 }
 #menu_principal .cabecera:hover {
-	background-color: #f8fcffdd;
+	background: linear-gradient(100deg, #65add8 0%, #83c8ed 55%, #a6dcf7 100%);
+	box-shadow: 0 2px 8px rgba(18, 91, 137, 0.28);
 }
 .cabecera a {
 	color: white;
@@ -257,7 +263,7 @@ tfoot, .peque {
 	background-color: #ddeeffdd;
 }
 .doble {
-	background: linear-gradient(90deg, #f8fcffdd 0% 50%, #ddeeffdd 50% 100%);
+	background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%);
 }
 .bloque {
 	padding: 10px;
@@ -272,6 +278,54 @@ tfoot, .peque {
 	border-bottom-right-radius: 5px;
 }
 
+/* Estados de interacción y detalles visuales comunes. */
+.boton:focus-visible,
+.boton_menu:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 2px solid #176b9e;
+	outline-offset: 2px;
+}
+
+.fondo_tabla tbody tr,
+.fondo_tabla tbody tr td,
+tr[id^="jugadores"],
+tr[id^="jugadores"] td {
+	/* El fondo debe seguir al hover inmediatamente, sin quedarse iluminado al salir. */
+	transition: color 100ms ease;
+}
+
+.fondo_tabla tbody tr:hover,
+.fondo_tabla tbody tr:hover td,
+tr[id^="jugadores"]:hover,
+tr[id^="jugadores"]:hover td {
+	background-color: #c9e4f6 !important;
+	color: #075985 !important;
+}
+
+/* Fuerza el resaltado también sobre los colores posicionales (GK/DEF/MID/ATT). */
+.fondo_tabla tbody tr:hover td *,
+.fondo_tabla tbody tr:hover td a,
+.fondo_tabla tbody tr:hover td span,
+tr[id^="jugadores"]:hover td *,
+tr[id^="jugadores"]:hover td a,
+tr[id^="jugadores"]:hover td span {
+	color: #075985 !important;
+}
+
+.fondo_tabla tbody tr:hover td a,
+tr[id^="jugadores"]:hover td a {
+	text-decoration: underline;
+}
+
+/* Las tarjetas amarillas conservan su color al resaltar la fila. */
+tr[id^="jugadores"]:hover td .tarjeta-amarilla {
+	color: yellow !important;
+}
+
 /* Quita algo de transparencia a los popups */
 .editar {
 	background-color: #b2d1e8f8;
@@ -281,8 +335,10 @@ tfoot, .peque {
 }
 .tabla {
 	display: inline-block; 
-	background-color: #1d4866; 
-	border-radius: 5px;
+	background: linear-gradient(145deg, #285d80 0%, #1d4866 100%);
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 8px;
+	box-shadow: 0 3px 10px rgba(8, 33, 51, 0.2);
 }
 .texto_3d {
     font-size: 40px;
@@ -309,6 +365,12 @@ tfoot, .peque {
 
 .span_grafica {
 	cursor: pointer;
+	transition: filter 120ms ease, text-shadow 120ms ease;
+}
+
+.span_grafica:hover {
+	filter: brightness(1.3);
+	text-shadow: 0 0 3px currentColor;
 }
 
 .grafica {
@@ -348,6 +410,23 @@ tfoot, .peque {
 	border-radius: 8px;
 	border: 1px solid transparent;
 	cursor: pointer;
+	transition: filter 120ms ease, box-shadow 120ms ease;
+}
+
+/* Resalta el tramo de entrenamiento sin alterar su color ni su tamaño. */
+.entrenamiento span.residual:hover {
+	filter: brightness(1.5);
+	box-shadow: 0 0 5px 2px rgba(255, 55, 55, 0.75);
+}
+
+.entrenamiento span.normal:hover {
+	filter: brightness(1.45);
+	box-shadow: 0 0 5px 2px rgba(45, 190, 75, 0.75);
+}
+
+.entrenamiento span.medio:hover {
+	filter: brightness(1.4);
+	box-shadow: 0 0 5px 2px rgba(255, 165, 0, 0.8);
 }
 
 .entrenamiento .abierto_izq {
@@ -396,9 +475,11 @@ tfoot, .peque {
 
 .boton_menu {
 	display:inline-block;
-	background-color: #539bcd; 
-	border: 1px solid #1d4866;
-	border-radius: 2px;
+	background: linear-gradient(180deg, #68add8 0%, #4389ba 100%);
+	border: 1px solid #28658f;
+	border-radius: 7px;
+	box-shadow: 0 2px 4px rgba(8, 33, 51, 0.18);
+	transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
 	cursor: pointer;
 	min-height: 50px;
 	min-width: 50px;
@@ -409,7 +490,9 @@ tfoot, .peque {
 	color: white;
 }
 .boton_menu:hover {
-	opacity: 0.6;
+	filter: brightness(1.13);
+	box-shadow: 0 0 0 2px rgba(92, 178, 229, 0.24), 0 4px 10px rgba(8, 65, 105, 0.32);
+	transform: translateY(-1px);
 }
 
 /* Botones del menú de acceso: misma altura también en pantallas pequeñas. */
@@ -570,4 +653,10 @@ ins.adsbygoogle iframe {
 /* Alinear todas las banderas locales con la línea base del texto. */
 img[src*="/img/banderas/"] {
 	vertical-align: -3px;
+}
+
+
+/* Separa el logotipo del fondo sin modificar el propio gráfico. */
+.logo-sa {
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.38));
 }
