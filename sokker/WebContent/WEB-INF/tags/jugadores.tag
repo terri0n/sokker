@@ -1,4 +1,5 @@
 <%@tag import="java.util.List"%>
+<%@tag import="java.util.ArrayList"%>
 <%@tag import="java.util.Collections"%>
 <%@tag import="java.util.Comparator"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
