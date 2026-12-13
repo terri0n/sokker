@@ -168,6 +168,7 @@ jobs:
             .github/harness/TrainingSaleStatusHarness.java \
             .github/harness/UpdateAtomicityHarness.java \
             .github/harness/I18nParityHarness.java \
+            .github/harness/ApiTransportHarness.java \
             .github/harness/CloudflareXmlSessionHarness.java \
             .github/harness/XmlCompatRegressionHarness.java \
             .github/harness/XmlPageAssociationHarness.java \
@@ -214,6 +215,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TrainingSaleStatusHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" UpdateAtomicityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" I18nParityHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ApiTransportHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.CloudflareXmlSessionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" XmlCompatRegressionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" XmlPageAssociationHarness

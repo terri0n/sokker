@@ -1241,6 +1241,10 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
+	static boolean debe_actualizar_juveniles(int tid) {
+		return tid > NtdbBO.MAX_ID_SELECCION;
+	}
+
 	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		return actualizar_equipo(_usuario, jornada_actual, incrementar_edad ? 1 : 0, registro, navegadorXML, navegador);
 	}
@@ -1473,58 +1477,66 @@ if (nuevo.getLesion() > 0) {
 		// Actualizamos entrenadores
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
-		// Juveniles
-		List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
-		if (ajuste_edad < 0) {
-			for (Juvenil juvenil : juveniles_nuevos) {
-				juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
-			}
-		}
-        List<Juvenil> juveniles = new ArrayList<Juvenil>();
-        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
-            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
-            juveniles.add((Juvenil) record.toEntity(_usuario, null));
-        }
-        List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
-        for (TeamPlayerRecord record : expectedTypedHistoricalJuniors.values()) {
-            if (!record.junior) throw new IllegalStateException("Non-junior record in historical junior dataset: " + record.pid);
-            juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
-        }
-		List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
-		
-		// Añado o actualizo juveniles
-/*		if (registro) {
-			// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
-			for (Juvenil nuevo : juveniles_nuevos) {
-				AsistenteDAO.obtener_juvenil(nuevo, navegador);
-			}
-			juveniles_actualizados = juveniles_nuevos;
-		} else {
-*/			for (Juvenil nuevo : juveniles_nuevos) {
-				Juvenil anyadir = nuevo;
-				if (juveniles != null) {
-					if (juveniles.contains(nuevo)) {
-						Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
-						anyadir = combinar_juveniles(nuevo, j);
-					}
+		Map<Integer, TeamPlayerRecord> typedCurrentJuniors;
+		Map<Integer, TeamPlayerRecord> typedHistoricalJuniors;
+		if (debe_actualizar_juveniles(tid)) {
+			// Juveniles
+			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
+			if (ajuste_edad < 0) {
+				for (Juvenil juvenil : juveniles_nuevos) {
+					juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
 				}
-				
-				// Obtenemos semanas previas
-				AsistenteDAO.obtener_juvenil(anyadir, navegador);
-	
-				juveniles_actualizados.add(anyadir);
-//			}
-		}
+			}
+	        List<Juvenil> juveniles = new ArrayList<Juvenil>();
+	        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
+	            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
+	            juveniles.add((Juvenil) record.toEntity(_usuario, null));
+	        }
+	        List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
+	        for (TeamPlayerRecord record : expectedTypedHistoricalJuniors.values()) {
+	            if (!record.junior) throw new IllegalStateException("Non-junior record in historical junior dataset: " + record.pid);
+	            juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
+	        }
+			List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
+			
+			// Añado o actualizo juveniles
+	/*		if (registro) {
+				// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
+				for (Juvenil nuevo : juveniles_nuevos) {
+					AsistenteDAO.obtener_juvenil(nuevo, navegador);
+				}
+				juveniles_actualizados = juveniles_nuevos;
+			} else {
+	*/			for (Juvenil nuevo : juveniles_nuevos) {
+					Juvenil anyadir = nuevo;
+					if (juveniles != null) {
+						if (juveniles.contains(nuevo)) {
+							Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
+							anyadir = combinar_juveniles(nuevo, j);
+						}
+					}
+					
+					// Obtenemos semanas previas
+					AsistenteDAO.obtener_juvenil(anyadir, navegador);
 		
-		// Archivamos los juveniles desaparecidos
-		juveniles.removeAll(juveniles_actualizados);
-		juveniles_historico.addAll(juveniles);
-
+					juveniles_actualizados.add(anyadir);
+	//			}
+			}
+			
+			// Archivamos los juveniles desaparecidos
+			juveniles.removeAll(juveniles_actualizados);
+			juveniles_historico.addAll(juveniles);
+			typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados);
+			typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico);
+		} else {
+			// Las selecciones no tienen escuela de juveniles: no alteramos sus snapshots tipados.
+			typedCurrentJuniors = expectedTypedCurrentJuniors;
+			typedHistoricalJuniors = expectedTypedHistoricalJuniors;
+		}
 		// Los cuatro conjuntos tipados y el marcador de jornada se confirman en una única transacción.
 		Map<Integer, TeamPlayerRecord> typedCurrentPlayers = crear_registros_relacionales(jugadores_actualizados);
 		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers = crear_registros_relacionales(jugadores_historico);
-		Map<Integer, TeamPlayerRecord> typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados);
-		Map<Integer, TeamPlayerRecord> typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico);
+
         // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;
