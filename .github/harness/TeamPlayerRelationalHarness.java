@@ -1,8 +1,11 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Properties;
 
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
@@ -207,24 +210,92 @@ public final class TeamPlayerRelationalHarness {
         require(dao.loadTransferRound(123, 9001) == null,
                 "Typed cleanup left orphaned transfer provenance after both player rows were removed");
 
+        verifyNtdbLegacyImport();
         System.out.println("TeamPlayerRelationalHarness: OK");
     }
 
+
+    private static void verifyNtdbLegacyImport() throws Exception {
+        File root = Files.createTempDirectory("ntdb-relational-import").toFile();
+        root.deleteOnExit();
+        File databaseFile = new File(root, "ntdb.sqlite");
+        SqliteDatabase database = new SqliteDatabase(databaseFile, true);
+        database.initialize();
+        TeamPlayerDAO dao = new TeamPlayerDAO(database);
+
+        Jugador current = new Jugador();
+        current.setPid(Integer.valueOf(9201));
+        current.setTid(Integer.valueOf(12345));
+        current.setNombre("NTDB current player");
+        current.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+        current.setPais(Integer.valueOf(14));
+        current.setUsuario(user(14, "ntdb"));
+        current.setActualizado(true);
+        fillSnapshot(current, 1100, 20, 1500);
+
+        Jugador historical = new Jugador();
+        historical.setPid(Integer.valueOf(9202));
+        historical.setTid(Integer.valueOf(0));
+        historical.setNombre("NTDB player with unknown club");
+        historical.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.MID);
+        historical.setPais(Integer.valueOf(14));
+        historical.setUsuario(user(14, "ntdb"));
+        historical.setActualizado(true);
+        fillSnapshot(historical, 1099, 21, 1400);
+
+        Properties currentProperties = new Properties();
+        currentProperties.setProperty("9201", current.serializar(true));
+        File currentFile = new File(root, "14.properties");
+        try (FileOutputStream output = new FileOutputStream(currentFile)) {
+            currentProperties.store(output, null);
+        }
+        Properties historyProperties = new Properties();
+        historyProperties.setProperty("9202", historical.serializar(true));
+        File historyFile = new File(root, "14_historico.properties");
+        try (FileOutputStream output = new FileOutputStream(historyFile)) {
+            historyProperties.store(output, null);
+        }
+
+        require(TeamPlayerDAO.isNtdbDocumentPath("14.properties")
+                        && TeamPlayerDAO.isNtdbDocumentPath("14_historico.properties")
+                        && TeamPlayerDAO.isNtdbDocumentPath("414.properties")
+                        && !TeamPlayerDAO.isNtdbDocumentPath("backup/14.properties")
+                        && !TeamPlayerDAO.isNtdbDocumentPath("12345.properties"),
+                "NTDB dataset path detection does not match the country and U21 file conventions");
+
+        dao.migrateLegacy(root);
+        TeamPlayerRecord loaded = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9201));
+        require(loaded != null && loaded.datasetTid == 14 && loaded.tid == 12345
+                        && Integer.valueOf(12345).equals(loaded.toEntity(null, null).getTid()),
+                "NTDB migration overwrote the player's actual club TID with the country dataset ID");
+        TeamPlayerRecord old = dao.loadRelational(14, "PLAYER_HISTORY").get(Integer.valueOf(9202));
+        require(old != null && old.datasetTid == 14 && old.tid == 0
+                        && Integer.valueOf(0).equals(old.toEntity(null, null).getTid()),
+                "NTDB migration did not preserve an unknown (zero) club TID");
+        require(!dao.listTeamIds().contains(Integer.valueOf(14)),
+                "An NTDB selection dataset was exposed as a club team ID");
+        require(currentFile.isFile() && historyFile.isFile(),
+                "NTDB source documents must remain intact after relational import");
+    }
 
     private static void verifySnapshotRoundSchema(SqliteDatabase database) throws Exception {
         for (String table : new String[] {"team_player_relational", "team_player_snapshot",
                 "team_player_snapshot_extension"}) {
             boolean roundColumn = false;
+            boolean playerTidColumn = false;
             int primaryKeyColumns = 0;
             try (java.sql.Connection connection = database.openConnection();
                  java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(" + table + ")")) {
                 while (columns.next()) {
                     if ("snapshot_round".equalsIgnoreCase(columns.getString("name"))) roundColumn = true;
+                    if ("team_player_relational".equals(table)
+                            && "player_tid".equalsIgnoreCase(columns.getString("name"))) playerTidColumn = true;
                     if (columns.getInt("pk") > 0) primaryKeyColumns++;
                 }
             }
-            if (!roundColumn || primaryKeyColumns < 2)
-                throw new AssertionError("Table " + table + " does not include snapshot_round in its key");
+            if (!roundColumn || primaryKeyColumns < 2
+                    || ("team_player_relational".equals(table) && !playerTidColumn))
+                throw new AssertionError("Table " + table + " is missing a required relational identity column");
         }
     }
 
