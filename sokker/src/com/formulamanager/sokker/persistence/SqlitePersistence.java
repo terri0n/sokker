@@ -12,8 +12,8 @@ import java.util.Properties;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Database schemas are prepared at startup, but legacy data is imported only
- * when an administrator explicitly starts the migration servlet.
+ * Startup only configures database locations. Database files and schemas are
+ * created when an administrator explicitly starts the migration servlet.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
@@ -29,10 +29,10 @@ public final class SqlitePersistence {
     private SqlitePersistence() {}
 
     /**
-     * Creates the database files and schemas only. It deliberately does not
-     * import, modify or remove any legacy properties file.
+     * Configures the two persistence roots without creating database files.
+     * The explicit migration operation creates schemas and imports legacy data.
      */
-    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+    public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
         if (asistenteDirectory == null || factorxDirectory == null) {
             throw new IllegalArgumentException("Both data directories are required");
@@ -54,15 +54,8 @@ public final class SqlitePersistence {
             return;
         }
 
-        ensureDirectory(asistenteRoot);
-        ensureDirectory(factorxDataRoot);
         SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
         SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
-
-        // Both independent schemas are initialized directly; only Asistente
-        // retains the generic auxiliary-properties store.
-        newAsistenteDatabase.initialize();
-        newFactorxDatabase.initialize();
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
@@ -70,8 +63,25 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // A previously completed migration is recognized only after its
-        // manifests, source hashes and database integrity are revalidated.
+        // Startup is read-only with respect to SQLite: it neither creates
+        // files nor initializes schemas. A completed installation is activated
+        // only if both durable databases and their migration markers exist.
+        if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
+            activateIfComplete();
+        }
+    }
+
+    /**
+     * Explicitly creates the definitive SQLite files and schemas. Normal
+     * application startup must call configure() instead.
+     */
+    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+            throws IOException, SQLException {
+        configure(asistenteDirectory, factorxDirectory);
+        ensureDirectory(asistenteMigrationRoot);
+        ensureDirectory(factorxSourceRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
         activateIfComplete();
     }
 
@@ -120,6 +130,13 @@ public final class SqlitePersistence {
 
         File asistenteRoot = asistenteMigrationRoot;
         File currentFactorxRoot = factorxSourceRoot;
+
+        // Create the definitive database files and schemas on explicit migration
+        // request, never as a side effect of ordinary Tomcat startup.
+        ensureDirectory(asistenteRoot);
+        ensureDirectory(currentFactorxRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
 
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
@@ -305,6 +322,15 @@ public final class SqlitePersistence {
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
             throws SQLException {
+        if (database == null || !database.getDatabaseFile().isFile()) return false;
+        try (Connection connection = database.openConnection();
+             PreparedStatement tableQuery = connection.prepareStatement(
+                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            tableQuery.setString(1, table);
+            try (ResultSet tableResult = tableQuery.executeQuery()) {
+                if (!tableResult.next()) return false;
+            }
+        }
         try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT 1 FROM " + table + " WHERE name=?")) {
@@ -429,7 +455,21 @@ public final class SqlitePersistence {
     }
 
     public static boolean isMigrationCompleted() {
-        return asistente != null && factorxRoot != null;
+        // The in-memory routing objects are not proof of a durable migration:
+        // database files may have been removed or replaced while Tomcat stayed up.
+        if (asistente == null || factorxRoot == null
+                || asistenteDatabase == null || factorxDatabase == null
+                || asistenteDatabaseFile == null || factorxDatabaseFile == null
+                || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
+            return false;
+        }
+        try {
+            return migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+        } catch (SQLException e) {
+            // A missing/corrupt schema must never be reported as COMPLETED.
+            return false;
+        }
     }
 
     public static boolean isMigrationInProgress() {
