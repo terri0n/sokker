@@ -185,7 +185,7 @@ public final class FactorxDAO {
     }
 
     private static String normalizeFactorxSuffix(String suffix) {
-        return suffix.replaceFirst("_inter$", "_venezuela");
+        return suffix;
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
@@ -412,12 +412,10 @@ public final class FactorxDAO {
     }
 
     static TIPO_FACTORX scope(String suffix) throws SQLException {
-        // Resolve persisted filename suffixes explicitly. Legacy installations
-        // may contain both the current "_venezuela" suffix and "_inter".
         if (suffix == null || suffix.isEmpty()) return TIPO_FACTORX.junior;
         String normalized = suffix.toLowerCase(java.util.Locale.ROOT);
         if ("_senior".equals(normalized)) return TIPO_FACTORX.senior;
-        if ("_venezuela".equals(normalized) || "_inter".equals(normalized))
+        if ("_venezuela".equals(normalized))
             return TIPO_FACTORX.Venezuela;
         if ("_paraguay".equals(normalized)) return TIPO_FACTORX.Paraguay;
         throw new SQLException("Unknown Factor X scope suffix: " + suffix);
