@@ -79,6 +79,15 @@ public final class TeamPlayerDAO {
         catch (NumberFormatException invalid) { return false; }
     }
 
+    private static boolean hasAccountForTid(Connection c, int tid) throws SQLException {
+        try (PreparedStatement query = c.prepareStatement(
+                "SELECT 1 FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.user_type='ACCOUNT' AND CAST(a.club_tid AS INTEGER)=? LIMIT 1")) {
+            query.setInt(1, tid);
+            try (ResultSet result = query.executeQuery()) { return result.next(); }
+        }
+    }
+
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
@@ -1013,7 +1022,7 @@ public final class TeamPlayerDAO {
                     entity = new com.formulamanager.sokker.entity.Jugador(Integer.valueOf(pid),
                             fields, true, null, null, owner, null, null);
                 }
-                boolean ntdbDocument = isNtdbDocumentPath(path);
+                boolean ntdbDocument = isNtdbDocumentPath(path) && !hasAccountForTid(c, tid);
                 if (!ntdbDocument) entity.setTid(Integer.valueOf(tid));
                 TeamPlayerRecord record = ntdbDocument
                         ? TeamPlayerRecord.fromEntity(entity, tid, true)
@@ -1165,8 +1174,11 @@ public final class TeamPlayerDAO {
              PreparedStatement q = c.prepareStatement(
                  "SELECT source_path,tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 ORDER BY tid");
              ResultSet r = q.executeQuery()) {
-            while (r.next()) if (!isNtdbDocumentPath(r.getString(1)))
-                tids.add(Integer.valueOf(r.getInt(2)));
+            while (r.next()) {
+                int tid = r.getInt(2);
+                if (!isNtdbDocumentPath(r.getString(1)) || hasAccountForTid(c, tid))
+                    tids.add(Integer.valueOf(tid));
+            }
         }
         return Collections.unmodifiableList(tids);
     }
@@ -1178,8 +1190,11 @@ public final class TeamPlayerDAO {
                  "SELECT source_path,tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 AND updated_at>? ORDER BY updated_at DESC,tid")) {
             q.setLong(1, since);
             try (ResultSet r = q.executeQuery()) {
-                while (r.next()) if (!isNtdbDocumentPath(r.getString(1)))
-                    tids.add(Integer.valueOf(r.getInt(2)));
+                while (r.next()) {
+                    int tid = r.getInt(2);
+                    if (!isNtdbDocumentPath(r.getString(1)) || hasAccountForTid(c, tid))
+                        tids.add(Integer.valueOf(tid));
+                }
             }
         }
         return Collections.unmodifiableList(tids);
