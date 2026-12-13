@@ -148,6 +148,26 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
      * Reads one player without hydrating the full roster. The typed relational
      * row is authoritative; legacy CSV is parsed only by the one-way importer.
      */
+    /**
+     * Reads the fields needed by the editor without resolving former clubs or
+     * transfer provenance. Those lookups belong exclusively to training expansion.
+     */
+    public static Jugador leer_jugador_resumen(Integer tid, String equipo, boolean historico,
+            Usuario usuario, Integer pid) throws IOException {
+        if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        try {
+            TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
+            if (record == null) return null;
+            Jugador jugador = record.toSummaryEntity(usuario, null);
+            if (equipo != null) jugador.setEquipo(equipo);
+            return jugador;
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el resumen del jugador " + pid + " del equipo " + tid, e);
+        }
+    }
+
     public static Jugador leer_jugador(Integer tid, String equipo, boolean historico,
             Usuario usuario, Integer pid) throws IOException {
         if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;

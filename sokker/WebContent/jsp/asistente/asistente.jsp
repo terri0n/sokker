@@ -350,10 +350,33 @@
 		
 		function editar_click(boton, id) {
 			var editar = $('#editar' + id);
-			editar.css('left', boton.offset().left + boton.width() - editar.width());
-			//editar.css('top', boton.offset().top + boton.height());
-			editar.slideDown('fast');
-			editar.find("textarea").focus();
+			if (editar.length) {
+				editar.css('left', boton.offset().left + boton.width() - editar.outerWidth());
+				editar.css('top', boton.offset().top + boton.outerHeight());
+				editar.stop(true, true).slideDown('fast');
+				editar.find("textarea").focus();
+				return;
+			}
+			if (boton.data('popup-loading')) return;
+			boton.data('popup-loading', true);
+			$.ajax({
+				url: "${pageContext.request.contextPath}/servlet/editar_jugador?pid=" + encodeURIComponent(id),
+				dataType: "html"
+			}).done(function(html) {
+				var popup = $(html).filter('#editar' + id).appendTo(document.body);
+				popup.css('left', boton.offset().left + boton.width() - popup.outerWidth());
+				popup.css('top', boton.offset().top + boton.outerHeight());
+				popup.slideDown('fast');
+				popup.find("textarea").focus();
+			}).fail(function(xhr) {
+				if (xhr.status == 401) {
+					location.href = '${pageContext.request.contextPath}/asistente?mensaje=session_expired';
+				} else {
+					alert(xhr.status == 404 ? 'Player not found' : 'Could not load the player editor');
+				}
+			}).always(function() {
+				boton.removeData('popup-loading');
+			});
 		}
 
 		function get_checked() {
