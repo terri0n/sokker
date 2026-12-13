@@ -1,8 +1,8 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Administración SQLite</title><link rel="stylesheet" href="\${pageContext.request.contextPath}/css/admin.css?v=1"/></head>
+<title>Administración SQLite</title><link rel="stylesheet" href="${pageContext.request.contextPath}/css/admin.css?v=1"/></head>
 <body><div class="admin-shell">
-<header class="admin-header"><div><div class="eyebrow">SOKKER ASISTENTE / ADMINISTRACIÓN</div><h1>Base de datos SQLite</h1><p id="databaseName">Conectando…</p></div><a href="\${pageContext.request.contextPath}/asistente">Volver al asistente</a></header>
+<header class="admin-header"><div><div class="eyebrow">SOKKER ASISTENTE / ADMINISTRACIÓN</div><h1>Base de datos SQLite</h1><p id="databaseName">Conectando…</p></div><a href="${pageContext.request.contextPath}/asistente">Volver al asistente</a></header>
 <div class="admin-layout"><aside class="admin-sidebar"><h2>Tablas y vistas</h2><div id="tableList">Cargando…</div><button id="refreshTables" class="button secondary">Actualizar lista</button></aside>
 <main class="admin-main">
 <section class="panel"><div class="panel-heading"><h2 id="tableTitle">Selecciona una tabla</h2><span id="pageInfo" class="muted"></span></div><div id="gridMessage" class="message">Selecciona una tabla.</div><div class="table-scroll"><table id="dataGrid"></table></div><div class="grid-footer"><button id="prevPage" class="button secondary" disabled>Anterior</button><button id="nextPage" class="button secondary" disabled>Siguiente</button><button id="newRow" class="button primary" disabled>Nuevo registro</button></div></section>
@@ -11,7 +11,7 @@
 <div id="globalMessage" class="global-message" role="status"></div></main></div></div>
 <script>
 (function(){
-'use strict';const csrf='\${adminDatabaseCsrf}',endpoint='\${pageContext.request.contextPath}/admin/database';let table=null,page=0,columns=[],rows=[],editing=null;
+'use strict';const csrf='${adminDatabaseCsrf}',endpoint='${pageContext.request.contextPath}/admin/database';let table=null,page=0,columns=[],rows=[],editing=null;
 const $=id=>document.getElementById(id),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 function msg(s,bad){$('globalMessage').textContent=s||'';$('globalMessage').className='global-message'+(bad?' error':'');}
 async function api(data){const body=new URLSearchParams();Object.keys(data).forEach(k=>Array.isArray(data[k])?data[k].forEach(v=>body.append(k,v==null?'':String(v))):body.append(k,data[k]==null?'':String(data[k])));
