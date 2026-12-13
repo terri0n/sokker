@@ -71,10 +71,9 @@ public final class TeamPlayerDAO {
     }
 
     public static boolean isNtdbDocumentPath(String path) {
-        if (path == null) return false;
-        String normalized = path.replace('\\\\', '/');
-        if (normalized.indexOf('/') >= 0) return false;
-        Matcher matcher = NTDB_PATH.matcher(normalized);
+        // LegacyPropertiesFiles normalizes relative paths to forward slashes.
+        if (path == null || path.indexOf('/') >= 0) return false;
+        Matcher matcher = NTDB_PATH.matcher(path);
         if (!matcher.matches()) return false;
         try { return isNtdbSelectionId(Integer.parseInt(matcher.group(1))); }
         catch (NumberFormatException invalid) { return false; }
