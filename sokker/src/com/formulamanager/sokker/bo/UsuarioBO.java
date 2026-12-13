@@ -359,7 +359,33 @@ public class UsuarioBO {
 		}
 	}
 
-	public static List<Usuario> leer_usuarios() {
+	public static Map<Integer, Usuario> leer_usuarios_por_tid(Set<Integer> tids) throws IOException {
+        Map<Integer, Usuario> resultado = new HashMap<Integer, Usuario>();
+        if (tids == null || tids.isEmpty()) return resultado;
+
+        Map<Integer, List<String>> logins;
+        try {
+            logins = user_dao().loadAccountLoginsByClubTids(tids);
+        } catch (java.sql.SQLException e) {
+            throw new IOException("Error buscando cuentas por TID de club", e);
+        }
+
+        for (Integer tid : tids) {
+            if (tid == null || tid.intValue() <= 0) continue;
+            List<String> coincidencias = logins.get(tid);
+            if (coincidencias == null || coincidencias.isEmpty()) continue;
+            if (coincidencias.size() > 1) {
+                throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
+            }
+            Usuario usuario = leer_usuario(coincidencias.get(0), false);
+            if (usuario != null && usuario.getUsuario_principal() == null && tid.equals(usuario.getTid())) {
+                resultado.put(tid, usuario);
+            }
+        }
+        return resultado;
+    }
+
+    public static List<Usuario> leer_usuarios() {
 		String[] archivos = obtener_usuarios();
 		List<Usuario> usuarios = new ArrayList<Usuario>();
 		for (String archivo : archivos) {
