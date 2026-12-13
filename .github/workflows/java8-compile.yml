@@ -107,6 +107,7 @@ jobs:
           test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/servlets/AdminDatabaseServlet.class
           grep -Fq '<url-pattern>/admin/database</url-pattern>' /tmp/sokker-war/WEB-INF/web.xml
           test -f /tmp/sokker-war/WEB-INF/jsp/admin/database.jsp
+          test -f /tmp/sokker-war/img/sa.webp
           test -d /tmp/sokker-war/WEB-INF/lib
           test "$(find /tmp/sokker-war/WEB-INF/lib -type f -name '*.jar' | wc -l)" -gt 0
           jar cf /tmp/sokker.war -C /tmp/sokker-war .
@@ -114,6 +115,7 @@ jobs:
           grep -Fxq 'WEB-INF/web.xml' /tmp/sokker-war-entries.txt
           grep -Fxq 'WEB-INF/classes/com/formulamanager/sokker/bo/AsistenteBO.class' /tmp/sokker-war-entries.txt
           grep -Fxq 'WEB-INF/classes/com/formulamanager/sokker/acciones/asistente/Cambiar_color.class' /tmp/sokker-war-entries.txt
+          grep -Fxq 'img/sa.webp' /tmp/sokker-war-entries.txt
           test -s /tmp/sokker.war
 
       - name: Verify Maven WAR packaging
@@ -127,6 +129,7 @@ jobs:
           grep -Fxq 'WEB-INF/web.xml' /tmp/maven-war-entries.txt
           grep -Fxq 'WEB-INF/jsp/asistente/editar_jugador.jsp' /tmp/maven-war-entries.txt
           grep -Fxq 'WEB-INF/jsp/admin/database.jsp' /tmp/maven-war-entries.txt
+          grep -Fxq 'img/sa.webp' /tmp/maven-war-entries.txt
           grep -Fxq 'WEB-INF/lib/sqlite-jdbc-3.50.3.0.jar' /tmp/maven-war-entries.txt
 
       - name: Verify team ID classification uses shared threshold
