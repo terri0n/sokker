@@ -363,7 +363,7 @@
 				url: "${pageContext.request.contextPath}/servlet/editar_jugador?pid=" + encodeURIComponent(id),
 				dataType: "html"
 			}).done(function(html) {
-				var popup = $(html).appendTo(document.body);
+				var popup = $(html).filter('#editar' + id).appendTo(document.body);
 				popup.css('left', boton.offset().left + boton.width() - popup.outerWidth());
 				popup.css('top', boton.offset().top + boton.outerHeight());
 				popup.slideDown('fast');
