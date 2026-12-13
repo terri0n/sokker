@@ -283,18 +283,22 @@ public final class TeamPlayerRelationalHarness {
                 "team_player_snapshot_extension"}) {
             boolean roundColumn = false;
             boolean playerTidColumn = false;
+            boolean playerTidNotNull = false;
             int primaryKeyColumns = 0;
             try (java.sql.Connection connection = database.openConnection();
                  java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(" + table + ")")) {
                 while (columns.next()) {
                     if ("snapshot_round".equalsIgnoreCase(columns.getString("name"))) roundColumn = true;
                     if ("team_player_relational".equals(table)
-                            && "player_tid".equalsIgnoreCase(columns.getString("name"))) playerTidColumn = true;
+                            && "player_tid".equalsIgnoreCase(columns.getString("name"))) {
+                        playerTidColumn = true;
+                        playerTidNotNull = columns.getInt("notnull") == 1;
+                    }
                     if (columns.getInt("pk") > 0) primaryKeyColumns++;
                 }
             }
             if (!roundColumn || primaryKeyColumns < 2
-                    || ("team_player_relational".equals(table) && !playerTidColumn))
+                    || ("team_player_relational".equals(table) && (!playerTidColumn || !playerTidNotNull)))
                 throw new AssertionError("Table " + table + " is missing a required relational identity column");
         }
     }
