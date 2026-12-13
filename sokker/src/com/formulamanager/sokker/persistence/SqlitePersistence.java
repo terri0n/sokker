@@ -32,7 +32,7 @@ public final class SqlitePersistence {
      * Configures the two persistence roots without creating database files.
      * The explicit migration operation creates schemas and imports legacy data.
      */
-    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+    public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
         if (asistenteDirectory == null || factorxDirectory == null) {
             throw new IllegalArgumentException("Both data directories are required");
@@ -69,6 +69,20 @@ public final class SqlitePersistence {
         if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
             activateIfComplete();
         }
+    }
+
+    /**
+     * Explicitly creates the definitive SQLite files and schemas. Normal
+     * application startup must call configure() instead.
+     */
+    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+            throws IOException, SQLException {
+        configure(asistenteDirectory, factorxDirectory);
+        ensureDirectory(asistenteMigrationRoot);
+        ensureDirectory(factorxSourceRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
+        activateIfComplete();
     }
 
     private static void activateIfComplete() throws IOException, SQLException {
