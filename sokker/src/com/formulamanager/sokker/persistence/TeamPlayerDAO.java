@@ -667,9 +667,9 @@ public final class TeamPlayerDAO {
                 extensionQuery.setInt(1, tid);
                 extensionQuery.setString(2, recordType);
                 extensionQuery.setInt(3, snapshotRound);
-                int parameterIndex = 4;
-                if (onlyPid != null) extensionQuery.setInt(parameterIndex++, onlyPid.intValue());
-                if (maxSnapshotsPerPlayer > 0) extensionQuery.setInt(parameterIndex, maxSnapshotsPerPlayer);
+                int extensionParameterIndex = 4;
+                if (onlyPid != null) extensionQuery.setInt(extensionParameterIndex++, onlyPid.intValue());
+                if (maxSnapshotsPerPlayer > 0) extensionQuery.setInt(extensionParameterIndex, maxSnapshotsPerPlayer);
                 try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
                         TeamPlayerRecord.Snapshot row = snapshotIndex.get(r.getInt(1) + ":" + r.getInt(2));
