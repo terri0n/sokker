@@ -297,7 +297,6 @@ textarea:focus-visible {
 .fondo_tabla tbody tr:hover td {
 	background-color: #c9e4f6 !important;
 	color: #075985 !important;
-	font-weight: 600;
 }
 
 /* Fuerza el resaltado también sobre los colores posicionales (GK/DEF/MID/ATT). */
