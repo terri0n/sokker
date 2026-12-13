@@ -1,0 +1,129 @@
+package com.formulamanager.sokker.servlets;
+
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.sql.*;
+import java.util.*;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.*;
+import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
+
+@WebServlet("/admin/database")
+public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
+    private static final long serialVersionUID = 1L;
+    private static final String CSRF = AdminDatabaseServlet.class.getName() + ".csrf";
+    private static final int PAGE_SIZE = 100, SQL_MAX_ROWS = 500;
+
+    @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        if (!admin(req)) { resp.sendError(req.getSession(false)==null?401:403); return; }
+        HttpSession session=req.getSession();
+        if(session.getAttribute(CSRF)==null) {
+            byte[] bytes=new byte[32]; new SecureRandom().nextBytes(bytes);
+            StringBuilder token=new StringBuilder(64);
+            for(byte b:bytes) token.append(String.format("%02x",b&255));
+            session.setAttribute(CSRF,token.toString());
+        }
+        req.setAttribute("adminDatabaseCsrf",session.getAttribute(CSRF));
+        req.getRequestDispatcher("/WEB-INF/jsp/admin/database.jsp").forward(req,resp);
+    }
+
+    @Override protected void execute(HttpServletRequest req,HttpServletResponse resp) throws ServletException,IOException {
+        req.setCharacterEncoding("UTF-8"); resp.setCharacterEncoding("UTF-8"); resp.setContentType("application/json;charset=UTF-8");
+        if(!admin(req)){resp.sendError(req.getSession(false)==null?401:403);return;}
+        String expected=String.valueOf(req.getSession().getAttribute(CSRF)), supplied=req.getHeader("X-CSRF-Token");
+        if(supplied==null||!MessageDigest.isEqual(expected.getBytes("UTF-8"),supplied.getBytes("UTF-8"))){resp.sendError(403,"Invalid CSRF token");return;}
+        try {
+            java.io.File file=SqlitePersistence.getAsistenteDatabaseFile();
+            if(file==null) throw new IllegalStateException("Asistente SQLite is not initialized");
+            SqliteDatabase db=new SqliteDatabase(file,true);
+            String action=req.getParameter("action"), table=req.getParameter("table");
+            if("tables".equals(action)) write(resp,tables(db));
+            else if("browse".equals(action)) write(resp,browse(db,table,page(req.getParameter("page"))));
+            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"));_log(req,"Admin SQLite INSERT "+log(table)+" rows="+n);write(resp,changed("inserted",n));}
+            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite UPDATE "+log(table)+" rows="+n);write(resp,changed("updated",n));}
+            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite DELETE "+log(table)+" rows="+n);write(resp,changed("deleted",n));}
+            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);_log(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
+            else {resp.sendError(400,"Unknown action");}
+        } catch(IllegalArgumentException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
+          catch(SQLException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
+          catch(Exception e){e.printStackTrace();resp.setStatus(500);write(resp,error("Database operation failed"));}
+    }
+
+    private static int page(String s){try{return Math.max(0,Integer.parseInt(s));}catch(Exception e){return 0;}}
+    private static String quote(String s){return "\"" + s.replace("\"", "\"\"") + "\"";}
+    private static String log(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
+    private static Object tables(SqliteDatabase db)throws SQLException{
+        List<Object> rows=new ArrayList<Object>();
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type,name");ResultSet r=q.executeQuery()){
+            while(r.next()){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("name",r.getString(1));m.put("type",r.getString(2));rows.add(m);}
+        }
+        Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("tables",rows);out.put("database",db.getDatabaseFile().getName());return out;
+    }
+    private static void requireTable(SqliteDatabase db,String table)throws SQLException{
+        if(table==null||table.isEmpty())throw new IllegalArgumentException("Table is required");
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name=? AND name NOT LIKE 'sqlite_%'")){
+            q.setString(1,table);try(ResultSet r=q.executeQuery()){if(!r.next())throw new IllegalArgumentException("Unknown table: "+table);}
+        }
+    }
+    private static List<Object> columns(SqliteDatabase db,String table)throws SQLException{
+        List<Object> out=new ArrayList<Object>();
+        try(Connection c=db.openConnection();Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+quote(table)+")")){
+            while(r.next()){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("name",r.getString("name"));m.put("type",r.getString("type"));m.put("notnull",r.getInt("notnull")!=0);m.put("default",r.getString("dflt_value"));m.put("pk",r.getInt("pk"));out.add(m);}
+        }return out;
+    }
+    private static Object browse(SqliteDatabase db,String table,int page)throws SQLException{
+        requireTable(db,table);List<Object> rows=new ArrayList<Object>();List<Object> cols=columns(db,table);
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT * FROM "+quote(table)+" LIMIT ? OFFSET ?")){
+            q.setInt(1,PAGE_SIZE);q.setInt(2,page*PAGE_SIZE);try(ResultSet r=q.executeQuery()){int n=r.getMetaData().getColumnCount();while(r.next()){List<Object> row=new ArrayList<Object>();for(int i=1;i<=n;i++)row.add(r.getObject(i));rows.add(row);}}
+        }
+        Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("table",table);out.put("columns",cols);out.put("rows",rows);out.put("page",page);out.put("pageSize",PAGE_SIZE);out.put("hasMore",rows.size()==PAGE_SIZE);return out;
+    }
+    private static void validatePairs(String[] a,String[] b){if(a==null||b==null||a.length!=b.length)throw new IllegalArgumentException("Invalid column/value pairs");}
+    private static void validateColumns(SqliteDatabase db,String table,String[] names)throws SQLException{
+        List<String> valid=new ArrayList<String>();for(Object x:columns(db,table))valid.add(String.valueOf(((Map<?,?>)x).get("name")));
+        for(String n:names)if(n==null||!valid.contains(n))throw new IllegalArgumentException("Unknown column: "+n);
+    }
+    private static int bind(PreparedStatement q,String[] values,int start)throws SQLException{int i=start;for(String v:values)q.setString(i++,v);return i;}
+    private static void where(StringBuilder s,String[] pk){for(int i=0;i<pk.length;i++){if(i>0)s.append(" AND ");s.append(quote(pk[i])).append(" IS ?");}}
+    private static int insert(SqliteDatabase db,String t,String[] names,String[] values)throws SQLException{
+        requireTable(db,t);validatePairs(names,values);if(names.length==0)throw new IllegalArgumentException("Choose columns");validateColumns(db,t,names);
+        StringBuilder s=new StringBuilder("INSERT INTO "+quote(t)+" (");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append(quote(names[i]));}
+        s.append(") VALUES (");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append('?');}s.append(')');
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){bind(q,values,1);return q.executeUpdate();}
+    }
+    private static int update(SqliteDatabase db,String t,String[] names,String[] values,String[] pk,String[] old)throws SQLException{
+        requireTable(db,t);validatePairs(names,values);validatePairs(pk,old);if(pk.length==0)throw new IllegalArgumentException("Table has no primary key");validateColumns(db,t,names);validateColumns(db,t,pk);
+        StringBuilder s=new StringBuilder("UPDATE "+quote(t)+" SET ");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append(quote(names[i])).append("=?");}s.append(" WHERE ");where(s,pk);
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){int n=bind(q,values,1);bind(q,old,n);return q.executeUpdate();}
+    }
+    private static int delete(SqliteDatabase db,String t,String[] pk,String[] old)throws SQLException{
+        requireTable(db,t);validatePairs(pk,old);if(pk.length==0)throw new IllegalArgumentException("Table has no primary key");validateColumns(db,t,pk);
+        StringBuilder s=new StringBuilder("DELETE FROM "+quote(t)+" WHERE ");where(s,pk);
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){bind(q,old,1);return q.executeUpdate();}
+    }
+    private static Object runSql(SqliteDatabase db,String sql)throws SQLException{
+        if(sql==null||sql.trim().isEmpty())throw new IllegalArgumentException("SQL is empty");if(multiple(sql))throw new IllegalArgumentException("Execute one SQL statement at a time");
+        try(Connection c=db.openConnection();Statement s=c.createStatement()){s.setQueryTimeout(30);s.setMaxRows(SQL_MAX_ROWS);boolean result=s.execute(sql);Map<String,Object> out=new LinkedHashMap<String,Object>();
+            if(result){List<String> names=new ArrayList<String>();List<Object> rows=new ArrayList<Object>();try(ResultSet r=s.getResultSet()){ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)names.add(md.getColumnLabel(i));while(r.next()){List<Object> row=new ArrayList<Object>();for(int i=1;i<=md.getColumnCount();i++)row.add(r.getObject(i));rows.add(row);}}
+                out.put("columns",names);out.put("rows",rows);out.put("maxRows",SQL_MAX_ROWS);
+            }else{out.put("affectedRows",s.getUpdateCount());out.put("message","Statement executed");}return out;
+        }
+    }
+    private static boolean multiple(String sql){boolean a=false,b=false;for(int i=0;i<sql.length();i++){char x=sql.charAt(i);if(x=='\''&&!b){if(a&&i+1<sql.length()&&sql.charAt(i+1)=='\''){i++;continue;}a=!a;}else if(x=='"'&&!a){if(b&&i+1<sql.length()&&sql.charAt(i+1)=='"'){i++;continue;}b=!b;}else if(x==';'&&!a&&!b){for(int j=i+1;j<sql.length();j++)if(!Character.isWhitespace(sql.charAt(j)))return true;}}return false;}
+    private static String firstWord(String s){if(s==null)return "unknown";String x=s.trim();int i=x.indexOf(' ');return (i<0?x:x.substring(0,i)).toUpperCase();}
+    private static Map<String,Object> changed(String action,int n){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("message",action);m.put("affectedRows",n);return m;}
+    private static Map<String,Object> error(String s){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("error",s==null?"Database error":s);return m;}
+    private static void write(HttpServletResponse r,Object o)throws IOException{r.getWriter().write(json(o));}
+    private static String json(Object v){
+        if(v==null)return "null";if(v instanceof Number||v instanceof Boolean)return String.valueOf(v);
+        if(v instanceof Map){StringBuilder b=new StringBuilder("{");boolean f=true;for(Object z:((Map<?,?>)v).entrySet()){Map.Entry<?,?> e=(Map.Entry<?,?>)z;if(!f)b.append(',');f=false;b.append(json(String.valueOf(e.getKey()))).append(':').append(json(e.getValue()));}return b.append('}').toString();}
+        if(v instanceof Iterable){StringBuilder b=new StringBuilder("[");boolean f=true;for(Object x:(Iterable<?>)v){if(!f)b.append(',');f=false;b.append(json(x));}return b.append(']').toString();}
+        String s=String.valueOf(v);StringBuilder b=new StringBuilder("\"");
+        for(int i=0;i<s.length();i++){char c=s.charAt(i);switch(c){case '"':b.append("\\\"");break;case '\\':b.append("\\\\");break;case '\n':b.append("\\n");break;case '\r':b.append("\\r");break;case '\t':b.append("\\t");break;default:if(c<32)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}
+        return b.append('"').toString();
+    }
+}
