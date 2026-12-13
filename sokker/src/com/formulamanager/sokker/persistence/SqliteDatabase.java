@@ -18,8 +18,8 @@ import java.sql.Statement;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 1;
-    private static final String SCHEMA_ID = "sokker-native-relational-import-final";
+    private static final int SCHEMA_VERSION = 2;
+    private static final String SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
