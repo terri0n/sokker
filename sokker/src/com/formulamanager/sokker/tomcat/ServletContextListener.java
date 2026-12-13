@@ -86,7 +86,7 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 			SqlitePersistence.initialize(asistenteDirectory, factorxDirectory);
 			System.out.println((SqlitePersistence.isMigrationCompleted()
 					? "Persistencia SQLite inicializada: "
-					: "Esquemas SQLite preparados; migración pendiente. Invocar /admin/migracion-sqlite: ")
+					: "Rutas SQLite configuradas; bases de datos pendientes de crear mediante /admin/migracion-sqlite: ")
 					+ SqlitePersistence.getAsistenteDatabaseFile() + " / "
 					+ SqlitePersistence.getFactorxDatabaseFile());
 		} catch (Exception e) {
