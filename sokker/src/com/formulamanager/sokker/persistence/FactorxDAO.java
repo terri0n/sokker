@@ -137,7 +137,7 @@ public final class FactorxDAO {
      * two populated aliases silently; an empty placeholder is harmless.
      */
     private static void validateUniqueDocuments(Connection connection, List<String> documents,
-            SqlitePropertiesStore legacy) throws SQLException {
+            SqlitePropertiesStore legacy) throws IOException, SQLException {
         Map<String, String> sourceByCanonicalPath = new HashMap<String, String>();
         for (String path : documents) {
             if (!isFactorxDocument(path)) continue;
