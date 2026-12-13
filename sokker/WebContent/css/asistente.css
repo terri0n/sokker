@@ -292,6 +292,13 @@ textarea:focus-visible {
 
 .fondo_tabla tbody tr:hover {
 	background-color: #c9e4f6;
+	color: #075985;
+	font-weight: 600;
+}
+
+.fondo_tabla tbody tr:hover a {
+	color: #075985;
+	text-decoration: underline;
 }
 
 /* Quita algo de transparencia a los popups */
