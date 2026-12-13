@@ -115,6 +115,7 @@ public final class FactorxPlayerModelHarness {
         }
         preserveHistoricalEntriesWithoutPid();
         rejectNumericSnapshotAliases();
+        migrateLegacyInterSuffixToVenezuela();
     }
 
     private static void rejectNumericSnapshotAliases() throws Exception {
@@ -190,6 +191,50 @@ public final class FactorxPlayerModelHarness {
             }
             require(Files.exists(factorx.resolve("historico.properties51")),
                     "Historical Factor X source without PID must remain intact");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+
+    private static void migrateLegacyInterSuffixToVenezuela() throws Exception {
+        Path root = Files.createTempDirectory("factorx-legacy-inter-migration-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-legacy-inter-migration-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            writeLegacyPlayerFile(factorx.resolve("config.properties_inter"), 99234, 19, 1133);
+            Properties formation = new Properties();
+            formation.setProperty("formacion", "_541");
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("factorx.properties_inter").toFile())) {
+                formation.store(output, null);
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
+            List<JugadorFactorX> imported = FactorxJugadorBO.leer_jugadores(
+                    TIPO_FACTORX.Venezuela, FactorxBO.getEdicion(1133), true);
+            require(imported.size() == 1 && imported.get(0).getPid() == 99234,
+                    "Legacy _inter players must be imported into the Venezuela scope");
+            require(FactorxBO.leer_formacion(TIPO_FACTORX.Venezuela) == FORMACIONES._541,
+                    "Legacy _inter formation must be imported into the Venezuela scope");
+            try (Connection connection = DriverManager.getConnection(
+                    "jdbc:sqlite:" + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
+                 PreparedStatement query = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM legacy_import_manifest WHERE domain='FACTOR_X' "
+                    + "AND path IN ('config.properties_inter','factorx.properties_inter')")) {
+                try (ResultSet result = query.executeQuery()) {
+                    require(result.next() && result.getInt(1) == 2,
+                            "Legacy _inter source filenames must be tracked in the import manifest");
+                }
+            }
+            require(Files.exists(factorx.resolve("config.properties_inter"))
+                    && Files.exists(factorx.resolve("factorx.properties_inter")),
+                    "Legacy source files must remain untouched during import");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
