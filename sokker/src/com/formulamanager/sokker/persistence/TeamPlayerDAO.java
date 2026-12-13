@@ -553,6 +553,18 @@ public final class TeamPlayerDAO {
         }
     }
 
+    /**
+     * Main-page read: only the current and immediately previous snapshot are
+     * needed for the comparison indicators. Older training history is loaded
+     * by the per-player detail endpoint.
+     */
+    public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
+            throws SQLException {
+        try (Connection c = database.openConnection()) {
+            return loadRelational(c, tid, recordType, 0, null, 2);
+        }
+    }
+
     /** Reads the current roster using the caller's active update transaction. */
     public Map<Integer, TeamPlayerRecord> loadRelationalWithinTransaction(
             Connection c, int tid, String recordType) throws SQLException {
@@ -580,7 +592,14 @@ public final class TeamPlayerDAO {
 
     private Map<Integer, TeamPlayerRecord> loadRelational(
             Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid) throws SQLException {
+        return loadRelational(c, tid, recordType, snapshotRound, onlyPid, 0);
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
+            int maxSnapshotsPerPlayer) throws SQLException {
         validate(tid, recordType, snapshotRound);
+        if (maxSnapshotsPerPlayer < 0) throw new IllegalArgumentException("maxSnapshotsPerPlayer must be non-negative");
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
         Map<String, TeamPlayerRecord.Snapshot> snapshotIndex =
@@ -590,11 +609,15 @@ public final class TeamPlayerDAO {
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                     (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid,snapshot_index")) {
+                     (onlyPid == null ? "" : "AND pid=? ") +
+                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
+                     "ORDER BY pid,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
             snapshotQuery.setString(2, recordType);
             snapshotQuery.setInt(3, snapshotRound);
-            if (onlyPid != null) snapshotQuery.setInt(4, onlyPid.intValue());
+            int parameterIndex = 4;
+            if (onlyPid != null) snapshotQuery.setInt(parameterIndex++, onlyPid.intValue());
+            if (maxSnapshotsPerPlayer > 0) snapshotQuery.setInt(parameterIndex, maxSnapshotsPerPlayer);
             try (ResultSet r = snapshotQuery.executeQuery()) {
                 while (r.next()) {
                     int pid = r.getInt(1);
@@ -638,11 +661,15 @@ public final class TeamPlayerDAO {
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid,snapshot_index,ordinal")) {
+                    (onlyPid == null ? "" : "AND pid=? ") +
+                    (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
+                    "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
                 extensionQuery.setString(2, recordType);
                 extensionQuery.setInt(3, snapshotRound);
-                if (onlyPid != null) extensionQuery.setInt(4, onlyPid.intValue());
+                int parameterIndex = 4;
+                if (onlyPid != null) extensionQuery.setInt(parameterIndex++, onlyPid.intValue());
+                if (maxSnapshotsPerPlayer > 0) extensionQuery.setInt(parameterIndex, maxSnapshotsPerPlayer);
                 try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
                         TeamPlayerRecord.Snapshot row = snapshotIndex.get(r.getInt(1) + ":" + r.getInt(2));
