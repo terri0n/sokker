@@ -87,6 +87,7 @@ jobs:
             -failFast \
             -die1 \
             WEB-INF/jsp/asistente/entrenamiento.jsp \
+            WEB-INF/jsp/admin/database.jsp \
             jsp/asistente/asistente.jsp \
             jsp/asistente/repararEdadesUltimosEntrenamientos.jsp
 
