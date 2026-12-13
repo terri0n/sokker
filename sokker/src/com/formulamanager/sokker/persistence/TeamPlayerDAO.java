@@ -22,6 +22,9 @@ import java.util.regex.Pattern;
 public final class TeamPlayerDAO {
     private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
     private static final Pattern PID = Pattern.compile("[0-9]+");
+    private static final Pattern NTDB_PATH = Pattern.compile("^([0-9]+)(?:_historico)\\.properties$");
+    private static final int NTDB_U21_OFFSET = 400;
+    private static final int NTDB_COUNTRY_COUNT = 106;
     private final SqliteDatabase database;
 
     /** Former-club snapshots and the incoming-transfer boundaries that select the tenure. */
@@ -53,6 +56,26 @@ public final class TeamPlayerDAO {
 
     public static boolean isManagedPath(String path) {
         return path!=null && PATH.matcher(path.replace('\\','/')).matches();
+    }
+
+    /**
+     * NTDB selection files share the numeric filename shape of club rosters,
+     * but their dataset key is a country/selection ID, not a club TID.
+     */
+    public static boolean isNtdbSelectionId(int selectionId) {
+        int countryId = selectionId >= NTDB_U21_OFFSET
+                ? selectionId - NTDB_U21_OFFSET : selectionId;
+        return countryId >= 1 && countryId <= NTDB_COUNTRY_COUNT
+                && (selectionId <= NTDB_COUNTRY_COUNT
+                        || (selectionId > NTDB_U21_OFFSET && selectionId <= NTDB_U21_OFFSET + NTDB_COUNTRY_COUNT));
+    }
+
+    public static boolean isNtdbDocumentPath(String path) {
+        if (path == null || path.indexOf('/') >= 0 || path.indexOf('\\\\') >= 0) return false;
+        Matcher matcher = NTDB_PATH.matcher(path);
+        if (!matcher.matches()) return false;
+        try { return isNtdbSelectionId(Integer.parseInt(matcher.group(1))); }
+        catch (NumberFormatException invalid) { return false; }
     }
 
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
@@ -405,8 +428,8 @@ public final class TeamPlayerDAO {
         if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
-                "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player) " +
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
                 "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
                 "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
@@ -420,7 +443,7 @@ public final class TeamPlayerDAO {
                 TeamPlayerRecord record = entry.getValue();
                 boolean juniorRecordType = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
                 if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
-                        || record.tid != tid || record.snapshots.isEmpty()
+                        || record.datasetTid != tid || record.snapshots.isEmpty()
                         || record.junior != juniorRecordType) {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
@@ -453,6 +476,7 @@ public final class TeamPlayerDAO {
                 core.setInt(24, record.bot ? 1 : 0);
                 setInteger(core, 25, record.edition);
                 core.setInt(26, record.fieldPlayer ? 1 : 0);
+                core.setInt(27, record.tid);
                 core.executeUpdate();
 
                 for (int i = 0; i < record.snapshots.size(); i++) {
@@ -615,7 +639,7 @@ public final class TeamPlayerDAO {
             try (PreparedStatement coreQuery = c.prepareStatement(
                     "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
                     "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
-                    "bot,edition,field_player FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? " +
+                    "bot,edition,field_player,player_tid FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? " +
                     (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid")) {
                 coreQuery.setInt(1, tid);
                 coreQuery.setString(2, recordType);
@@ -637,7 +661,9 @@ public final class TeamPlayerDAO {
                                 || "JUVENILE_HISTORY".equals(recordType);
                         if (juniorRecord != juniorRecordType)
                             throw new SQLException("Typed player record has the wrong model type for PID " + pid);
-                        TeamPlayerRecord record = new TeamPlayerRecord(pid, tid, juniorRecord,
+                        Integer playerTid = getInteger(r, 24);
+                        TeamPlayerRecord record = new TeamPlayerRecord(pid,
+                                playerTid == null ? tid : playerTid.intValue(), tid, juniorRecord,
                                 r.getString(3), r.getString(4), getInteger(r, 5), date, r.getInt(7) != 0,
                                 getInteger(r, 8), getInteger(r, 9), getInteger(r, 10), getInteger(r, 11),
                                 r.getString(12), getInteger(r, 13), getInteger(r, 14), getInteger(r, 15),
@@ -986,9 +1012,13 @@ public final class TeamPlayerDAO {
                     entity = new com.formulamanager.sokker.entity.Jugador(Integer.valueOf(pid),
                             fields, true, null, null, owner, null, null);
                 }
-                entity.setTid(Integer.valueOf(tid));
-                TeamPlayerRecord record = TeamPlayerRecord.fromEntity(entity);
-                if (record.pid != pid || record.tid != tid || record.junior != juvenile) {
+                boolean ntdbDocument = isNtdbDocumentPath(path);
+                if (!ntdbDocument) entity.setTid(Integer.valueOf(tid));
+                TeamPlayerRecord record = ntdbDocument
+                        ? TeamPlayerRecord.fromEntity(entity, tid, true)
+                        : TeamPlayerRecord.fromEntity(entity);
+                if (record.pid != pid || record.datasetTid != tid
+                        || (!ntdbDocument && record.tid != tid) || record.junior != juvenile) {
                     throw new IllegalArgumentException("Parsed identity or model type does not match source key");
                 }
                 records.put(Integer.valueOf(pid), record);
@@ -1132,9 +1162,10 @@ public final class TeamPlayerDAO {
         List<Integer> tids = new ArrayList<Integer>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT DISTINCT tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 ORDER BY tid");
+                 "SELECT source_path,tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 ORDER BY tid");
              ResultSet r = q.executeQuery()) {
-            while (r.next()) tids.add(Integer.valueOf(r.getInt(1)));
+            while (r.next()) if (!isNtdbDocumentPath(r.getString(1)))
+                tids.add(Integer.valueOf(r.getInt(2)));
         }
         return Collections.unmodifiableList(tids);
     }
@@ -1143,9 +1174,12 @@ public final class TeamPlayerDAO {
         List<Integer> tids = new ArrayList<Integer>();
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(
-                 "SELECT DISTINCT tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 AND updated_at>? ORDER BY updated_at DESC,tid")) {
+                 "SELECT source_path,tid FROM team_player_document WHERE record_type='PLAYER' AND snapshot_round=0 AND updated_at>? ORDER BY updated_at DESC,tid")) {
             q.setLong(1, since);
-            try (ResultSet r = q.executeQuery()) { while (r.next()) tids.add(Integer.valueOf(r.getInt(1))); }
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) if (!isNtdbDocumentPath(r.getString(1)))
+                    tids.add(Integer.valueOf(r.getInt(2)));
+            }
         }
         return Collections.unmodifiableList(tids);
     }
