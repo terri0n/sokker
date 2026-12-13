@@ -203,7 +203,7 @@ public final class SqliteDatabase {
                     "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
                     "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
                     "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
-                    "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1))," +
+                    "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1)), player_tid INTEGER," +
                     "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
                     "ON team_player_relational(tid,record_type,pid)");
