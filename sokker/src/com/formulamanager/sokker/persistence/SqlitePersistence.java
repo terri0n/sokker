@@ -121,6 +121,18 @@ public final class SqlitePersistence {
         File asistenteRoot = asistenteMigrationRoot;
         File currentFactorxRoot = factorxSourceRoot;
 
+        // Do not let SQLite's JDBC URL silently recreate a deleted database as
+        // an empty file during migration. Startup owns schema creation; at this
+        // point both configured databases must already exist on disk.
+        if (asistenteDatabaseFile == null || !asistenteDatabaseFile.isFile()) {
+            throw new IOException("No existe la base de datos SQLite de Sokker Asistente: "
+                    + asistenteDatabaseFile + ". No se ha iniciado la migración.");
+        }
+        if (factorxDatabaseFile == null || !factorxDatabaseFile.isFile()) {
+            throw new IOException("No existe la base de datos SQLite de Factor X: "
+                    + factorxDatabaseFile + ". No se ha iniciado la migración.");
+        }
+
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
         // imported into a live database.
@@ -429,7 +441,21 @@ public final class SqlitePersistence {
     }
 
     public static boolean isMigrationCompleted() {
-        return asistente != null && factorxRoot != null;
+        // The in-memory routing objects are not proof of a durable migration:
+        // database files may have been removed or replaced while Tomcat stayed up.
+        if (asistente == null || factorxRoot == null
+                || asistenteDatabase == null || factorxDatabase == null
+                || asistenteDatabaseFile == null || factorxDatabaseFile == null
+                || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
+            return false;
+        }
+        try {
+            return migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+        } catch (SQLException e) {
+            // A missing/corrupt schema must never be reported as COMPLETED.
+            return false;
+        }
     }
 
     public static boolean isMigrationInProgress() {
