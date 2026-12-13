@@ -53,7 +53,7 @@
 		indice++;
 	}
 	request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(indice));
-	pageContext.setAttribute("lista", lista);
+	jspContext.setAttribute("lista", lista);
 %>
 
 	<thead>
