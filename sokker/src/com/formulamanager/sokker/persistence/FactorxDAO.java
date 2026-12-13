@@ -7,7 +7,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -104,6 +106,7 @@ public final class FactorxDAO {
                 try(PreparedStatement q=connection.prepareStatement("SELECT 1 FROM factorx_migration WHERE name=?")) {
                     q.setString(1,marker); try(ResultSet r=q.executeQuery()){done=r.next();}
                 }
+                if (!done) validateUniqueDocuments(connection, documents, legacy);
                 for(String path:documents) {
                     if(!isFactorxDocument(path)) continue;
                     if(!done) migrateDocument(connection,path,legacy.load(connection,path));
@@ -125,6 +128,29 @@ public final class FactorxDAO {
             if (isFactorxDocument(path)) {
                 File source = new File(root, path.replace('/', File.separatorChar));
                 legacy.retireImportedSource(source, path);
+            }
+        }
+    }
+
+    /**
+     * "_inter" and "_venezuela" are aliases for the same dataset. Never merge
+     * two populated aliases silently; an empty placeholder is harmless.
+     */
+    private static void validateUniqueDocuments(Connection connection, List<String> documents,
+            SqlitePropertiesStore legacy) throws IOException, SQLException {
+        Map<String, String> sourceByCanonicalPath = new HashMap<String, String>();
+        for (String path : documents) {
+            if (!isFactorxDocument(path)) continue;
+            String canonicalPath = path.endsWith("_inter")
+                    ? path.substring(0, path.length() - "_inter".length()) + "_venezuela"
+                    : path;
+            String previous = sourceByCanonicalPath.put(canonicalPath, path);
+            if (previous == null) continue;
+            Properties first = legacy.load(connection, previous);
+            Properties second = legacy.load(connection, path);
+            if (first != null && !first.isEmpty() && second != null && !second.isEmpty()) {
+                throw new SQLException("Conflicting Factor X legacy aliases for the same dataset: "
+                        + previous + " and " + path);
             }
         }
     }
@@ -244,8 +270,9 @@ public final class FactorxDAO {
 
     private static TIPO_FACTORX scope(String suffix) throws SQLException {
         for(TIPO_FACTORX t:TIPO_FACTORX.values()) if(t.getSufijo().equals(suffix)) return t;
-        // Older source versions used "_inter" for the Venezuela scope.
-        if("_inter".equals(suffix)) return TIPO_FACTORX.Venezuela;
+        // Both names have existed in legacy installations: "_inter" is the
+        // enum's historical suffix, while "_venezuela" is the normalized name.
+        if("_inter".equals(suffix) || "_venezuela".equals(suffix)) return TIPO_FACTORX.Venezuela;
         throw new SQLException("Unknown Factor X scope suffix: "+suffix);
     }
     private static String required(Properties p,String key,String path) throws SQLException {

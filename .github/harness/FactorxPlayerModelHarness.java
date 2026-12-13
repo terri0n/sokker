@@ -36,8 +36,20 @@ public final class FactorxPlayerModelHarness {
                     formation.store(out,null);
                 }
             }
+            // Newer installations may use the canonical "_venezuela" suffix
+            // although the current enum still writes the historical "_inter" suffix.
+            writeLegacyPlayerFile(factorxDirectory.resolve("historico.properties31_venezuela"),7999,20,1100);
             SqlitePersistence.initialize(assistant.toFile(),factorxDirectory.toFile());
             SqlitePersistence.migrateLegacy();
+            List<JugadorFactorX> canonicalVenezuela=FactorxJugadorBO.leer_jugadores(
+                    TIPO_FACTORX.Venezuela,31,false);
+            boolean canonicalPlayerFound=false;
+            for(JugadorFactorX imported:canonicalVenezuela) {
+                if(imported.getPid()==7999) canonicalPlayerFound=true;
+            }
+            require(canonicalPlayerFound,"Canonical _venezuela legacy suffix was not imported into Venezuela scope");
+            require(!Files.exists(factorxDirectory.resolve("historico.properties31_venezuela")),
+                    "Canonical Venezuela history file was not retired after verified import");
             for(TIPO_FACTORX type:TIPO_FACTORX.values()) {
                 JugadorFactorX player=new JugadorFactorX();
                 player.setPid(7000+type.ordinal()); player.setNombre("Player "+type.name());
@@ -53,7 +65,11 @@ public final class FactorxPlayerModelHarness {
                 player.setOriginal(original);
 
                 List<JugadorFactorX> importedCurrent=FactorxJugadorBO.leer_jugadores(type,FactorxBO.getEdicion(1100),true);
-                require(importedCurrent.size()==1 && importedCurrent.get(0).getPid()==7000+type.ordinal(),"Legacy current players were not migrated for "+type);
+                boolean legacyPlayerFound=false;
+                for(JugadorFactorX imported:importedCurrent) {
+                    if(imported.getPid()==7000+type.ordinal()) legacyPlayerFound=true;
+                }
+                require(legacyPlayerFound,"Legacy current players were not migrated for "+type);
                 List<JugadorFactorX> importedHistory=FactorxJugadorBO.leer_jugadores(type,30,false);
                 require(importedHistory.size()==1,"Legacy history was not migrated for "+type);
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);

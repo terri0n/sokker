@@ -148,6 +148,16 @@ public final class SqlitePersistence {
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
             throws SQLException {
+        if (database == null || database.getDatabaseFile() == null
+                || !database.getDatabaseFile().isFile()) return false;
+        try (Connection connection = database.openConnection();
+             PreparedStatement tableQuery = connection.prepareStatement(
+                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            tableQuery.setString(1, table);
+            try (ResultSet tableResult = tableQuery.executeQuery()) {
+                if (!tableResult.next()) return false;
+            }
+        }
         try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT 1 FROM " + table + " WHERE name=?")) {
@@ -264,7 +274,18 @@ public final class SqlitePersistence {
     }
 
     public static boolean isMigrationCompleted() {
-        return asistente != null && factorxRoot != null;
+        if (asistente == null || factorxRoot == null
+                || asistenteDatabase == null || factorxDatabase == null
+                || asistenteDatabaseFile == null || factorxDatabaseFile == null
+                || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
+            return false;
+        }
+        try {
+            return migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     public static boolean isConfigured() {
