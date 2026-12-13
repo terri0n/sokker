@@ -69,7 +69,7 @@
 	<script type="text/javascript" src="${pageContext.request.contextPath}/js/util.js"></script>
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?10">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?15">
 	<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7610610063984650" crossorigin="anonymous"></script>
 
 	<meta http-equiv="Content-Type" content="text/html; UTF-8">
@@ -142,7 +142,7 @@
 		<%----------%>
 		<div class="menu" style="border-radius: 50px;">
 			<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
-				<img width="175" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 175px; max-width: none; height: auto; margin: 0 auto;" />
+				<img width="305" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 305px; max-width: 100%; height: auto; margin: 0 auto;" />
 			</div>
 		</div>
 		
