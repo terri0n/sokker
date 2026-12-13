@@ -288,7 +288,8 @@ textarea:focus-visible {
 
 .fondo_tabla tbody tr,
 .fondo_tabla tbody tr td {
-	transition: background-color 140ms ease, color 140ms ease;
+	/* El fondo debe seguir al hover inmediatamente, sin quedarse iluminado al salir. */
+	transition: color 100ms ease;
 }
 
 .fondo_tabla tbody tr:hover,
