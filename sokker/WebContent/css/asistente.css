@@ -44,10 +44,12 @@ hr {
 }
 .boton {
 	color: black;
-	background-color: lightgray; 
-	border: 1px solid gray;
-	border-radius: 2px;
-	padding: 1px;
+	background: linear-gradient(180deg, #ffffff 0%, #e7f0f7 100%);
+	border: 1px solid #9aafbf;
+	border-radius: 6px;
+	padding: 3px 7px;
+	box-shadow: 0 1px 2px rgba(20, 50, 75, 0.12);
+	transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 	min-width: 16px;
 	min-height: 16px;
 	cursor: pointer;
@@ -63,8 +65,9 @@ hr {
 	background-color: pink;
 }
 .boton:hover {
-	background-color: cyan; 
-	border-color: Darkcyan;
+	background: linear-gradient(180deg, #eaf6ff 0%, #c9e5f8 100%);
+	border-color: #4383ad;
+	box-shadow: 0 2px 5px rgba(20, 65, 95, 0.2);
 }
 .peque {
 	line-height: 10px;
@@ -93,9 +96,7 @@ tfoot th:last-child {
 	border-bottom-right-radius: 5px;
 }
 .fondo_tabla thead th, tfoot th {
-	background-color: #539bcd;
-	/*background-image: url("img/cabecera.png");
-	background-size: contain;*/
+	background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
 	color: white;
 	font-weight: bold;
 }
@@ -232,11 +233,12 @@ tfoot, .peque {
 }
 .cabecera {
 	color: white;
-	background-color: #539bcddd;
+	background: linear-gradient(100deg, #397da9dd 0%, #539bcddd 55%, #72b1d8dd 100%);
 	font-weight: bolder;
-	border-top-left-radius: 5px;
-	border-top-right-radius: 5px;
-	padding: 1px;
+	border-top-left-radius: 7px;
+	border-top-right-radius: 7px;
+	padding: 3px 6px;
+	text-shadow: 0 1px 1px rgba(0, 35, 60, 0.25);
 }
 #menu_principal .cabecera:hover {
 	background-color: #f8fcffdd;
@@ -257,7 +259,7 @@ tfoot, .peque {
 	background-color: #ddeeffdd;
 }
 .doble {
-	background: linear-gradient(90deg, #f8fcffdd 0% 50%, #ddeeffdd 50% 100%);
+	background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%);
 }
 .bloque {
 	padding: 10px;
@@ -272,6 +274,26 @@ tfoot, .peque {
 	border-bottom-right-radius: 5px;
 }
 
+/* Estados de interacción y detalles visuales comunes. */
+.boton:focus-visible,
+.boton_menu:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 2px solid #176b9e;
+	outline-offset: 2px;
+}
+
+.fondo_tabla tbody tr {
+	transition: background-color 140ms ease;
+}
+
+.fondo_tabla tbody tr:hover {
+	background-color: #c9e4f6;
+}
+
 /* Quita algo de transparencia a los popups */
 .editar {
 	background-color: #b2d1e8f8;
@@ -281,8 +303,10 @@ tfoot, .peque {
 }
 .tabla {
 	display: inline-block; 
-	background-color: #1d4866; 
-	border-radius: 5px;
+	background: linear-gradient(145deg, #285d80 0%, #1d4866 100%);
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 8px;
+	box-shadow: 0 3px 10px rgba(8, 33, 51, 0.2);
 }
 .texto_3d {
     font-size: 40px;
@@ -396,9 +420,11 @@ tfoot, .peque {
 
 .boton_menu {
 	display:inline-block;
-	background-color: #539bcd; 
-	border: 1px solid #1d4866;
-	border-radius: 2px;
+	background: linear-gradient(180deg, #68add8 0%, #4389ba 100%);
+	border: 1px solid #28658f;
+	border-radius: 7px;
+	box-shadow: 0 2px 4px rgba(8, 33, 51, 0.18);
+	transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
 	cursor: pointer;
 	min-height: 50px;
 	min-width: 50px;
@@ -409,7 +435,9 @@ tfoot, .peque {
 	color: white;
 }
 .boton_menu:hover {
-	opacity: 0.6;
+	filter: brightness(1.08);
+	box-shadow: 0 3px 7px rgba(8, 33, 51, 0.25);
+	transform: translateY(-1px);
 }
 
 /* Botones del menú de acceso: misma altura también en pantallas pequeñas. */
