@@ -252,7 +252,6 @@ public final class AccountDeletionHarness {
         // imports completed before the dedicated test-user migration existed.
         SqliteDatabase assistantDatabase =
                 new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
-        assistantDatabase.initialize();
         new LegacyPropertiesImporter(assistantDatabase, data.toFile()).importAll();
         // Complete the normal account/player import first, but deliberately
         // leave the independent test-user and PID-zero documents pending.
