@@ -1,5 +1,4 @@
 <%@tag import="java.util.List"%>
-<%@tag import="java.util.ArrayList"%>
 <%@tag import="java.util.Collections"%>
 <%@tag import="java.util.Comparator"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
@@ -25,17 +24,8 @@
 	List<Jugador> jugadoresOrdenados = (List<Jugador>) request.getAttribute("jugadores_ordenados_demarcacion");
 	if (jugadoresOrdenados == null) {
 		List<Jugador> todosLosJugadores = (List<Jugador>) request.getAttribute("jugadores");
-		jugadoresOrdenados = todosLosJugadores == null
-				? new ArrayList<Jugador>() : new ArrayList<Jugador>(todosLosJugadores);
-		// Collections.sort es estable: conserva el orden original dentro de cada demarcación.
-		Collections.sort(jugadoresOrdenados, new Comparator<Jugador>() {
-			@Override
-			public int compare(Jugador a, Jugador b) {
-				int ordenA = a.getDemarcacion() == null ? Jugador.DEMARCACION_ASISTENTE.values().length : a.getDemarcacion().ordinal();
-				int ordenB = b.getDemarcacion() == null ? Jugador.DEMARCACION_ASISTENTE.values().length : b.getDemarcacion().ordinal();
-				return ordenA < ordenB ? -1 : ordenA == ordenB ? 0 : 1;
-			}
-		});
+		// El DAO ya entrega la lista ordenada por demarcación y valor desde SQLite.
+		jugadoresOrdenados = todosLosJugadores == null ? Collections.<Jugador>emptyList() : todosLosJugadores;
 		request.setAttribute("jugadores_ordenados_demarcacion", jugadoresOrdenados);
 		request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(0));
 	}
