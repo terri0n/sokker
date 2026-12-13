@@ -54,15 +54,8 @@ public final class SqlitePersistence {
             return;
         }
 
-        ensureDirectory(asistenteRoot);
-        ensureDirectory(factorxDataRoot);
         SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
         SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
-
-        // Both independent schemas are initialized directly; only Asistente
-        // retains the generic auxiliary-properties store.
-        newAsistenteDatabase.initialize();
-        newFactorxDatabase.initialize();
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
@@ -70,9 +63,18 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
+        // Startup must not create new database files or schemas. If a database
+        // already exists, validate its definitive schema so an existing
+        // completed installation can be activated. Missing databases are
+        // created only by the administrator-triggered migration.
+        if (asistenteDatabaseFile.isFile()) newAsistenteDatabase.initialize();
+        if (factorxDatabaseFile.isFile()) newFactorxDatabase.initialize();
+
         // A previously completed migration is recognized only after its
         // manifests, source hashes and database integrity are revalidated.
-        activateIfComplete();
+        if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
+            activateIfComplete();
+        }
     }
 
     private static void activateIfComplete() throws IOException, SQLException {
@@ -121,17 +123,12 @@ public final class SqlitePersistence {
         File asistenteRoot = asistenteMigrationRoot;
         File currentFactorxRoot = factorxSourceRoot;
 
-        // Do not let SQLite's JDBC URL silently recreate a deleted database as
-        // an empty file during migration. Startup owns schema creation; at this
-        // point both configured databases must already exist on disk.
-        if (asistenteDatabaseFile == null || !asistenteDatabaseFile.isFile()) {
-            throw new IOException("No existe la base de datos SQLite de Sokker Asistente: "
-                    + asistenteDatabaseFile + ". No se ha iniciado la migración.");
-        }
-        if (factorxDatabaseFile == null || !factorxDatabaseFile.isFile()) {
-            throw new IOException("No existe la base de datos SQLite de Factor X: "
-                    + factorxDatabaseFile + ". No se ha iniciado la migración.");
-        }
+        // Create the definitive database files and schemas on explicit migration
+        // request, never as a side effect of ordinary Tomcat startup.
+        ensureDirectory(asistenteRoot);
+        ensureDirectory(currentFactorxRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
 
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
