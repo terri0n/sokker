@@ -74,7 +74,10 @@ public final class TeamPlayerRecord {
     }
 
     public final int pid;
+    /** Actual Sokker club TID carried by the player payload (zero is valid for NTDB records). */
     public final int tid;
+    /** Dataset key: a club TID for club rosters, or a country/selection ID for NTDB. */
+    public final int datasetTid;
     public final boolean junior;
     public final String name;
     public final String assistantDemarcation;
@@ -99,7 +102,7 @@ public final class TeamPlayerRecord {
     public final boolean fieldPlayer;
     public final List<Snapshot> snapshots;
 
-    TeamPlayerRecord(int pid, int tid, boolean junior, String name,
+    TeamPlayerRecord(int pid, int tid, int datasetTid, boolean junior, String name,
             String assistantDemarcation, Integer countryId, Date updatedAt, boolean updated,
             Integer cards, Integer nationalTeam, Integer injury, Integer saleStatus, String notes,
             Integer salary, Integer height, Integer weight, Integer bmi, Double talent,
@@ -107,6 +110,7 @@ public final class TeamPlayerRecord {
             boolean fieldPlayer, List<Snapshot> snapshots) {
         this.pid = pid;
         this.tid = tid;
+        this.datasetTid = datasetTid;
         this.junior = junior;
         this.name = name;
         this.assistantDemarcation = assistantDemarcation;
@@ -133,9 +137,18 @@ public final class TeamPlayerRecord {
     }
 
     public static TeamPlayerRecord fromEntity(Jugador player) {
+        if (player == null || player.getTid() == null) {
+            throw new IllegalArgumentException("A persisted player requires a TID");
+        }
+        return fromEntity(player, player.getTid().intValue(), false);
+    }
+
+    static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
         if (player == null || player.getPid() == null || player.getTid() == null
-                || player.getPid().intValue() < 0 || player.getTid().intValue() <= 0) {
-            throw new IllegalArgumentException("A persisted player requires positive PID and TID");
+                || player.getPid().intValue() < 0 || player.getTid().intValue() < 0
+                || (!allowUnknownClubTid && player.getTid().intValue() == 0)
+                || datasetTid <= 0) {
+            throw new IllegalArgumentException("A persisted player requires a valid PID, dataset ID and club TID");
         }
         boolean junior = player instanceof Juvenil;
         List<Snapshot> snapshots = new ArrayList<Snapshot>();
@@ -147,7 +160,7 @@ public final class TeamPlayerRecord {
             if (cursor.isOriginalCompartido()) break;
             cursor = cursor.getOriginal();
         }
-        return new TeamPlayerRecord(player.getPid().intValue(), player.getTid().intValue(), junior,
+        return new TeamPlayerRecord(player.getPid().intValue(), player.getTid().intValue(), datasetTid, junior,
                 player.getNombre(), player.getDemarcacion() == null ? null : player.getDemarcacion().name(),
                 player.getPais(), player.getFecha(), player.isActualizado(), player.getTarjetas(),
                 player.getNt(), player.getLesion(), player.getEn_venta(), player.getNotas(),
@@ -159,7 +172,7 @@ public final class TeamPlayerRecord {
     public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
         int count = Math.min(2, snapshots.size());
-        TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, junior, name, assistantDemarcation,
+        TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, datasetTid, junior, name, assistantDemarcation,
                 countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
                 salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
                 edition, fieldPlayer, snapshots.subList(0, count));
@@ -245,7 +258,7 @@ public final class TeamPlayerRecord {
         if (this == value) return true;
         if (!(value instanceof TeamPlayerRecord)) return false;
         TeamPlayerRecord other = (TeamPlayerRecord) value;
-        return pid == other.pid && tid == other.tid && junior == other.junior
+        return pid == other.pid && tid == other.tid && datasetTid == other.datasetTid && junior == other.junior
                 && Objects.equals(name, other.name)
                 && Objects.equals(assistantDemarcation, other.assistantDemarcation)
                 && Objects.equals(countryId, other.countryId)
@@ -272,7 +285,7 @@ public final class TeamPlayerRecord {
 
     @Override
     public int hashCode() {
-        return Objects.hash(Integer.valueOf(pid), Integer.valueOf(tid), Boolean.valueOf(junior),
+        return Objects.hash(Integer.valueOf(pid), Integer.valueOf(tid), Integer.valueOf(datasetTid), Boolean.valueOf(junior),
                 name, assistantDemarcation, countryId, updatedAt, Boolean.valueOf(updated), cards,
                 nationalTeam, injury, saleStatus, notes, salary, height, weight, bmi, talent,
                 Boolean.valueOf(highlight), color, formerOwnerLogin, Boolean.valueOf(bot), edition,
