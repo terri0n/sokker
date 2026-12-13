@@ -41,7 +41,6 @@ public final class FormerClubHistoryPersistenceHarness {
             SqlitePersistence.initialize(assistantRoot, factorxRoot);
             File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
             SqliteDatabase database = new SqliteDatabase(databaseFile, true);
-            database.initialize();
             TeamPlayerDAO dao = new TeamPlayerDAO(database);
 
             Usuario destinationUser = user(DESTINATION_TID, "destination", "Destination");
