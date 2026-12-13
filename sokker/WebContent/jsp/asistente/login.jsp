@@ -206,7 +206,7 @@
 			<%----------%>
 			<div class="menu" style="border-radius: 50px;">
 				<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
-					<img src="${pageContext.request.contextPath}/img/sa.webp" />
+					<img src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; max-width: 100%; height: auto;" />
 				</div>
 			</div>
 
