@@ -10,6 +10,7 @@ public final class NtBotIsolationHarness {
     public static void main(String[] args) throws Exception {
         backgroundRefreshIsBoundToCapturedSelectionId();
         updaterReReadsTheCapturedSelectionBeforeSaving();
+        botDetectionOnlyTreatsNotFoundAsBot();
     }
 
     private static void backgroundRefreshIsBoundToCapturedSelectionId() throws Exception {
@@ -43,6 +44,16 @@ public final class NtBotIsolationHarness {
                 "Bot refresh must re-read the captured target selection before applying asynchronous results");
         require(source.contains("AsistenteBO.grabar_jugadores(jugadores_actuales, tid, jornada_actual, false)"),
                 "Bot refresh must save only to the captured selection id");
+    }
+
+    private static void botDetectionOnlyTreatsNotFoundAsBot() throws Exception {
+        String source = read("sokker/src/com/formulamanager/sokker/bo/NtBotUpdater.java");
+        require(source.contains("catch (SokkerApiHttp.HttpStatusException e)"),
+                "Bot detection must catch the direct HTTP API exception");
+        require(source.contains("if (e.getStatusCode() == 404)"),
+                "Only a 404 response may identify a bot");
+        require(source.contains("throw e;"),
+                "Unexpected HTTP errors must propagate instead of being classified as bots");
     }
 
     private static String read(String path) throws Exception {
