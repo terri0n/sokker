@@ -88,6 +88,12 @@ public final class TeamPlayerDAO {
         }
     }
 
+    public boolean hasClubAccountForTid(int tid) throws SQLException {
+        try (Connection c = database.openConnection()) {
+            return hasAccountForTid(c, tid);
+        }
+    }
+
     public void cleanupTransferProvenanceWithinTransaction(Connection c, int tid) throws SQLException {
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
