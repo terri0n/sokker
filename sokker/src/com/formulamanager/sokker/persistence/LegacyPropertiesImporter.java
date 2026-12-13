@@ -11,13 +11,16 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
- * Imports a read-only snapshot of every .properties file below the configured
- * data directory. Each property is stored once as a key/value row. Unknown
- * keys are retained, and source files are never modified or deleted.
+ * Imports only unmanaged auxiliary .properties documents. User, player and
+ * Factor X files are owned by their typed DAOs and never staged here.
+ * Auxiliary properties remain key/value rows until their own relational DAO
+ * is introduced; source files are always read-only.
  */
 public final class LegacyPropertiesImporter {
     private final SqliteDatabase database;
@@ -57,6 +60,7 @@ public final class LegacyPropertiesImporter {
                     properties.load(new ByteArrayInputStream(bytes));
                     storeFile(connection, path, checksum, canonicalSource.lastModified());
                     storeEntries(connection, path, properties);
+                    verifyEntries(connection, path, properties);
                 }
                 connection.commit();
             } catch (Exception e) {
@@ -68,25 +72,6 @@ public final class LegacyPropertiesImporter {
                 connection.setAutoCommit(true);
             }
         }
-    }
-
-    /**
-     * Deletes an external source only when SQLite still contains the exact
-     * source version imported earlier. This is deliberately a separate step
-     * so callers can wait until all other migrations have committed.
-     */
-    public void retireExternal(File source, String relativePath) throws IOException, SQLException {
-        if (source == null || !source.exists()) return;
-        File canonicalSource = source.getCanonicalFile();
-        if (canonicalSource.toPath().startsWith(sourceDirectory.getCanonicalFile().toPath())) return;
-        String checksum = sha256(Files.readAllBytes(canonicalSource.toPath()));
-        try (Connection connection = database.openConnection()) {
-            String imported = importedChecksum(connection, normalizeRelativePath(relativePath));
-            if (imported == null || !imported.equals(checksum)) {
-                throw new IOException("Refusing to delete an external properties file not verified in SQLite: " + canonicalSource);
-            }
-        }
-        Files.delete(canonicalSource.toPath());
     }
 
     private String importedChecksum(Connection connection, String path) throws SQLException {
@@ -130,8 +115,9 @@ public final class LegacyPropertiesImporter {
                     String importedChecksum = importedChecksum(connection, relativePath);
                     if (importedChecksum != null) {
                         if (!importedChecksum.equals(checksum)) {
-                            throw new SQLException("Legacy properties changed after import; refusing to retire modified source: " + relativePath);
+                            throw new SQLException("Legacy properties changed after import; refusing to overwrite the imported copy: " + relativePath);
                         }
+                        LegacyPropertiesFiles.recordImport(connection, relativePath, file, "GENERIC");
                         unchanged++;
                         continue;
                     }
@@ -139,6 +125,8 @@ public final class LegacyPropertiesImporter {
                     properties.load(new ByteArrayInputStream(bytes));
                     storeFile(connection, relativePath, checksum, file.lastModified());
                     storeEntries(connection, relativePath, properties);
+                    verifyEntries(connection, relativePath, properties);
+                    LegacyPropertiesFiles.recordImport(connection, relativePath, file, "GENERIC");
                     imported++;
                 }
                 if (database.isPlayerGroupsEnabled()) {
@@ -198,6 +186,7 @@ public final class LegacyPropertiesImporter {
                 "INSERT OR IGNORE INTO player_group_assignment(user_id,tid,pid,group_id) VALUES(NULL,?,?,?)")) {
             File[] rootFiles = sourceDirectory.listFiles();
             if (rootFiles == null) throw new SQLException("Cannot enumerate legacy team files");
+            Map<Integer, String> groupSourcesByTid = new HashMap<Integer, String>();
             for (File file : rootFiles) {
                 if (!file.isFile() || !file.getName().matches("[0-9]+\\.properties")) continue;
                 int tid;
@@ -206,25 +195,32 @@ public final class LegacyPropertiesImporter {
                 } catch (NumberFormatException invalidTid) {
                     throw new SQLException("Invalid team data filename: " + file.getName(), invalidTid);
                 }
+                Properties document = new Properties();
                 entries.setString(1, file.getName());
                 try (java.sql.ResultSet result = entries.executeQuery()) {
-                    while (result.next()) {
-                        String key = result.getString(1);
-                        if (!key.matches("[0-9]+")) continue;
-                        int pid = Integer.parseInt(key);
-                        if (pid <= 0) continue;
-                        String[] fields = result.getString(2).split(",", 4);
-                        if (fields.length < 3 || fields[2].isEmpty()) continue;
-                        Integer groupId = defaultGroups.get(fields[2]);
-                        if (groupId == null) {
-                            throw new SQLException("Unknown legacy player group '" + fields[2]
-                                    + "' for " + tid + "/" + pid);
-                        }
-                        assignment.setInt(1, tid);
-                        assignment.setInt(2, pid);
-                        assignment.setInt(3, groupId.intValue());
-                        assignment.addBatch();
+                    while (result.next()) document.setProperty(result.getString(1), result.getString(2));
+                }
+                // Numeric team files also contain player payloads. Only the
+                // short, explicitly group-shaped format belongs to this importer.
+                if (!TeamPlayerDAO.isPlayerGroupAssignmentDocument(document)) continue;
+                String previousSource = groupSourcesByTid.put(Integer.valueOf(tid), file.getName());
+                if (previousSource != null) {
+                    throw new SQLException("Multiple group assignment documents map to TID " + tid
+                            + ": " + previousSource + " and " + file.getName());
+                }
+                for (String key : document.stringPropertyNames()) {
+                    int pid = Integer.parseInt(key);
+                    if (pid <= 0) continue;
+                    String[] fields = document.getProperty(key).split(",", -1);
+                    Integer groupId = defaultGroups.get(fields[2]);
+                    if (groupId == null) {
+                        throw new SQLException("Unknown legacy player group '" + fields[2]
+                                + "' for " + tid + "/" + pid);
                     }
+                    assignment.setInt(1, tid);
+                    assignment.setInt(2, pid);
+                    assignment.setInt(3, groupId.intValue());
+                    assignment.addBatch();
                 }
             }
             assignment.executeBatch();
@@ -244,19 +240,55 @@ public final class LegacyPropertiesImporter {
             throw new IOException("Cannot list legacy data directory: " + directory);
         }
         for (File child : children) {
+            // Keep the generic importer aligned with LegacyPropertiesFiles:
+            // a ZIP may accidentally contain the Asistente root directory
+            // inside itself. That nested copy is deliberately out of scope
+            // for this migration pass, while other nested folders (for
+            // example Factor X datasets) remain importable.
+            if (isAccidentallyNestedAsistenteRoot(directory, child)) continue;
             if (child.isDirectory()) {
                 collect(child, files);
             } else if (child.isFile()
                     && isPropertiesDocument(child.getName())
+                    && !isDomainOwnedDocument(directory, child)
                     && !isDatabaseArtifact(child)) {
                 files.add(child);
             }
         }
     }
 
+    private boolean isAccidentallyNestedAsistenteRoot(File directory, File child) {
+        return directory.equals(sourceDirectory)
+                && "asistente_backup".equalsIgnoreCase(sourceDirectory.getName())
+                && child.isDirectory()
+                && "asistente_backup".equalsIgnoreCase(child.getName());
+    }
+
+
+    private boolean isDomainOwnedDocument(File directory, File file) throws IOException {
+        String relative = sourceDirectory.toPath().relativize(file.getCanonicalFile().toPath())
+                .toString().replace(File.separatorChar, '/');
+        String normalized = relative.toLowerCase(java.util.Locale.ROOT);
+        if ("ips.properties".equals(normalized) || "ntdb.properties".equals(normalized)
+                || "urls.properties".equals(normalized)) return true;
+        if (TeamPlayerDAO.isManagedPath(relative)) {
+            Properties properties = new Properties();
+            try (java.io.FileInputStream input = new java.io.FileInputStream(file)) {
+                properties.load(input);
+            }
+            return !TeamPlayerDAO.isPlayerGroupAssignmentDocument(properties);
+        }
+        return normalized.matches("_[^/]+\\.properties")
+                || normalized.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
+    }
 
     private boolean isPropertiesDocument(String name) {
-        String lower=name.toLowerCase(java.util.Locale.ROOT);
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        // iberica.properties is obsolete and explicitly outside the migration.
+        if ("iberica.properties".equals(lower)) return false;
+        // Account and Factor X documents are imported directly by their typed DAOs.
+        if (lower.matches("_[^/]+\\.properties") || lower.matches("prueba/[0-9]+\\.properties")
+                || lower.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?")) return false;
         return lower.endsWith(".properties")
                 || lower.matches("(?:config|historico|factorx)\\.properties.*");
     }
@@ -278,6 +310,19 @@ public final class LegacyPropertiesImporter {
             statement.setLong(3, modifiedAt);
             statement.executeUpdate();
         }
+    }
+
+    private void verifyEntries(Connection connection, String path, Properties expected) throws SQLException {
+        Properties actual = new Properties();
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT property_key,property_value FROM legacy_properties_entry WHERE path=?")) {
+            query.setString(1, path);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) actual.setProperty(result.getString(1), result.getString(2));
+            }
+        }
+        if (!expected.equals(actual))
+            throw new SQLException("Generic properties round-trip mismatch in " + path);
     }
 
     private void storeEntries(Connection connection, String path, Properties properties) throws SQLException {

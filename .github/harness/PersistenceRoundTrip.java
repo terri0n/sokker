@@ -68,9 +68,9 @@ public final class PersistenceRoundTrip {
     }
 
     private static void juniorPositionsReadFromSerializedRecords() {
-        Map<Integer, String> juniors = new HashMap<Integer, String>();
-        juniors.put(Integer.valueOf(12), "Junior,true,1200,16,5,10");
-        juniors.put(Integer.valueOf(13), "Junior,false,1200,16,5,10");
+        Properties juniors = new Properties();
+        juniors.setProperty("12", "Junior,true,1200,16,5,10");
+        juniors.setProperty("13", "Junior,false,1200,16,5,10");
         Map<Integer, Boolean> positions = SokkerJuniorsXmlCompat.readSavedPositions(juniors);
         require(Boolean.TRUE.equals(positions.get(12)), "SQLite junior position true was not read");
         require(Boolean.FALSE.equals(positions.get(13)), "SQLite junior position false was not read");
@@ -110,16 +110,26 @@ public final class PersistenceRoundTrip {
             initial.store(output, null);
         }
 
-        File genericProperties = data.resolve("NTDB.properties").toFile();
+        File genericProperties = data.resolve("settings.properties").toFile();
         Properties generic = new Properties();
         generic.setProperty("alice", "bob");
         try (FileOutputStream output = new FileOutputStream(genericProperties)) {
             generic.store(output, null);
         }
 
+        Map<File, byte[]> originalSources = new HashMap<File, byte[]>();
+        File[] sourceFiles = {
+            playerFile, data.resolve("124.properties").toFile(),
+            data.resolve("123_historico.properties").toFile(),
+            data.resolve("123_juveniles.properties").toFile(),
+            data.resolve("123_historico_juveniles.properties").toFile(),
+            backup.resolve("123_1200.properties").toFile(), genericProperties
+        };
+        for (File source : sourceFiles) originalSources.put(source, Files.readAllBytes(source.toPath()));
+
+        byte[] genericBytes = Files.readAllBytes(genericProperties.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
-            // initialize prepara el esquema; la importación legacy es una fase explícita.
             SqlitePersistence.migrateLegacy();
             Path outsideProperties = Files.createTempFile(data.getParent(), "outside-properties-", ".properties");
             byte[] outsideBytes = "legacy=must-not-be-read\n".getBytes(StandardCharsets.ISO_8859_1);
@@ -141,9 +151,11 @@ public final class PersistenceRoundTrip {
             require(Arrays.equals(outsideBytes, Files.readAllBytes(outsideProperties)),
                     "Rejected legacy properties access modified the external file");
             Files.deleteIfExists(outsideProperties);
-            require(genericProperties.isFile(), "Imported generic properties source was unexpectedly deleted; legacy source files are retained as recovery backups");
+            require(genericProperties.exists(), "Generic properties source was deleted during import");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
+            require(Arrays.equals(genericBytes, Files.readAllBytes(genericProperties.toPath())),
+                    "Generic properties source content changed during import");
             Usuario usuario = new Usuario(123, "Team");
             List<Jugador> loaded = AsistenteBO.leer_jugadores(123, "Team", false, usuario);
             require(loaded.size() == 2, "Test player PID zero was not loaded");
@@ -151,15 +163,37 @@ public final class PersistenceRoundTrip {
                     "Synthetic test player was not preserved");
 
             AsistenteBO.grabar_jugadores(loaded, 123, 1200, false);
-            require(!playerFile.exists(), "Legacy player file was not retired after migration");
+            for (Map.Entry<File, byte[]> source : originalSources.entrySet()) {
+                require(source.getKey().isFile(), "Legacy source file was deleted: " + source.getKey());
+                require(Arrays.equals(source.getValue(), Files.readAllBytes(source.getKey().toPath())),
+                        "Legacy source file was modified: " + source.getKey());
+            }
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
-            require(dao.load(123, "PLAYER", 0).size() == 2 && dao.load(123, "PLAYER", 0).containsKey(0),
-                    "Managed player rows, including the synthetic test player, were not persisted in SQLite");
-            require(dao.load(124, "PLAYER", 0).size() == 1, "Same PID in a different tid was not isolated");
-            require(dao.load(123, "PLAYER_HISTORY", 0).size() == 2 && dao.load(123, "PLAYER_HISTORY", 0).containsKey(0), "Player history was not migrated");
-            require(dao.load(123, "JUVENILE", 0).size() == 1, "Juveniles were not migrated");
-            require(dao.load(123, "JUVENILE_HISTORY", 0).size() == 1, "Juvenile history was not migrated");
-            require(dao.load(123, "PLAYER", 1200).size() == 2 && dao.load(123, "PLAYER", 1200).containsKey(0), "Round snapshot was not migrated");
+            require(dao.loadRelational(123, "PLAYER").size() == 2
+                            && dao.loadRelational(123, "PLAYER").containsKey(0)
+                            && !dao.loadRelational(123, "PLAYER").isEmpty(),
+                    "Managed player rows, including the synthetic test player, were not cut over to typed SQLite");
+            require(dao.loadRelational(124, "PLAYER").size() == 1, "Same PID in a different tid was not isolated");
+            require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2 && dao.loadRelational(123, "PLAYER_HISTORY").containsKey(0), "Player history was not migrated");
+            require(dao.loadRelational(123, "JUVENILE").size() == 1, "Juveniles were not migrated");
+            require(dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1, "Juvenile history was not migrated");
+            require(dao.loadRelational(123, "PLAYER", 1200).size() == 2 && dao.loadRelational(123, "PLAYER", 1200).containsKey(0), "Round snapshot was not migrated");
+            require(dao.loadRelational(123, "PLAYER_HISTORY").size() == 2
+                            && dao.loadRelational(123, "JUVENILE").size() == 1
+                            && dao.loadRelational(123, "JUVENILE_HISTORY").size() == 1
+                            && dao.loadRelational(123, "PLAYER", 1200).size() == 2,
+                    "Migration did not normalize all four current datasets and the numbered backup");
+            require(dao.loadRelational(123, "PLAYER", 1200).size() == 2,
+                    "Numbered backup was not stored as a typed relational snapshot");
+            try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
+                 java.sql.PreparedStatement query = connection.prepareStatement(
+                    "SELECT 1 FROM migration_marker WHERE name=?")) {
+                query.setString(1, "team_players_legacy_imported");
+                try (java.sql.ResultSet result = query.executeQuery()) {
+                    require(result.next(), "Direct relational player import marker was not committed");
+                }
+            }
             require(AsistenteBO.obtener_equipos().length == 2, "Team listing did not use migrated team documents");
             require(AsistenteBO.obtener_ultimos_equipos().length == 2, "Recent team listing lost migrated timestamps");
             require(Arrays.asList(UsuarioBO.obtener_backups(123)).contains("123_1200.properties"),
@@ -168,11 +202,6 @@ public final class PersistenceRoundTrip {
             require(AsistenteBO.leer_juveniles(123, false, usuario).get(0).serializar(true).endsWith(","),
                     "Trailing empty juvenile serialization field was lost");
             require(AsistenteBO.leer_juveniles(123, true, usuario).size() == 1, "Historical juvenile DAO read failed");
-            require(!data.resolve("124.properties").toFile().exists(), "Second legacy team file was not retired");
-            require(!data.resolve("123_historico.properties").toFile().exists(), "Legacy player history was not retired");
-            require(!data.resolve("123_juveniles.properties").toFile().exists(), "Legacy juvenile file was not retired");
-            require(!data.resolve("123_historico_juveniles.properties").toFile().exists(), "Legacy juvenile history was not retired");
-            require(!backup.resolve("123_1200.properties").toFile().exists(), "Legacy player snapshot was not retired");
             try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
                  java.sql.PreparedStatement query = connection.prepareStatement(
@@ -196,19 +225,22 @@ public final class PersistenceRoundTrip {
     private static void legacyMigrationRunsOnlyOnce() throws Exception {
         Path data = configureTempDataPath("sokker-one-time-migration-");
         Path factorx = Files.createTempDirectory("sokker-one-time-factorx-");
-        File initial = data.resolve("NTDB.properties").toFile();
+        File initial = data.resolve("settings.properties").toFile();
         Properties properties = new Properties();
         properties.setProperty("alice", "initial");
         try (FileOutputStream output = new FileOutputStream(initial)) {
             properties.store(output, null);
         }
 
+        byte[] initialBytes = Files.readAllBytes(initial.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
-            require(initial.isFile(), "Imported legacy source should remain as a recovery backup");
+            require(initial.exists(), "Initial legacy source was deleted during import");
+            require(Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
+                    "Initial legacy source was modified during import");
             require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
-                    "Initial legacy properties were not imported into SQLite");
+                    "Initial legacy source was not imported into SQLite");
 
             File late = data.resolve("late.properties").toFile();
             Properties lateProperties = new Properties();
@@ -219,6 +251,8 @@ public final class PersistenceRoundTrip {
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
+            require(initial.exists() && Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
+                    "Repeated initialization changed or deleted the original source");
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
             require(!SqlitePersistence.exists(late),
                     "A post-migration .properties file was imported into the SQLite store");
@@ -246,17 +280,18 @@ public final class PersistenceRoundTrip {
         try (FileOutputStream output = new FileOutputStream(userFile)) {
             initial.store(output, null);
         }
+        byte[] originalUserBytes = Files.readAllBytes(userFile.toPath());
         initializeSqlite(data);
 
         Usuario loaded = UsuarioBO.leer_usuario("alice", false);
         require(loaded != null, "Usuario could not be read");
         UsuarioBO.grabar_usuario(loaded);
-        assertUserFutureData(userFile);
+        assertUserFutureData(userFile, originalUserBytes);
 
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
         UsuarioBO.grabar_usuario(loadedAgain);
-        assertUserFutureData(userFile);
+        assertUserFutureData(userFile, originalUserBytes);
     }
 
     private static void trainingWeekInNonPrimaryFormationRoundTrip() throws Exception {
@@ -345,6 +380,7 @@ public final class PersistenceRoundTrip {
         require("future-value".equals(userDao().load("alice").getExtensions().getProperty("future.key")), "Unknown property was lost while purging retired secret");
     }
 
+
     private static Path configureTempDataPath(String prefix) throws Exception {
         Path tomcat = Files.createTempDirectory(prefix);
         Path webapp = tomcat.resolve("webapps/sokker");
@@ -363,6 +399,8 @@ public final class PersistenceRoundTrip {
     }
 
     private static void initializeSqlite(Path data) throws Exception {
+        // Each round-trip scenario uses an isolated pair of directories.
+        // Reset the static persistence facade before switching databases.
         SqlitePersistence.shutdown();
         Path factorx = Files.createTempDirectory("sokker-factorx-user-");
         SqlitePersistence.initialize(data.toFile(), factorx.toFile());
@@ -373,18 +411,27 @@ public final class PersistenceRoundTrip {
         return new UserDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
     }
 
-    private static void assertUserFutureData(File userFile) throws Exception {
+    private static void assertUserFutureData(File userFile, byte[] originalUserBytes) throws Exception {
         UserDAO.UserRecord saved = userDao().load("alice");
         require(saved != null, "Migrated user row is missing");
         require("future-value".equals(saved.getExtensions().getProperty("future.key")),
                 "Unknown Usuario.properties key was lost");
         String usuario = saved.getSerialized();
         require(usuario != null && usuario.endsWith(",future-one,future-two,*"),
-                "Future usuario= fields were lost");
+                "Future usuario= fields were lost; actual=" + usuario);
         String entrenamiento = saved.getTraining().get(1200);
         require(entrenamiento != null && entrenamiento.endsWith(",future-training,*"),
                 "Future entrenamiento fields were lost");
-        require(!userFile.exists(), "Legacy user file was not retired after SQLite migration");
+        com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData typed =
+                saved.getTrainingRounds().get(Integer.valueOf(1200));
+        require(typed != null && typed.getFormatVersion() == 1
+                        && "Rapidez".equals(typed.getTraining(0))
+                        && "Pases".equals(typed.getTraining(1))
+                        && typed.getExtensions().contains("future-training"),
+                "Runtime save did not retain typed training fields and their unknown extensions");
+        require(userFile.isFile(), "Legacy user file was deleted during SQLite migration");
+        require(Arrays.equals(originalUserBytes, Files.readAllBytes(userFile.toPath())),
+                "Legacy user file was modified during SQLite migration");
     }
 
     private static Properties load(File file) throws Exception {

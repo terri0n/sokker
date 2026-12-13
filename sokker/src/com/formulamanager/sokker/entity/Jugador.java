@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -44,8 +45,11 @@ public class Jugador implements Comparable<Jugador> {
 		public float getPuntos(int edad, TIPO_ENTRENAMIENTO habilidad) {
 			float suma = 0F;
 			for (int i = 0; i < jornadas.size(); i++) {
-				if (jornadas.get(i).getEdad() <= edad) {
-					suma += puntos_entrenamiento.get(i) * (habilidad == TIPO_ENTRENAMIENTO.Condicion ? 1 : Math.pow(usuario.getFactor_edad(habilidad), edad - jornadas.get(i).getEdad()));
+				Jugador snapshot = jornadas.get(i);
+				if (snapshot.getEdad() <= edad) {
+					Usuario usuarioEntrenamiento = snapshot.getUsuario_jornada();
+					suma += puntos_entrenamiento.get(i) * (habilidad == TIPO_ENTRENAMIENTO.Condicion ? 1
+							: Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - snapshot.getEdad()));
 				}
 			}
 			return suma;
@@ -54,19 +58,15 @@ public class Jugador implements Comparable<Jugador> {
 		// Devuelve la suma de pe absoluta
 		public float getPuntos(TIPO_ENTRENAMIENTO habilidad, boolean incluir_ultimo) {
 			float suma = 0F;
-
-//System.out.println("-");
 			for (int i = incluir_ultimo ? 0 : 1; i < jornadas.size(); i++) {
-				float exponente_edad = jornadas.get(i).edad - 16;
-				float exponente_habilidad = valor_habilidad - habilidad.getFactor(usuario);
-				// Si el entrenamiento está completo y estamos en la última semana, le sumo 0.5
-				// 25/08/2023: lo descarto. En niveles bajos podría causar un error incomprensible para el usuario
-//				if (i == 0 && !abierto_der) {
-//					exponente_habilidad += 0.5F;
-//				}
-				suma += (float) (puntos_entrenamiento.get(i) * Math.pow(usuario.getFactor_edad(habilidad), -exponente_edad) * Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) / (FACTOR_TALENTO * usuario.getFactor_talento()));	// 180 / 45 = 4
-//System.out.println(suma + " " + puntos_entrenamiento + " " + Math.pow(usuario.getFactor_edad(), -exponente_edad) + " " + Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) + " " + FACTOR_TALENTO * usuario.getFactor_talento());
-//System.out.println(suma + " " + usuario.getFactor_edad() + " "  + exponente_edad);
+				Jugador snapshot = jornadas.get(i);
+				Usuario usuarioEntrenamiento = snapshot.getUsuario_jornada();
+				float exponente_edad = snapshot.edad - 16;
+				float exponente_habilidad = valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+				suma += (float) (puntos_entrenamiento.get(i)
+						* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), -exponente_edad)
+						* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), -exponente_habilidad)
+						/ (FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento()));
 			}
 			return suma;
 		}
@@ -192,6 +192,8 @@ public class Jugador implements Comparable<Jugador> {
 
 	// Si se trata de un jugador traspasado, el usuario tras el traspaso será el actual y antes del traspaso será usuario2
 	private Usuario usuario2;
+	// Retain the former-owner login even when that account is not available locally.
+	private String usuario2_login;
 
 	private String nombre;
 	private Integer pid;
@@ -201,7 +203,7 @@ public class Jugador implements Comparable<Jugador> {
 	private Integer valor;
 	private Integer jornada;
 	
-	private Integer jornada_traspaso;	// Jornada en la que el jugador ha sido traspasado. Si se especifica, el usuario que se tendrá en cuenta para calcular los entrenamientos antes de esta jornada será usuario2
+	private Integer jornada_traspaso;	// Primera jornada de entrenamiento en el nuevo club; las anteriores pertenecen al club vendedor
 
 	private String color;
 	private DEMARCACION_ASISTENTE demarcacion;				// La seleccionada por el usuario
@@ -232,6 +234,7 @@ public class Jugador implements Comparable<Jugador> {
 	private Integer edicion;
 
 	private Jugador original;
+	private transient boolean originalCompartido;
 	private List<String> campos_extra_serializacion = new ArrayList<String>();
 
 	private boolean actualizado;					// "Fiable" para el asistente
@@ -304,10 +307,12 @@ public class Jugador implements Comparable<Jugador> {
 		anotacion = j.anotacion;
 		valor = j.valor;
 		jornada = j.jornada;
+		jornada_traspaso = j.jornada_traspaso;
 
 		// Asistente
 		usuario = j.usuario;
 		usuario2 = j.usuario2;
+		usuario2_login = j.usuario2_login;
 		nombre = j.nombre;
 		pid = j.pid;
 		tid = j.tid;
@@ -366,6 +371,7 @@ public class Jugador implements Comparable<Jugador> {
 			this.pid = pid;
 			this.usuario = usuario;
 			this.usuario2 = usuario2;
+			this.usuario2_login = usuario2 == null ? null : usuario2.getLogin();
 			int i = 0;
 	
 			if (primero) {
@@ -373,11 +379,17 @@ public class Jugador implements Comparable<Jugador> {
 				tid = Integer.valueOf(valores.get(i++));
 				this.demarcacion = valores.get(i++).equals("") ? null : DEMARCACION_ASISTENTE.valueOf(valores.get(i-1));
 				pais = Integer.valueOf(valores.get(i++));
-				try {
-					fecha = Util.stringToDateTime(valores.get(i++));
-				} catch (ParseException e) {
-					e.printStackTrace();
-				}
+                String fechaLegacy = valores.get(i++);
+                if (fechaLegacy == null || fechaLegacy.trim().length() == 0) {
+                    fecha = null;
+                } else {
+                    try {
+                        fecha = Util.stringToDateTime(fechaLegacy);
+                    } catch (ParseException e) {
+                        e.printStackTrace();
+                    }
+                }
+    
 				actualizado = Boolean.valueOf(valores.get(i++));
 	
 				tarjetas = valores.get(i++).equals("") ? 0 : Integer.valueOf(valores.get(i-1));
@@ -404,6 +416,7 @@ public class Jugador implements Comparable<Jugador> {
 						
 						if (valores.get(i).startsWith("-")) {
 							String login2 = Util.nnvl(valores.get(i++).substring(1));
+							this.usuario2_login = login2;
 							if (login2 != null) {
 								this.usuario2 = UsuarioBO.leer_usuario(login2, false);
 							}
@@ -657,7 +670,7 @@ public class Jugador implements Comparable<Jugador> {
 			valores.add(Util.nvl(destacar));
 
 			valores.add(color == null ? "#" : color);
-			valores.add("-" + (usuario2 == null ? "" : usuario2.getLogin()));
+			valores.add("-" + Util.nvl(getUsuario2Login()));
 			valores.add("-" + bot);
 		}
 		
@@ -689,7 +702,7 @@ public class Jugador implements Comparable<Jugador> {
 
 		String serializacion_original = "";
 		// Evito bucles infinitos
-		if (original != null && (!Objects.equals(jornada, original.getJornada()) || original.tiene_campos_extra_serializacion())) {
+		if (original != null && !originalCompartido && (!Objects.equals(jornada, original.getJornada()) || original.tiene_campos_extra_serializacion())) {
             serializacion_original = "," + original.serializar(false);
         }
         if (!campos_extra_serializacion.isEmpty()) {
@@ -818,20 +831,25 @@ public class Jugador implements Comparable<Jugador> {
 					for (Entrenamiento entrenamiento : entrenamientos) {
 						suma = entrenamiento.getPuntos(edad, habilidad);
 						float exponente_edad = edad - 16;
-						float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuario);
-						prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio() * Math.pow(usuario.getFactor_edad(habilidad), exponente_edad) * Math.pow(usuario.getFactor_habilidad(), exponente_habilidad) * FACTOR_TALENTO * usuario.getFactor_talento());
+						Usuario usuarioEntrenamiento = entrenamiento.jornadas.get(0).getUsuario_jornada();
+						float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+						prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio()
+								* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), exponente_edad)
+								* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), exponente_habilidad)
+								* FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento());
 						
 						if (habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-							float resto_actual = resto * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+							float resto_actual = resto * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 							resto = suma + resto_actual > prediccion ? suma + resto_actual - prediccion : 0F;
 							// Limito el resto a los puntos de entrenamiento del �ltimo entrenamiento
 							// NOTA: como el resto va aumentando en funci�n de los a�os cumplidos, tengo que hacer lo mismo con los puntos del último entrenamiento
-							float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+							float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0)
+								* (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 							resto = Math.min(resto, equivalente_ultimo_entrenamiento);
 							edad_resto = entrenamiento.jornadas.get(0).getEdad();
 						}
 					}
-					int extra = (int)(suma + resto * Math.pow(usuario.getFactor_edad(habilidad), edad - edad_resto));
+					int extra = (int)(suma + resto * Math.pow(getUsuario_jornada().getFactor_edad(habilidad), edad - edad_resto));
 					
 					if (prediccion - extra < 100) {
 						return " cerca";
@@ -989,9 +1007,16 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	
 	public BigDecimal getNivel_asistentes(Integer jornada) {
-		BigDecimal nivel_asistentes = getUsuario_jornada().getNivel_asistentes().getOrDefault(jornada, getUsuario_jornada().getNivel_asistentes().get(getUsuario_jornada().getDef_jornada()));
-//		return nivel_asistentes == null ? new BigDecimal(16) : nivel_asistentes;
-		return nivel_asistentes == null ? new BigDecimal(16.25) : nivel_asistentes.min(new BigDecimal("16.25"));
+		return getNivel_asistentes(getUsuario_jornada(), jornada);
+	}
+
+	private BigDecimal getNivel_asistentes(Usuario usuarioEntrenamiento, Integer jornada) {
+		BigDecimal nivel_asistentes = usuarioEntrenamiento == null ? null
+				: usuarioEntrenamiento.getNivel_asistentes().get(jornada);
+		if (nivel_asistentes == null && usuarioEntrenamiento != null) {
+			nivel_asistentes = usuarioEntrenamiento.getNivel_asistentes().get(usuarioEntrenamiento.getDef_jornada());
+		}
+		return nivel_asistentes == null ? new BigDecimal("16.25") : nivel_asistentes.min(new BigDecimal("16.25"));
 	}
 	public static Comparator<Jugador> getComparator_nombre() {
 		return new Comparator<Jugador>() {
@@ -1009,167 +1034,109 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public float getMinutos_entrenamiento_nuevo(TIPO_ENTRENAMIENTO habilidad) {
-		BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
-		float factor_entrenamiento_directo = getFactor_entrenamiento_directo(getUsuario_jornada(), jornada, habilidad);
-		float factor_entrenamiento_residual = usuario.getFactor_residual() * (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
-		float factor_entrenamiento_directo_sin_residual = (1f - usuario.getFactor_residual());	// 90%: el resto será el entrenamiento residual
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
+		BigDecimal nivel_asistentes = getNivel_asistentes(usuarioEntrenamiento, jornada);
+		float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
+		float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual()
+				* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
+		float factor_entrenamiento_directo_sin_residual = (1f - usuarioEntrenamiento.getFactor_residual());
 
 		float residual = Math.min(100f, this.minutos) * factor_entrenamiento_residual;
 
 		if (!entrenamiento_avanzado) {
-			// Entrenamiento de formación
-			// NOTA: hay que hacerlo después de calcular el residual
-			factor_entrenamiento_directo *= usuario.getFactor_formacion();
+			factor_entrenamiento_directo *= usuarioEntrenamiento.getFactor_formacion();
 		}
 
 		float directo = Math.min(100f, this.minutos) * factor_entrenamiento_directo * factor_entrenamiento_directo_sin_residual;
 
-		// Si no ha jugado entrena normal, por si está con entrenamiento avanzado
-		if (demarcacion_entrenamiento == null || getUsuario_jornada().getTipo_entrenamiento(demarcacion_entrenamiento.ordinal()).get(jornada) == habilidad) {
-			// Directo
+		if (demarcacion_entrenamiento == null
+				|| usuarioEntrenamiento.getTipo_entrenamiento(demarcacion_entrenamiento.ordinal()).get(jornada) == habilidad) {
 			switch (habilidad) {
-				case Condicion: 
+				case Condicion:
 					return 100f * factor_entrenamiento_directo * factor_entrenamiento_directo_sin_residual + residual;
 				case Rapidez:
 				case Tecnica:
 				case Pases:
 					return directo + residual;
 				case Porteria:
-					if (demarcacion_entrenamiento == DEMARCACION.GK) {
-						return directo + residual;
-					} else {
-						return 0f;	// No permitido
-					}
+					return demarcacion_entrenamiento == DEMARCACION.GK ? directo + residual : 0f;
 				case Defensa:
-					if (demarcacion_entrenamiento == DEMARCACION.DEF) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.DEF ? directo + residual : residual;
 				case Creacion:
-					if (demarcacion_entrenamiento == DEMARCACION.MID) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.MID ? directo + residual : residual;
 				case Anotacion:
-					if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-						return directo + residual;
-					} else {
-						return residual;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.ATT ? directo + residual : residual;
 				default:
 					throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
 			}
 		} else {
-			// Residual
 			switch (habilidad) {
-				case Condicion: 
-					return 100f * factor_entrenamiento_residual - 5f;	// Residual para condici�n menos lo que baja de media por jornada
+				case Condicion:
+					return 100f * factor_entrenamiento_residual - 5f;
 				case Porteria:
-					if (demarcacion_entrenamiento == DEMARCACION.GK) {
-						return residual;
-					} else {
-						return 0f;
-					}
+					return demarcacion_entrenamiento == DEMARCACION.GK ? residual : 0f;
 				case Anotacion:
-					if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-						return residual;
-					} else {
-						return residual;	// El residual de anotaci�n parece ser menor si el jugador no es ATT <- lo quito de momento, a ver c�mo va el nuevo s� de entrenamiento
-					}
-				default: 
+					return residual;
+				default:
 					return residual;
 			}
 		}
 	}
 	
 	public float getMinutos_entrenamiento(TIPO_ENTRENAMIENTO habilidad) {
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
 		if (jornada >= AsistenteBO.JORNADA_NUEVO_ENTRENO) {
 			return Math.min(100f, getMinutos_entrenamiento_nuevo(habilidad));
 		} else {
-			BigDecimal nivel_asistentes = getNivel_asistentes(jornada);
-			float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuario, jornada, habilidad);
-	//		float factor_entrenamiento_residual = (factor_entrenamiento_directo + nivel_asistentes.subtract(new BigDecimal("6.5")).max(BigDecimal.ZERO).divide(BigDecimal.TEN).floatValue()) / 2f;
-			// Multiplico por 10 porque con el nuevo entrenamiento he cambiado el significado del factor residual, pero aqu� se debe seguir usando como antes
-			float factor_entrenamiento_residual = usuario.getFactor_residual() * 10f * (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
-	
+			BigDecimal nivel_asistentes = getNivel_asistentes(usuarioEntrenamiento, jornada);
+			float factor_entrenamiento_directo = getFactor_entrenamiento_directo(usuarioEntrenamiento, jornada, habilidad);
+			float factor_entrenamiento_residual = usuarioEntrenamiento.getFactor_residual() * 10f
+					* (factor_entrenamiento_directo + nivel_asistentes.divide(new BigDecimal("16.25"), RoundingMode.HALF_UP).floatValue()) / 2f;
+
 			float minutos = Math.min(this.minutos == null ? 0 : this.minutos, 100);
 			float directo = minutos * factor_entrenamiento_directo;
-	//		float residual = minutos * factor_entrenamiento_residual / 9f;	// Máximo: 11,11...
-			float residual = minutos * factor_entrenamiento_residual / 9.45f;	// Máximo: 10.58
-	
+			float residual = minutos * factor_entrenamiento_residual / 9.45f;
+
 			if (demarcacion_entrenamiento == null && habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-				// Si no ha jugado ni se pide la condici�n, no devuelvo nada
 				return 0f;
+			} else if (usuarioEntrenamiento.getTipo_entrenamiento(0).get(jornada) == habilidad) {
+				switch (habilidad) {
+					case Condicion:
+						return 100f * factor_entrenamiento_directo;
+					case Rapidez:
+						return directo;
+					case Anotacion:
+						switch (demarcacion_entrenamiento) {
+							case ATT: return directo;
+							case MID: return directo / 2f;
+							default: return directo * 0.2f;
+						}
+					case Pases:
+					case Creacion:
+						if (usuarioEntrenamiento.getDemarcacion().get(jornada) == DEMARCACION.MID) {
+							return demarcacion_entrenamiento == DEMARCACION.MID ? directo : residual;
+						}
+						return usuarioEntrenamiento.getDemarcacion().get(jornada) == demarcacion_entrenamiento
+								|| demarcacion_entrenamiento == DEMARCACION.MID ? directo / 2f : residual;
+					case Defensa:
+					case Tecnica:
+						return usuarioEntrenamiento.getDemarcacion().get(jornada) == demarcacion_entrenamiento
+								? directo : residual;
+					case Porteria:
+						return demarcacion_entrenamiento == DEMARCACION.GK ? directo : 0f;
+					default:
+						throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
+				}
 			} else {
-				if (usuario.getTipo_entrenamiento(0).get(jornada) == habilidad) {
-					// Directo
-					switch (habilidad) {
-						case Condicion: 
-							return 100f * factor_entrenamiento_directo;
-						case Rapidez:
-							return directo;
-						case Anotacion:
-							switch (demarcacion_entrenamiento) {
-								case ATT:
-									return directo;
-								case MID:
-									return directo / 2f;
-								default:
-									return directo * 0.2f;
-							}
-						case Pases:
-						case Creacion:
-							if (usuario.getDemarcacion().get(jornada) == DEMARCACION.MID) {
-								if (demarcacion_entrenamiento == DEMARCACION.MID) {
-									return directo;
-								} else {
-									return residual;
-								}
-							} else {
-								if (usuario.getDemarcacion().get(jornada) == demarcacion_entrenamiento || demarcacion_entrenamiento == DEMARCACION.MID) {
-									return directo / 2f;			// Mejora la seleccionada y empeora MID (Greg: both formations (DEF/MID) will get half of training.)
-								} else {
-									return residual;
-								}
-							}
-						case Defensa:
-						case Tecnica:
-							if (usuario.getDemarcacion().get(jornada) == demarcacion_entrenamiento) {
-								return directo;
-							} else {
-								return residual;
-							}
-						case Porteria:
-							if (demarcacion_entrenamiento == DEMARCACION.GK) {
-								return directo;
-							} else {
-								return 0f;
-							}
-						default:
-							throw new RuntimeException("Entrenamiento incorrecto: " + habilidad);
-					}
-				} else {
-					// Residual
-					switch (habilidad) {
-						case Condicion: 
-							return 100f * factor_entrenamiento_residual / 9f - 5f;	// Residual para condici�n menos lo que baja de media por jornada
-						case Porteria:
-							if (demarcacion_entrenamiento == DEMARCACION.GK) {
-								return residual;
-							} else {
-								return 0f;
-							}
-						case Anotacion:
-							if (demarcacion_entrenamiento == DEMARCACION.ATT) {
-								return residual;
-							} else {
-								return residual / 1.1f;	// El residual de anotaci�n parece ser menor si el jugador no es ATT
-							}
-						default: 
-							return residual;
-					}
+				switch (habilidad) {
+					case Condicion:
+						return 100f * factor_entrenamiento_residual / 9f - 5f;
+					case Porteria:
+						return demarcacion_entrenamiento == DEMARCACION.GK ? residual : 0f;
+					case Anotacion:
+						return demarcacion_entrenamiento == DEMARCACION.ATT ? residual : residual / 1.1f;
+					default:
+						return residual;
 				}
 			}
 		}
@@ -1198,11 +1165,14 @@ public class Jugador implements Comparable<Jugador> {
 		
 		if (nivel == null || nivel.equals(nivel_actual)) {
 			float puntos_entrenamiento = lesion != null && lesion > 7 ? 0 : getMinutos_entrenamiento(habilidad);
-			puntos_entrenamiento = puntos_entrenamiento / (float)Math.pow(usuario.getFactor_edad(habilidad), this.edad - 16);
+			Usuario usuarioEntrenamiento = getUsuario_jornada();
+			puntos_entrenamiento = puntos_entrenamiento / (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), this.edad - 16);
 
 			// NOTA: al acceder a esta función desde jugadores.tag, en los originales se pierde el usuario. No sé por qué
 			// Lo apaño de esta forma
-			if (original != null) {
+			// Legacy snapshots may lack an owner, but a shared former-club
+			// snapshot already has its real owner and must not be overwritten.
+			if (original != null && original.getUsuario() == null) {
 				original.setUsuario(usuario);
 			}
 			
@@ -1305,10 +1275,14 @@ public class Jugador implements Comparable<Jugador> {
 			int edad_resto = 0;
 			for (Entrenamiento entrenamiento : entrenamientos) {
 				try {
+					Usuario usuarioEntrenamiento = entrenamiento.jornadas.get(0).getUsuario_jornada();
 					float suma = entrenamiento.getPuntos(edad, habilidad);
 					float exponente_edad = edad - 16;
-					float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuario);
-					int prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio() * Math.pow(usuario.getFactor_edad(habilidad), exponente_edad) * Math.pow(usuario.getFactor_habilidad(), exponente_habilidad) * FACTOR_TALENTO * usuario.getFactor_talento());
+					float exponente_habilidad = entrenamiento.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
+					int prediccion = habilidad == TIPO_ENTRENAMIENTO.Condicion ? 80 : (int)Math.round(getTalento_medio()
+							* Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), exponente_edad)
+							* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), exponente_habilidad)
+							* FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento());
 					
 					if (entrenamiento.jornadas.get(0).getEdad() >= edad && entrenamiento.jornadas.get(entrenamiento.jornadas.size() - 1).getEdad() <= edad) {
 						String valor = Util.getTexto(usuario.getLocale(), "skills.skill" + entrenamiento.valor_habilidad + gender);
@@ -1345,15 +1319,15 @@ public class Jugador implements Comparable<Jugador> {
 							}
 						}
 
-						salida += "</div><br/>(" + (int)(suma + resto * Math.pow(usuario.getFactor_edad(habilidad), edad - edad_resto)) + " / " + prediccion + ")</div>";
+						salida += "</div><br/>(" + (int)(suma + resto * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), edad - edad_resto)) + " / " + prediccion + ")</div>";
 					}
 
 					if (habilidad != TIPO_ENTRENAMIENTO.Condicion) {
-						float resto_actual = resto * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+						float resto_actual = resto * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 						resto = suma + resto_actual > prediccion ? suma + resto_actual - prediccion : 0F;
 						// Limito el resto a los puntos de entrenamiento del último entrenamiento
 						// NOTA: como el resto va aumentando en función de los años cumplidos, tengo que hacer lo mismo con los puntos del último entrenamiento
-						float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuario.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
+						float equivalente_ultimo_entrenamiento = entrenamiento.puntos_entrenamiento.get(0) * (float)Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), entrenamiento.jornadas.get(0).getEdad() - edad_resto);
 						resto = Math.min(resto, equivalente_ultimo_entrenamiento);
 						edad_resto = entrenamiento.jornadas.get(0).getEdad();
 					}
@@ -1389,6 +1363,66 @@ public class Jugador implements Comparable<Jugador> {
 				original.setEdad(edad - (original.jornada < AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 16 == 0) || original.jornada >= AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 13 == 0) ? 1 : 0));
 			}
 		}
+	}
+
+
+	/**
+	 * Merges two snapshot chains without synthesizing missing weeks. This is
+	 * used when a player returns to an account: the gap belongs to another club
+	 * and must not be represented as training performed by this account.
+	 * When both chains contain the same round, the receiver's snapshot wins.
+	 */
+	public void fusionar_historial_sin_rellenar(Jugador historico) {
+		if (historico == null || historico == this) return;
+		List<Jugador> actuales = recoger_cadena_ordenada(this);
+		List<Jugador> anteriores = recoger_cadena_ordenada(historico);
+		List<Jugador> fusion = new ArrayList<Jugador>(actuales.size() + anteriores.size());
+		int i = 0, j = 0;
+		while (i < actuales.size() || j < anteriores.size()) {
+			if (i >= actuales.size()) {
+				fusion.add(anteriores.get(j++));
+			} else if (j >= anteriores.size()) {
+				fusion.add(actuales.get(i++));
+			} else {
+				Jugador actual = actuales.get(i);
+				Jugador anterior = anteriores.get(j);
+				int rondaActual = actual.getJornada().intValue();
+				int rondaAnterior = anterior.getJornada().intValue();
+				if (rondaActual > rondaAnterior) {
+					fusion.add(actual);
+					i++;
+				} else if (rondaActual < rondaAnterior) {
+					fusion.add(anterior);
+					j++;
+				} else {
+					fusion.add(actual);
+					i++;
+					j++;
+				}
+			}
+		}
+		for (int n = 0; n < fusion.size(); n++) {
+			Jugador siguiente = n + 1 < fusion.size() ? fusion.get(n + 1) : null;
+			fusion.get(n).original = siguiente;
+			fusion.get(n).originalCompartido = false;
+		}
+	}
+
+	private static List<Jugador> recoger_cadena_ordenada(Jugador raiz) {
+		List<Jugador> resultado = new ArrayList<Jugador>();
+		IdentityHashMap<Jugador, Boolean> visitados = new IdentityHashMap<Jugador, Boolean>();
+		int jornadaAnterior = Integer.MAX_VALUE;
+		for (Jugador cursor = raiz; cursor != null; cursor = cursor.original) {
+			if (visitados.put(cursor, Boolean.TRUE) != null) {
+				throw new IllegalStateException("Ciclo en el histórico del jugador " + raiz.getPid());
+			}
+			if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnterior) {
+				throw new IllegalStateException("Histórico desordenado al fusionar el jugador " + raiz.getPid());
+			}
+			jornadaAnterior = cursor.getJornada().intValue();
+			resultado.add(cursor);
+		}
+		return resultado;
 	}
 
 	public Jugador buscar_jornada(int jornada) {
@@ -1492,13 +1526,16 @@ public class Jugador implements Comparable<Jugador> {
 								// Del primer entrenamiento (i) solo nos interesa la última jornada, la de la subida
 								Entrenamiento e = entrenamientos.get(i);
 								float exponente_edad = e.jornadas.get(0).edad - 16;
-								float exponente_habilidad = e.valor_habilidad - habilidad.getFactor(usuario);
+								Usuario usuarioEntrenamiento = e.jornadas.get(0).getUsuario_jornada();
+								float exponente_habilidad = e.valor_habilidad - habilidad.getFactor(usuarioEntrenamiento);
 								// El entrenamiento que propicia la subida lo cuento como un valor intermedio entre ambos niveles de la habilidad (este y el siguiente, de ahí el +0.5)
 								// 25/08/2023: lo descarto. En niveles bajos podría causar un error incomprensible para el usuario
 								// En su lugar le sumno 1 ya que lo contamos como que todo lo entrenado cuenta para la siguiente subida
 								//exponente_habilidad += 0.5F;
 								exponente_habilidad += 1F;
-								float pe = (float) (e.puntos_entrenamiento.get(0) * Math.pow(usuario.getFactor_edad(habilidad), -exponente_edad) * Math.pow(usuario.getFactor_habilidad(), -exponente_habilidad) / (FACTOR_TALENTO * usuario.getFactor_talento()));	// 180 / 45 = 4
+								float pe = (float) (e.puntos_entrenamiento.get(0) * Math.pow(usuarioEntrenamiento.getFactor_edad(habilidad), -exponente_edad)
+										* Math.pow(usuarioEntrenamiento.getFactor_habilidad(), -exponente_habilidad)
+										/ (FACTOR_TALENTO * usuarioEntrenamiento.getFactor_talento()));	// 180 / 45 = 4
 	
 								for (int k = i + 1; k <= j; k++) {
 									pe += entrenamientos.get(k).getPuntos(habilidad, true);
@@ -1798,7 +1835,9 @@ public class Jugador implements Comparable<Jugador> {
 
 	private String getColor_entrenamiento(TIPO_ENTRENAMIENTO entrenamiento) {
 		// NOTA: Ojo con las selecciones
-		HashMap<Integer, TIPO_ENTRENAMIENTO> hm = demarcacion_entrenamiento == null ? null : usuario.getTipo_entrenamiento(jornada < AsistenteBO.JORNADA_NUEVO_ENTRENO ? 0 : demarcacion_entrenamiento.ordinal());
+		Usuario usuarioEntrenamiento = getUsuario_jornada();
+		HashMap<Integer, TIPO_ENTRENAMIENTO> hm = demarcacion_entrenamiento == null ? null
+				: usuarioEntrenamiento.getTipo_entrenamiento(jornada < AsistenteBO.JORNADA_NUEVO_ENTRENO ? 0 : demarcacion_entrenamiento.ordinal());
 		if (entrenamiento == null || hm == null || lesion != null && lesion > 7 || getMinutos_entrenamiento(entrenamiento) == 0) {
 			return GRAY;
 		} else if (hm.get(jornada) == entrenamiento) {
@@ -1978,11 +2017,23 @@ public class Jugador implements Comparable<Jugador> {
 	// Si se trata de un jugador de prueba, el usuario será usuario2
 	// Si se trata de un jugador traspasado, el usuario tras el traspaso será el actual y antes del traspaso será usuario2
 	public Usuario getUsuario_jornada() {
-		if (usuario2 != null && (pid <= 0 || jornada_traspaso != null && jornada < jornada_traspaso)) {
+		// Los jugadores de prueba siguen usando su cuenta auxiliar, sin depender
+		// del consentimiento para compartir entrenamiento entre clubes.
+		if (usuario2 != null && pid != null && pid.intValue() <= 0) {
 			return usuario2;
-		} else {
-			return usuario;
 		}
+
+		// Para jugadores traspasados, el entrenamiento del antiguo club solo
+		// puede consultarse antes de la jornada del traspaso y con opt-in de
+		// ambos clubes. Cualquier dato incompleto falla de forma cerrada.
+		boolean antesDelTraspaso = jornada != null && jornada_traspaso != null
+				&& jornada.intValue() < jornada_traspaso.intValue();
+		boolean jugadorReal = pid != null && pid.intValue() > 0;
+		boolean consentimientoBilateral = jugadorReal && usuario != null && usuario2 != null
+				&& usuario.isCompartir_entrenamiento_traspasados()
+				&& usuario2.isCompartir_entrenamiento_traspasados();
+		return usuario2 != null && antesDelTraspaso && consentimientoBilateral
+				? usuario2 : usuario;
 	}
 
 	public List<Jugador> getLista_originales() {
@@ -1999,11 +2050,16 @@ public class Jugador implements Comparable<Jugador> {
 	// G & S
 	//-------
 
-	protected void setCamposExtraSerializacion(List<String> campos) {
+	/**
+	 * Preserves legacy fields not understood by this version of the player model.
+	 * The returned list is detached so persistence adapters cannot mutate the
+	 * entity's retained source data accidentally.
+	 */
+	public void setCamposExtraSerializacion(List<String> campos) {
 		this.campos_extra_serializacion = campos == null ? new ArrayList<String>() : new ArrayList<String>(campos);
 	}
 
-	protected List<String> getCamposExtraSerializacion() {
+	public List<String> getCamposExtraSerializacion() {
 		return new ArrayList<String>(campos_extra_serializacion);
 	}
 
@@ -2016,8 +2072,30 @@ public class Jugador implements Comparable<Jugador> {
 		return original;
 	}
 
+	/** True when the attached original chain is external, read-only transfer history. */
+	public boolean isOriginalCompartido() {
+		return originalCompartido;
+	}
+
 	public void setOriginal(Jugador original) {
+		// Snapshot ownership and transfer provenance are local to each real-player
+		// tenure. Test players (PID <= 0) are synthetic and keep one auxiliary
+		// account across their complete snapshot chain.
 		this.original = original;
+		this.originalCompartido = false;
+		if (original != null && pid != null && pid.intValue() <= 0) {
+			original.setUsuario2(usuario2);
+		}
+	}
+
+	/**
+	 * Links former-club snapshots for a read-only calculation. Their owner and
+	 * transfer metadata must remain untouched, and serialization must not copy
+	 * this external history into the destination team's player record.
+	 */
+	public void setOriginalCompartido(Jugador original) {
+		this.original = original;
+		this.originalCompartido = original != null;
 	}
 
 	public String getNombre() {
@@ -2123,6 +2201,20 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setJornada(Integer jornada) {
 		this.jornada = jornada;
+	}
+
+	/**
+	 * Optional transfer boundary. It is intentionally nullable: legacy player
+	 * documents do not contain enough information to reconstruct this value.
+	 */
+	public Integer getJornada_traspaso() {
+		return jornada_traspaso;
+	}
+
+	public void setJornada_traspaso(Integer jornada_traspaso) {
+		// This is the entry boundary for this tenure, not for earlier stays
+		// represented by the linked snapshot chain.
+		this.jornada_traspaso = jornada_traspaso;
 	}
 
 	public Integer getValor() {
@@ -2373,11 +2465,26 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public void setUsuario2(Usuario usuario2) {
+		// The former club belongs to this tenure boundary only. Older snapshots
+		// may represent a previous stay at the same club with different provenance.
 		this.usuario2 = usuario2;
+		this.usuario2_login = usuario2 == null ? null : usuario2.getLogin();
+		if (original != null && pid != null && pid.intValue() <= 0) {
+			original.setUsuario2(usuario2);
+		}
 	}
 
 	public Usuario getUsuario2() {
 		return usuario2;
+	}
+
+	public String getUsuario2Login() {
+		return usuario2_login != null ? usuario2_login : (usuario2 == null ? null : usuario2.getLogin());
+	}
+
+	/** Stores the former-owner login independently from an optional local account object. */
+	public void setUsuario2Login(String login) {
+		this.usuario2_login = Util.nnvl(login);
 	}
 
 	public boolean isBot() {

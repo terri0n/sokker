@@ -10,14 +10,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * SQLite bootstrap for the legacy Sokker Asistente data directory.
+ * SQLite bootstrap for the two independent persistence domains.
  *
  * The database uses DELETE journaling so its directory contains no persistent
- * WAL/SHM sidecar files. Legacy properties are represented once, as key/value
- * rows; the importer does not retain a second copy of each file's bytes.
+ * WAL/SHM sidecar files. The generic key/value source catalogue exists only in
+ * Asistente for still-unmapped auxiliary documents; users, players and Factor X
+ * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 7;
+    private static final int SCHEMA_VERSION = 2;
+    private static final String SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -73,90 +75,93 @@ public final class SqliteDatabase {
 
     public void initialize() throws SQLException, IOException {
         try (Connection connection = openConnection()) {
-            // DELETE journaling avoids persistent -wal and -shm files beside the DB.
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA journal_mode=DELETE");
             }
             connection.setAutoCommit(false);
             try {
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
-                    statement.execute("INSERT INTO schema_version(version) SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM schema_version)");
+                boolean versionTableExists;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version'");
+                     ResultSet result = query.executeQuery()) {
+                    versionTableExists = result.next();
                 }
-
-                int currentVersion;
-                try (Statement statement = connection.createStatement();
-                     java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
-                    currentVersion = result.next() ? result.getInt(1) : 0;
-                }
-                if (currentVersion > SCHEMA_VERSION) {
-                    throw new SQLException("Database schema " + currentVersion +
-                            " is newer than supported schema " + SCHEMA_VERSION);
-                }
-
-                // Version 1 kept both the original file BLOB and its parsed
-                // entries. Drop only the redundant BLOB; retain every key/value.
-                if (currentVersion == 1 && hasColumn(connection, "legacy_properties_file", "content")) {
+                if (versionTableExists) {
+                    int currentVersion;
+                    try (Statement statement = connection.createStatement();
+                         ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
+                        currentVersion = result.next() ? result.getInt(1) : 0;
+                    }
+                    if (currentVersion != SCHEMA_VERSION) {
+                        throw new SQLException("Unsupported SQLite schema " + currentVersion
+                                + ". This release creates schema " + SCHEMA_VERSION
+                                + " directly from legacy .properties files; remove only the disposable test database.");
+                    }
+                    String existingSchemaId = null;
+                    try (PreparedStatement query = connection.prepareStatement(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_identity'");
+                         ResultSet result = query.executeQuery()) {
+                        if (!result.next()) {
+                            throw new SQLException("SQLite schema 1 belongs to an earlier development database. "
+                                    + "It is not upgraded; initialize a fresh database from legacy .properties files.");
+                        }
+                    }
+                    try (Statement statement = connection.createStatement();
+                         ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
+                        if (result.next()) existingSchemaId = result.getString(1);
+                    }
+                    if (!SCHEMA_ID.equals(existingSchemaId)) {
+                        throw new SQLException("SQLite schema identity is incompatible with this release. "
+                                + "Intermediate test databases are not upgraded.");
+                    }
+                } else {
+                    try (Statement query = connection.createStatement();
+                         ResultSet result = query.executeQuery(
+                                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' LIMIT 1")) {
+                        if (result.next()) throw new SQLException(
+                                "Existing SQLite database has no supported schema marker; "
+                                + "intermediate test databases are not upgraded.");
+                    }
                     try (Statement statement = connection.createStatement()) {
-                        statement.execute("ALTER TABLE legacy_properties_file DROP COLUMN content");
+                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=2))");
+                        statement.execute("INSERT INTO schema_version(version) VALUES(" + SCHEMA_VERSION + ")");
+                        statement.execute("CREATE TABLE schema_identity (schema_id TEXT PRIMARY KEY NOT NULL)");
+                        try (PreparedStatement identity = connection.prepareStatement(
+                                "INSERT INTO schema_identity(schema_id) VALUES(?)")) {
+                            identity.setString(1, SCHEMA_ID);
+                            identity.executeUpdate();
+                        }
                     }
                 }
-
                 try (Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
-                            "path TEXT PRIMARY KEY NOT NULL," +
-                            "sha256 TEXT NOT NULL," +
-                            "imported_at INTEGER NOT NULL)");
-                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_entry (" +
-                            "path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE," +
-                            "property_key TEXT NOT NULL," +
-                            "property_value TEXT NOT NULL," +
-                            "PRIMARY KEY(path, property_key))");
-                    statement.execute("CREATE INDEX IF NOT EXISTS idx_legacy_properties_key " +
-                            "ON legacy_properties_entry(property_key)");
-                    if (playerGroupsEnabled) {
-                        createPlayerGroupSchema(connection);
-                    } else {
-                        createFactorxSchema(connection);
+                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_import_manifest (" +
+                            "path TEXT NOT NULL,domain TEXT NOT NULL,sha256 TEXT NOT NULL," +
+                            "source_modified_at INTEGER NOT NULL,imported_at INTEGER NOT NULL," +
+                            "PRIMARY KEY(path,domain))");
+                }
+                if (playerGroupsEnabled) {
+                    try (Statement statement = connection.createStatement()) {
+                        statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
+                                "path TEXT PRIMARY KEY NOT NULL,sha256 TEXT NOT NULL,imported_at INTEGER NOT NULL)");
+                        statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_entry (" +
+                                "path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE," +
+                                "property_key TEXT NOT NULL,property_value TEXT NOT NULL,PRIMARY KEY(path,property_key))");
+                        statement.execute("CREATE INDEX IF NOT EXISTS idx_legacy_properties_key " +
+                                "ON legacy_properties_entry(property_key)");
                     }
-                    statement.executeUpdate("UPDATE schema_version SET version=" + SCHEMA_VERSION);
+                    createPlayerGroupSchema(connection);
+                } else {
+                    createFactorxSchema(connection);
                 }
                 connection.commit();
             } catch (Exception e) {
                 connection.rollback();
-                if (e instanceof SQLException) {
-                    throw (SQLException) e;
-                }
-                if (e instanceof IOException) {
-                    throw (IOException) e;
-                }
+                if (e instanceof SQLException) throw (SQLException) e;
+                if (e instanceof IOException) throw (IOException) e;
                 throw new SQLException("Cannot initialize SQLite schema", e);
             } finally {
                 connection.setAutoCommit(true);
             }
-        }
-    }
-
-
-    private static void migrateTeamPlayerPidZero(Connection connection) throws SQLException {
-        String tableSql = null;
-        try (PreparedStatement q = connection.prepareStatement(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='team_player'");
-             ResultSet r = q.executeQuery()) {
-            if (r.next()) tableSql = r.getString(1);
-        }
-        if (tableSql == null || !tableSql.contains("CHECK(pid>0)")) return;
-        try (Statement s = connection.createStatement()) {
-            s.execute("DROP INDEX IF EXISTS idx_team_player_lookup");
-            s.execute("ALTER TABLE team_player RENAME TO team_player_before_pid_zero");
-            s.execute("CREATE TABLE team_player (" +
-                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0), " +
-                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL, " +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            s.execute("INSERT INTO team_player(tid,pid,record_type,snapshot_round,serialized_data) " +
-                    "SELECT tid,pid,record_type,snapshot_round,serialized_data FROM team_player_before_pid_zero");
-            s.execute("DROP TABLE team_player_before_pid_zero");
         }
     }
 
@@ -185,13 +190,42 @@ public final class SqliteDatabase {
             statement.execute("CREATE TABLE IF NOT EXISTS migration_marker (" +
                     "name TEXT PRIMARY KEY NOT NULL," +
                     "completed_at INTEGER NOT NULL)");
-            statement.execute("CREATE TABLE IF NOT EXISTS team_player (" +
+            // Canonical typed player/junior rows are the only runtime store.
+            // Legacy CSV exists only in the untouched source .properties files
+            // and is parsed once by TeamPlayerDAO's one-way importer.
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
                     "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                    "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
+                    "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
+                    "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
+                    "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
+                    "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
+                    "color TEXT, former_owner_login TEXT, bot INTEGER NOT NULL CHECK(bot IN (0,1))," +
+                    "edition INTEGER, field_player INTEGER NOT NULL CHECK(field_player IN (0,1)), player_tid INTEGER NOT NULL CHECK(player_tid>=0)," +
                     "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            migrateTeamPlayerPidZero(connection);
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_lookup ON team_player(tid,record_type,snapshot_round,pid)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
+                    "ON team_player_relational(tid,record_type,pid)");
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                    "snapshot_index INTEGER NOT NULL CHECK(snapshot_index>=0), round_no INTEGER, age INTEGER, value INTEGER," +
+                    "condition_skill INTEGER, speed INTEGER, technique INTEGER, passing INTEGER, goalkeeping INTEGER," +
+                    "defending INTEGER, playmaking INTEGER, scoring INTEGER, injury INTEGER, form INTEGER," +
+                    "training_position TEXT, training_minutes REAL, experience INTEGER, tactical_discipline INTEGER," +
+                    "teamwork INTEGER, advanced_training INTEGER NOT NULL CHECK(advanced_training IN (0,1))," +
+                    "junior_level INTEGER, junior_weeks INTEGER," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_round) REFERENCES team_player_relational(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
+                    "ON team_player_snapshot(tid,record_type,pid,round_no)");
+            statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot_extension (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0," +
+                    "snapshot_index INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round,snapshot_index,ordinal)," +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_round,snapshot_index) REFERENCES team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index) ON DELETE CASCADE)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_document (" +
                     "source_path TEXT PRIMARY KEY NOT NULL, tid INTEGER NOT NULL, " +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
@@ -202,20 +236,97 @@ public final class SqliteDatabase {
                     "tid INTEGER NOT NULL, record_type TEXT NOT NULL, snapshot_round INTEGER NOT NULL," +
                     "property_key TEXT NOT NULL, property_value TEXT NOT NULL," +
                     "PRIMARY KEY(tid,record_type,snapshot_round,property_key))");
+            // Transfer ownership is a relation of the destination roster entry,
+            // not a property of an individual serialized training snapshot.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_provenance (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "transfer_round INTEGER NOT NULL CHECK(transfer_round>=0)," +
+                    "seller_tid INTEGER CHECK(seller_tid IS NULL OR seller_tid>0)," +
+                    "updated_at INTEGER NOT NULL," +
+                    "PRIMARY KEY(destination_tid,pid,transfer_round))");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_player_transfer_provenance_pid " +
+                    "ON player_transfer_provenance(pid)");
+            // Failed lookups remain retryable after the player has entered the
+            // roster. A transient Sokker API failure must not permanently lose
+            // the transfer boundary.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_lookup_pending (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "last_attempt_at INTEGER NOT NULL," +
+                    "error_message TEXT," +
+                    "PRIMARY KEY(destination_tid,pid))");
+            // A successful experience lookup may explicitly confirm that the
+            // current tenure did not begin with a transfer. Keep this state
+            // separate from immutable historical transfer episodes.
+            statement.execute("CREATE TABLE IF NOT EXISTS player_transfer_lookup_none (" +
+                    "destination_tid INTEGER NOT NULL CHECK(destination_tid>0)," +
+                    "pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "confirmed_at INTEGER NOT NULL," +
+                    "PRIMARY KEY(destination_tid,pid))");
             statement.execute("CREATE TABLE IF NOT EXISTS app_user ("+
                     "user_id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                    "login TEXT NOT NULL COLLATE NOCASE UNIQUE)");
-            addColumn(connection, "app_user", "serialized_data", "TEXT");
-            addColumn(connection, "app_user", "notes", "TEXT");
-            addColumn(connection, "app_user", "account_deletion_requested_at", "INTEGER");
-            addColumn(connection, "app_user", "updated_at", "INTEGER NOT NULL DEFAULT 0");
-            statement.execute("CREATE TABLE IF NOT EXISTS user_training (" +
+                    "login TEXT NOT NULL COLLATE NOCASE UNIQUE," +
+                    "notes TEXT,account_deletion_requested_at INTEGER," +
+                    "updated_at INTEGER NOT NULL DEFAULT 0,user_type TEXT NOT NULL DEFAULT 'ACCOUNT'," +
+                    "parent_user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE)");
+            StringBuilder accountSchema = new StringBuilder(
+                    "CREATE TABLE IF NOT EXISTS app_user_account (" +
+                    "user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "field_count INTEGER NOT NULL CHECK(field_count BETWEEN 1 AND 70)," +
+                    "sentinel_present INTEGER NOT NULL CHECK(sentinel_present IN (0,1))");
+            for (String column : UserAccountCodec.COLUMN_NAMES) {
+                accountSchema.append(",").append(column).append(" TEXT");
+            }
+            accountSchema.append(")");
+            statement.execute(accountSchema.toString());
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_app_user_account_club_tid ON app_user_account(club_tid)");
+            statement.execute("CREATE TABLE IF NOT EXISTS app_user_account_extension (" +
+                    "user_id INTEGER NOT NULL REFERENCES app_user_account(user_id) ON DELETE CASCADE," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0)," +
+                    "value TEXT NOT NULL," +
+                    "PRIMARY KEY(user_id,ordinal))");
+            // Canonical relational training configuration imported directly from legacy user properties.
+            statement.execute("CREATE TABLE IF NOT EXISTS user_training_round (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
-                    "round_no INTEGER NOT NULL, serialized_data TEXT NOT NULL, PRIMARY KEY(user_id,round_no))");
+                    "round_no INTEGER NOT NULL," +
+                    "format_version INTEGER NOT NULL CHECK(format_version IN (0,1))," +
+                    "base_field_count INTEGER NOT NULL CHECK(base_field_count BETWEEN 2 AND 5)," +
+                    "sentinel_present INTEGER NOT NULL CHECK(sentinel_present IN (0,1))," +
+                    "training_0 TEXT, training_1 TEXT, training_2 TEXT, training_3 TEXT," +
+                    "training_type_overflow TEXT, demarcation TEXT," +
+                    "coach_condition INTEGER, coach_rapidez INTEGER, coach_tecnica INTEGER, coach_pases INTEGER," +
+                    "coach_porteria INTEGER, coach_defensa INTEGER, coach_creacion INTEGER, coach_anotacion INTEGER," +
+                    "coach_payload_fallback TEXT, assistant_level TEXT, junior_level TEXT," +
+                    "PRIMARY KEY(user_id,round_no))");
+            statement.execute("CREATE TABLE IF NOT EXISTS user_training_extension (" +
+                    "user_id INTEGER NOT NULL, round_no INTEGER NOT NULL," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0), value TEXT NOT NULL," +
+                    "PRIMARY KEY(user_id,round_no,ordinal)," +
+                    "FOREIGN KEY(user_id,round_no) REFERENCES user_training_round(user_id,round_no) ON DELETE CASCADE)");
+
+            statement.execute("CREATE TABLE IF NOT EXISTS user_scout_owner (" +
+                    "owner_user_id INTEGER PRIMARY KEY REFERENCES app_user(user_id) ON DELETE CASCADE)");
+            statement.execute("CREATE TABLE IF NOT EXISTS user_scout (" +
+                    "owner_user_id INTEGER NOT NULL REFERENCES user_scout_owner(owner_user_id) ON DELETE CASCADE," +
+                    "scout_user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
+                    "ordinal INTEGER NOT NULL CHECK(ordinal>=0)," +
+                    "PRIMARY KEY(owner_user_id,scout_user_id)," +
+                    "UNIQUE(owner_user_id,ordinal))");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_user_scout_target ON user_scout(scout_user_id,owner_user_id)");
             statement.execute("CREATE TABLE IF NOT EXISTS user_property_extension (" +
                     "user_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE," +
                     "property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(user_id,property_key))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_app_user_updated ON app_user(updated_at)");
+            // Login penalties are shared operational state, updated atomically
+            // by concurrent servlet requests and decremented by the daily worker.
+            statement.execute("CREATE TABLE IF NOT EXISTS login_ip_penalty (" +
+                    "ip TEXT PRIMARY KEY NOT NULL," +
+                    "penalty INTEGER NOT NULL CHECK(penalty>0)," +
+                    "updated_at INTEGER NOT NULL)");
+            statement.execute("CREATE TABLE IF NOT EXISTS application_url (" +
+                    "property_key TEXT PRIMARY KEY NOT NULL,property_value TEXT NOT NULL," +
+                    "updated_at INTEGER NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS player_group (" +
                     "group_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE," +
@@ -238,13 +349,19 @@ public final class SqliteDatabase {
                     "ON player_group_assignment(user_id, tid, pid) WHERE user_id IS NOT NULL");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_group_assignment_group " +
                     "ON player_group_assignment(group_id)");
-            statement.execute("CREATE TRIGGER IF NOT EXISTS trg_player_group_assignment_owner_insert " +
+            // Recreate these triggers so an account may assign one of the
+            // shared built-in groups to itself without changing the shared row.
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_insert");
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_update");
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_insert " +
                     "BEFORE INSERT ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id AND g.user_id IS NEW.user_id) " +
+                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+                    "AND (g.user_id IS NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
-            statement.execute("CREATE TRIGGER IF NOT EXISTS trg_player_group_assignment_owner_update " +
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_update " +
                     "BEFORE UPDATE OF user_id, group_id ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id AND g.user_id IS NEW.user_id) " +
+                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+                    "AND (g.user_id=NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
         }
         String[][] defaults = {
@@ -268,23 +385,4 @@ public final class SqliteDatabase {
     }
 
 
-    private static void addColumn(Connection connection,String table,String column,String definition) throws SQLException {
-        if(!hasColumn(connection,table,column)) {
-            try(Statement statement=connection.createStatement()) {
-                statement.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);
-            }
-        }
-    }
-
-    private static boolean hasColumn(Connection connection, String table, String column) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             java.sql.ResultSet result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (result.next()) {
-                if (column.equalsIgnoreCase(result.getString("name"))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
 }

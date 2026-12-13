@@ -96,9 +96,11 @@ public final class FactorxDAO {
     }
 
     /** Imports all legacy Factor X player, snapshot, history and formation documents atomically while retaining source backups. */
-    public void migrateLegacy(SqlitePropertiesStore legacy,File root) throws IOException,SQLException {
+    public void migrateLegacy(File root) throws IOException,SQLException {
         final String marker="factorx-normalized-v1";
-        List<String> documents=legacy.list(null,null);
+        java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
+        List<String> documents = new ArrayList<String>(sourceFiles.keySet());
+        validateUniqueDocuments(sourceFiles);
         try(Connection connection=database.openConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -106,10 +108,9 @@ public final class FactorxDAO {
                 try(PreparedStatement q=connection.prepareStatement("SELECT 1 FROM factorx_migration WHERE name=?")) {
                     q.setString(1,marker); try(ResultSet r=q.executeQuery()){done=r.next();}
                 }
-                if (!done) validateUniqueDocuments(connection, documents, legacy);
                 for(String path:documents) {
                     if(!isFactorxDocument(path)) continue;
-                    if(!done) migrateDocument(connection,path,legacy.load(connection,path));
+                    if(!done) migrateDocument(connection,path,LegacyPropertiesFiles.load(sourceFiles.get(path)),sourceFiles.get(path));
                 }
                 if(!done) try(PreparedStatement insert=connection.prepareStatement(
                         "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {
@@ -123,39 +124,71 @@ public final class FactorxDAO {
                 throw new SQLException("Factor X migration failed",e);
             } finally { connection.setAutoCommit(true); }
         }
-        // Only retire verified source files after the complete normalized import committed.
-        for (String path : documents) {
-            if (isFactorxDocument(path)) {
-                File source = new File(root, path.replace('/', File.separatorChar));
-                legacy.retireImportedSource(source, path);
-            }
-        }
+        // Keep original Factor X files intact. Import completion is not
+        // sufficient evidence to retire a source; retirement requires a
+        // separate explicit approval after independent verification.
+
     }
 
-    /**
-     * "_inter" and "_venezuela" are aliases for the same dataset. Never merge
-     * two populated aliases silently; an empty placeholder is harmless.
-     */
-    private static void validateUniqueDocuments(Connection connection, List<String> documents,
-            SqlitePropertiesStore legacy) throws IOException, SQLException {
-        Map<String, String> sourceByCanonicalPath = new HashMap<String, String>();
-        for (String path : documents) {
+    private static void validateUniqueDocuments(Map<String, File> documents) throws IOException, SQLException {
+        Map<String, String> canonicalSources = new HashMap<String, String>();
+        for (Map.Entry<String, File> document : documents.entrySet()) {
+            String path = document.getKey();
             if (!isFactorxDocument(path)) continue;
-            String canonicalPath = path.endsWith("_inter")
-                    ? path.substring(0, path.length() - "_inter".length()) + "_venezuela"
-                    : path;
-            String previous = sourceByCanonicalPath.put(canonicalPath, path);
-            if (previous == null) continue;
-            Properties first = legacy.load(connection, previous);
-            Properties second = legacy.load(connection, path);
-            if (first != null && !first.isEmpty() && second != null && !second.isEmpty()) {
-                throw new SQLException("Conflicting Factor X legacy aliases for the same dataset: "
+            // Historical backups can contain an empty alias file alongside
+            // the real dataset (e.g. config.properties_venezuela next to
+            // config.properties_inter). Empty documents carry no player data:
+            // keep their import manifest, but do not let them shadow or block
+            // the non-empty source. Two populated aliases remain ambiguous.
+            if (LegacyPropertiesFiles.load(document.getValue()).isEmpty()) continue;
+            String canonical = canonicalFactorxDataset(path);
+            String previous = canonicalSources.put(canonical, path);
+            if (previous != null) {
+                throw new SQLException("Multiple populated Factor X source files map to the same dataset: "
                         + previous + " and " + path);
             }
         }
     }
 
-    private void migrateDocument(Connection connection,String path,Properties properties) throws SQLException {
+    private static String canonicalFactorxDataset(String path) throws SQLException {
+        String normalized = path.toLowerCase(java.util.Locale.ROOT);
+        String suffix;
+        if (normalized.startsWith("factorx.properties")) {
+            suffix = normalized.substring("factorx.properties".length());
+            return "FORMATION:" + normalizeFactorxSuffix(suffix);
+        }
+        if (normalized.startsWith("historico.properties")) {
+            String tail = normalized.substring("historico.properties".length());
+            Matcher match = Pattern.compile("([0-9]+)(.*)").matcher(tail);
+            if (!match.matches()) throw new SQLException("Invalid Factor X history path: " + path);
+            return "HISTORY:" + normalizeFactorxNumber(match.group(1), path)
+                    + ":" + normalizeFactorxSuffix(match.group(2));
+        }
+        if (normalized.startsWith("config.properties")) {
+            String tail = normalized.substring("config.properties".length());
+            Matcher match = Pattern.compile("([0-9]+)(.*)").matcher(tail);
+            if (match.matches()) {
+                return "SNAPSHOT:" + normalizeFactorxNumber(match.group(1), path)
+                        + ":" + normalizeFactorxSuffix(match.group(2));
+            }
+            return "CURRENT:" + normalizeFactorxSuffix(tail);
+        }
+        throw new SQLException("Unrecognized Factor X source path: " + path);
+    }
+
+    private static String normalizeFactorxNumber(String value, String path) throws SQLException {
+        try {
+            return String.valueOf(Integer.parseInt(value));
+        } catch (NumberFormatException invalid) {
+            throw new SQLException("Invalid Factor X round/edition in " + path, invalid);
+        }
+    }
+
+    private static String normalizeFactorxSuffix(String suffix) {
+        return suffix.replaceFirst("_inter$", "_venezuela");
+    }
+
+    private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
         if(properties==null) throw new SQLException("Missing imported Factor X document: "+path);
         if(path.startsWith("factorx.properties")) {
             TIPO_FACTORX scope=scope(path.substring("factorx.properties".length()));
@@ -165,6 +198,20 @@ public final class FactorxDAO {
                 s.setString(1,scope.name()); s.setString(2,formation); s.executeUpdate();
             }
             preserveUnknown(connection,path,properties);
+            verifyUnknown(connection,path,properties);
+            try (PreparedStatement q = connection.prepareStatement(
+                    "SELECT formation FROM factorx_formation WHERE scope=?")) {
+                q.setString(1,scope.name());
+                try (ResultSet result = q.executeQuery()) {
+                    if (formation == null ? result.next() : !result.next() || !formation.equals(result.getString(1)))
+                        throw new SQLException("Factor X formation round-trip mismatch in " + path);
+                }
+            }
+            try {
+                LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+            } catch (IOException changedSource) {
+                throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
+            }
             return;
         }
         String base;
@@ -185,7 +232,16 @@ public final class FactorxDAO {
             else { recordType="CURRENT"; suffix=tail; }
         } else return;
         TIPO_FACTORX scope=scope(suffix);
-        if(properties.isEmpty()) { preserveUnknown(connection,path,properties); return; }
+        if(properties.isEmpty()) {
+            preserveUnknown(connection,path,properties);
+            verifyUnknown(connection,path,properties);
+            try {
+                LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+            } catch (IOException changedSource) {
+                throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
+            }
+            return;
+        }
         int max=-1;
         for(String key:properties.stringPropertyNames()) {
             Matcher m=PLAYER_KEY.matcher(key);
@@ -211,7 +267,14 @@ public final class FactorxDAO {
             p.calcular_puntos(); players.add(p);
         }
         insertPlayers(connection,players,scope,recordType,edition,snapshotRound);
+        verifyPlayerRows(connection,players,scope,recordType,edition,snapshotRound,path);
         preserveUnknown(connection,path,properties);
+        verifyUnknown(connection,path,properties);
+        try {
+            LegacyPropertiesFiles.recordImport(connection, path, source, "FACTOR_X");
+        } catch (IOException changedSource) {
+            throw new SQLException("Cannot checksum Factor X source " + path, changedSource);
+        }
     }
 
     private static void insertPlayers(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,String kind,int edition,int snapshot)
@@ -245,35 +308,120 @@ public final class FactorxDAO {
     }
 
     private static void preserveUnknown(Connection c,String path,Properties p) throws SQLException {
-        try(PreparedStatement s=c.prepareStatement("INSERT OR REPLACE INTO factorx_property_extension(path,property_key,property_value) VALUES(?,?,?)")) {
-            for(String key:p.stringPropertyNames()) {
-                Matcher m=PLAYER_KEY.matcher(key);
-                boolean known=m.matches() && (key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
-                    key.endsWith("_tid")||key.endsWith("_edad")||key.endsWith("_valor")||key.endsWith("_jornada")||
-                    key.endsWith("_demarcacion")||key.endsWith("_condicion")||key.endsWith("_rapidez")||key.endsWith("_tecnica")||
-                    key.endsWith("_pases")||key.endsWith("_porteria")||key.endsWith("_defensa")||key.endsWith("_creacion")||
-                    key.endsWith("_anotacion")||key.endsWith("_condicion_orig")||key.endsWith("_rapidez_orig")||
-                    key.endsWith("_tecnica_orig")||key.endsWith("_pases_orig")||key.endsWith("_porteria_orig")||
-                    key.endsWith("_defensa_orig")||key.endsWith("_creacion_orig")||key.endsWith("_anotacion_orig")||
-                    key.endsWith("_jornada_orig")||key.endsWith("_valor_orig"));
-                if(!known && !"formacion".equals(key)){s.setString(1,path);s.setString(2,key);s.setString(3,p.getProperty(key));s.addBatch();}
+        Properties expected = unknownProperties(p);
+        try (PreparedStatement delete = c.prepareStatement(
+                "DELETE FROM factorx_property_extension WHERE path=?")) {
+            delete.setString(1,path);
+            delete.executeUpdate();
+        }
+        try(PreparedStatement s=c.prepareStatement(
+                "INSERT INTO factorx_property_extension(path,property_key,property_value) VALUES(?,?,?)")) {
+            for(String key:expected.stringPropertyNames()) {
+                s.setString(1,path);s.setString(2,key);s.setString(3,expected.getProperty(key));s.addBatch();
             }
             s.executeBatch();
         }
     }
 
-    private static boolean isFactorxDocument(String path) {
+    private static Properties unknownProperties(Properties p) {
+        Properties expected = new Properties();
+        for(String key:p.stringPropertyNames()) {
+            if (!isKnownPlayerKey(key, p) && !"formacion".equals(key))
+                expected.setProperty(key,p.getProperty(key));
+        }
+        return expected;
+    }
+
+    private static boolean isKnownPlayerKey(String key, Properties properties) {
+        Matcher m=PLAYER_KEY.matcher(key);
+        // Older Factor X history files can contain partial player summaries
+        // without a PID. They cannot become relational player rows, so retain
+        // every field of those records in the extension table instead of
+        // silently classifying the fields as already migrated.
+        if (!m.matches() || properties.getProperty(m.group(1) + "_pid") == null) return false;
+        return key.endsWith("_pid")||key.endsWith("_nombre")||key.endsWith("_equipo")||
+            key.endsWith("_tid")||key.endsWith("_edad")||key.endsWith("_valor")||key.endsWith("_jornada")||
+            key.endsWith("_demarcacion")||key.endsWith("_condicion")||key.endsWith("_rapidez")||key.endsWith("_tecnica")||
+            key.endsWith("_pases")||key.endsWith("_porteria")||key.endsWith("_defensa")||key.endsWith("_creacion")||
+            key.endsWith("_anotacion")||key.endsWith("_condicion_orig")||key.endsWith("_rapidez_orig")||
+            key.endsWith("_tecnica_orig")||key.endsWith("_pases_orig")||key.endsWith("_porteria_orig")||
+            key.endsWith("_defensa_orig")||key.endsWith("_creacion_orig")||key.endsWith("_anotacion_orig")||
+            key.endsWith("_jornada_orig")||key.endsWith("_valor_orig");
+    }
+
+    private static void verifyUnknown(Connection c,String path,Properties source) throws SQLException {
+        Properties expected = unknownProperties(source);
+        Properties actual = new Properties();
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT property_key,property_value FROM factorx_property_extension WHERE path=?")) {
+            q.setString(1,path);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) actual.setProperty(r.getString(1),r.getString(2));
+            }
+        }
+        if (!expected.equals(actual))
+            throw new SQLException("Factor X extension round-trip mismatch in " + path);
+    }
+
+    private static void verifyPlayerRows(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,
+            String kind,int edition,int snapshot,String path) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT * FROM factorx_player WHERE scope=? AND record_type=? AND edition=? AND snapshot_round=? ORDER BY pid")) {
+            q.setString(1,scope.name());q.setString(2,kind);q.setInt(3,edition);q.setInt(4,snapshot);
+            try (ResultSet r = q.executeQuery()) {
+                int index=0;
+                while (r.next()) {
+                    if (index>=players.size())
+                        throw new SQLException("Unexpected extra Factor X player row in " + path);
+                    JugadorFactorX expected=players.get(index++);
+                    JugadorFactorX original=expected.getOriginal();
+                    if (r.getInt("pid")!=expected.getPid().intValue()
+                            || !java.util.Objects.equals(r.getString("name"),expected.getNombre())
+                            || !java.util.Objects.equals(r.getString("team"),expected.getEquipo())
+                            || !java.util.Objects.equals(nullableInt(r,"tid"),expected.getTid())
+                            || !java.util.Objects.equals(nullableInt(r,"age"),expected.getEdad())
+                            || !java.util.Objects.equals(nullableInt(r,"value"),expected.getValor())
+                            || !java.util.Objects.equals(nullableInt(r,"round_no"),expected.getJornada())
+                            || !java.util.Objects.equals(r.getString("position"),expected.getDemarcacion()==null?null:expected.getDemarcacion().name())) {
+                        throw new SQLException("Factor X player core round-trip mismatch in " + path + " at PID " + expected.getPid());
+                    }
+                    for (String skill : SKILLS) {
+                        if (!java.util.Objects.equals(nullableInt(r,skill),getSkill(expected,skill))
+                                || !java.util.Objects.equals(nullableInt(r,"original_"+skill),original==null?null:getSkill(original,skill))) {
+                            throw new SQLException("Factor X skill round-trip mismatch in " + path
+                                    + " at PID " + expected.getPid() + " for " + skill);
+                        }
+                    }
+                    if (!java.util.Objects.equals(nullableInt(r,"original_value"),original==null?null:original.getValor())
+                            || !java.util.Objects.equals(nullableInt(r,"original_round"),original==null?null:original.getJornada())) {
+                        throw new SQLException("Factor X original snapshot round-trip mismatch in " + path
+                                + " at PID " + expected.getPid());
+                    }
+                }
+                if (index!=players.size())
+                    throw new SQLException("Factor X player count mismatch in " + path
+                            + ": expected " + players.size() + ", got " + index);
+            }
+        }
+    }
+
+    static boolean isFactorxDocument(String path) {
         // Accept only real Factor X documents. A broad prefix match also picks up
         // manual backups such as config.properties_paraguay.bak from the legacy store.
         return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
     }
 
-    private static TIPO_FACTORX scope(String suffix) throws SQLException {
-        for(TIPO_FACTORX t:TIPO_FACTORX.values()) if(t.getSufijo().equals(suffix)) return t;
-        // Both names have existed in legacy installations: "_inter" is the
-        // enum's historical suffix, while "_venezuela" is the normalized name.
-        if("_inter".equals(suffix) || "_venezuela".equals(suffix)) return TIPO_FACTORX.Venezuela;
-        throw new SQLException("Unknown Factor X scope suffix: "+suffix);
+    static TIPO_FACTORX scope(String suffix) throws SQLException {
+        // Resolve the persisted filename suffixes explicitly. Do not depend only
+        // on enum metadata: legacy installations may contain both the current
+        // "_venezuela" suffix and the historical "_inter" alias.
+        if (suffix == null || suffix.isEmpty()) return TIPO_FACTORX.junior;
+        String normalized = suffix.toLowerCase(java.util.Locale.ROOT);
+        if ("_senior".equals(normalized)) return TIPO_FACTORX.senior;
+        if ("_venezuela".equals(normalized) || "_inter".equals(normalized))
+            return TIPO_FACTORX.Venezuela;
+        if ("_paraguay".equals(normalized)) return TIPO_FACTORX.Paraguay;
+        throw new SQLException("Unknown Factor X scope suffix: " + suffix);
     }
     private static String required(Properties p,String key,String path) throws SQLException {
         String value=p.getProperty(key); if(value==null)throw new SQLException("Missing "+key+" in "+path); return value;

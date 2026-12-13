@@ -2,51 +2,138 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
-/** Verifies schema v6 upgrades without losing existing rows and accepts PID zero. */
+/** Verifies the single initial SQLite schema; intermediate SQLite upgrades are unsupported. */
 public final class SqliteSchemaUpgradeHarness {
     public static void main(String[] args) throws Exception {
-        Path root = Files.createTempDirectory("sqlite-schema-upgrade-");
-        SqliteDatabase database = new SqliteDatabase(root.resolve("asistente.db").toFile(), true);
+        Path root = Files.createTempDirectory("sqlite-schema-bootstrap-");
+        Path databaseFile = root.resolve("asistente.db");
+        SqliteDatabase database = new SqliteDatabase(databaseFile.toFile(), true);
         database.initialize();
 
-        try (Connection connection = database.openConnection(); Statement statement = connection.createStatement()) {
-            statement.execute("DROP INDEX IF EXISTS idx_team_player_lookup");
-            statement.execute("DROP TABLE team_player");
-            statement.execute("CREATE TABLE team_player (" +
-                    "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>0), " +
-                    "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY')), " +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0, serialized_data TEXT NOT NULL, " +
-                    "PRIMARY KEY(tid,pid,record_type,snapshot_round))");
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO team_player(tid,pid,record_type,snapshot_round,serialized_data) VALUES(123,42,'PLAYER',0,'old-player')")) {
-                insert.executeUpdate();
+        try (Connection connection = database.openConnection()) {
+            try (Statement statement = connection.createStatement();
+                 java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
+                if (!result.next() || result.getInt(1) != 2)
+                    throw new AssertionError("A fresh installation must create schema 2 directly");
             }
-            statement.execute("UPDATE schema_version SET version=6");
+            assertColumn(connection, "schema_identity", "schema_id");
+            try (Statement statement = connection.createStatement();
+                 java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
+                if (!result.next() || !"sokker-native-relational-import-ntdb-aware".equals(result.getString(1)))
+                    throw new AssertionError("Fresh schema identity is missing");
+            }
+            assertColumn(connection, "team_player_relational", "snapshot_round");
+            assertColumn(connection, "team_player_relational", "player_tid");
+            assertColumn(connection, "player_transfer_provenance", "seller_tid");
+            assertColumn(connection, "app_user", "parent_user_id");
+            assertColumn(connection, "app_user", "account_deletion_requested_at");
+            int transferKeyColumns = 0;
+            try (Statement statement = connection.createStatement();
+                 java.sql.ResultSet columns = statement.executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
+                while (columns.next()) if (columns.getInt("pk") > 0) transferKeyColumns++;
+            }
+            if (transferKeyColumns != 3)
+                throw new AssertionError("Transfer provenance must be keyed by destination, player and tenure");
         }
 
-        database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
-        if (!"old-player".equals(dao.load(123, "PLAYER", 0).get(42)))
-            throw new AssertionError("Schema upgrade lost an existing player row");
-        java.util.Map<Integer, String> upgradedPlayers = new java.util.LinkedHashMap<Integer, String>();
-        upgradedPlayers.put(Integer.valueOf(42), "old-player");
-        upgradedPlayers.put(Integer.valueOf(0), "test-player");
-        dao.save(123, "PLAYER", 0, upgradedPlayers);
-        if (!"test-player".equals(dao.load(123, "PLAYER", 0).get(0)))
-            throw new AssertionError("Upgraded schema does not accept synthetic PID zero");
-        if (!"old-player".equals(dao.load(123, "PLAYER", 0).get(42)))
-            throw new AssertionError("Saving PID zero lost an existing player");
-        try (Connection connection = database.openConnection(); Statement statement = connection.createStatement();
+        com.formulamanager.sokker.entity.Usuario owner =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(123), "Schema test");
+        java.util.Map<Integer, TeamPlayerRecord> players = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+        players.put(Integer.valueOf(42), typedPlayer(123, 42, owner));
+        players.put(Integer.valueOf(0), typedPlayer(123, 0, owner));
+        dao.saveRelational(123, "PLAYER", players);
+        if (!dao.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(0)))
+            throw new AssertionError("Fresh schema must accept synthetic PID zero");
+        if (!dao.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(42)))
+            throw new AssertionError("Saving PID zero lost the ordinary player");
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery(
+                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'")) {
+            if (!result.next() || result.getInt(1) != 0)
+                throw new AssertionError("Definitive schema must not contain the serialized player table");
+        }
+
+        Path intermediateFile = root.resolve("intermediate.db");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(3)");
+            statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
+        }
+        boolean rejected = false;
+        try {
+            new SqliteDatabase(intermediateFile.toFile(), true).initialize();
+        } catch (SQLException expected) {
+            rejected = expected.getMessage().contains("Unsupported SQLite schema");
+                    // An intermediate test database is deliberately not an upgrade source.
+        }
+        if (!rejected) throw new AssertionError("Intermediate SQLite databases must not be upgraded");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
+            if (!result.next() || result.getInt(1) != 3)
+                throw new AssertionError("Rejected intermediate database was modified");
+        }
+
+        Path oldV1File = root.resolve("old-v1.db");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldV1File);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(1)");
+            statement.execute("CREATE TABLE legacy_properties_file(path TEXT PRIMARY KEY, content BLOB)");
+            statement.execute("INSERT INTO legacy_properties_file(path,content) VALUES('old.properties',X'61')");
+        }
+        boolean oldV1Rejected = false;
+        try {
+            new SqliteDatabase(oldV1File.toFile(), true).initialize();
+        } catch (SQLException expected) {
+            oldV1Rejected = expected.getMessage().contains("Unsupported SQLite schema");
+        }
+        if (!oldV1Rejected) throw new AssertionError("An earlier schema 1 test database must not be reused");
+        try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldV1File);
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery("SELECT content FROM legacy_properties_file")) {
+            if (!result.next() || result.getBytes(1).length != 1)
+                throw new AssertionError("Rejecting an earlier schema 1 database modified its data");
+        }
+
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement();
              java.sql.ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
             if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1)))
-                throw new AssertionError("SQLite integrity check failed after schema upgrade");
+                throw new AssertionError("Fresh SQLite schema failed integrity_check");
         }
         delete(root.toFile());
+    }
+
+    private static TeamPlayerRecord typedPlayer(int tid, int pid,
+            com.formulamanager.sokker.entity.Usuario owner) {
+        com.formulamanager.sokker.entity.Jugador player = new com.formulamanager.sokker.entity.Jugador();
+        player.setPid(Integer.valueOf(pid));
+        player.setTid(Integer.valueOf(tid));
+        player.setNombre("Player " + pid);
+        player.setUsuario(owner);
+        player.setJornada(Integer.valueOf(1200));
+        player.setEdad(Integer.valueOf(20));
+        player.setValor(Integer.valueOf(1000));
+        return TeamPlayerRecord.fromEntity(player);
+    }
+
+    private static void assertColumn(Connection connection, String table, String expected) throws Exception {
+        try (Statement statement = connection.createStatement();
+             java.sql.ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) if (expected.equalsIgnoreCase(columns.getString("name"))) return;
+        }
+        throw new AssertionError("Fresh schema is missing " + table + "." + expected);
     }
 
     private static void delete(java.io.File file) {

@@ -113,7 +113,8 @@ public class MigracionSqliteServlet extends HttpServlet {
         }
 
         response.setContentType("text/plain;charset=UTF-8");
-        // A worker failure takes precedence over in-memory activation state.
+        // A worker failure always takes precedence over the in-memory activation
+        // flag; otherwise a stale flag could mask the actual migration error.
         if ("FAILED".equals(status)) {
             response.getWriter().write("FAILED\n" + phase);
             if (error != null) response.getWriter().write("\n" + error);
@@ -130,12 +131,21 @@ public class MigracionSqliteServlet extends HttpServlet {
         if ("COMPLETED".equals(status)) {
             status = "FAILED";
             phase = "No se puede verificar la migración en las dos bases de datos SQLite";
-            error = "Faltan una o ambas bases de datos, sus esquemas o los marcadores de finalización.";
+            error = "Faltan una o ambas bases de datos, sus esquemas o los marcadores de finalización. "
+                    + "La aplicación no debe considerarse migrada.";
             response.getWriter().write("FAILED\n" + phase + "\n" + error);
             return;
         }
         response.getWriter().write(status + "\n" + phase);
         if (error != null) response.getWriter().write("\n" + error);
+    }
+
+    /**
+     * Used by the application availability filter. The status is switched to
+     * RUNNING before the background worker is started, avoiding a request gap.
+     */
+    public static boolean isMigrationRunning() {
+        return "RUNNING".equals(status);
     }
 
     private static String describeFailure(Throwable failure) {
@@ -194,28 +204,29 @@ public class MigracionSqliteServlet extends HttpServlet {
         String configuredAdmin = SystemUtil.getVar(SystemUtil.LOGIN);
         if (configuredAdmin == null || !configuredAdmin.equalsIgnoreCase(login)) return false;
 
-        String serializedUser = null;
-        File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
-        if (databaseFile != null && databaseFile.isFile()) {
+        if (SqlitePersistence.isMigrationCompleted()) {
+            File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
+            if (databaseFile == null || !databaseFile.isFile()) return false;
             try {
                 UserDAO.UserRecord record = new UserDAO(new SqliteDatabase(databaseFile, true)).load(configuredAdmin);
-                if (record != null) serializedUser = record.getSerialized();
-            } catch (Exception ignored) {
-                // Fall back to the legacy account file if no normalized user exists yet.
+                return record != null && record.matchesPasswordHash(Util.getMD5(password));
+            } catch (Exception e) {
+                // Once activated, a missing/corrupt relational account is an
+                // authentication failure; never fall back to the retained source file.
+                return false;
             }
         }
 
-        if (serializedUser == null) {
-            File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
-                    "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
-            if (!accountFile.isFile()) return false;
-            Properties account = new Properties();
-            try (FileInputStream input = new FileInputStream(accountFile)) {
-                account.load(input);
-            }
-            serializedUser = account.getProperty("usuario");
+        // Before cutover, the source account file is the only authoritative
+        // credential store and is needed to authenticate the migration admin.
+        File accountFile = new File(SystemUtil.getVar(SystemUtil.PATH),
+                "_" + configuredAdmin.toLowerCase(Locale.ROOT) + ".properties");
+        if (!accountFile.isFile()) return false;
+        Properties account = new Properties();
+        try (FileInputStream input = new FileInputStream(accountFile)) {
+            account.load(input);
         }
-
+        String serializedUser = account.getProperty("usuario");
         if (serializedUser == null) return false;
         String[] fields = serializedUser.split(",", -1);
         return fields.length > 1 && Util.getMD5(password).equals(fields[1]);

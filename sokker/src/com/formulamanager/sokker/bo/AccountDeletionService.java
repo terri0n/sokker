@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map.Entry;
 import java.util.regex.Pattern;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
@@ -17,6 +16,7 @@ import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 /**
  * Borrado definitivo de una cuenta del Asistente.
@@ -28,6 +28,9 @@ public final class AccountDeletionService {
 
     interface FileOperations {
         void deleteIfExists(File file) throws IOException;
+        default void deleteAccount(String login, File file) throws IOException {
+            deleteIfExists(file);
+        }
         default void deleteTeamData(int tid) throws IOException {
             if (!SqlitePersistence.isInitialized()) return;
             try {
@@ -36,18 +39,45 @@ public final class AccountDeletionService {
                 throw new IOException("No se pudieron borrar los datos del equipo " + tid, e);
             }
         }
+
+        default void deleteTestPlayer(int tid) throws IOException {
+            if (!SqlitePersistence.isInitialized()) return;
+            try {
+                new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true)).deleteTestPlayer(tid);
+            } catch (java.sql.SQLException e) {
+                throw new IOException("No se pudo borrar el jugador de prueba del equipo " + tid, e);
+            }
+        }
+    }
+
+    private static void ensureMigrationIdle() throws IOException {
+        if (SqlitePersistence.isMigrationInProgress())
+            throw new IOException("Account deletion is disabled during SQLite migration");
     }
 
     private static final FileOperations REAL_FILE_OPERATIONS = new FileOperations() {
         @Override
         public void deleteIfExists(File file) throws IOException {
-            if (file.getName().endsWith(".properties")
-                    && (SqlitePersistence.isManagedPlayerFile(file) || SqlitePersistence.forFile(file) != null)) {
-                Util.borrar_properties(file.getPath());
-                Files.deleteIfExists(file.toPath());
-            } else {
-                Files.deleteIfExists(file.toPath());
+            if (SqlitePersistence.isMigrationInProgress())
+                throw new IOException("Account deletion is disabled during SQLite migration");
+            if (file.getName().endsWith(".properties") && SqlitePersistence.isInitialized()) {
+                // SQLite owns the live data now. Keep every imported source file
+                // (accounts, rosters, histories and backups) as a recovery copy.
+                return;
             }
+            if (file.getName().endsWith(".properties") && SqlitePersistence.forFile(file) != null) {
+                Util.borrar_properties(file.getPath());
+            }
+            Files.deleteIfExists(file.toPath());
+        }
+
+        @Override
+        public void deleteAccount(String login, File file) throws IOException {
+            if (SqlitePersistence.isMigrationInProgress())
+                throw new IOException("Account deletion is disabled during SQLite migration");
+            if (SqlitePersistence.isInitialized()) {
+                if (UsuarioBO.leer_usuario(login, false) != null) UsuarioBO.borrar_usuario(login);
+            } else deleteIfExists(file);
         }
     };
 
@@ -106,6 +136,13 @@ public final class AccountDeletionService {
     }
 
     public static DeletionManifest buildManifest(String login) throws IOException {
+        synchronized (SqlitePersistence.class) {
+            ensureMigrationIdle();
+            return buildManifestLocked(login);
+        }
+    }
+
+    private static DeletionManifest buildManifestLocked(String login) throws IOException {
         if (login == null || login.trim().isEmpty()) {
             throw new IOException("Usuario no especificado");
         }
@@ -207,30 +244,11 @@ public final class AccountDeletionService {
     }
 
     private static List<String> findScoutOwners(String login) throws IOException {
-        HashMap<String, String> map = Util.leer_hashmap("NTDB");
-        List<String> owners = new ArrayList<String>();
-        for (Entry<String, String> entry : map.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(login)) {
-                continue;
-            }
-            if (containsExactLogin(entry.getValue(), login)) {
-                owners.add(entry.getKey());
-            }
+        try {
+            return UserScoutDAO.forApplication().loadOwners(login);
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudieron consultar las relaciones de scouts de " + login, e);
         }
-        Collections.sort(owners, String.CASE_INSENSITIVE_ORDER);
-        return owners;
-    }
-
-    private static boolean containsExactLogin(String csv, String login) {
-        if (csv == null || csv.trim().isEmpty()) {
-            return false;
-        }
-        for (String token : csv.split(",")) {
-            if (token.trim().equalsIgnoreCase(login)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public static void execute(DeletionManifest manifest) throws IOException {
@@ -238,14 +256,30 @@ public final class AccountDeletionService {
     }
 
     static void execute(DeletionManifest manifest, FileOperations files) throws IOException {
+        synchronized (SqlitePersistence.class) {
+            ensureMigrationIdle();
+            executeLocked(manifest, files);
+        }
+    }
+
+    private static void executeLocked(DeletionManifest manifest, FileOperations files) throws IOException {
         if (manifest == null) {
             throw new IOException("Manifiesto de borrado no especificado");
         }
 
-        cleanNtdbReferences(manifest.getLogin());
+        try {
+            UserScoutDAO.forApplication().deleteReferences(manifest.getLogin());
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudieron limpiar las relaciones de scouts de " + manifest.getLogin(), e);
+        }
 
         if (manifest.deleteTeamData && manifest.tid != null) {
             files.deleteTeamData(manifest.tid.intValue());
+        }
+        else if (manifest.tid != null) {
+            // The PID 0 player and its training profile belong to the account
+            // being deleted, even when the rest of the team is shared.
+            files.deleteTestPlayer(manifest.tid.intValue());
         }
         for (File file : manifest.teamFiles) {
             files.deleteIfExists(file);
@@ -254,44 +288,10 @@ public final class AccountDeletionService {
             files.deleteIfExists(manifest.personalLog);
         }
 
-        // El fichero de cuenta se borra siempre el último. Si cualquier paso anterior falla,
-        // la cuenta y su marca de solicitud siguen presentes para poder reintentar.
-        files.deleteIfExists(manifest.accountFile);
+        // The account row is removed last. The original .properties file is
+        // retained as a backup after SQLite cutover; before cutover, preserve
+        // the historical file-based deletion behavior.
+        files.deleteAccount(manifest.login, manifest.accountFile);
     }
 
-    private static void cleanNtdbReferences(String login) throws IOException {
-        synchronized (NtdbBO.class) {
-            HashMap<String, String> map = Util.leer_hashmap("NTDB");
-            String ownKey = null;
-            for (String key : new ArrayList<String>(map.keySet())) {
-                if (key.equalsIgnoreCase(login)) {
-                    ownKey = key;
-                    break;
-                }
-            }
-            if (ownKey != null) {
-                map.remove(ownKey);
-            }
-
-            for (Entry<String, String> entry : new ArrayList<Entry<String, String>>(map.entrySet())) {
-                String cleaned = removeExactLogin(entry.getValue(), login);
-                map.put(entry.getKey(), cleaned);
-            }
-            Util.guardar_hashmap(map, "NTDB");
-        }
-    }
-
-    private static String removeExactLogin(String csv, String login) {
-        if (csv == null || csv.trim().isEmpty()) {
-            return "";
-        }
-        List<String> remaining = new ArrayList<String>();
-        for (String token : csv.split(",")) {
-            String trimmed = token.trim();
-            if (!trimmed.isEmpty() && !trimmed.equalsIgnoreCase(login)) {
-                remaining.add(trimmed);
-            }
-        }
-        return String.join(",", remaining);
-    }
 }
