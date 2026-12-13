@@ -143,7 +143,7 @@ public final class TeamPlayerRecord {
         return fromEntity(player, player.getTid().intValue(), false);
     }
 
-    static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
+    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
         if (player == null || player.getPid() == null || player.getTid() == null
                 || player.getPid().intValue() < 0 || player.getTid().intValue() < 0
                 || (!allowUnknownClubTid && player.getTid().intValue() == 0)
