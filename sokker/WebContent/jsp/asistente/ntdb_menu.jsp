@@ -142,7 +142,7 @@
 		<%----------%>
 		<div class="menu" style="border-radius: 50px;">
 			<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
-				<img class="logo-sa" width="220" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 220px; max-width: 100%; height: auto; margin: 0 auto;" />
+				<img class="logo-sa" width="180" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 180px; max-width: 100%; height: auto; margin: 0 auto;" />
 			</div>
 		</div>
 		
