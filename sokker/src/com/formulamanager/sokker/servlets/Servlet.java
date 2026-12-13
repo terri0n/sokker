@@ -65,6 +65,11 @@ public class Servlet extends SERVLET_ASISTENTE {
 	 */
 	public String editar_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
 		response.setContentType("text/html;charset=UTF-8");
+		response.setHeader("Cache-Control", "no-store");
+		if (usuario == null) {
+			try { response.sendError(HttpServletResponse.SC_UNAUTHORIZED); } catch (IOException ignored) {}
+			return null;
+		}
 		final int pid;
 		try {
 			pid = Integer.parseInt(request.getParameter("pid"));
