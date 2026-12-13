@@ -82,7 +82,7 @@ public class MigracionSqliteServlet extends HttpServlet {
                         phase = "Migración completada correctamente";
                         status = "COMPLETED";
                     } catch (Exception e) {
-                        error = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
+                        error = describeFailure(e);
                         phase = "La migración ha fallado";
                         status = "FAILED";
                         System.err.println("[Migración SQLite] " + error);
@@ -138,6 +138,23 @@ public class MigracionSqliteServlet extends HttpServlet {
         }
         response.getWriter().write(status + "\n" + phase);
         if (error != null) response.getWriter().write("\n" + error);
+    }
+
+    private static String describeFailure(Throwable failure) {
+        StringBuilder message = new StringBuilder();
+        Throwable current = failure;
+        int depth = 0;
+        while (current != null && depth++ < 8) {
+            if (message.length() > 0) message.append("\\nCausa: ");
+            message.append(current.getClass().getSimpleName());
+            String detail = current.getMessage();
+            if (detail != null && !detail.trim().isEmpty()) message.append(": ").append(detail.trim());
+            Throwable next = current.getCause();
+            if (next == current) break;
+            current = next;
+        }
+        if (message.length() == 0) message.append("Error desconocido durante la migración");
+        return message.toString();
     }
 
     private String renderLoginPage() {
