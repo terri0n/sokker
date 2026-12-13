@@ -411,11 +411,16 @@ public final class FactorxDAO {
         return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
     }
 
-    private static TIPO_FACTORX scope(String suffix) throws SQLException {
-        for(TIPO_FACTORX t:TIPO_FACTORX.values()) if(t.getSufijo().equals(suffix)) return t;
-        // Older source versions used "_inter" for the Venezuela scope.
-        if("_inter".equals(suffix)) return TIPO_FACTORX.Venezuela;
-        throw new SQLException("Unknown Factor X scope suffix: "+suffix);
+    static TIPO_FACTORX scope(String suffix) throws SQLException {
+        // Resolve persisted filename suffixes explicitly. Legacy installations
+        // may contain both the current "_venezuela" suffix and "_inter".
+        if (suffix == null || suffix.isEmpty()) return TIPO_FACTORX.junior;
+        String normalized = suffix.toLowerCase(java.util.Locale.ROOT);
+        if ("_senior".equals(normalized)) return TIPO_FACTORX.senior;
+        if ("_venezuela".equals(normalized) || "_inter".equals(normalized))
+            return TIPO_FACTORX.Venezuela;
+        if ("_paraguay".equals(normalized)) return TIPO_FACTORX.Paraguay;
+        throw new SQLException("Unknown Factor X scope suffix: " + suffix);
     }
     private static String required(Properties p,String key,String path) throws SQLException {
         String value=p.getProperty(key); if(value==null)throw new SQLException("Missing "+key+" in "+path); return value;
