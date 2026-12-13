@@ -61,6 +61,7 @@ public final class SqliteUserRoundTripHarness {
         byte[] originalSource = Files.readAllBytes(source.toPath());
 
         SqliteDatabase database = new SqliteDatabase(databaseFile);
+        database.initialize();
         new LegacyPropertiesImporter(database, root).importAll();
         UserDAO dao = new UserDAO(database);
         try (java.sql.Connection connection = database.openConnection();
