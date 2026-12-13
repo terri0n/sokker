@@ -311,6 +311,8 @@ public final class TeamPlayerRelationalHarness {
                 "NTDB migration did not preserve an unknown (zero) club TID");
         require(!dao.listTeamIds().contains(Integer.valueOf(14)),
                 "An NTDB selection dataset was exposed as a club team ID");
+        require(!dao.hasClubAccountForTid(14) && dao.hasClubAccountForTid(456),
+                "Club-account TID collision detection returned an incorrect result");
         TeamPlayerRecord lowIdClubRecord = dao.loadRelational(456, "PLAYER").get(Integer.valueOf(9203));
         require(lowIdClubRecord != null && lowIdClubRecord.datasetTid == 456 && lowIdClubRecord.tid == 456
                         && dao.listTeamIds().contains(Integer.valueOf(456)),
