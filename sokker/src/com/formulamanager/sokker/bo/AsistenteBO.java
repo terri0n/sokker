@@ -810,23 +810,34 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
-		boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
 		try {
-			if (!ntdbDataset) {
-				for (Jugador jugador : jugadores) {
-					if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
-						transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
-				}
+			for (Jugador jugador : jugadores) {
+				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
+					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
 			team_player_dao().saveRelationalSnapshot(tid,
-					historico ? "PLAYER_HISTORY" : "PLAYER",
-					ntdbDataset ? crear_registros_relacionales(jugadores, tid, true)
-							: crear_registros_relacionales(jugadores),
+					historico ? "PLAYER_HISTORY" : "PLAYER", crear_registros_relacionales(jugadores),
 					transferRounds, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
 		} catch (IllegalArgumentException e) {
 			throw new IOException("Datos de jugador inválidos al guardar el equipo " + tid, e);
+		}
+	}
+
+	public static void grabar_jugadores_ntdb(List<Jugador> jugadores, int selectionId,
+			int jornada_actual, boolean historico) throws IOException {
+		if (!TeamPlayerDAO.isNtdbSelectionId(selectionId))
+			throw new IOException("Identificador de selección NTDB inválido: " + selectionId);
+		try {
+			team_player_dao().saveRelationalSnapshot(selectionId,
+					historico ? "PLAYER_HISTORY" : "PLAYER",
+					crear_registros_relacionales(jugadores, selectionId, true),
+				new LinkedHashMap<Integer, Integer>(), null);
+		} catch (SQLException e) {
+			throw new IOException("Error guardando jugadores NTDB " + selectionId, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de jugador NTDB inválidos para " + selectionId, e);
 		}
 	}
 
