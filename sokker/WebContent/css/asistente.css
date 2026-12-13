@@ -391,6 +391,23 @@ textarea:focus-visible {
 	border-radius: 8px;
 	border: 1px solid transparent;
 	cursor: pointer;
+	transition: filter 120ms ease, box-shadow 120ms ease;
+}
+
+/* Resalta el tramo de entrenamiento sin alterar su color ni su tamaño. */
+.entrenamiento span.residual:hover {
+	filter: brightness(1.5);
+	box-shadow: 0 0 5px 2px rgba(255, 55, 55, 0.75);
+}
+
+.entrenamiento span.normal:hover {
+	filter: brightness(1.45);
+	box-shadow: 0 0 5px 2px rgba(45, 190, 75, 0.75);
+}
+
+.entrenamiento span.medio:hover {
+	filter: brightness(1.4);
+	box-shadow: 0 0 5px 2px rgba(255, 165, 0, 0.8);
 }
 
 .entrenamiento .abierto_izq {
