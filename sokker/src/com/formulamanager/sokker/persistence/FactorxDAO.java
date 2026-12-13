@@ -244,8 +244,9 @@ public final class FactorxDAO {
 
     private static TIPO_FACTORX scope(String suffix) throws SQLException {
         for(TIPO_FACTORX t:TIPO_FACTORX.values()) if(t.getSufijo().equals(suffix)) return t;
-        // Older source versions used "_inter" for the Venezuela scope.
-        if("_inter".equals(suffix)) return TIPO_FACTORX.Venezuela;
+        // Both names have existed in legacy installations: "_inter" is the
+        // enum's historical suffix, while "_venezuela" is the normalized name.
+        if("_inter".equals(suffix) || "_venezuela".equals(suffix)) return TIPO_FACTORX.Venezuela;
         throw new SQLException("Unknown Factor X scope suffix: "+suffix);
     }
     private static String required(Properties p,String key,String path) throws SQLException {
