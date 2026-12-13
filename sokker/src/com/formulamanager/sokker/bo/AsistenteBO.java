@@ -830,6 +830,9 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		if (!TeamPlayerDAO.isNtdbSelectionId(selectionId))
 			throw new IOException("Identificador de selección NTDB inválido: " + selectionId);
 		try {
+			if (team_player_dao().hasClubAccountForTid(selectionId))
+				throw new IOException("El identificador NTDB " + selectionId
+						+ " coincide con el TID de un club; se evita sobrescribir su plantilla");
 			team_player_dao().saveRelationalSnapshot(selectionId,
 					historico ? "PLAYER_HISTORY" : "PLAYER",
 					crear_registros_relacionales(jugadores, selectionId, true),
