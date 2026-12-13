@@ -54,6 +54,11 @@ public final class SqlitePlayerSummaryHarness {
             formerOwner.getTipo_entrenamiento(0).put(Integer.valueOf(86),
                     com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.Pases);
             UsuarioBO.grabar_usuario(formerOwner);
+            Map<Integer, Usuario> sellerAccountsByTid =
+                    UsuarioBO.leer_usuarios_por_tid(java.util.Collections.singleton(Integer.valueOf(303)));
+            require(sellerAccountsByTid.get(Integer.valueOf(303)) != null
+                            && "former-club-test".equals(sellerAccountsByTid.get(Integer.valueOf(303)).getLogin()),
+                    "Targeted seller-account lookup did not resolve the requested club TID");
             owner.setJornada(Integer.valueOf(88));
             owner.setIntentos_fallidos(Integer.valueOf(0));
             owner.setCompartir_entrenamiento_traspasados(true);
