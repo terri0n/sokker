@@ -133,15 +133,30 @@ public final class SqlitePlayerSummaryHarness {
             relationalPrevious.setPais(Integer.valueOf(1));
             relationalPrevious.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
             relationalPrevious.setCondicion(Integer.valueOf(11));
+            Jugador relationalOlder = new Jugador(Integer.valueOf(130), "Relational Player",
+                    Integer.valueOf(17), Integer.valueOf(700), Integer.valueOf(457), relationalOwner);
+            relationalOlder.setJornada(Integer.valueOf(1174));
+            relationalOlder.setPais(Integer.valueOf(1));
+            relationalOlder.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            relationalOlder.setCondicion(Integer.valueOf(10));
+            relationalPrevious.setOriginal(relationalOlder);
             relationalPlayer.setOriginal(relationalPrevious);
             Map<Integer, TeamPlayerRecord> relationalRecords = new LinkedHashMap<Integer, TeamPlayerRecord>();
             relationalRecords.put(Integer.valueOf(130), TeamPlayerRecord.fromEntity(relationalPlayer));
             dao.saveRelational(457, "PLAYER", relationalRecords);
 
+            TeamPlayerRecord summaryRecord = dao.loadRelationalSummary(457, "PLAYER").get(Integer.valueOf(130));
+            TeamPlayerRecord fullRecord = dao.loadRelational(457, "PLAYER").get(Integer.valueOf(130));
+            require(summaryRecord != null && summaryRecord.snapshots.size() == 2,
+                    "Summary DAO read more than the current and previous snapshots");
+            require(fullRecord != null && fullRecord.snapshots.size() == 3,
+                    "Full DAO read lost older player snapshots");
+
             List<Jugador> fullRelationalRoster =
                     AsistenteBO.leer_jugadores(457, "Relational Club", false, relationalOwner);
             require(fullRelationalRoster.size() == 1
-                            && Integer.valueOf(1187).equals(fullRelationalRoster.get(0).getOriginal().getJornada()),
+                            && Integer.valueOf(1187).equals(fullRelationalRoster.get(0).getOriginal().getJornada())
+                            && Integer.valueOf(1174).equals(fullRelationalRoster.get(0).getOriginal().getOriginal().getJornada()),
                     "Full roster read did not hydrate the relational snapshot chain");
             List<Jugador> relationalSummary =
                     AsistenteBO.leer_jugadores_resumen(457, "Relational Club", false, relationalOwner);
@@ -152,7 +167,8 @@ public final class SqlitePlayerSummaryHarness {
             Jugador relationalSingle = AsistenteBO.leer_jugador(
                     Integer.valueOf(457), "Relational Club", false, relationalOwner, Integer.valueOf(130));
             require(relationalSingle != null
-                            && Integer.valueOf(1187).equals(relationalSingle.getOriginal().getJornada()),
+                            && Integer.valueOf(1187).equals(relationalSingle.getOriginal().getJornada())
+                            && Integer.valueOf(1174).equals(relationalSingle.getOriginal().getOriginal().getJornada()),
                     "Single-player endpoint did not hydrate the typed snapshot chain");
             require(dao.loadRelational(457, "PLAYER").equals(relationalRecords),
                     "Player reads modified the normalized source records");
