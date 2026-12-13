@@ -135,9 +135,7 @@ public final class FactorxDAO {
         for (Map.Entry<String, File> document : documents.entrySet()) {
             String path = document.getKey();
             if (!isFactorxDocument(path)) continue;
-            // Historical backups can contain an empty alias file alongside
-            // the real dataset (e.g. config.properties_venezuela next to
-            // config.properties_inter). Empty documents carry no player data:
+            // Empty historical placeholders carry no player data:
             // keep their import manifest, but do not let them shadow or block
             // the non-empty source. Two populated aliases remain ambiguous.
             if (LegacyPropertiesFiles.load(document.getValue()).isEmpty()) continue;
@@ -408,7 +406,7 @@ public final class FactorxDAO {
     static boolean isFactorxDocument(String path) {
         // Accept only real Factor X documents. A broad prefix match also picks up
         // manual backups such as config.properties_paraguay.bak from the legacy store.
-        return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
+        return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay)?");
     }
 
     static TIPO_FACTORX scope(String suffix) throws SQLException {
