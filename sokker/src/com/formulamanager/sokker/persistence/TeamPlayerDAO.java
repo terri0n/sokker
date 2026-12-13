@@ -23,8 +23,8 @@ public final class TeamPlayerDAO {
     private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
     private static final Pattern PID = Pattern.compile("[0-9]+");
     private static final Pattern NTDB_PATH = Pattern.compile("^([0-9]+)(?:_historico)?\\.properties$");
-    private static final int NTDB_U21_OFFSET = 400;
-    private static final int NTDB_COUNTRY_COUNT = 106;
+    private static final int NTDB_U21_OFFSET = 400; // NtdbBO.DIF_NT_U21
+    private static final int NTDB_COUNTRY_COUNT = 106; // NtdbBO.paises.length
     private final SqliteDatabase database;
 
     /** Former-club snapshots and the incoming-transfer boundaries that select the tenure. */
