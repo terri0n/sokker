@@ -116,6 +116,19 @@ jobs:
           grep -Fxq 'WEB-INF/classes/com/formulamanager/sokker/acciones/asistente/Cambiar_color.class' /tmp/sokker-war-entries.txt
           test -s /tmp/sokker.war
 
+      - name: Verify Maven WAR packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn -q -f sokker/pom.xml -DskipTests package
+          WAR="sokker/target/sokker-0.0.1-SNAPSHOT.war"
+          test -s "$WAR"
+          jar tf "$WAR" > /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/web.xml' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/jsp/asistente/editar_jugador.jsp' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/jsp/admin/database.jsp' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/lib/sqlite-jdbc-3.50.3.0.jar' /tmp/maven-war-entries.txt
+
       - name: Verify team ID classification uses shared threshold
         shell: bash
         run: |
