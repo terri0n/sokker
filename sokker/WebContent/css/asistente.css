@@ -352,6 +352,12 @@ textarea:focus-visible {
 
 .span_grafica {
 	cursor: pointer;
+	transition: filter 120ms ease, text-shadow 120ms ease;
+}
+
+.span_grafica:hover {
+	filter: brightness(1.3);
+	text-shadow: 0 0 3px currentColor;
 }
 
 .grafica {
