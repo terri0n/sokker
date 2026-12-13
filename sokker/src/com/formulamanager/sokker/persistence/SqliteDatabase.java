@@ -123,7 +123,7 @@ public final class SqliteDatabase {
                                 + "intermediate test databases are not upgraded.");
                     }
                     try (Statement statement = connection.createStatement()) {
-                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=1))");
+                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=2))");
                         statement.execute("INSERT INTO schema_version(version) VALUES(" + SCHEMA_VERSION + ")");
                         statement.execute("CREATE TABLE schema_identity (schema_id TEXT PRIMARY KEY NOT NULL)");
                         try (PreparedStatement identity = connection.prepareStatement(
