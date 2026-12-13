@@ -182,8 +182,9 @@ public final class FactorxDAO {
         }
     }
 
+    /** Maps legacy filenames to the canonical dataset identity used by the importer. */
     private static String normalizeFactorxSuffix(String suffix) {
-        return suffix;
+        return suffix.endsWith("_inter") ? suffix.substring(0, suffix.length() - "_inter".length()) + "_venezuela" : suffix;
     }
 
     private void migrateDocument(Connection connection,String path,Properties properties,File source) throws SQLException {
@@ -406,14 +407,16 @@ public final class FactorxDAO {
     static boolean isFactorxDocument(String path) {
         // Accept only real Factor X documents. A broad prefix match also picks up
         // manual backups such as config.properties_paraguay.bak from the legacy store.
-        return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay)?");
+        return path.matches("(?:config\\.properties(?:[0-9]+)?|historico\\.properties[0-9]+|factorx\\.properties)(?:_senior|_venezuela|_paraguay|_inter)?");
     }
 
     static TIPO_FACTORX scope(String suffix) throws SQLException {
         if (suffix == null || suffix.isEmpty()) return TIPO_FACTORX.junior;
         String normalized = suffix.toLowerCase(java.util.Locale.ROOT);
         if ("_senior".equals(normalized)) return TIPO_FACTORX.senior;
-        if ("_venezuela".equals(normalized))
+        // "_inter" exists only in legacy source filenames. It is converted
+        // here, during import; the runtime scope remains Venezuela.
+        if ("_venezuela".equals(normalized) || "_inter".equals(normalized))
             return TIPO_FACTORX.Venezuela;
         if ("_paraguay".equals(normalized)) return TIPO_FACTORX.Paraguay;
         throw new SQLException("Unknown Factor X scope suffix: " + suffix);
