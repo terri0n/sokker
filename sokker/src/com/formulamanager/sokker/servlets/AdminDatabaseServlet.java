@@ -6,13 +6,11 @@ import java.security.SecureRandom;
 import java.sql.*;
 import java.util.*;
 import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 
-@WebServlet("/admin/database")
 public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     private static final long serialVersionUID = 1L;
     private static final String CSRF = AdminDatabaseServlet.class.getName() + ".csrf";
