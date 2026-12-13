@@ -65,9 +65,9 @@ hr {
 	background-color: pink;
 }
 .boton:hover {
-	filter: brightness(0.88);
-	border-color: #4383ad;
-	box-shadow: 0 2px 5px rgba(20, 65, 95, 0.2);
+	background: linear-gradient(180deg, #ffffff 0%, #d5edfc 100%);
+	border-color: #559bc7;
+	box-shadow: 0 0 0 2px rgba(75, 157, 210, 0.16), 0 3px 8px rgba(20, 90, 135, 0.24);
 }
 .peque {
 	line-height: 10px;
@@ -241,7 +241,8 @@ tfoot, .peque {
 	text-shadow: 0 1px 1px rgba(0, 35, 60, 0.25);
 }
 #menu_principal .cabecera:hover {
-	background: linear-gradient(100deg, #5598c1dd 0%, #70b4dd 55%, #91c8e8 100%);
+	background: linear-gradient(100deg, #65add8 0%, #83c8ed 55%, #a6dcf7 100%);
+	box-shadow: 0 2px 8px rgba(18, 91, 137, 0.28);
 }
 .cabecera a {
 	color: white;
@@ -451,8 +452,8 @@ textarea:focus-visible {
 	color: white;
 }
 .boton_menu:hover {
-	filter: brightness(0.88);
-	box-shadow: 0 3px 7px rgba(8, 33, 51, 0.25);
+	filter: brightness(1.13);
+	box-shadow: 0 0 0 2px rgba(92, 178, 229, 0.24), 0 4px 10px rgba(8, 65, 105, 0.32);
 	transform: translateY(-1px);
 }
 
