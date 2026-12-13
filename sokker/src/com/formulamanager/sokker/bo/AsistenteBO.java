@@ -195,26 +195,15 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
             TeamPlayerDAO dao = team_player_dao();
-            Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
-            Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
-            Map<String, Usuario> formerOwners = new HashMap<String, Usuario>();
             for (TeamPlayerRecord record : relational.values()) {
-                Usuario formerOwner = null;
-                if (record.formerOwnerLogin != null) {
-                    if (!formerOwners.containsKey(record.formerOwnerLogin)) {
-                        formerOwners.put(record.formerOwnerLogin,
-                                UsuarioBO.leer_usuario(record.formerOwnerLogin, false));
-                    }
-                    formerOwner = formerOwners.get(record.formerOwnerLogin);
-                }
-                Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
-                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
-                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                // The table does not need former-club accounts or transfer
+                // provenance. They are resolved lazily by leer_jugador when
+                // the user expands this player's training history.
+                Jugador jugador = record.toSummaryEntity(usuario, null);
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
-            restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
             return jugadores;
         } catch (SQLException e) {
             throw new IllegalStateException("Error leyendo el resumen de jugadores del equipo " + tid, e);
