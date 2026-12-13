@@ -291,13 +291,17 @@ textarea:focus-visible {
 }
 
 .fondo_tabla tbody tr,
-.fondo_tabla tbody tr td {
+.fondo_tabla tbody tr td,
+tr[id^="jugadores"],
+tr[id^="jugadores"] td {
 	/* El fondo debe seguir al hover inmediatamente, sin quedarse iluminado al salir. */
 	transition: color 100ms ease;
 }
 
 .fondo_tabla tbody tr:hover,
-.fondo_tabla tbody tr:hover td {
+.fondo_tabla tbody tr:hover td,
+tr[id^="jugadores"]:hover,
+tr[id^="jugadores"]:hover td {
 	background-color: #c9e4f6 !important;
 	color: #075985 !important;
 }
@@ -305,11 +309,15 @@ textarea:focus-visible {
 /* Fuerza el resaltado también sobre los colores posicionales (GK/DEF/MID/ATT). */
 .fondo_tabla tbody tr:hover td *,
 .fondo_tabla tbody tr:hover td a,
-.fondo_tabla tbody tr:hover td span {
+.fondo_tabla tbody tr:hover td span,
+tr[id^="jugadores"]:hover td *,
+tr[id^="jugadores"]:hover td a,
+tr[id^="jugadores"]:hover td span {
 	color: #075985 !important;
 }
 
-.fondo_tabla tbody tr:hover td a {
+.fondo_tabla tbody tr:hover td a,
+tr[id^="jugadores"]:hover td a {
 	text-decoration: underline;
 }
 
