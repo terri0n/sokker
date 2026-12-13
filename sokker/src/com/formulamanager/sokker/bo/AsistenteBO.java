@@ -810,12 +810,14 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
+		boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
 		try {
-			for (Jugador jugador : jugadores) {
-				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
-					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+			if (!ntdbDataset) {
+				for (Jugador jugador : jugadores) {
+					if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
+						transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+				}
 			}
-			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
 			team_player_dao().saveRelationalSnapshot(tid,
 					historico ? "PLAYER_HISTORY" : "PLAYER",
 					ntdbDataset ? crear_registros_relacionales(jugadores, tid, true)
