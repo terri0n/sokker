@@ -65,7 +65,7 @@ hr {
 	background-color: pink;
 }
 .boton:hover {
-	background: linear-gradient(180deg, #eaf6ff 0%, #c9e5f8 100%);
+	filter: brightness(0.88);
 	border-color: #4383ad;
 	box-shadow: 0 2px 5px rgba(20, 65, 95, 0.2);
 }
@@ -241,7 +241,7 @@ tfoot, .peque {
 	text-shadow: 0 1px 1px rgba(0, 35, 60, 0.25);
 }
 #menu_principal .cabecera:hover {
-	background-color: #f8fcffdd;
+	background: linear-gradient(100deg, #5598c1dd 0%, #70b4dd 55%, #91c8e8 100%);
 }
 .cabecera a {
 	color: white;
@@ -450,7 +450,7 @@ textarea:focus-visible {
 	color: white;
 }
 .boton_menu:hover {
-	filter: brightness(1.08);
+	filter: brightness(0.88);
 	box-shadow: 0 3px 7px rgba(8, 33, 51, 0.25);
 	transform: translateY(-1px);
 }
