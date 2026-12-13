@@ -14,8 +14,8 @@ public final class LazyPlayerEditorHarness {
         require(page.contains("/servlet/editar_jugador?pid="),
                 "The editor must be requested only when the user opens it");
         require(servlet.contains("public String editar_jugador(")
-                        && servlet.contains("AsistenteBO.leer_jugador("),
-                "The endpoint must resolve the requested player through the relational BO");
+                        && servlet.contains("AsistenteBO.leer_jugador_resumen("),
+                "The endpoint must use the single-player summary read, not the training-history detail read");
         require(servlet.contains("GrupoJugadorDAO.obtenerAsignaciones"),
                 "The editor endpoint must load the current player-group assignment");
         require(editor.contains("name=" + '"' + "pid" + '"')
