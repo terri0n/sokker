@@ -94,16 +94,22 @@ public final class TeamPlayerDAO {
         Map<Integer,String> result=new LinkedHashMap<Integer,String>();
         final int maxFields=78;
         String sql =
-            "WITH RECURSIVE fields(pid,rest,n,prefix) AS (" +
-            " SELECT pid,serialized_data || ',',0,'' FROM team_player" +
+            "WITH RECURSIVE fields(pid,rest,n,prefix,demarcacion,player_value) AS (" +
+            " SELECT pid,serialized_data || ',',0,'',NULL,NULL FROM team_player" +
             " WHERE tid=? AND record_type=? AND snapshot_round=?" +
             " UNION ALL" +
             " SELECT pid,substr(rest,instr(rest,',')+1),n+1," +
             " CASE WHEN n=0 THEN substr(rest,1,instr(rest,',')-1)" +
-            " ELSE prefix || ',' || substr(rest,1,instr(rest,',')-1) END" +
+            " ELSE prefix || ',' || substr(rest,1,instr(rest,',')-1) END," +
+            " CASE WHEN n=2 THEN substr(rest,1,instr(rest,',')-1) ELSE demarcacion END," +
+            " CASE WHEN n=22 THEN substr(rest,1,instr(rest,',')-1) ELSE player_value END" +
             " FROM fields WHERE instr(rest,',')>0 AND n<" + maxFields +
             ") SELECT pid,prefix FROM fields" +
-            " WHERE n=" + maxFields + " OR instr(rest,',')=0 ORDER BY pid";
+            " WHERE n=" + maxFields + " OR instr(rest,',')=0" +
+            " ORDER BY CASE demarcacion WHEN 'GK' THEN 0 WHEN 'DEF' THEN 1" +
+            " WHEN 'MID' THEN 2 WHEN 'ATT' THEN 3 WHEN 'BANQUILLO' THEN 4" +
+            " WHEN 'OTRA' THEN 5 ELSE 6 END," +
+            " CAST(player_value AS INTEGER) DESC,pid";
         try(Connection c=database.openConnection();
             PreparedStatement q=c.prepareStatement(sql)) {
             q.setInt(1,tid); q.setString(2,recordType); q.setInt(3,snapshotRound);
