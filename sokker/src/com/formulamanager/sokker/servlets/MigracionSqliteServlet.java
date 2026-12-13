@@ -140,6 +140,14 @@ public class MigracionSqliteServlet extends HttpServlet {
         if (error != null) response.getWriter().write("\n" + error);
     }
 
+    /**
+     * Used by the application availability filter. The status is switched to
+     * RUNNING before the background worker is started, avoiding a request gap.
+     */
+    public static boolean isMigrationRunning() {
+        return "RUNNING".equals(status);
+    }
+
     private static String describeFailure(Throwable failure) {
         StringBuilder message = new StringBuilder();
         Throwable current = failure;
