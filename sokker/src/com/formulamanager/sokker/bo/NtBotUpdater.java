@@ -13,6 +13,7 @@ import javax.security.auth.login.LoginException;
 
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.Navegador;
+import com.formulamanager.sokker.auxiliares.SokkerApiHttp;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.entity.Jugador;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
@@ -107,8 +108,13 @@ public final class NtBotUpdater {
         try {
             JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/team/" + tid + "/owner");
             return false;
-        } catch (FailingHttpStatusCodeException e) {
-            return true;
+        } catch (SokkerApiHttp.HttpStatusException e) {
+            // Solo el 404 de /owner indica que el equipo no tiene propietario.
+            // Los errores de autenticación, permisos y servidor deben propagarse.
+            if (e.getStatusCode() == 404) {
+                return true;
+            }
+            throw e;
         }
     }
 }
