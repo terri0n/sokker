@@ -1,8 +1,7 @@
 <%@tag import="java.util.List"%>
-<%@tag import="java.util.Map"%>
-<%@tag import="java.util.HashMap"%>
 <%@tag import="java.util.ArrayList"%>
 <%@tag import="java.util.Collections"%>
+<%@tag import="java.util.Comparator"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
 <%@tag import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@tag import="com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO"%>
@@ -23,25 +22,46 @@
 
 <%
 	@SuppressWarnings("unchecked")
-	Map<Jugador.DEMARCACION_ASISTENTE, List<Jugador>> jugadoresPorDemarcacion =
-		(Map<Jugador.DEMARCACION_ASISTENTE, List<Jugador>>) request.getAttribute("jugadores_por_demarcacion");
-	if (jugadoresPorDemarcacion == null) {
-		jugadoresPorDemarcacion = new HashMap<Jugador.DEMARCACION_ASISTENTE, List<Jugador>>();
+	List<Jugador> jugadoresOrdenados = (List<Jugador>) request.getAttribute("jugadores_ordenados_demarcacion");
+	if (jugadoresOrdenados == null) {
 		List<Jugador> todosLosJugadores = (List<Jugador>) request.getAttribute("jugadores");
-		if (todosLosJugadores != null) {
-			for (Jugador jugador : todosLosJugadores) {
-				List<Jugador> grupo = jugadoresPorDemarcacion.get(jugador.getDemarcacion());
-				if (grupo == null) {
-					grupo = new ArrayList<Jugador>();
-					jugadoresPorDemarcacion.put(jugador.getDemarcacion(), grupo);
-				}
-				grupo.add(jugador);
+		jugadoresOrdenados = todosLosJugadores == null
+				? new ArrayList<Jugador>() : new ArrayList<Jugador>(todosLosJugadores);
+		// Collections.sort es estable: conserva el orden original dentro de cada demarcación.
+		Collections.sort(jugadoresOrdenados, new Comparator<Jugador>() {
+			@Override
+			public int compare(Jugador a, Jugador b) {
+				int ordenA = a.getDemarcacion() == null ? Jugador.DEMARCACION_ASISTENTE.values().length : a.getDemarcacion().ordinal();
+				int ordenB = b.getDemarcacion() == null ? Jugador.DEMARCACION_ASISTENTE.values().length : b.getDemarcacion().ordinal();
+				return ordenA < ordenB ? -1 : ordenA == ordenB ? 0 : 1;
 			}
-		}
-		request.setAttribute("jugadores_por_demarcacion", jugadoresPorDemarcacion);
+		});
+		request.setAttribute("jugadores_ordenados_demarcacion", jugadoresOrdenados);
+		request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(0));
 	}
-	List<Jugador> lista = jugadoresPorDemarcacion.get(demarcacion);
-	if (lista == null) lista = Collections.emptyList();
+
+	Integer indiceGuardado = (Integer) request.getAttribute("jugadores_indice_demarcacion");
+	int indice = indiceGuardado == null ? 0 : indiceGuardado.intValue();
+	int ordenBuscado = demarcacion == null
+			? Jugador.DEMARCACION_ASISTENTE.values().length : demarcacion.ordinal();
+	// Avanza también sobre grupos cuya tabla no se muestra (por ejemplo, BANQUILLO).
+	while (indice < jugadoresOrdenados.size()) {
+		Jugador jugador = jugadoresOrdenados.get(indice);
+		int ordenJugador = jugador.getDemarcacion() == null
+				? Jugador.DEMARCACION_ASISTENTE.values().length : jugador.getDemarcacion().ordinal();
+		if (ordenJugador >= ordenBuscado) break;
+		indice++;
+	}
+	List<Jugador> lista = new ArrayList<Jugador>();
+	while (indice < jugadoresOrdenados.size()) {
+		Jugador jugador = jugadoresOrdenados.get(indice);
+		int ordenJugador = jugador.getDemarcacion() == null
+				? Jugador.DEMARCACION_ASISTENTE.values().length : jugador.getDemarcacion().ordinal();
+		if (ordenJugador != ordenBuscado) break;
+		lista.add(jugador);
+		indice++;
+	}
+	request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(indice));
 	pageContext.setAttribute("lista", lista);
 %>
 
