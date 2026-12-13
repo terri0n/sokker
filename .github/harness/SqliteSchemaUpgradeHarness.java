@@ -20,16 +20,17 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-                if (!result.next() || result.getInt(1) != 1)
+                if (!result.next() || result.getInt(1) != 2)
                     throw new AssertionError("A fresh installation must create schema 1 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
-                if (!result.next() || !"sokker-native-relational-import-final".equals(result.getString(1)))
+                if (!result.next() || !"sokker-native-relational-import-ntdb-aware".equals(result.getString(1)))
                     throw new AssertionError("Fresh schema identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
+            assertColumn(connection, "team_player_relational", "player_tid");
             assertColumn(connection, "player_transfer_provenance", "seller_tid");
             assertColumn(connection, "app_user", "parent_user_id");
             assertColumn(connection, "app_user", "account_deletion_requested_at");
@@ -65,7 +66,7 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
-            statement.execute("INSERT INTO schema_version(version) VALUES(2)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(3)");
             statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
         }
         boolean rejected = false;
@@ -79,7 +80,7 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
              Statement statement = connection.createStatement();
              java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            if (!result.next() || result.getInt(1) != 2)
+            if (!result.next() || result.getInt(1) != 3)
                 throw new AssertionError("Rejected intermediate database was modified");
         }
 
@@ -95,7 +96,7 @@ public final class SqliteSchemaUpgradeHarness {
         try {
             new SqliteDatabase(oldV1File.toFile(), true).initialize();
         } catch (SQLException expected) {
-            oldV1Rejected = expected.getMessage().contains("earlier development database");
+            oldV1Rejected = expected.getMessage().contains("Unsupported SQLite schema");
         }
         if (!oldV1Rejected) throw new AssertionError("An earlier schema 1 test database must not be reused");
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + oldV1File);
