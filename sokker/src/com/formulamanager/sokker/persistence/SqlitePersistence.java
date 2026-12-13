@@ -12,8 +12,8 @@ import java.util.Properties;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Database schemas are prepared at startup, but legacy data is imported only
- * when an administrator explicitly starts the migration servlet.
+ * Startup only configures database locations. Database files and schemas are
+ * created when an administrator explicitly starts the migration servlet.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
@@ -29,8 +29,8 @@ public final class SqlitePersistence {
     private SqlitePersistence() {}
 
     /**
-     * Creates the database files and schemas only. It deliberately does not
-     * import, modify or remove any legacy properties file.
+     * Configures the two persistence roots without creating database files.
+     * The explicit migration operation creates schemas and imports legacy data.
      */
     public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
