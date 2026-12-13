@@ -15,13 +15,12 @@ import javax.servlet.http.HttpServletResponse;
 import com.formulamanager.sokker.servlets.MigracionSqliteServlet;
 
 /**
- * Keeps users away from application pages while the legacy data migration is
- * running. The administrator migration endpoint remains available so progress
- * and failures can still be monitored.
+ * Temporarily blocks only the /asistente entry point while the legacy data
+ * migration is running. Other application areas and the administration endpoint
+ * remain available.
  */
-@WebFilter("/*")
+@WebFilter(urlPatterns = {"/asistente", "/asistente/*"})
 public class MigrationAvailabilityFilter implements Filter {
-    private static final String MIGRATION_PATH = "/admin/migracion-sqlite";
 
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
@@ -34,8 +33,7 @@ public class MigrationAvailabilityFilter implements Filter {
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
-        String servletPath = httpRequest.getServletPath();
-        if (!MigracionSqliteServlet.isMigrationRunning() || MIGRATION_PATH.equals(servletPath)) {
+        if (!MigracionSqliteServlet.isMigrationRunning()) {
             chain.doFilter(request, response);
             return;
         }
