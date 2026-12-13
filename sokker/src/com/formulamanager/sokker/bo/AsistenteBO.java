@@ -198,9 +198,16 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
             Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo);
+            Map<String, Usuario> formerOwners = new HashMap<String, Usuario>();
             for (TeamPlayerRecord record : relational.values()) {
-                Usuario formerOwner = record.formerOwnerLogin == null ? null
-                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                Usuario formerOwner = null;
+                if (record.formerOwnerLogin != null) {
+                    if (!formerOwners.containsKey(record.formerOwnerLogin)) {
+                        formerOwners.put(record.formerOwnerLogin,
+                                UsuarioBO.leer_usuario(record.formerOwnerLogin, false));
+                    }
+                    formerOwner = formerOwners.get(record.formerOwnerLogin);
+                }
                 Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
                 Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
                 if (transferRound != null) jugador.setJornada_traspaso(transferRound);
@@ -451,16 +458,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
         Map<Integer, Usuario> resultado = new HashMap<Integer, Usuario>();
         if (tids == null || tids.isEmpty()) return resultado;
         try {
-            for (Usuario candidato : UsuarioBO.leer_usuarios()) {
-                if (candidato.getUsuario_principal() != null || candidato.getTid() == null
-                        || !tids.contains(candidato.getTid())) continue;
-                Integer tid = candidato.getTid();
-                if (resultado.containsKey(tid)) {
-                    throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
-                }
-                resultado.put(tid, candidato);
-            }
-            return resultado;
+            return UsuarioBO.leer_usuarios_por_tid(tids);
         } catch (IllegalStateException e) {
             throw new IOException("No se pudieron resolver las cuentas de los clubes vendedores " + tids, e);
         }
