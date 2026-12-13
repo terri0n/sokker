@@ -43,9 +43,9 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             String action=req.getParameter("action"), table=req.getParameter("table");
             if("tables".equals(action)) write(resp,tables(db));
             else if("browse".equals(action)) write(resp,browse(db,table,page(req.getParameter("page"))));
-            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));_log(req,"Admin SQLite INSERT "+log(table)+" rows="+n);write(resp,changed("inserted",n));}
-            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite UPDATE "+log(table)+" rows="+n);write(resp,changed("updated",n));}
-            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite DELETE "+log(table)+" rows="+n);write(resp,changed("deleted",n));}
+            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));_log(req,"Admin SQLite INSERT "+logValue(table)+" rows="+n);write(resp,changed("inserted",n));}
+            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite UPDATE "+logValue(table)+" rows="+n);write(resp,changed("updated",n));}
+            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite DELETE "+logValue(table)+" rows="+n);write(resp,changed("deleted",n));}
             else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);_log(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
             else {resp.sendError(400,"Unknown action");}
         } catch(IllegalArgumentException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
@@ -55,7 +55,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
 
     private static int page(String s){try{return Math.max(0,Integer.parseInt(s));}catch(Exception e){return 0;}}
     private static String quote(String s){return "\"" + s.replace("\"", "\"\"") + "\"";}
-    private static String log(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
+    private static String logValue(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
     private static Object tables(SqliteDatabase db)throws SQLException{
         List<Object> rows=new ArrayList<Object>();
         try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type,name");ResultSet r=q.executeQuery()){
