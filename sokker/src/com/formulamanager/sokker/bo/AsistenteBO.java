@@ -1649,51 +1649,83 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 	 * @param *jornada_actual
 	 */
 	private static final long CACHE_JORNADA_ACTUAL_MS = 5L * 60L * 1000L;
+	private static final long RETRY_JORNADA_ACTUAL_MS = 60L * 1000L;
 	private static volatile Integer jornada_actual_cache;
 	private static volatile long jornada_actual_cache_timestamp;
+	private static volatile long jornada_actual_retry_after;
+	private static boolean jornada_actual_refresh_in_progress;
 
-	private static Integer obtener_jornada_actual_cacheada(HttpServletRequest request) throws Exception {
+	/**
+	 * Devuelve inmediatamente la última jornada conocida y actualiza la caché
+	 * fuera de la petición web. La disponibilidad de Sokker nunca debe retrasar
+	 * la carga de la plantilla.
+	 */
+	private static Integer obtener_jornada_actual_cacheada() {
 		long ahora = System.currentTimeMillis();
 		Integer jornada = jornada_actual_cache;
 		if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
 			return jornada;
 		}
 
-		// Evita que varias peticiones simultáneas abran sesiones Sokker para consultar la misma jornada.
 		synchronized (AsistenteBO.class) {
 			ahora = System.currentTimeMillis();
 			jornada = jornada_actual_cache;
 			if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
 				return jornada;
 			}
-
-			final Integer[] jornada_obtenida = { null };
-			// La autenticación JSON y la autenticación XML son independientes.
-			new Navegador(true, request) {
-				@Override
-				protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
-					jornada_obtenida[0] = obtener_jornada(navegador);
-				}
-			};
-
-			if (jornada_obtenida[0] != null) {
-				jornada_actual_cache = jornada_obtenida[0];
-				jornada_actual_cache_timestamp = System.currentTimeMillis();
+			if (ahora < jornada_actual_retry_after || jornada_actual_refresh_in_progress) {
+				return jornada;
 			}
-			return jornada_obtenida[0];
+
+			jornada_actual_refresh_in_progress = true;
+			Thread refresh = new Thread(new Runnable() {
+				@Override
+				public void run() {
+					try {
+						final Integer[] obtenida = { null };
+						// /api/current usa la sesión JSON; no es necesario abrir la sesión XML.
+						new Navegador(false, SystemUtil.getVar(SystemUtil.LOGIN),
+								SystemUtil.getVar(SystemUtil.PASSWORD), null) {
+							@Override
+							protected void execute(WebClient navegador) throws FailingHttpStatusCodeException,
+									MalformedURLException, IOException, LoginException {
+								obtenida[0] = obtener_jornada(navegador);
+							}
+						};
+						if (obtenida[0] != null) {
+							synchronized (AsistenteBO.class) {
+								jornada_actual_cache = obtenida[0];
+								jornada_actual_cache_timestamp = System.currentTimeMillis();
+								jornada_actual_retry_after = 0L;
+							}
+						}
+					} catch (Exception e) {
+						synchronized (AsistenteBO.class) {
+							jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
+						}
+						try {
+							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+									"Error actualizando /api/current en segundo plano: " + e);
+						} catch (IOException ignored) { }
+					} finally {
+						synchronized (AsistenteBO.class) {
+							jornada_actual_refresh_in_progress = false;
+						}
+					}
+				}
+			}, "sokker-current-round-refresh");
+			refresh.setDaemon(true);
+			refresh.start();
 		}
+		return jornada;
 	}
 
 	public static void setActualizado(HttpServletRequest request, Usuario usuario, Integer jornada_actual) {
-		try {
-			if (jornada_actual == null) {
-				jornada_actual = obtener_jornada_actual_cacheada(request);
-			}
-			if (jornada_actual != null) {
-				request.setAttribute("actualizado", jornada_actual.equals(usuario.getDef_jornada()));
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
+		if (jornada_actual == null) {
+			jornada_actual = obtener_jornada_actual_cacheada();
+		}
+		if (jornada_actual != null) {
+			request.setAttribute("actualizado", jornada_actual.equals(usuario.getDef_jornada()));
 		}
 	}
 
