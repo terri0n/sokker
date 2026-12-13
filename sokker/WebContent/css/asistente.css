@@ -26,6 +26,9 @@ a, a:visited {
 	color: black;
 	decoration: none;
 }
+a[href] {
+	cursor: pointer;
+}
 a:hover {
 	color: blue;
 }
