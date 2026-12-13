@@ -24,6 +24,7 @@ public final class AsistenteUpdateAtomicityHarness {
         try {
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             SqliteDatabase database = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
+            database.initialize();
             TeamPlayerDAO players = new TeamPlayerDAO(database);
             UserDAO users = new UserDAO(database);
             AsistenteUpdateDAO update = new AsistenteUpdateDAO(database);
