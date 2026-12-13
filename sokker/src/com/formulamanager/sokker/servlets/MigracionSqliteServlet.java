@@ -116,16 +116,16 @@ public class MigracionSqliteServlet extends HttpServlet {
         // A worker failure always takes precedence over the in-memory activation
         // flag; otherwise a stale flag could mask the actual migration error.
         if ("FAILED".equals(status)) {
-            response.getWriter().write("FAILED\\n" + phase);
-            if (error != null) response.getWriter().write("\\n" + error);
+            response.getWriter().write("FAILED\n" + phase);
+            if (error != null) response.getWriter().write("\n" + error);
             return;
         }
         if ("RUNNING".equals(status)) {
-            response.getWriter().write("RUNNING\\n" + phase);
+            response.getWriter().write("RUNNING\n" + phase);
             return;
         }
         if (SqlitePersistence.isMigrationCompleted()) {
-            response.getWriter().write("COMPLETED\\nMigración completada correctamente");
+            response.getWriter().write("COMPLETED\nMigración completada correctamente");
             return;
         }
         if ("COMPLETED".equals(status)) {
@@ -133,11 +133,11 @@ public class MigracionSqliteServlet extends HttpServlet {
             phase = "No se puede verificar la migración en las dos bases de datos SQLite";
             error = "Faltan una o ambas bases de datos, sus esquemas o los marcadores de finalización. "
                     + "La aplicación no debe considerarse migrada.";
-            response.getWriter().write("FAILED\\n" + phase + "\\n" + error);
+            response.getWriter().write("FAILED\n" + phase + "\n" + error);
             return;
         }
-        response.getWriter().write(status + "\\n" + phase);
-        if (error != null) response.getWriter().write("\\n" + error);
+        response.getWriter().write(status + "\n" + phase);
+        if (error != null) response.getWriter().write("\n" + error);
     }
 
     private String renderLoginPage() {
