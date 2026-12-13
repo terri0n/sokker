@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Scanner;
+import java.sql.SQLException;
 
 import javax.security.auth.login.LoginException;
 import javax.servlet.ServletException;
@@ -26,6 +27,7 @@ import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
@@ -57,6 +59,40 @@ public class Servlet extends SERVLET_ASISTENTE {
 		}
 	}
 	
+	/**
+	 * Genera bajo demanda el formulario de edición de un jugador.
+	 * El PID se resuelve dentro del equipo y del ámbito (actual/histórico) de la sesión.
+	 */
+	public String editar_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
+		response.setContentType("text/html;charset=UTF-8");
+		final int pid;
+		try {
+			pid = Integer.parseInt(request.getParameter("pid"));
+		} catch (Exception e) {
+			try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignored) {}
+			return null;
+		}
+		boolean historico = Util.getInt(request.getSession(), "historico") > 0;
+		try {
+			Jugador jugador = AsistenteBO.leer_jugador(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
+			if (jugador == null) {
+				response.sendError(HttpServletResponse.SC_NOT_FOUND);
+				return null;
+			}
+			request.setAttribute("j", jugador);
+			request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+			request.setAttribute("asignaciones_grupos_jugadores",
+					GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), usuario.getDef_tid(), historico));
+			request.getRequestDispatcher("/WEB-INF/jsp/asistente/editar_jugador.jsp").include(request, response);
+		} catch (IOException | ServletException | SQLException | RuntimeException e) {
+			e.printStackTrace();
+			try {
+				if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			} catch (IOException ignored) {}
+		}
+		return null;
+	}
+
 	public String jugador_bbcode(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
 		int pid = Integer.valueOf(request.getParameter("pid"));
 		Jugador j = AsistenteBO.buscar_jugador(request, pid, false, false);
