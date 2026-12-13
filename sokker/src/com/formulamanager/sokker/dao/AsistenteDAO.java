@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.formulamanager.sokker.auxiliares.JSONUtil;
@@ -166,6 +167,118 @@ public class AsistenteDAO {
 		}
 	}
 		
+
+	/** Provenance of a newly acquired player, obtained from Sokker's experience API. */
+	public static final class TransferLookupResult {
+		private final Map<Integer, TransferProvenance> provenance = new LinkedHashMap<Integer, TransferProvenance>();
+		private final Set<Integer> attempted = new HashSet<Integer>();
+		private final Map<Integer, String> failures = new LinkedHashMap<Integer, String>();
+		public Map<Integer, TransferProvenance> getProvenance() { return provenance; }
+		public Set<Integer> getAttempted() { return attempted; }
+		public Map<Integer, String> getFailures() { return failures; }
+	}
+	public static final class TransferProvenance {
+		private final int sellerTid;
+		private final int transferRound;
+
+		private TransferProvenance(int sellerTid, int transferRound) {
+			this.sellerTid = sellerTid;
+			this.transferRound = transferRound;
+		}
+
+		public int getSellerTid() { return sellerTid; }
+		public int getTransferRound() { return transferRound; }
+	}
+
+	@SuppressWarnings("unchecked")
+	private static LinkedHashMap<String, Object> requiredObject(LinkedHashMap<String, Object> object, String path) throws IOException {
+		try {
+			Object value = JsonPath.read(object, path);
+			if (!(value instanceof LinkedHashMap)) throw new IOException("Expected JSON object at " + path);
+			return (LinkedHashMap<String, Object>) value;
+		} catch (PathNotFoundException missing) {
+			throw new IOException("Incomplete Sokker JSON payload: missing " + path, missing);
+		}
+	}
+
+	/** Parses the documented PlayerExperience shape; null means no transfer into this team. */
+	static TransferProvenance parseTransferProvenance(int pid, int destinationTid,
+			LinkedHashMap<String, Object> root) throws IOException {
+		LinkedHashMap<String, Object> currentTeamFrom = requiredObject(root, "$.currentTeamFrom");
+		String source = requiredString(currentTeamFrom, "source");
+		if (!"transfer".equals(source)) {
+			if (!"youth".equals(source) && !"initial".equals(source) && !"other".equals(source))
+				throw new IOException("Unknown currentTeamFrom.source for PID " + pid + ": " + source);
+			return null;
+		}
+
+		LinkedHashMap<String, Object> currentSeller = requiredObject(currentTeamFrom, "$.seller");
+		LinkedHashMap<String, Object> lastTransfer = requiredObject(root, "$.lastTransfer");
+		LinkedHashMap<String, Object> transferSeller = requiredObject(lastTransfer, "$.seller");
+		LinkedHashMap<String, Object> transferBuyer = requiredObject(lastTransfer, "$.buyer");
+		LinkedHashMap<String, Object> transferDay = requiredObject(lastTransfer, "$.day");
+		int sellerTid = requiredInteger(currentSeller, "id").intValue();
+		int historySellerTid = requiredInteger(transferSeller, "id").intValue();
+		int buyerTid = requiredInteger(transferBuyer, "id").intValue();
+		int week = requiredInteger(transferDay, "week").intValue();
+		int day = requiredInteger(transferDay, "day").intValue();
+		if (sellerTid <= 0 || sellerTid != historySellerTid)
+			throw new IOException("Inconsistent seller in Sokker experience payload for PID " + pid);
+		if (buyerTid != destinationTid)
+			throw new IOException("Last transfer buyer does not match destination team for PID " + pid
+					+ ": expected " + destinationTid + ", received " + buyerTid);
+		if (week <= 0 || day < 0 || day > 6 || (day >= 5 && week == Integer.MAX_VALUE))
+			throw new IOException("Invalid transfer game day for PID " + pid + ": week=" + week + ", day=" + day);
+
+		// Sokker day 5 is Thursday after training. A transfer from that
+		// point onward first trains with the new club in the following week.
+		int transferRound = week + (day >= 5 ? 1 : 0);
+		return new TransferProvenance(sellerTid, transferRound);
+	}
+
+	/**
+	 * Reads transfer provenance only for players absent from the destination's
+	 * previously persisted roster. No transfer/experience request is made for
+	 * players already known to this team.
+	 */
+	public static TransferLookupResult obtener_procedencia_traspasos_resultado(
+			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador) {
+		if (jugadores == null || jugadoresExistentes == null || destinationTid <= 0)
+			throw new IllegalArgumentException("Transfer lookup requires a roster, existing PID set and destination team");
+		TransferLookupResult result = new TransferLookupResult();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) continue;
+			Integer pid = jugador.getPid();
+			if (jugadoresExistentes.contains(pid)) continue;
+			result.attempted.add(pid);
+			try {
+				Object document = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid + "/experience");
+				if (!(document instanceof LinkedHashMap))
+					throw new IOException("Incomplete Sokker experience payload for PID " + pid);
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) document;
+				TransferProvenance provenance = parseTransferProvenance(pid.intValue(), destinationTid, root);
+				if (provenance != null) result.provenance.put(pid, provenance);
+			} catch (Exception failure) {
+				String message = failure.getMessage();
+				result.failures.put(pid, message == null ? failure.getClass().getSimpleName() : message);
+			}
+		}
+		return result;
+	}
+
+	/** Compatibility wrapper for callers that still require all lookups to succeed. */
+	public static java.util.Map<Integer, TransferProvenance> obtener_procedencia_traspasos(
+			List<Jugador> jugadores, Set<Integer> jugadoresExistentes, int destinationTid, WebClient navegador)
+			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		TransferLookupResult result = obtener_procedencia_traspasos_resultado(
+				jugadores, jugadoresExistentes, destinationTid, navegador);
+		if (!result.failures.isEmpty()) {
+			Map.Entry<Integer, String> failure = result.failures.entrySet().iterator().next();
+			throw new IOException("Transfer lookup failed for PID " + failure.getKey() + ": " + failure.getValue());
+		}
+		return result.provenance;
+	}
 	public static List<Jugador> obtener_jugadores(int tid, int jornada_actual, boolean incrementar_edad, Usuario usuario, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		ArrayList<Jugador> lista = new ArrayList<Jugador>();
 
@@ -285,22 +398,41 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 	}
 	
 	/**
-	 * La respuesta de /api/training/players no incluye el estado de venta.
-	 * Sokker solo expone transfer.deadline.date en la ficha individual.
+	 * Parses sale status from the team player collection. The Player schema
+	 * includes transfer.deadline, so one roster request replaces one request
+	 * per trained player.
 	 */
-	@SuppressWarnings("unchecked")
-	private static Integer obtener_estado_venta(Integer pid, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		try {
-			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
-			if (!(pagina instanceof LinkedHashMap)) {
-				throw new IOException("Incomplete Sokker player payload for PID " + pid);
+	static Map<Integer, Integer> parseEstadosVenta(Object document) throws IOException {
+		List<LinkedHashMap<String, Object>> roster = readRequiredObjectList(document, "$.players.*");
+		Map<Integer, Integer> result = new LinkedHashMap<Integer, Integer>();
+		for (LinkedHashMap<String, Object> player : roster) {
+			Integer pid = requiredInteger(player, "id");
+			if (result.containsKey(pid)) throw new IOException("Duplicate player in Sokker roster: " + pid);
+			if (!player.containsKey("transfer")) {
+				throw new IOException("Incomplete Sokker player payload: missing transfer for PID " + pid);
 			}
-			LinkedHashMap<String, Object> jugador = (LinkedHashMap<String, Object>) pagina;
-			return JSONUtil.getJSON(jugador, "transfer.deadline.date") == null ? null : Integer.valueOf(1);
-		} catch (FailingHttpStatusCodeException e) {
-			if (e.getStatusCode() == 404) return null;
-			throw e;
+			Object transferValue = player.get("transfer");
+			if (transferValue == null) {
+				result.put(pid, null);
+			} else if (!(transferValue instanceof LinkedHashMap)) {
+				throw new IOException("Invalid transfer data for PID " + pid);
+			} else {
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> transfer = (LinkedHashMap<String, Object>) transferValue;
+				Object deadlineValue = transfer.get("deadline");
+				if (!(deadlineValue instanceof LinkedHashMap)) {
+					throw new IOException("Incomplete transfer deadline for PID " + pid);
+				}
+				@SuppressWarnings("unchecked")
+				LinkedHashMap<String, Object> deadline = (LinkedHashMap<String, Object>) deadlineValue;
+				Object date = deadline.get("date");
+				if (!(date instanceof String) || ((String) date).length() == 0) {
+					throw new IOException("Incomplete transfer deadline date for PID " + pid);
+				}
+				result.put(pid, Integer.valueOf(1));
+			}
 		}
+		return result;
 	}
 
 	public static List<Jugador> obtener_entrenamiento(Usuario usuario, int jornada_actual, boolean incrementar_edad, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
@@ -317,16 +449,30 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 			jugadores.add(leer_jugador_entrenamiento(true, jornada_actual, incrementar_edad, usuario, a));
 		}
 
-		// La API de entrenamiento no incluye transfer.deadline.date. Completamos
-		// únicamente ese dato desde la ficha individual, sin reemplazar el resto
-		// de la información de entrenamiento que ya hemos recibido.
+		// La colección de jugadores ya incluye transfer.deadline.date. La leemos
+		// una sola vez para todo el equipo en lugar de hacer una petición por PID.
+		Integer tid = usuario == null ? null : usuario.getDef_tid();
+		if (tid == null || tid.intValue() <= 0) throw new IOException("Invalid team for training roster");
+		Object roster = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
+				+ "/api/player?filter[limit]=200&filter[offset]=0&filter[team]=" + tid);
+		Map<Integer, Integer> estadosVenta = parseEstadosVenta(roster);
 		for (Jugador jugador : jugadores) {
-			jugador.setEn_venta(obtener_estado_venta(jugador.getPid(), navegador));
+			jugador.setEn_venta(estadosVenta.get(jugador.getPid()));
 		}
 
 		return jugadores;
 	}
 	
+	/**
+	 * The training report is fetched with the current club's Sokker session.
+	 * Its weeks before the player's entry boundary must never be persisted as
+	 * destination-owned data, regardless of former-club sharing consent.
+	 */
+	static boolean pertenece_a_etapa_actual(Jugador jugador, int jornada) {
+		return jugador != null && (jugador.getJornada_traspaso() == null
+				|| jornada >= jugador.getJornada_traspaso().intValue());
+	}
+
 	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		/***************************************************************************
 		** NOTA: pido una jornada más para evitar un bug de Sokker que me manda los datos vacíos en la primera jornada al filtrar las jornadas
@@ -349,6 +495,10 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					// En realidad los datos corresponden al momento justo después del entrenamiento, incluida la jornada
 					// Pero nosotros tenemos que asignar los datos del entrenamiento a la semana anterior y a las habilidades restarles las subidas
 					int week = requiredInteger(entrenamiento, "week") - 1;
+					// El informe se obtiene con la sesión del destino. Descarta la semana
+					// antes de crear o enlazar snapshots para no persistir placeholders
+					// del vendedor dentro de la cuenta compradora.
+					if (!pertenece_a_etapa_actual(j, week)) continue;
 //System.out.println(week);
 					// Este es el valor después del entrenamiento -> no hay una forma fácil de saber cuál era el valor antes
 					int valor = usuario.convertir_euros(requiredInteger(entrenamiento, "playerValue.value"));
@@ -361,7 +511,9 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						jug_semana.setJornada(week);
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
-	
+
+					Usuario usuarioEntrenamiento = jug_semana.getUsuario_jornada();
+
 					Integer cod_dem = JSONUtil.getInteger(entrenamiento, "formation.code");
 					if (cod_dem != null) {
 						if (cod_dem.intValue() < 0 || cod_dem.intValue() >= DEMARCACION.values().length)
@@ -373,7 +525,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 						if (tipoCodigo != null && tipoCodigo.intValue() > 0) {
 							int tipo = tipoCodigo.intValue() - 1;
 						if (tipo >= TIPO_ENTRENAMIENTO.values().length) throw new IOException("Invalid Sokker training type: " + tipoCodigo);
-						usuario.getTipo_entrenamiento(cod_dem).put(week, TIPO_ENTRENAMIENTO.values()[tipo]);
+						usuarioEntrenamiento.getTipo_entrenamiento(cod_dem).put(week, TIPO_ENTRENAMIENTO.values()[tipo]);
 					}
 					}
 					

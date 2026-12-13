@@ -36,20 +36,8 @@ public final class FactorxPlayerModelHarness {
                     formation.store(out,null);
                 }
             }
-            // Newer installations may use the canonical "_venezuela" suffix
-            // although the current enum still writes the historical "_inter" suffix.
-            writeLegacyPlayerFile(factorxDirectory.resolve("historico.properties31_venezuela"),7999,20,1100);
             SqlitePersistence.initialize(assistant.toFile(),factorxDirectory.toFile());
             SqlitePersistence.migrateLegacy();
-            List<JugadorFactorX> canonicalVenezuela=FactorxJugadorBO.leer_jugadores(
-                    TIPO_FACTORX.Venezuela,31,false);
-            boolean canonicalPlayerFound=false;
-            for(JugadorFactorX imported:canonicalVenezuela) {
-                if(imported.getPid()==7999) canonicalPlayerFound=true;
-            }
-            require(canonicalPlayerFound,"Canonical _venezuela legacy suffix was not imported into Venezuela scope");
-            require(!Files.exists(factorxDirectory.resolve("historico.properties31_venezuela")),
-                    "Canonical Venezuela history file was not retired after verified import");
             for(TIPO_FACTORX type:TIPO_FACTORX.values()) {
                 JugadorFactorX player=new JugadorFactorX();
                 player.setPid(7000+type.ordinal()); player.setNombre("Player "+type.name());
@@ -65,18 +53,29 @@ public final class FactorxPlayerModelHarness {
                 player.setOriginal(original);
 
                 List<JugadorFactorX> importedCurrent=FactorxJugadorBO.leer_jugadores(type,FactorxBO.getEdicion(1100),true);
-                boolean legacyPlayerFound=false;
-                for(JugadorFactorX imported:importedCurrent) {
-                    if(imported.getPid()==7000+type.ordinal()) legacyPlayerFound=true;
-                }
-                require(legacyPlayerFound,"Legacy current players were not migrated for "+type);
+                require(importedCurrent.size()==1 && importedCurrent.get(0).getPid()==7000+type.ordinal(),"Legacy current players were not migrated for "+type);
                 List<JugadorFactorX> importedHistory=FactorxJugadorBO.leer_jugadores(type,30,false);
-                require(importedHistory.size()==1,"Legacy history was not migrated for "+type);
+                if (importedHistory.size() != 1) {
+                    StringBuilder diagnostic = new StringBuilder();
+                    try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
+                            + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
+                         PreparedStatement query = connection.prepareStatement(
+                            "SELECT scope,record_type,edition,snapshot_round,age FROM factorx_player WHERE pid=?")) {
+                        query.setInt(1, 7000 + type.ordinal());
+                        try (ResultSet rows = query.executeQuery()) {
+                            while (rows.next()) diagnostic.append(rows.getString(1)).append('/')
+                                    .append(rows.getString(2)).append('/').append(rows.getInt(3)).append('/')
+                                    .append(rows.getInt(4)).append('/').append(rows.getInt(5)).append(';');
+                        }
+                    }
+                    throw new AssertionError("Legacy history was not migrated for " + type
+                            + "; stored rows=" + diagnostic);
+                }
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);
-                require(!Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Legacy snapshot file was not retired for "+type);
-                require(!Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Legacy formation file was not retired for "+type);
+                require(Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Legacy snapshot source was not retained for "+type);
+                require(Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Legacy formation source was not retained for "+type);
                 try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
                         + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
                      PreparedStatement snapshot = connection.prepareStatement(
@@ -100,7 +99,7 @@ public final class FactorxPlayerModelHarness {
                 require(copy.getOriginal().getValor()==200000,"Original value mismatch for "+type);
                 require(copy.getSubidas()==player.getSubidas(),"Skill rise mismatch for "+type);
             }
-            require("_inter".equals(TIPO_FACTORX.Venezuela.getSufijo()),"Venezuela must retain its legacy storage suffix");
+            require("_inter".equals(TIPO_FACTORX.Venezuela.getSufijo()),"Venezuela must retain its historical storage suffix");
             File database=SqlitePersistence.getFactorxDatabaseFile();
             try(Connection connection=DriverManager.getConnection("jdbc:sqlite:"+database.getAbsolutePath());
                 PreparedStatement query=connection.prepareStatement("SELECT property_value FROM factorx_property_extension WHERE path=? AND property_key=?")) {
@@ -114,6 +113,174 @@ public final class FactorxPlayerModelHarness {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.PATH_BASE=previousRoot;
         }
+        rejectAliasedSources();
+        allowEmptyAliasedSourcePlaceholder();
+        preserveHistoricalEntriesWithoutPid();
+        rejectNumericSnapshotAliases();
+    }
+
+    private static void rejectNumericSnapshotAliases() throws Exception {
+        Path root = Files.createTempDirectory("factorx-round-alias-collision-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-round-alias-collision-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            Properties snapshot = new Properties();
+            snapshot.setProperty("formation", "_541");
+            for (String name : new String[] {"config.properties01", "config.properties1"}) {
+                try (FileOutputStream output = new FileOutputStream(factorx.resolve(name).toFile())) {
+                    snapshot.store(output, null);
+                }
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            boolean rejected = false;
+            try {
+                SqlitePersistence.migrateLegacy();
+            } catch (java.sql.SQLException expected) {
+                rejected = expected.getMessage().contains("same dataset");
+            }
+            require(rejected, "Factor X rounds with leading zeroes must not overwrite the same snapshot");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "A colliding Factor X snapshot inventory must not activate SQLite");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+    private static void allowEmptyAliasedSourcePlaceholder() throws Exception {
+        Path root = Files.createTempDirectory("factorx-empty-alias-placeholder-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-empty-alias-placeholder-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            writeLegacyPlayerFile(factorx.resolve("config.properties_inter"), 99123, 19, 1133);
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("config.properties_venezuela").toFile())) {
+                new Properties().store(output, null);
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
+            List<JugadorFactorX> imported = FactorxJugadorBO.leer_jugadores(
+                    TIPO_FACTORX.Venezuela, FactorxBO.getEdicion(1133), true);
+            require(imported.size() == 1 && imported.get(0).getPid() == 99123,
+                    "An empty Venezuela alias placeholder must not block the populated legacy _inter dataset");
+            File database = SqlitePersistence.getFactorxDatabaseFile();
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.getAbsolutePath());
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT COUNT(*) FROM legacy_import_manifest WHERE domain='FACTOR_X' "
+                                 + "AND path IN ('config.properties_inter','config.properties_venezuela')")) {
+                try (ResultSet result = query.executeQuery()) {
+                    require(result.next() && result.getInt(1) == 2,
+                            "Both the populated source and empty alias placeholder must be accounted for in the import manifest");
+                }
+            }
+            require(Files.exists(factorx.resolve("config.properties_inter"))
+                    && Files.exists(factorx.resolve("config.properties_venezuela")),
+                    "Factor X source files must remain untouched after alias-placeholder import");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+    private static void preserveHistoricalEntriesWithoutPid() throws Exception {
+        Path root = Files.createTempDirectory("factorx-history-without-pid-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-history-without-pid-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        try {
+            Properties partial = new Properties();
+            partial.setProperty("1_nombre", "Legacy player without PID");
+            partial.setProperty("1_equipo", "Legacy team");
+            partial.setProperty("1_edad", "19");
+            partial.setProperty("1_demarcacion", "MID");
+            partial.setProperty("1_valor", "461250");
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("historico.properties51").toFile())) {
+                partial.store(output, null);
+            }
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            SqlitePersistence.migrateLegacy();
+            File database = SqlitePersistence.getFactorxDatabaseFile();
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.getAbsolutePath());
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT property_value FROM factorx_property_extension WHERE path=? AND property_key=?")) {
+                query.setString(1, "historico.properties51");
+                String[][] expected = {
+                        {"1_nombre", "Legacy player without PID"},
+                        {"1_equipo", "Legacy team"},
+                        {"1_edad", "19"},
+                        {"1_demarcacion", "MID"},
+                        {"1_valor", "461250"}
+                };
+                for (String[] entry : expected) {
+                    query.setString(2, entry[0]);
+                    try (ResultSet result = query.executeQuery()) {
+                        require(result.next() && entry[1].equals(result.getString(1)),
+                                "Incomplete historical Factor X field was not preserved exactly: " + entry[0]);
+                    }
+                }
+            }
+            require(Files.exists(factorx.resolve("historico.properties51")),
+                    "Historical Factor X source without PID must remain intact");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+    private static void rejectAliasedSources() throws Exception {
+        Path root = Files.createTempDirectory("factorx-alias-collision-");
+        Path factorx = Files.createDirectories(root.resolve("factorx"));
+        Path assistant = Files.createTempDirectory("assistant-alias-collision-");
+        String previousRoot = FactorxJugadorBO.PATH_BASE;
+        FactorxJugadorBO.setPathBase(root.toString() + File.separator);
+        Properties formation = new Properties();
+        formation.setProperty("formacion", "_541");
+        for (String suffix : new String[] {"_venezuela", "_inter"}) {
+            try (FileOutputStream output = new FileOutputStream(
+                    factorx.resolve("factorx.properties" + suffix).toFile())) {
+                formation.store(output, null);
+            }
+        }
+        try {
+            SqlitePersistence.initialize(assistant.toFile(), factorx.toFile());
+            boolean rejected = false;
+            try {
+                SqlitePersistence.migrateLegacy();
+            } catch (java.sql.SQLException expected) {
+                rejected = expected.getMessage().contains("same dataset");
+            }
+            require(rejected, "Legacy _inter and _venezuela files must not overwrite the same Factor X dataset");
+            require(Files.exists(factorx.resolve("factorx.properties_inter"))
+                    && Files.exists(factorx.resolve("factorx.properties_venezuela")),
+                    "Ambiguous Factor X source files must remain untouched");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "Ambiguous Factor X source files must not activate SQLite");
+        } finally {
+            SqlitePersistence.shutdown();
+            FactorxJugadorBO.setPathBase(previousRoot);
+            delete(root.toFile());
+            delete(assistant.toFile());
+        }
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
     }
 
     private static void writeLegacyPlayerFile(Path file,int pid,int age,int round) throws Exception {

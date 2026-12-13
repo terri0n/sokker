@@ -403,7 +403,7 @@ public class NtdbBO {
 			jugadores_historico.remove(historico);
 			jugadores_historico.add(j);
 
-			AsistenteBO.grabar_jugadores(jugadores_historico, id_pais, jornada_actual, true);
+			AsistenteBO.grabar_jugadores_ntdb(jugadores_historico, id_pais, jornada_actual, true);
 		} else {
 			// Actualizar actual
 			List<Jugador> jugadores = AsistenteBO.leer_jugadores(id_pais, null, false, null/*usuario*/);
@@ -415,7 +415,7 @@ public class NtdbBO {
 			jugadores.add(j);
 
 			Collections.sort(jugadores, Jugador.getComparator());
-			AsistenteBO.grabar_jugadores(jugadores, id_pais, jornada_actual, false);
+			AsistenteBO.grabar_jugadores_ntdb(jugadores, id_pais, jornada_actual, false);
 		}
 	}
 	

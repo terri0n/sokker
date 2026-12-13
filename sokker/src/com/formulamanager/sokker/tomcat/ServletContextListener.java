@@ -13,7 +13,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 
 import javax.security.auth.login.LoginException;
@@ -30,6 +29,7 @@ import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
 
@@ -83,10 +83,10 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 		try {
 			File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
 			File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
-			SqlitePersistence.initialize(asistenteDirectory, factorxDirectory);
+			SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
 			System.out.println((SqlitePersistence.isMigrationCompleted()
 					? "Persistencia SQLite inicializada: "
-					: "Esquemas SQLite preparados; migración pendiente. Invocar /admin/migracion-sqlite: ")
+					: "Rutas SQLite configuradas; bases de datos pendientes de crear mediante /admin/migracion-sqlite: ")
 					+ SqlitePersistence.getAsistenteDatabaseFile() + " / "
 					+ SqlitePersistence.getFactorxDatabaseFile());
 		} catch (Exception e) {
@@ -164,29 +164,10 @@ System.out.print("Borrando backups...");
     		new Navegador(true, null) {
     			@Override
     			protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-    				// IPs
-    				// Restamos una unidad a cada entrada
-    				synchronized (SERVLET_ASISTENTE.class) {
-	    				HashMap<String, String> ips = Util.leer_hashmap("IPs");
-	    				List<String> borrar = new ArrayList<>();
-	    				for (String key : ips.keySet()) {
-							Integer n = Integer.valueOf(ips.get(key)) - 1;
-							if (n <= 0) {
-								borrar.add(key);
-							} else {
-								ips.put(key, n + "");
-							}
-						}
-						
-						for (String key : borrar) {
-							ips.remove(key);
-						}
-						
-						Util.guardar_hashmap(ips, "IPs");
-    				}
+    				// Preserve the existing daily one-point decay using atomic SQL updates.
+				LoginIpPenaltyDAO.decrementApplication();
 
-
-    				// Backup
+				// Backup
 					// Borramos los archivos anteriores al último mes
 //    				for (String archivo : obtener_archivos("backup/")) {
 //   					File f2 = new File(AsistenteBO.PATH_BACKUP + archivo);

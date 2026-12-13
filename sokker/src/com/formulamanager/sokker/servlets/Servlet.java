@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Scanner;
+import java.sql.SQLException;
 
 import javax.security.auth.login.LoginException;
 import javax.servlet.ServletException;
@@ -26,6 +27,7 @@ import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
@@ -41,7 +43,7 @@ public class Servlet extends SERVLET_ASISTENTE {
 		response.setContentType("text/plain;charset=UTF-8");
 		String accion = request.getPathInfo();
 
-		Usuario usuario = (Usuario) request.getSession().getAttribute("usuario");
+		Usuario usuario = getUsuario(request);
 		if (usuario != null || accion.equals("/ip")) {
 			try {
 				String salida = (String) getClass().getDeclaredMethod(accion.split("/")[1], HttpServletRequest.class, HttpServletResponse.class, Usuario.class).invoke(this, request, response, usuario);
@@ -57,34 +59,41 @@ public class Servlet extends SERVLET_ASISTENTE {
 		}
 	}
 	
-
 	/**
 	 * Genera bajo demanda el formulario de edición de un jugador.
 	 * El PID se resuelve dentro del equipo y del ámbito (actual/histórico) de la sesión.
 	 */
 	public String editar_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
 		response.setContentType("text/html;charset=UTF-8");
+		response.setHeader("Cache-Control", "no-store");
+		if (usuario == null) {
+			try { response.sendError(HttpServletResponse.SC_UNAUTHORIZED); } catch (IOException ignored) {}
+			return null;
+		}
 		final int pid;
 		try {
 			pid = Integer.parseInt(request.getParameter("pid"));
 		} catch (Exception e) {
-			try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignorado) {}
+			try { response.sendError(HttpServletResponse.SC_BAD_REQUEST); } catch (IOException ignored) {}
 			return null;
 		}
 		boolean historico = Util.getInt(request.getSession(), "historico") > 0;
 		try {
-			Jugador jugador = AsistenteBO.leer_jugador(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
+			Jugador jugador = AsistenteBO.leer_jugador_resumen(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario, pid);
 			if (jugador == null) {
 				response.sendError(HttpServletResponse.SC_NOT_FOUND);
 				return null;
 			}
 			request.setAttribute("j", jugador);
+			request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+			request.setAttribute("asignaciones_grupos_jugadores",
+					GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), usuario.getDef_tid(), historico));
 			request.getRequestDispatcher("/WEB-INF/jsp/asistente/editar_jugador.jsp").include(request, response);
-		} catch (IOException | ServletException | RuntimeException e) {
+		} catch (IOException | ServletException | SQLException | RuntimeException e) {
 			e.printStackTrace();
 			try {
 				if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-			} catch (IOException ignorado) {}
+			} catch (IOException ignored) {}
 		}
 		return null;
 	}
@@ -152,7 +161,9 @@ public class Servlet extends SERVLET_ASISTENTE {
 	
 	/**
 	 * Devuelve bajo demanda el historial de entrenamiento de un único jugador.
-	 * El PID se resuelve exclusivamente dentro del fichero del equipo de la sesión.
+	 * El jugador se resuelve en el equipo de la sesión y, si existe consentimiento
+	 * bilateral, se enlazan en memoria las jornadas del club vendedor usando su
+	 * propia configuración. Esos registros no se guardan en el equipo destino.
 	 */
     /**
      * Returns the training-derived projection inputs only when the user opens

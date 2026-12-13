@@ -32,6 +32,9 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.ApplicationUrlDAO;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
+import com.formulamanager.sokker.persistence.UserScoutDAO;
 
 public class Util {
 	public static String ApplicationResources = "com.formulamanager.sokker.idiomas.ApplicationResources";
@@ -297,33 +300,42 @@ public class Util {
 
 	public static HashMap<String, String> leer_hashmap(String nombre) throws IOException {
 		HashMap<String, String> hashmap = new HashMap<String, String>();
-		
-		Properties prop = new Properties();
-
 		synchronized (nombre.intern()) {
-			String ruta = SystemUtil.getVar("path") + nombre + ".properties";
-			File file = new File(ruta);
-			prop = cargar_properties(file);
-			if (prop == null) return hashmap;
-			for (Entry<Object, Object> entry : prop.entrySet()) {
-				hashmap.put((String)entry.getKey(), (String)entry.getValue());
+			try {
+				if ("URLs".equalsIgnoreCase(nombre))
+					hashmap.putAll(ApplicationUrlDAO.forApplication().loadAll());
+				else if ("IPs".equalsIgnoreCase(nombre))
+					hashmap.putAll(LoginIpPenaltyDAO.forApplication().loadAll());
+				else if ("NTDB".equalsIgnoreCase(nombre))
+					hashmap.putAll(UserScoutDAO.forApplication().loadAll());
+				else throw new IOException("No existe un DAO tipado para el catálogo " + nombre);
+			} catch (java.sql.SQLException e) {
+				throw new IOException("No se pudo leer el catálogo " + nombre + " desde SQLite", e);
 			}
 		}
-		
 		return hashmap;
 	}
-	
+
 	public static void guardar_hashmap(HashMap<String, String> hashmap, String nombre) throws IOException {
-		Properties prop = new Properties();
-		
-		for (Entry<String, String> entry : hashmap.entrySet()) {
-			prop.setProperty(entry.getKey(), Util.nvl(entry.getValue()));
+		try {
+			if ("URLs".equalsIgnoreCase(nombre)) {
+				ApplicationUrlDAO.forApplication().replaceAll(hashmap);
+				return;
+			}
+			if ("IPs".equalsIgnoreCase(nombre)) {
+				LoginIpPenaltyDAO.forApplication().replaceAll(hashmap);
+				return;
+			}
+			if ("NTDB".equalsIgnoreCase(nombre)) {
+				UserScoutDAO.forApplication().replaceAll(hashmap);
+				return;
+			}
+			throw new IOException("No existe un DAO tipado para el catálogo " + nombre);
+		} catch (java.sql.SQLException e) {
+			throw new IOException("No se pudo guardar el catálogo " + nombre + " en SQLite", e);
 		}
-		
-		String ruta = SystemUtil.getVar("path") + nombre + ".properties";
-		guardar_properties(prop, ruta);
 	}
-	
+
 	public static Date limpiar_fecha(Date fecha) {
 		Calendar c = Calendar.getInstance();
 		c.setTime(fecha);

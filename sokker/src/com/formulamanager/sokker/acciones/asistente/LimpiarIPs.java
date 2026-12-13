@@ -1,7 +1,6 @@
 package com.formulamanager.sokker.acciones.asistente;
 
 import java.io.IOException;
-import java.util.HashMap;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -10,7 +9,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
-import com.formulamanager.sokker.auxiliares.Util;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 
 @WebServlet("/asistente/limpiar_ips")
 public class LimpiarIPs extends SERVLET_ASISTENTE {
@@ -28,9 +27,7 @@ public class LimpiarIPs extends SERVLET_ASISTENTE {
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
 		if (admin(request)) {
-			synchronized (SERVLET_ASISTENTE.class) {
-				Util.guardar_hashmap(new HashMap<String, String>(), "IPs");
-			}
+			LoginIpPenaltyDAO.clearApplication();
 		}
 
 		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=Ok");

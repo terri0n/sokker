@@ -49,11 +49,11 @@ public final class NtBotIsolationHarness {
     private static void botDetectionOnlyTreatsNotFoundAsBot() throws Exception {
         String source = read("sokker/src/com/formulamanager/sokker/bo/NtBotUpdater.java");
         require(source.contains("catch (SokkerApiHttp.HttpStatusException e)"),
-                "Bot detection must catch the direct HTTP API exception, not HtmlUnit's legacy exception");
+                "Bot detection must catch the direct HTTP API exception");
         require(source.contains("if (e.getStatusCode() == 404)"),
-                "Only a documented owner-not-found response may identify a bot");
+                "Only a 404 response may identify a bot");
         require(source.contains("throw e;"),
-                "Unexpected HTTP errors must propagate instead of being silently classified as bots");
+                "Unexpected HTTP errors must propagate instead of being classified as bots");
     }
 
     private static String read(String path) throws Exception {

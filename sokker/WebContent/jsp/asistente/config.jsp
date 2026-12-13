@@ -80,6 +80,10 @@
 				<hr class="hr" />
 	
 				<div>
+					<label for="compartir_entrenamiento_traspasados" class="peque">
+						<input type="checkbox" <c:out value="${sessionScope.usuario.compartir_entrenamiento_traspasados ? 'checked' : ''}" /> id="compartir_entrenamiento_traspasados" name="compartir_entrenamiento_traspasados"><fmt:message key="config.former_club_sharing" />
+					</label><br/>
+					<span class="peque"><fmt:message key="config.info_former_club_sharing" /></span><br/><br/>
 					<label for="numeros" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.numeros ? 'checked' : ''}" /> id="numeros" name="numeros"><fmt:message key="menu.show_skill_numbers" />
 					</label><br/>

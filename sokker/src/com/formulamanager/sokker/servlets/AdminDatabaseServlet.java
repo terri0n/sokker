@@ -6,13 +6,11 @@ import java.security.SecureRandom;
 import java.sql.*;
 import java.util.*;
 import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 
-@WebServlet("/admin/database")
 public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     private static final long serialVersionUID = 1L;
     private static final String CSRF = AdminDatabaseServlet.class.getName() + ".csrf";
@@ -43,19 +41,20 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             String action=req.getParameter("action"), table=req.getParameter("table");
             if("tables".equals(action)) write(resp,tables(db));
             else if("browse".equals(action)) write(resp,browse(db,table,page(req.getParameter("page"))));
-            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"));_log(req,"Admin SQLite INSERT "+safeLogValue(table)+" rows="+n);write(resp,changed("inserted",n));}
-            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite UPDATE "+safeLogValue(table)+" rows="+n);write(resp,changed("updated",n));}
-            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite DELETE "+safeLogValue(table)+" rows="+n);write(resp,changed("deleted",n));}
-            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);_log(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
+            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));audit(req,"Admin SQLite INSERT "+logValue(table)+" rows="+n);write(resp,changed("inserted",n));}
+            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite UPDATE "+logValue(table)+" rows="+n);write(resp,changed("updated",n));}
+            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite DELETE "+logValue(table)+" rows="+n);write(resp,changed("deleted",n));}
+            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);audit(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
             else {resp.sendError(400,"Unknown action");}
         } catch(IllegalArgumentException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
           catch(SQLException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
           catch(Exception e){e.printStackTrace();resp.setStatus(500);write(resp,error("Database operation failed"));}
     }
 
+    private void audit(HttpServletRequest request,String detail){try{_log(request,detail);}catch(IOException e){e.printStackTrace();}}
     private static int page(String s){try{return Math.max(0,Integer.parseInt(s));}catch(Exception e){return 0;}}
     private static String quote(String s){return "\"" + s.replace("\"", "\"\"") + "\"";}
-    private static String safeLogValue(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
+    private static String logValue(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
     private static Object tables(SqliteDatabase db)throws SQLException{
         List<Object> rows=new ArrayList<Object>();
         try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type,name");ResultSet r=q.executeQuery()){
@@ -88,17 +87,18 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
         for(String n:names)if(n==null||!valid.contains(n))throw new IllegalArgumentException("Unknown column: "+n);
     }
     private static int bind(PreparedStatement q,String[] values,int start)throws SQLException{int i=start;for(String v:values)q.setString(i++,v);return i;}
+    private static int bind(PreparedStatement q,String[] values,String[] nullFlags,int start)throws SQLException{if(nullFlags==null||nullFlags.length!=values.length)throw new IllegalArgumentException("Invalid NULL flags");int i=start;for(int n=0;n<values.length;n++){if("1".equals(nullFlags[n]))q.setNull(i++,Types.NULL);else q.setString(i++,values[n]);}return i;}
     private static void where(StringBuilder s,String[] pk){for(int i=0;i<pk.length;i++){if(i>0)s.append(" AND ");s.append(quote(pk[i])).append(" IS ?");}}
-    private static int insert(SqliteDatabase db,String t,String[] names,String[] values)throws SQLException{
-        requireTable(db,t);validatePairs(names,values);if(names.length==0)throw new IllegalArgumentException("Choose columns");validateColumns(db,t,names);
+    private static int insert(SqliteDatabase db,String t,String[] names,String[] values,String[] nullFlags)throws SQLException{
+        requireTable(db,t);validatePairs(names,values);if(nullFlags==null||nullFlags.length!=values.length)throw new IllegalArgumentException("Invalid NULL flags");if(names.length==0)throw new IllegalArgumentException("Choose columns");validateColumns(db,t,names);
         StringBuilder s=new StringBuilder("INSERT INTO "+quote(t)+" (");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append(quote(names[i]));}
         s.append(") VALUES (");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append('?');}s.append(')');
-        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){bind(q,values,1);return q.executeUpdate();}
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){bind(q,values,nullFlags,1);return q.executeUpdate();}
     }
-    private static int update(SqliteDatabase db,String t,String[] names,String[] values,String[] pk,String[] old)throws SQLException{
-        requireTable(db,t);validatePairs(names,values);validatePairs(pk,old);if(pk.length==0)throw new IllegalArgumentException("Table has no primary key");validateColumns(db,t,names);validateColumns(db,t,pk);
+    private static int update(SqliteDatabase db,String t,String[] names,String[] values,String[] nullFlags,String[] pk,String[] old)throws SQLException{
+        requireTable(db,t);validatePairs(names,values);if(nullFlags==null||nullFlags.length!=values.length)throw new IllegalArgumentException("Invalid NULL flags");validatePairs(pk,old);if(pk.length==0)throw new IllegalArgumentException("Table has no primary key");validateColumns(db,t,names);validateColumns(db,t,pk);
         StringBuilder s=new StringBuilder("UPDATE "+quote(t)+" SET ");for(int i=0;i<names.length;i++){if(i>0)s.append(',');s.append(quote(names[i])).append("=?");}s.append(" WHERE ");where(s,pk);
-        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){int n=bind(q,values,1);bind(q,old,n);return q.executeUpdate();}
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){int n=bind(q,values,nullFlags,1);bind(q,old,n);return q.executeUpdate();}
     }
     private static int delete(SqliteDatabase db,String t,String[] pk,String[] old)throws SQLException{
         requireTable(db,t);validatePairs(pk,old);if(pk.length==0)throw new IllegalArgumentException("Table has no primary key");validateColumns(db,t,pk);

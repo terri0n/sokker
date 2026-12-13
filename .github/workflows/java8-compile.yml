@@ -87,8 +87,8 @@ jobs:
             -failFast \
             -die1 \
             WEB-INF/jsp/asistente/entrenamiento.jsp \
-            WEB-INF/jsp/asistente/editar_jugador.jsp \
             WEB-INF/jsp/admin/database.jsp \
+            WEB-INF/jsp/asistente/editar_jugador.jsp \
             jsp/asistente/asistente.jsp \
             jsp/asistente/repararEdadesUltimosEntrenamientos.jsp
 
@@ -104,6 +104,10 @@ jobs:
           test -f /tmp/sokker-war/WEB-INF/web.xml
           test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/bo/AsistenteBO.class
           test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/acciones/asistente/Cambiar_color.class
+          test -f /tmp/sokker-war/WEB-INF/classes/com/formulamanager/sokker/servlets/AdminDatabaseServlet.class
+          grep -Fq '<url-pattern>/admin/database</url-pattern>' /tmp/sokker-war/WEB-INF/web.xml
+          test -f /tmp/sokker-war/WEB-INF/jsp/admin/database.jsp
+          test -f /tmp/sokker-war/img/sa.webp
           test -d /tmp/sokker-war/WEB-INF/lib
           test "$(find /tmp/sokker-war/WEB-INF/lib -type f -name '*.jar' | wc -l)" -gt 0
           jar cf /tmp/sokker.war -C /tmp/sokker-war .
@@ -111,7 +115,22 @@ jobs:
           grep -Fxq 'WEB-INF/web.xml' /tmp/sokker-war-entries.txt
           grep -Fxq 'WEB-INF/classes/com/formulamanager/sokker/bo/AsistenteBO.class' /tmp/sokker-war-entries.txt
           grep -Fxq 'WEB-INF/classes/com/formulamanager/sokker/acciones/asistente/Cambiar_color.class' /tmp/sokker-war-entries.txt
+          grep -Fxq 'img/sa.webp' /tmp/sokker-war-entries.txt
           test -s /tmp/sokker.war
+
+      - name: Verify Maven WAR packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn -q -f sokker/pom.xml -DskipTests package
+          WAR="sokker/target/sokker-0.0.1-SNAPSHOT.war"
+          test -s "$WAR"
+          jar tf "$WAR" > /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/web.xml' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/jsp/asistente/editar_jugador.jsp' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/jsp/admin/database.jsp' /tmp/maven-war-entries.txt
+          grep -Fxq 'img/sa.webp' /tmp/maven-war-entries.txt
+          grep -Fxq 'WEB-INF/lib/sqlite-jdbc-3.50.3.0.jar' /tmp/maven-war-entries.txt
 
       - name: Verify team ID classification uses shared threshold
         shell: bash
@@ -138,13 +157,27 @@ jobs:
             .github/harness/SqliteLegacyImportHarness.java \
             .github/harness/SqlitePlayerGroupHarness.java \
             .github/harness/SqlitePlayerSummaryHarness.java \
+            .github/harness/JugadorPersistenceContractHarness.java \
+            .github/harness/TeamPlayerRelationalHarness.java \
             .github/harness/FactorxPlayerModelHarness.java \
             .github/harness/SqliteBackupHarness.java \
             .github/harness/SqliteUserRoundTripHarness.java \
             .github/harness/AsistenteUpdateAtomicityHarness.java \
+            .github/harness/AsistenteTransferProvenanceHarness.java \
+            .github/harness/FormerClubHistoryHarness.java \
+            .github/harness/FormerClubHistoryPersistenceHarness.java \
+            .github/harness/TransferSellerContextHarness.java \
+            .github/harness/TransferProvenanceHistoryPersistenceHarness.java \
+            .github/harness/TransferLookupRetryHarness.java \
+            .github/harness/LoginIpPenaltyHarness.java \
+            .github/harness/ApplicationUrlPersistenceHarness.java \
+            .github/harness/UserScoutHarness.java \
             .github/harness/SqliteSchemaUpgradeHarness.java \
+            .github/harness/SqliteMigrationLifecycleHarness.java \
+            .github/harness/LazyPlayerEditorHarness.java \
             .github/harness/AccountDeletionHarness.java \
             .github/harness/CredentialHygieneHarness.java \
+            .github/harness/LoginRequestJsonHarness.java \
             .github/harness/AccountDeletionUiHarness.java \
             .github/harness/AdminAccountDeletionHarness.java \
             .github/harness/PublicDeletionRequestHarness.java \
@@ -155,6 +188,7 @@ jobs:
             .github/harness/TrainingAgeSeasonRepairHarness.java \
             .github/harness/TeamIdThresholdHarness.java \
             .github/harness/CurrentApiHarness.java \
+            .github/harness/TrainingSaleStatusHarness.java \
             .github/harness/UpdateAtomicityHarness.java \
             .github/harness/I18nParityHarness.java \
             .github/harness/ApiTransportHarness.java \
@@ -169,6 +203,9 @@ jobs:
             .github/harness/ColorAssignmentHarness.java \
             .github/harness/ServletContextLifecycleHarness.java
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" JugadorPersistenceContractHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamPlayerRelationalHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.AccountDeletionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PersistenceRoundTrip
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerGroupHarness
@@ -176,9 +213,20 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteBackupHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteUserRoundTripHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AsistenteUpdateAtomicityHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.AsistenteTransferProvenanceHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryPersistenceHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.TransferSellerContextHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TransferProvenanceHistoryPersistenceHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.TransferLookupRetryHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.LoginIpPenaltyHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ApplicationUrlPersistenceHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.UserScoutHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteSchemaUpgradeHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.AccountDeletionHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteMigrationLifecycleHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" LazyPlayerEditorHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.CredentialHygieneHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.LoginRequestJsonHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AccountDeletionUiHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.AdminAccountDeletionHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.PublicDeletionRequestHarness
@@ -189,6 +237,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainingAgeSeasonRepairHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamIdThresholdHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" CurrentApiHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TrainingSaleStatusHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" UpdateAtomicityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" I18nParityHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ApiTransportHarness

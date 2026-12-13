@@ -20,12 +20,12 @@ public class SqliteLegacyImportHarness {
         File nested = new File(source, "factorx");
         if (!nested.mkdirs()) throw new IllegalStateException("Cannot create fixture directory");
         byte[] original = ("usuario=alice,secret,\n" +
-                "future_field=must survive\n" +
+                "future_field=must_survive\n" +
                 "entrenamiento1200=Porteria-Defensa---,\n" +
                 "notas=áéíóú\n").getBytes(StandardCharsets.ISO_8859_1);
-        File fixture = new File(source, "_alice.properties");
+        File fixture = new File(source, "settings.properties");
         Files.write(fixture.toPath(), original);
-        Files.write(new File(nested, "config.properties").toPath(),
+        Files.write(new File(nested, "metadata.properties").toPath(),
                 "0_pid=123\n0_future_skill=17\n".getBytes(StandardCharsets.ISO_8859_1));
 
         File dbFile = new File(root, "db/sokker.db");
@@ -34,13 +34,13 @@ public class SqliteLegacyImportHarness {
         LegacyPropertiesImporter.ImportReport first = importer.importAll();
         require(first.getDiscovered() == 2, "Expected both root and nested properties files");
         require(first.getImported() == 2, "Expected two files imported");
-        require("alice,secret,".equals(readProperty(database, "_alice.properties", "usuario")),
+        require("alice,secret,".equals(readProperty(database, "settings.properties", "usuario")),
                 "Known property was not preserved");
-        require("must survive".equals(readProperty(database, "_alice.properties", "future_field")),
+        require("must_survive".equals(readProperty(database, "settings.properties", "future_field")),
                 "Unknown property was not preserved");
-        require("áéíóú".equals(readProperty(database, "_alice.properties", "notas")),
+        require("áéíóú".equals(readProperty(database, "settings.properties", "notas")),
                 "ISO-8859-1 property value was not preserved");
-        require("17".equals(readProperty(database, "factorx/config.properties", "0_future_skill")),
+        require("17".equals(readProperty(database, "factorx/metadata.properties", "0_future_skill")),
                 "Nested FactorX property was not preserved");
         require(!hasColumn(database, "legacy_properties_file", "content"),
                 "Original file BLOB duplicates the parsed key/value data");
@@ -54,24 +54,24 @@ public class SqliteLegacyImportHarness {
                 "SQLite rollback journal must be removed after commit");
 
         SqlitePropertiesStore store = new SqlitePropertiesStore(database, source);
-        Properties loaded = store.load("_alice.properties");
-        require(loaded != null && "must survive".equals(loaded.getProperty("future_field")),
+        Properties loaded = store.load("settings.properties");
+        require(loaded != null && "must_survive".equals(loaded.getProperty("future_field")),
                 "Properties compatibility store lost an unknown key");
         loaded.setProperty("notas", "actualizado");
-        store.save("_alice.properties", loaded);
-        Properties roundTrip = store.load("_alice.properties");
-        require("must survive".equals(roundTrip.getProperty("future_field")),
+        store.save("settings.properties", loaded);
+        Properties roundTrip = store.load("settings.properties");
+        require("must_survive".equals(roundTrip.getProperty("future_field")),
                 "Properties round-trip lost an unknown key");
         require("actualizado".equals(roundTrip.getProperty("notas")),
                 "Properties round-trip did not save the changed value");
-        require(store.exists("_alice.properties"), "Saved properties document is not discoverable");
-        require(store.list("_", ".properties").size() == 1,
+        require(store.exists("settings.properties"), "Saved properties document is not discoverable");
+        require(store.list("settings", ".properties").size() == 1,
                 "SQLite path listing did not apply exact prefix/suffix filters");
 
         LegacyPropertiesImporter.ImportReport second = importer.importAll();
         require(second.getImported() == 0 && second.getUnchanged() == 2,
                 "Repeated import must be idempotent");
-        require("actualizado".equals(store.load("_alice.properties").getProperty("notas")),
+        require("actualizado".equals(store.load("settings.properties").getProperty("notas")),
                 "A later import overwrote data already modified in SQLite");
         require(java.util.Arrays.equals(original, Files.readAllBytes(fixture.toPath())),
                 "Source file was modified");
@@ -89,64 +89,99 @@ public class SqliteLegacyImportHarness {
         }
         require(changedLegacySourceRejected,
                 "A changed legacy source must stop migration instead of being silently retired");
-        require("actualizado".equals(store.load("_alice.properties").getProperty("notas")),
+        require("actualizado".equals(store.load("settings.properties").getProperty("notas")),
                 "Rejecting a changed source must not overwrite SQLite data");
         require(java.util.Arrays.equals(changedSource, Files.readAllBytes(fixture.toPath())),
                 "A changed legacy source must remain available for manual recovery");
         Files.write(fixture.toPath(), original);
 
-        File external = new File(root, "outside/iberica.properties");
+        File external = new File(root, "outside/external.properties");
         if (!external.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create external fixture");
-        byte[] externalBytes = "competicion_num_grupos=2\nfuture_iberia_key=preserve\n"
+        byte[] externalBytes = "external_value=2\nfuture_external_key=preserve\n"
                 .getBytes(StandardCharsets.ISO_8859_1);
         Files.write(external.toPath(), externalBytes);
-        importer.importExternal(external, "iberica.properties");
-        require("2".equals(readProperty(database, "iberica.properties", "competicion_num_grupos")),
+        importer.importExternal(external, "external.properties");
+        require("2".equals(readProperty(database, "external.properties", "external_value")),
                 "External legacy properties were not imported");
-        require("preserve".equals(readProperty(database, "iberica.properties", "future_iberia_key")),
+        require("preserve".equals(readProperty(database, "external.properties", "future_external_key")),
                 "Unknown external properties key was not preserved");
         require(external.isFile(), "External source was deleted before migration completion");
         boolean changedSourceRejected = false;
-        Files.write(external.toPath(), "competicion_num_grupos=3\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(external.toPath(), "external_value=3\n".getBytes(StandardCharsets.ISO_8859_1));
         try {
-            importer.importExternal(external, "iberica.properties");
+            importer.importExternal(external, "external.properties");
         } catch (java.sql.SQLException expected) {
             changedSourceRejected = true;
         }
         require(changedSourceRejected, "Changed external source overwrote an existing SQLite document");
-        require("2".equals(readProperty(database, "iberica.properties", "competicion_num_grupos")),
+        require("2".equals(readProperty(database, "external.properties", "external_value")),
                 "Rejected external import changed SQLite data");
         Files.write(external.toPath(), externalBytes);
-        importer.retireExternal(external, "iberica.properties");
-        require(!external.exists(), "Verified external source was not retired");
+        require(external.isFile()
+                        && java.util.Arrays.equals(externalBytes, Files.readAllBytes(external.toPath())),
+                "Imported external source must remain byte-for-byte intact after retries");
 
-        verifyVersionOneMigration(root);
+        // The production backup can accidentally contain a second
+        // asistente_backup directory. This pass intentionally imports only
+        // the principal root, but must still recurse into unrelated folders.
+        File asistenteRoot = new File(root, "asistente_backup");
+        File nestedAsistente = new File(asistenteRoot, "asistente_backup");
+        File nestedFactorx = new File(asistenteRoot, "factorx");
+        if (!nestedAsistente.mkdirs() || !nestedFactorx.mkdirs())
+            throw new IllegalStateException("Cannot create nested Asistente inventory fixture");
+        Files.write(new File(asistenteRoot, "principal.properties").toPath(),
+                "principal=kept\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(new File(nestedAsistente, "ignored.properties").toPath(),
+                "nested=ignored\n".getBytes(StandardCharsets.ISO_8859_1));
+        Files.write(new File(nestedFactorx, "metadata.properties").toPath(),
+                "factorx=kept\n".getBytes(StandardCharsets.ISO_8859_1));
+        SqliteDatabase principalDatabase = new SqliteDatabase(new File(root, "principal-only.db"));
+        LegacyPropertiesImporter principalImporter =
+                new LegacyPropertiesImporter(principalDatabase, asistenteRoot);
+        LegacyPropertiesImporter.ImportReport principalReport = principalImporter.importAll();
+        require(principalReport.getDiscovered() == 2 && principalReport.getImported() == 2,
+                "Principal Asistente import must skip only the accidentally nested Asistente root");
+        require("kept".equals(readProperty(principalDatabase, "principal.properties", "principal")),
+                "Principal Asistente document was not imported");
+        require("kept".equals(readProperty(principalDatabase, "factorx/metadata.properties", "factorx")),
+                "Unrelated nested Factor X document must remain importable");
+        require(readProperty(principalDatabase, "asistente_backup/ignored.properties", "nested") == null,
+                "Nested duplicate Asistente root was imported unexpectedly");
+        require(new File(nestedAsistente, "ignored.properties").isFile(),
+                "Skipping the nested tree must not delete its source files");
+
+        verifyIntermediateSchemaRejected(root);
         System.out.println("SqliteLegacyImportHarness: OK");
     }
 
-    private static void verifyVersionOneMigration(File root) throws Exception {
-        File oldFile = new File(root, "v1/old.db");
-        if (!oldFile.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create v1 fixture");
+    private static void verifyIntermediateSchemaRejected(File root) throws Exception {
+        File oldFile = new File(root, "intermediate/old.db");
+        if (!oldFile.getParentFile().mkdirs()) throw new IllegalStateException("Cannot create intermediate fixture");
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement()) {
-            statement.execute("PRAGMA foreign_keys=ON");
             statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
-            statement.execute("INSERT INTO schema_version(version) VALUES(1)");
-            statement.execute("CREATE TABLE legacy_properties_file(path TEXT PRIMARY KEY NOT NULL, sha256 TEXT NOT NULL, content BLOB NOT NULL, imported_at INTEGER NOT NULL)");
-            statement.execute("CREATE TABLE legacy_properties_entry(path TEXT NOT NULL REFERENCES legacy_properties_file(path) ON DELETE CASCADE, property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(path,property_key))");
-            statement.execute("INSERT INTO legacy_properties_file(path,sha256,content,imported_at) VALUES('old.properties','hash',X'61',123)");
-            statement.execute("INSERT INTO legacy_properties_entry(path,property_key,property_value) VALUES('old.properties','future.key','keep-me')");
+            statement.execute("INSERT INTO schema_version(version) VALUES(3)");
+            statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
+            statement.execute("INSERT INTO disposable_test_data(value) VALUES('preserve')");
         }
-        SqliteDatabase upgraded = new SqliteDatabase(oldFile);
-        upgraded.initialize();
-        require("keep-me".equals(readProperty(upgraded, "old.properties", "future.key")),
-                "Schema migration dropped existing key/value data");
-        require(!hasColumn(upgraded, "legacy_properties_file", "content"),
-                "Schema migration did not remove duplicate legacy BLOB");
-        try (Connection c = upgraded.openConnection();
+        boolean rejected = false;
+        try {
+            new SqliteDatabase(oldFile).initialize();
+        } catch (java.sql.SQLException expected) {
+            rejected = expected.getMessage().contains("Unsupported SQLite schema");
+        }
+        require(rejected, "Intermediate SQLite databases must be rejected, not upgraded");
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
              Statement statement = c.createStatement();
              ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            require(result.next() && result.getInt(1) == 7, "Schema version was not upgraded to 7");
+            require(result.next() && result.getInt(1) == 3,
+                    "Rejecting an intermediate database changed its schema marker");
+        }
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + oldFile.getAbsolutePath());
+             PreparedStatement query = c.prepareStatement("SELECT value FROM disposable_test_data");
+             ResultSet result = query.executeQuery()) {
+            require(result.next() && "preserve".equals(result.getString(1)),
+                    "Rejecting an intermediate database modified its data");
         }
     }
 
