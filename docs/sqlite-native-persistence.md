@@ -12,6 +12,10 @@ Este apartado es la especificación vigente y prevalece sobre las notas históri
 - `iberica.properties` queda excluido.
 - La URL de entrada existente se conserva: `/admin/migracion-sqlite` (anotación `@WebServlet` de `MigracionSqliteServlet`). Se modifica el proceso interno; no se crea otra URL ni otro servlet.
 
+## Ciclo de vida de las bases
+
+El arranque normal de Tomcat solo configura las rutas de datos y comprueba si ya existen dos bases migradas que puedan activarse. No crea ficheros SQLite ni inicializa esquemas. La creación de `asistente.db`, `factorx.db` y sus esquemas definitivos pertenece exclusivamente a la operación explícita de `POST /admin/migracion-sqlite`. Un fallo de esa operación debe quedar como `FAILED` y mostrar el mensaje y las causas de la excepción; nunca puede confundirse con una migración completada.
+
 ## Secuencia obligatoria
 
 1. **Inventario y protección**: enumerar los ficheros de ambos dominios, clasificarlos por formato/ruta, detectar colisiones y documentos no reconocidos, calcular hashes y conservar los originales. No marcar como migrado un documento sin clasificar.
