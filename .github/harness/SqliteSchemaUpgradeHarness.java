@@ -21,7 +21,7 @@ public final class SqliteSchemaUpgradeHarness {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
                 if (!result.next() || result.getInt(1) != 2)
-                    throw new AssertionError("A fresh installation must create schema 1 directly");
+                    throw new AssertionError("A fresh installation must create schema 2 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
