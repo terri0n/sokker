@@ -197,7 +197,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
             Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
-            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo);
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
             Map<String, Usuario> formerOwners = new HashMap<String, Usuario>();
             for (TeamPlayerRecord record : relational.values()) {
                 Usuario formerOwner = null;
