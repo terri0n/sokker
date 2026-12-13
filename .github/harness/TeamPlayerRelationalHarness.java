@@ -1,6 +1,10 @@
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -256,6 +260,39 @@ public final class TeamPlayerRelationalHarness {
             historyProperties.store(output, null);
         }
 
+        Jugador lowIdClub = new Jugador();
+        lowIdClub.setPid(Integer.valueOf(9203));
+        lowIdClub.setTid(Integer.valueOf(9999));
+        lowIdClub.setNombre("Low-ID club account");
+        lowIdClub.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+        lowIdClub.setPais(Integer.valueOf(56));
+        lowIdClub.setUsuario(user(456, "club456"));
+        lowIdClub.setActualizado(true);
+        fillSnapshot(lowIdClub, 1100, 20, 1500);
+        Properties clubProperties = new Properties();
+        clubProperties.setProperty("9203", lowIdClub.serializar(true));
+        File clubFile = new File(root, "456.properties");
+        try (FileOutputStream output = new FileOutputStream(clubFile)) {
+            clubProperties.store(output, null);
+        }
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO app_user(login) VALUES('club456')");
+            long userId;
+            try (ResultSet result = statement.executeQuery("SELECT last_insert_rowid()")) {
+                require(result.next(), "Could not create low-ID club account fixture");
+                userId = result.getLong(1);
+            }
+            try (PreparedStatement account = connection.prepareStatement(
+                    "INSERT INTO app_user_account(user_id,field_count,sentinel_present,club_tid) VALUES(?,?,?,?)")) {
+                account.setLong(1, userId);
+                account.setInt(2, 70);
+                account.setInt(3, 1);
+                account.setString(4, "456");
+                account.executeUpdate();
+            }
+        }
+
         require(TeamPlayerDAO.isNtdbDocumentPath("14.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("14_historico.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("414.properties")
@@ -274,7 +311,11 @@ public final class TeamPlayerRelationalHarness {
                 "NTDB migration did not preserve an unknown (zero) club TID");
         require(!dao.listTeamIds().contains(Integer.valueOf(14)),
                 "An NTDB selection dataset was exposed as a club team ID");
-        require(currentFile.isFile() && historyFile.isFile(),
+        TeamPlayerRecord lowIdClubRecord = dao.loadRelational(456, "PLAYER").get(Integer.valueOf(9203));
+        require(lowIdClubRecord != null && lowIdClubRecord.datasetTid == 456 && lowIdClubRecord.tid == 456
+                        && dao.listTeamIds().contains(Integer.valueOf(456)),
+                "A real low-ID club account was misclassified as an NTDB selection dataset");
+        require(currentFile.isFile() && historyFile.isFile() && clubFile.isFile(),
                 "NTDB source documents must remain intact after relational import");
     }
 
