@@ -10,7 +10,7 @@ public final class SqliteMigrationLifecycleHarness {
         File factorx = new File(root, "factorx");
 
         try {
-            SqlitePersistence.initialize(asistente, factorx);
+            SqlitePersistence.configure(asistente, factorx);
             File asistenteDb = new File(asistente, "asistente.db");
             File factorxDb = new File(factorx, "factorx.db");
 
