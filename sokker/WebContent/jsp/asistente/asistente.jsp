@@ -1170,6 +1170,9 @@ request.setAttribute("j", new Jugador());
 				</div>
 				<div class="fin_bloque doble">
 					<input type="button" value="<fmt:message key="menu.logout" />" onclick="location.href='${pageContext.request.contextPath}/asistente/logout'" />
+					<c:if test="${sessionScope.admin != null}">
+						<input type="button" value="Administración BD" onclick="location.href='${pageContext.request.contextPath}/admin/database'" />
+					</c:if>
 				</div>
 			</div>
 			
