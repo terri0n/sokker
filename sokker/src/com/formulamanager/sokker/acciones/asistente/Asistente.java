@@ -76,7 +76,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
 				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores_resumen(tid, usuario.getDef_equipo(), historico, usuario);
-                Collections.sort(lista_jugadores, Jugador.getComparator());
+                // SQLite ya devuelve la plantilla ordenada por demarcación y valor.
                 // El histórico de entrenamiento se calcula solo al desplegar el jugador
                 // o solicitar su proyección.
 
