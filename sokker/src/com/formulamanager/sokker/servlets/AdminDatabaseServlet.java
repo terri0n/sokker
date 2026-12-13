@@ -43,16 +43,17 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             String action=req.getParameter("action"), table=req.getParameter("table");
             if("tables".equals(action)) write(resp,tables(db));
             else if("browse".equals(action)) write(resp,browse(db,table,page(req.getParameter("page"))));
-            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));_log(req,"Admin SQLite INSERT "+logValue(table)+" rows="+n);write(resp,changed("inserted",n));}
-            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite UPDATE "+logValue(table)+" rows="+n);write(resp,changed("updated",n));}
-            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));_log(req,"Admin SQLite DELETE "+logValue(table)+" rows="+n);write(resp,changed("deleted",n));}
-            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);_log(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
+            else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));audit(req,"Admin SQLite INSERT "+logValue(table)+" rows="+n);write(resp,changed("inserted",n));}
+            else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite UPDATE "+logValue(table)+" rows="+n);write(resp,changed("updated",n));}
+            else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite DELETE "+logValue(table)+" rows="+n);write(resp,changed("deleted",n));}
+            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);audit(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
             else {resp.sendError(400,"Unknown action");}
         } catch(IllegalArgumentException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
           catch(SQLException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
           catch(Exception e){e.printStackTrace();resp.setStatus(500);write(resp,error("Database operation failed"));}
     }
 
+    private void audit(HttpServletRequest request,String detail){try{_log(request,detail);}catch(IOException e){e.printStackTrace();}}
     private static int page(String s){try{return Math.max(0,Integer.parseInt(s));}catch(Exception e){return 0;}}
     private static String quote(String s){return "\"" + s.replace("\"", "\"\"") + "\"";}
     private static String logValue(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
