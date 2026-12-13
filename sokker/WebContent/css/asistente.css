@@ -321,6 +321,11 @@ tr[id^="jugadores"]:hover td a {
 	text-decoration: underline;
 }
 
+/* Las tarjetas amarillas conservan su color al resaltar la fila. */
+tr[id^="jugadores"]:hover td .tarjeta-amarilla {
+	color: yellow !important;
+}
+
 /* Quita algo de transparencia a los popups */
 .editar {
 	background-color: #b2d1e8f8;
