@@ -286,18 +286,26 @@ textarea:focus-visible {
 	outline-offset: 2px;
 }
 
-.fondo_tabla tbody tr {
-	transition: background-color 140ms ease;
+.fondo_tabla tbody tr,
+.fondo_tabla tbody tr td {
+	transition: background-color 140ms ease, color 140ms ease;
 }
 
-.fondo_tabla tbody tr:hover {
-	background-color: #c9e4f6;
-	color: #075985;
+.fondo_tabla tbody tr:hover,
+.fondo_tabla tbody tr:hover td {
+	background-color: #c9e4f6 !important;
+	color: #075985 !important;
 	font-weight: 600;
 }
 
-.fondo_tabla tbody tr:hover a {
-	color: #075985;
+/* Fuerza el resaltado también sobre los colores posicionales (GK/DEF/MID/ATT). */
+.fondo_tabla tbody tr:hover td *,
+.fondo_tabla tbody tr:hover td a,
+.fondo_tabla tbody tr:hover td span {
+	color: #075985 !important;
+}
+
+.fondo_tabla tbody tr:hover td a {
 	text-decoration: underline;
 }
 
