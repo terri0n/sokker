@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -146,6 +147,49 @@ public final class UserDAO {
         public Map<Integer, UserTrainingRoundCodec.RoundData> getTrainingRounds() { return trainingRounds; }
         public Properties getExtensions() { return extensions; }
         public long getUpdatedAt() { return updatedAt; }
+    }
+
+    /**
+     * Resolves only the real accounts belonging to the requested Sokker clubs.
+     * This avoids loading every account and its complete training history when
+     * a roster needs to restore a small set of former-club references.
+     */
+    public Map<Integer, List<String>> loadAccountLoginsByClubTids(Set<Integer> clubTids) throws SQLException {
+        List<Integer> tids = new ArrayList<Integer>();
+        if (clubTids != null) {
+            for (Integer tid : clubTids) {
+                if (tid != null && tid.intValue() > 0 && !tids.contains(tid)) tids.add(tid);
+            }
+        }
+        Map<Integer, List<String>> result = new HashMap<Integer, List<String>>();
+        if (tids.isEmpty()) return result;
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT CAST(a.club_tid AS INTEGER),u.login FROM app_user u " +
+                "JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.user_type='ACCOUNT' AND a.club_tid IN (");
+        for (int i = 0; i < tids.size(); i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(") ORDER BY CAST(a.club_tid AS INTEGER),u.login");
+
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < tids.size(); i++) q.setString(i + 1, String.valueOf(tids.get(i)));
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    int tid = r.getInt(1);
+                    List<String> logins = result.get(Integer.valueOf(tid));
+                    if (logins == null) {
+                        logins = new ArrayList<String>();
+                        result.put(Integer.valueOf(tid), logins);
+                    }
+                    logins.add(r.getString(2));
+                }
+            }
+        }
+        return result;
     }
 
     public UserRecord load(String login) throws SQLException {
