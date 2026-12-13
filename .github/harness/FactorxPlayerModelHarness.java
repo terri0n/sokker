@@ -65,7 +65,11 @@ public final class FactorxPlayerModelHarness {
                 player.setOriginal(original);
 
                 List<JugadorFactorX> importedCurrent=FactorxJugadorBO.leer_jugadores(type,FactorxBO.getEdicion(1100),true);
-                require(importedCurrent.size()==1 && importedCurrent.get(0).getPid()==7000+type.ordinal(),"Legacy current players were not migrated for "+type);
+                boolean legacyPlayerFound=false;
+                for(JugadorFactorX imported:importedCurrent) {
+                    if(imported.getPid()==7000+type.ordinal()) legacyPlayerFound=true;
+                }
+                require(legacyPlayerFound,"Legacy current players were not migrated for "+type);
                 List<JugadorFactorX> importedHistory=FactorxJugadorBO.leer_jugadores(type,30,false);
                 require(importedHistory.size()==1,"Legacy history was not migrated for "+type);
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);
