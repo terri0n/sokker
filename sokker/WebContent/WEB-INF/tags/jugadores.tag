@@ -1,4 +1,8 @@
 <%@tag import="java.util.List"%>
+<%@tag import="java.util.Map"%>
+<%@tag import="java.util.HashMap"%>
+<%@tag import="java.util.ArrayList"%>
+<%@tag import="java.util.Collections"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
 <%@tag import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@tag import="com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO"%>
@@ -17,7 +21,29 @@
 <fmt:setBundle basename="com.formulamanager.sokker.idiomas.ApplicationResources" />
 <c:set var="MAX_ID_SELECCION"><%= NtdbBO.MAX_ID_SELECCION %></c:set>
 
-	<c:set var="lista" value="<%= AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute(\"jugadores\"), demarcacion) %>" />
+<%
+	@SuppressWarnings("unchecked")
+	Map<Jugador.DEMARCACION_ASISTENTE, List<Jugador>> jugadoresPorDemarcacion =
+		(Map<Jugador.DEMARCACION_ASISTENTE, List<Jugador>>) request.getAttribute("jugadores_por_demarcacion");
+	if (jugadoresPorDemarcacion == null) {
+		jugadoresPorDemarcacion = new HashMap<Jugador.DEMARCACION_ASISTENTE, List<Jugador>>();
+		List<Jugador> todosLosJugadores = (List<Jugador>) request.getAttribute("jugadores");
+		if (todosLosJugadores != null) {
+			for (Jugador jugador : todosLosJugadores) {
+				List<Jugador> grupo = jugadoresPorDemarcacion.get(jugador.getDemarcacion());
+				if (grupo == null) {
+					grupo = new ArrayList<Jugador>();
+					jugadoresPorDemarcacion.put(jugador.getDemarcacion(), grupo);
+				}
+				grupo.add(jugador);
+			}
+		}
+		request.setAttribute("jugadores_por_demarcacion", jugadoresPorDemarcacion);
+	}
+	List<Jugador> lista = jugadoresPorDemarcacion.get(demarcacion);
+	if (lista == null) lista = Collections.emptyList();
+	pageContext.setAttribute("lista", lista);
+%>
 
 	<thead>
 		<tr>
@@ -117,7 +143,7 @@
 					</c:if>
 					
 					<c:if test="${j.tarjetas <= 2}">
-						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
+						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde" class="tarjeta-amarilla" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
 					</c:if>
 					
 					<c:if test="${j.lesion > 7}">
