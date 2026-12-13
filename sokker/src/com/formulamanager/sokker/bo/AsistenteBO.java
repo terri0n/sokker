@@ -795,6 +795,18 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return records;
 	}
 
+	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(
+			List<? extends Jugador> jugadores, int datasetTid, boolean allowUnknownClubTid) {
+		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null)
+				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			records.put(jugador.getPid(),
+					TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
+		}
+		return records;
+	}
+
 
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
@@ -803,8 +815,11 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
+			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
 			team_player_dao().saveRelationalSnapshot(tid,
-					historico ? "PLAYER_HISTORY" : "PLAYER", crear_registros_relacionales(jugadores),
+					historico ? "PLAYER_HISTORY" : "PLAYER",
+					ntdbDataset ? crear_registros_relacionales(jugadores, tid, true)
+							: crear_registros_relacionales(jugadores),
 					transferRounds, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
