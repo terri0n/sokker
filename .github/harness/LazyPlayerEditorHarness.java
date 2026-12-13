@@ -9,7 +9,7 @@ public final class LazyPlayerEditorHarness {
         String servlet = read("sokker/src/com/formulamanager/sokker/servlets/Servlet.java");
         String editor = read("sokker/WebContent/WEB-INF/jsp/asistente/editar_jugador.jsp");
 
-        require(!tag.contains("<div id=" + '"' + "editar\${j.pid}" + '"'),
+        require(!tag.contains("<div id=" + '"' + "editar" + '$' + "{j.pid}" + '"'),
                 "The main player table must not render one editor form per player");
         require(page.contains("/servlet/editar_jugador?pid="),
                 "The editor must be requested only when the user opens it");
