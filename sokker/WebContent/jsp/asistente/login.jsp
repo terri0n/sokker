@@ -71,7 +71,7 @@
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?14">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?15">
 
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
@@ -206,7 +206,7 @@
 			<%----------%>
 			<div class="menu" style="border-radius: 50px;">
 				<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
-					<img width="175" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 175px; max-width: none; height: auto; margin: 0 auto;" />
+					<img width="305" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 305px; max-width: 100%; height: auto; margin: 0 auto;" />
 				</div>
 			</div>
 
