@@ -20,7 +20,8 @@ import java.util.Properties;
  * Imports only unmanaged auxiliary .properties documents. User, player and
  * Factor X files are owned by their typed DAOs and never staged here.
  * Auxiliary properties remain key/value rows until their own relational DAO
- * is introduced; source files are always read-only.
+ * is introduced. Source files are read only during import and retired by the
+ * migration coordinator after every domain has passed verification.
  */
 public final class LegacyPropertiesImporter {
     private final SqliteDatabase database;
