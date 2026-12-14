@@ -146,12 +146,33 @@ public final class SqlitePersistence {
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
 
+        boolean asistenteLegacyImported =
+                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
+        boolean factorxLegacyImported =
+                migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+
+        // An installation may have completed the data migration with a release
+        // that did not yet create the durable source-backup marker. In that case
+        // this is an upgrade of migration metadata, not a data migration: create
+        // or verify the retained-source archives, validate all existing manifests
+        // and database integrity, then activate routing without invoking importers.
+        if (asistenteLegacyImported && factorxLegacyImported
+                && (asistente == null || factorxRoot == null)) {
+            reportPhase(progress, "La migración de datos ya estaba completada; verificando las copias de seguridad");
+            LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
+            LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
+            reportPhase(progress, "Verificando inventario, hashes e integridad de las bases existentes");
+            verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
+            asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
+            factorxRoot = currentFactorxRoot;
+            reportPhase(progress, "Actualización completada; no se han vuelto a importar datos");
+            return;
+        }
+
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
         // imported into a live database.
-        if (asistente != null && factorxRoot != null
-                && migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
-                && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+        if (asistente != null && factorxRoot != null && asistenteLegacyImported && factorxLegacyImported) {
             reportPhase(progress, "SQLite ya estaba activado; no hay nada que migrar");
             return;
         }
