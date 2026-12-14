@@ -73,6 +73,43 @@ public final class SqliteDatabase {
         }
     }
 
+    /** Read-only validation used during normal startup; unlike initialize(), it never creates or changes schema objects. */
+    public void verifySchema() throws SQLException {
+        if (!databaseFile.isFile()) {
+            throw new SQLException("SQLite database does not exist: " + databaseFile);
+        }
+        try (Connection connection = openConnection()) {
+            int currentVersion;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
+                if (!result.next()) {
+                    throw new SQLException("SQLite schema version is missing in " + databaseFile);
+                }
+                currentVersion = result.getInt(1);
+            } catch (SQLException e) {
+                throw new SQLException("SQLite database has no valid schema_version table: " + databaseFile, e);
+            }
+            if (currentVersion != SCHEMA_VERSION) {
+                throw new SQLException("Unsupported SQLite schema " + currentVersion + " in " + databaseFile
+                        + "; this application requires schema " + SCHEMA_VERSION);
+            }
+            String existingSchemaId;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
+                if (!result.next()) {
+                    throw new SQLException("SQLite schema identity is missing in " + databaseFile);
+                }
+                existingSchemaId = result.getString(1);
+            } catch (SQLException e) {
+                throw new SQLException("SQLite database has no valid schema_identity table: " + databaseFile, e);
+            }
+            if (!SCHEMA_ID.equals(existingSchemaId)) {
+                throw new SQLException("SQLite schema identity is incompatible in " + databaseFile
+                        + ": found '" + existingSchemaId + "', expected '" + SCHEMA_ID + "'");
+            }
+        }
+    }
+
     public void initialize() throws SQLException, IOException {
         try (Connection connection = openConnection()) {
             try (Statement statement = connection.createStatement()) {

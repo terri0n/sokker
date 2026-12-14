@@ -106,32 +106,43 @@ public final class SqliteMigrationLifecycleHarness {
                 delete.executeUpdate();
             }
 
-            // A pre-cutover installation may lack the newer split markers.
-            // A new, unverified test source must still block destructive cleanup.
+            // A completed cutover must start normally even when old split
+            // test markers are absent and unrelated legacy files remain on disk.
+            // Startup must not replay the one-time cleanup against those files.
             File testSourceDirectory = new File(asistente, "prueba");
             Files.createDirectories(testSourceDirectory.toPath());
             File unverifiedTestSource = new File(testSourceDirectory, "999.properties");
             Files.write(unverifiedTestSource.toPath(),
                     "test.key=not-imported\n".getBytes(StandardCharsets.ISO_8859_1));
             SqlitePersistence.shutdown();
-            boolean rejectedUnverifiedTestSource = false;
-            try {
-                SqlitePersistence.configure(asistente, factorx);
-            } catch (java.sql.SQLException expected) {
-                rejectedUnverifiedTestSource = expected.getMessage().contains("test-user import is incomplete");
-            }
-            require(rejectedUnverifiedTestSource,
-                    "Missing test import markers must not permit cleanup of unverified test source files");
+            SqlitePersistence.configure(asistente, factorx);
+            require(SqlitePersistence.isInitialized(),
+                    "Completed SQLite installation did not activate when optional test markers were absent");
+            require(SqlitePersistence.isMigrationCompleted(),
+                    "Completed SQLite installation was not recognized after restart");
+            require(unverifiedTestSource.isFile(),
+                    "Normal startup must not rerun legacy cleanup on a completed installation");
             Files.delete(unverifiedTestSource.toPath());
             Files.delete(testSourceDirectory.toPath());
 
+            // Startup performs read-only schema identity validation and gives
+            // an actionable error instead of silently treating an alien DB as ready.
             SqlitePersistence.shutdown();
-            SqlitePersistence.configure(asistente, factorx);
-            require(SqlitePersistence.isConfigured(),
-                    "Existing databases were not configured after an application upgrade");
-            require(SqlitePersistence.isMigrationCompleted(),
-                    "Previously migrated SQLite databases must activate without backup markers");
-            require(!legacyGeneric.exists(), "Startup must not recreate retired legacy source files");
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement update = connection.prepareStatement(
+                         "UPDATE schema_identity SET schema_id=?")) {
+                update.setString(1, "incompatible-test-schema");
+                update.executeUpdate();
+            }
+            boolean rejectedIncompatibleSchema = false;
+            try {
+                SqlitePersistence.configure(asistente, factorx);
+            } catch (java.sql.SQLException expected) {
+                rejectedIncompatibleSchema = expected.getMessage().contains("schema identity is incompatible");
+            }
+            require(rejectedIncompatibleSchema,
+                    "Startup must clearly reject an incompatible SQLite schema");
+            SqlitePersistence.shutdown();
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
