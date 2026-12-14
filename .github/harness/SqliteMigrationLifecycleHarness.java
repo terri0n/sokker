@@ -112,7 +112,7 @@ public final class SqliteMigrationLifecycleHarness {
             Files.createDirectories(testSourceDirectory.toPath());
             File unverifiedTestSource = new File(testSourceDirectory, "999.properties");
             Files.write(unverifiedTestSource.toPath(),
-                    "test.key=not-imported\\n".getBytes(StandardCharsets.ISO_8859_1));
+                    "test.key=not-imported\n".getBytes(StandardCharsets.ISO_8859_1));
             SqlitePersistence.shutdown();
             boolean rejectedUnverifiedTestSource = false;
             try {
