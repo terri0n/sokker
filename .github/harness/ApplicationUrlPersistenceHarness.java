@@ -21,7 +21,7 @@ public final class ApplicationUrlPersistenceHarness {
             String original = "player=https://sokker.org/player/\nnews=https://sokker.org/news/\n";
             Files.write(source, original.getBytes(StandardCharsets.ISO_8859_1));
             Path settings = root.resolve("settings.properties");
-            byte[] settingsBytes = "theme=dark\\n".getBytes(StandardCharsets.ISO_8859_1);
+            byte[] settingsBytes = "theme=dark\n".getBytes(StandardCharsets.ISO_8859_1);
             Files.write(settings, settingsBytes);
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
