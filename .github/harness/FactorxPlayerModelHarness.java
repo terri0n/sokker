@@ -229,8 +229,8 @@ public final class FactorxPlayerModelHarness {
                     }
                 }
             }
-            require(Files.exists(factorx.resolve("historico.properties51")),
-                    "Historical Factor X source without PID must remain intact");
+            require(!Files.exists(factorx.resolve("historico.properties51")),
+                    "Successfully imported historical Factor X source without PID must be retired");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
