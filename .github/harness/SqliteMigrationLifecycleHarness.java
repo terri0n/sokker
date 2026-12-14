@@ -1,7 +1,9 @@
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
@@ -11,6 +13,11 @@ public final class SqliteMigrationLifecycleHarness {
         File root = Files.createTempDirectory("sokker-sqlite-lifecycle-").toFile();
         File asistente = new File(root, "asistente");
         File factorx = new File(root, "factorx");
+        Files.createDirectories(asistente.toPath());
+        Files.createDirectories(factorx.toPath());
+        File legacyGeneric = new File(asistente, "sample.properties");
+        Files.write(legacyGeneric.toPath(),
+                "sample.key=sample-value\n".getBytes(StandardCharsets.ISO_8859_1));
 
         try {
             SqlitePersistence.configure(asistente, factorx);
@@ -29,34 +36,67 @@ public final class SqliteMigrationLifecycleHarness {
             require(factorxDb.isFile(), "Explicit migration did not create factorx.db");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Successful migration was not recognized as completed");
-
+            require(!legacyGeneric.exists(),
+                    "Successfully imported legacy .properties files must be removed after verification");
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT property_value FROM legacy_properties_entry WHERE path=? AND property_key=?")) {
+                query.setString(1, "sample.properties");
+                query.setString(2, "sample.key");
+                try (ResultSet result = query.executeQuery()) {
+                    require(result.next() && "sample-value".equals(result.getString(1)),
+                            "Generic properties data was not preserved in SQLite before source cleanup");
+                }
+            }
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player'");
+                 ResultSet result = query.executeQuery()) {
+                require(!result.next(), "Clean migration must not leave the obsolete serialized team_player table");
+            }
             require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
                     "Application migration must not create or manage the administrator's manual backup");
             require(!new File(factorx, "sqlite-migration-backup.zip").exists(),
                     "Factor X migration must not create or manage the administrator's manual backup");
 
-            // Simulate an older completed installation whose SQLite schema
-            // predates the optional source-manifest table. Startup must validate
-            // database integrity and activate without attempting a re-import.
+            // Simulate an older completed installation that still has the
+            // obsolete serialized table and lacks the optional import manifest.
+            SqlitePersistence.shutdown();
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
-                 PreparedStatement drop = connection.prepareStatement(
-                         "DROP TABLE legacy_import_manifest")) {
+                 PreparedStatement create = connection.prepareStatement(
+                         "CREATE TABLE team_player (tid INTEGER, pid INTEGER, payload BLOB)")) {
+                create.executeUpdate();
+            }
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement insert = connection.prepareStatement(
+                         "INSERT INTO team_player(tid,pid,payload) VALUES(?,?,?)")) {
+                insert.setInt(1, 123);
+                insert.setInt(2, 456);
+                insert.setBytes(3, new byte[] {1, 2, 3});
+                insert.executeUpdate();
+            }
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                 drop.executeUpdate();
             }
-            SqlitePersistence.shutdown();
+
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isInitialized(),
                     "Completed installation without legacy_import_manifest was not activated");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Missing optional manifest table must not invalidate durable migration markers");
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player'");
+                 ResultSet result = query.executeQuery()) {
+                require(!result.next(),
+                        "Startup cutover must remove the obsolete serialized table from a completed installation");
+            }
 
-            // Restore a fresh schema for the existing backup-marker compatibility case.
+            // Reinitializing the schema must not require a backup marker or
+            // re-import source files that were deliberately retired.
             SqlitePersistence.shutdown();
             new SqliteDatabase(asistenteDb).initialize();
-                        // Simulate an installation migrated by the previous release: both
-            // data-completion markers exist, but no backup archive/marker exists.
-            // The newer release must activate directly without asking to migrate
-            // again or managing the administrator's manual backups.
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
                  PreparedStatement delete = connection.prepareStatement(
                          "DELETE FROM migration_marker WHERE name=?")) {
@@ -69,8 +109,7 @@ public final class SqliteMigrationLifecycleHarness {
                     "Existing databases were not configured after an application upgrade");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Previously migrated SQLite databases must activate without backup markers");
-            require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
-                    "Startup must not create a manual backup archive");
+            require(!legacyGeneric.exists(), "Startup must not recreate retired legacy source files");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();

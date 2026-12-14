@@ -151,11 +151,9 @@ public final class PersistenceRoundTrip {
             require(Arrays.equals(outsideBytes, Files.readAllBytes(outsideProperties)),
                     "Rejected legacy properties access modified the external file");
             Files.deleteIfExists(outsideProperties);
-            require(genericProperties.exists(), "Generic properties source was deleted during import");
+            require(!genericProperties.exists(), "Generic properties source was not retired after verified import");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
-            require(Arrays.equals(genericBytes, Files.readAllBytes(genericProperties.toPath())),
-                    "Generic properties source content changed during import");
             Usuario usuario = new Usuario(123, "Team");
             List<Jugador> loaded = AsistenteBO.leer_jugadores(123, "Team", false, usuario);
             require(loaded.size() == 2, "Test player PID zero was not loaded");
@@ -163,10 +161,8 @@ public final class PersistenceRoundTrip {
                     "Synthetic test player was not preserved");
 
             AsistenteBO.grabar_jugadores(loaded, 123, 1200, false);
-            for (Map.Entry<File, byte[]> source : originalSources.entrySet()) {
-                require(source.getKey().isFile(), "Legacy source file was deleted: " + source.getKey());
-                require(Arrays.equals(source.getValue(), Files.readAllBytes(source.getKey().toPath())),
-                        "Legacy source file was modified: " + source.getKey());
+            for (File source : sourceFiles) {
+                require(!source.exists(), "Verified legacy source file was not retired: " + source);
             }
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             require(dao.loadRelational(123, "PLAYER").size() == 2
@@ -232,13 +228,10 @@ public final class PersistenceRoundTrip {
             properties.store(output, null);
         }
 
-        byte[] initialBytes = Files.readAllBytes(initial.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
-            require(initial.exists(), "Initial legacy source was deleted during import");
-            require(Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
-                    "Initial legacy source was modified during import");
+            require(!initial.exists(), "Initial legacy source was not retired after successful import");
             require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
                     "Initial legacy source was not imported into SQLite");
 
@@ -251,8 +244,8 @@ public final class PersistenceRoundTrip {
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
-            require(initial.exists() && Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
-                    "Repeated initialization changed or deleted the original source");
+            require(!initial.exists(),
+                    "Repeated initialization recreated or retained the retired legacy source");
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
             require(!SqlitePersistence.exists(late),
                     "A post-migration .properties file was imported into the SQLite store");
@@ -280,18 +273,17 @@ public final class PersistenceRoundTrip {
         try (FileOutputStream output = new FileOutputStream(userFile)) {
             initial.store(output, null);
         }
-        byte[] originalUserBytes = Files.readAllBytes(userFile.toPath());
         initializeSqlite(data);
 
         Usuario loaded = UsuarioBO.leer_usuario("alice", false);
         require(loaded != null, "Usuario could not be read");
         UsuarioBO.grabar_usuario(loaded);
-        assertUserFutureData(userFile, originalUserBytes);
+        assertUserFutureData(userFile);
 
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
         UsuarioBO.grabar_usuario(loadedAgain);
-        assertUserFutureData(userFile, originalUserBytes);
+        assertUserFutureData(userFile);
     }
 
     private static void trainingWeekInNonPrimaryFormationRoundTrip() throws Exception {
@@ -411,7 +403,7 @@ public final class PersistenceRoundTrip {
         return new UserDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
     }
 
-    private static void assertUserFutureData(File userFile, byte[] originalUserBytes) throws Exception {
+    private static void assertUserFutureData(File userFile) throws Exception {
         UserDAO.UserRecord saved = userDao().load("alice");
         require(saved != null, "Migrated user row is missing");
         require("future-value".equals(saved.getExtensions().getProperty("future.key")),
@@ -429,9 +421,7 @@ public final class PersistenceRoundTrip {
                         && "Pases".equals(typed.getTraining(1))
                         && typed.getExtensions().contains("future-training"),
                 "Runtime save did not retain typed training fields and their unknown extensions");
-        require(userFile.isFile(), "Legacy user file was deleted during SQLite migration");
-        require(Arrays.equals(originalUserBytes, Files.readAllBytes(userFile.toPath())),
-                "Legacy user file was modified during SQLite migration");
+        require(!userFile.exists(), "Migrated user source file was not retired after successful cutover");
     }
 
     private static Properties load(File file) throws Exception {

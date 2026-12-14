@@ -65,7 +65,6 @@ public final class AccountDeletionHarness {
         try (FileOutputStream output = new FileOutputStream(data.resolve("NTDB.properties").toFile())) {
             ntdbProperties.store(output, null);
         }
-        byte[] originalNtdb = Files.readAllBytes(data.resolve("NTDB.properties"));
         initializeSqlite(data);
         require(hasTestUser(123, "alice"), "Test training user was not imported with its principal account");
         require(hasTestPlayer(123), "Test player PID 0 was not imported into relational player tables");
@@ -107,14 +106,14 @@ public final class AccountDeletionHarness {
         AccountDeletionService.execute(manifest);
 
         require(UsuarioBO.leer_usuario("alice", false) == null, "Account row still exists in SQLite");
-        require(Files.exists(data.resolve("_alice.properties")), "Deleted account source file was not retained as backup");
+        require(!Files.exists(data.resolve("_alice.properties")), "Migrated account source file was not retired");
         require(!Files.exists(data.getParent().resolve("asistente-logs/_alice.log")), "Personal log still exists");
         require(!hasTeamData(123), "Team-owned SQLite data still exists");
-        require(hasTestPlayerFile(data, 123), "Legacy test-player source was not retained as a backup");
+        require(!hasTestPlayerFile(data, 123), "Migrated test-player source file was not retired");
         require(!hasTestPlayer(123), "Deleted team test player still exists in SQLite");
         require(!hasTestUser(123, "alice"), "Deleting the principal account retained its test training user");
-        require(Files.exists(data.resolve("backup/123_1199.properties")), "Team backup source was not retained");
-        require(Files.exists(data.resolve("backup/123_1199_historico.properties")), "Historical team backup source was not retained");
+        require(!Files.exists(data.resolve("backup/123_1199.properties")), "Migrated team backup source file was not retired");
+        require(!Files.exists(data.resolve("backup/123_1199_historico.properties")), "Migrated historical team backup source file was not retired");
         require(hasTeamData(999), "Unrelated team backup data was deleted");
 
         UserScoutDAO scouts = UserScoutDAO.forApplication();
@@ -122,8 +121,8 @@ public final class AccountDeletionHarness {
         require("bob".equals(scouts.loadOutgoing("owner")), "Owner scout list was not cleaned exactly");
         require("malice,charlie".equals(scouts.loadOutgoing("owner2")),
                 "Scout cleanup removed a partial login or missed case-insensitive exact token");
-        require(java.util.Arrays.equals(originalNtdb, Files.readAllBytes(data.resolve("NTDB.properties"))),
-                "Legacy NTDB source was modified during account deletion");
+        require(!Files.exists(data.resolve("NTDB.properties")),
+                "Migrated NTDB source file was not retired after successful cutover");
     }
 
     private static void testUserPlayerMergesWithRealRoster() throws Exception {

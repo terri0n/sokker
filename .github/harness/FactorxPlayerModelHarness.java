@@ -72,10 +72,10 @@ public final class FactorxPlayerModelHarness {
                             + "; stored rows=" + diagnostic);
                 }
                 require(FactorxBO.leer_formacion(type)==FORMACIONES._541,"Legacy formation was not migrated for "+type);
-                require(Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Legacy current source was not retained for "+type);
-                require(Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Legacy history source was not retained for "+type);
-                require(Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Legacy snapshot source was not retained for "+type);
-                require(Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Legacy formation source was not retained for "+type);
+                require(!Files.exists(factorxDirectory.resolve("config.properties"+type.getSufijo())),"Migrated Factor X current source was not retired for "+type);
+                require(!Files.exists(factorxDirectory.resolve("historico.properties30"+type.getSufijo())),"Migrated Factor X history source was not retired for "+type);
+                require(!Files.exists(factorxDirectory.resolve("config.properties1100"+type.getSufijo())),"Migrated Factor X snapshot source was not retired for "+type);
+                require(!Files.exists(factorxDirectory.resolve("factorx.properties"+type.getSufijo())),"Migrated Factor X formation source was not retired for "+type);
                 try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
                         + SqlitePersistence.getFactorxDatabaseFile().getAbsolutePath());
                      PreparedStatement snapshot = connection.prepareStatement(
@@ -175,13 +175,13 @@ public final class FactorxPlayerModelHarness {
                          "SELECT COUNT(*) FROM legacy_import_manifest WHERE domain='FACTOR_X' "
                                  + "AND path IN ('config.properties_inter','config.properties_venezuela')")) {
                 try (ResultSet result = query.executeQuery()) {
-                    require(result.next() && result.getInt(1) == 2,
-                            "Both the populated source and empty alias placeholder must be accounted for in the import manifest");
+                    require(result.next() && result.getInt(1) == 0,
+                            "Legacy source manifests must be cleared after successful cutover");
                 }
             }
-            require(Files.exists(factorx.resolve("config.properties_inter"))
-                    && Files.exists(factorx.resolve("config.properties_venezuela")),
-                    "Factor X source files must remain untouched after alias-placeholder import");
+            require(!Files.exists(factorx.resolve("config.properties_inter"))
+                    && !Files.exists(factorx.resolve("config.properties_venezuela")),
+                    "Both populated and empty alias source files must be retired after verified import");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
@@ -229,8 +229,8 @@ public final class FactorxPlayerModelHarness {
                     }
                 }
             }
-            require(Files.exists(factorx.resolve("historico.properties51")),
-                    "Historical Factor X source without PID must remain intact");
+            require(!Files.exists(factorx.resolve("historico.properties51")),
+                    "Successfully imported historical Factor X source without PID must be retired");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
