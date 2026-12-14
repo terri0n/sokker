@@ -216,6 +216,13 @@ public final class SqlitePersistence {
         verifyDatabaseIntegrity(factorxDatabase, false);
 
         try (Connection connection = asistenteDatabase.openConnection()) {
+            // Older completed installations may predate the source manifest
+            // table. Their durable migration marker and relational data remain
+            // authoritative; do not force a destructive/repeated import merely
+            // to recreate an audit table that was not part of that schema.
+            if (!tableExists(connection, "legacy_import_manifest")) {
+                return;
+            }
             Map<String, File> files = LegacyPropertiesFiles.list(asistenteRoot, null, true);
             for (Map.Entry<String, File> entry : files.entrySet()) {
                 String path = entry.getKey();
@@ -255,6 +262,11 @@ public final class SqlitePersistence {
         }
 
         try (Connection connection = factorxDatabase.openConnection()) {
+            // Apply the same compatibility rule to Factor X databases created
+            // before the import manifest was introduced.
+            if (!tableExists(connection, "legacy_import_manifest")) {
+                return;
+            }
             Map<String, File> files = LegacyPropertiesFiles.list(factorxDataRoot, null, true);
             for (Map.Entry<String, File> entry : files.entrySet()) {
                 String path = entry.getKey();
@@ -263,6 +275,16 @@ public final class SqlitePersistence {
                 requireManifest(connection, path, entry.getValue(), "FACTOR_X");
             }
             verifyManifestSources(connection, files, "FACTOR_X");
+        }
+    }
+
+    private static boolean tableExists(Connection connection, String table) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            query.setString(1, table);
+            try (ResultSet result = query.executeQuery()) {
+                return result.next();
+            }
         }
     }
 
