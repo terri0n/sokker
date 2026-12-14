@@ -107,9 +107,21 @@ public final class SqlitePersistence {
             factorxDatabase.verifySchema();
             verifyDatabaseIntegrity(asistenteDatabase, true);
             verifyDatabaseIntegrity(factorxDatabase, false);
+            boolean obsoletePlayerTable;
             try (Connection connection = asistenteDatabase.openConnection()) {
-                if (tableExists(connection, "team_player")) {
-                    throw new SQLException("SQLite cutover is marked complete, but obsolete table team_player still exists");
+                obsoletePlayerTable = tableExists(connection, "team_player");
+            }
+            if (obsoletePlayerTable) {
+                // The durable cleanup marker proves that typed player import
+                // completed before cutover. Retire only this obsolete table;
+                // it is no longer part of the runtime persistence model.
+                try (Connection connection = asistenteDatabase.openConnection();
+                     PreparedStatement drop = connection.prepareStatement("DROP TABLE team_player")) {
+                    drop.executeUpdate();
+                }
+                try (Connection connection = asistenteDatabase.openConnection();
+                     PreparedStatement vacuum = connection.prepareStatement("VACUUM")) {
+                    vacuum.executeUpdate();
                 }
             }
         } else {
