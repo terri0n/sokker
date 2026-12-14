@@ -325,10 +325,10 @@ public final class SqlitePersistence {
         Map<String, File> files = LegacyPropertiesFiles.list(root, null, true);
         Map<String, File> testSources = new java.util.LinkedHashMap<String, File>();
         for (Map.Entry<String, File> entry : files.entrySet()) {
-            String path = entry.getKey().replace('\\\\', '/');
+            String path = entry.getKey().replace('\\', '/');
             boolean testSource = players
                     ? TeamPlayerDAO.isManagedPath(path) && path.startsWith("prueba/")
-                    : path.matches("prueba/[0-9]+\\\\.properties");
+                    : path.matches("prueba/[0-9]+\\.properties");
             if (testSource) testSources.put(path, entry.getValue());
         }
         if (testSources.isEmpty()) return true;
