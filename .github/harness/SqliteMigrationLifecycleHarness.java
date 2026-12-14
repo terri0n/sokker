@@ -99,10 +99,32 @@ public final class SqliteMigrationLifecycleHarness {
             new SqliteDatabase(asistenteDb).initialize();
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
                  PreparedStatement delete = connection.prepareStatement(
-                         "DELETE FROM migration_marker WHERE name=?")) {
+                         "DELETE FROM migration_marker WHERE name IN (?,?,?)")) {
                 delete.setString(1, "legacy_source_backup_created");
+                delete.setString(2, "test_users_legacy_imported");
+                delete.setString(3, "test_players_legacy_imported");
                 delete.executeUpdate();
             }
+
+            // A pre-cutover installation may lack the newer split markers.
+            // A new, unverified test source must still block destructive cleanup.
+            File testSourceDirectory = new File(asistente, "prueba");
+            Files.createDirectories(testSourceDirectory.toPath());
+            File unverifiedTestSource = new File(testSourceDirectory, "999.properties");
+            Files.write(unverifiedTestSource.toPath(),
+                    "test.key=not-imported\\n".getBytes(StandardCharsets.ISO_8859_1));
+            SqlitePersistence.shutdown();
+            boolean rejectedUnverifiedTestSource = false;
+            try {
+                SqlitePersistence.configure(asistente, factorx);
+            } catch (java.sql.SQLException expected) {
+                rejectedUnverifiedTestSource = expected.getMessage().contains("test-user import is incomplete");
+            }
+            require(rejectedUnverifiedTestSource,
+                    "Missing test import markers must not permit cleanup of unverified test source files");
+            Files.delete(unverifiedTestSource.toPath());
+            Files.delete(testSourceDirectory.toPath());
+
             SqlitePersistence.shutdown();
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isConfigured(),
