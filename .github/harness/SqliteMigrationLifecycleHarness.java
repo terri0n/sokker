@@ -35,7 +35,25 @@ public final class SqliteMigrationLifecycleHarness {
             require(!new File(factorx, "sqlite-migration-backup.zip").exists(),
                     "Factor X migration must not create or manage the administrator's manual backup");
 
-            // Simulate an installation migrated by the previous release: both
+            // Simulate an older completed installation whose SQLite schema
+            // predates the optional source-manifest table. Startup must validate
+            // database integrity and activate without attempting a re-import.
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement drop = connection.prepareStatement(
+                         "DROP TABLE legacy_import_manifest")) {
+                drop.executeUpdate();
+            }
+            SqlitePersistence.shutdown();
+            SqlitePersistence.configure(asistente, factorx);
+            require(SqlitePersistence.isInitialized(),
+                    "Completed installation without legacy_import_manifest was not activated");
+            require(SqlitePersistence.isMigrationCompleted(),
+                    "Missing optional manifest table must not invalidate durable migration markers");
+
+            // Restore a fresh schema for the existing backup-marker compatibility case.
+            SqlitePersistence.shutdown();
+            new SqliteDatabase(asistenteDb).initialize();
+                        // Simulate an installation migrated by the previous release: both
             // data-completion markers exist, but no backup archive/marker exists.
             // The newer release must activate directly without asking to migrate
             // again or managing the administrator's manual backups.
