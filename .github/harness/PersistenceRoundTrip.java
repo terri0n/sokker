@@ -151,11 +151,9 @@ public final class PersistenceRoundTrip {
             require(Arrays.equals(outsideBytes, Files.readAllBytes(outsideProperties)),
                     "Rejected legacy properties access modified the external file");
             Files.deleteIfExists(outsideProperties);
-            require(genericProperties.exists(), "Generic properties source was deleted during import");
+            require(!genericProperties.exists(), "Generic properties source was not retired after verified import");
             require("bob".equals(SqlitePersistence.load(genericProperties).getProperty("alice")),
                     "Generic properties data was not retained in SQLite");
-            require(Arrays.equals(genericBytes, Files.readAllBytes(genericProperties.toPath())),
-                    "Generic properties source content changed during import");
             Usuario usuario = new Usuario(123, "Team");
             List<Jugador> loaded = AsistenteBO.leer_jugadores(123, "Team", false, usuario);
             require(loaded.size() == 2, "Test player PID zero was not loaded");
@@ -163,10 +161,8 @@ public final class PersistenceRoundTrip {
                     "Synthetic test player was not preserved");
 
             AsistenteBO.grabar_jugadores(loaded, 123, 1200, false);
-            for (Map.Entry<File, byte[]> source : originalSources.entrySet()) {
-                require(source.getKey().isFile(), "Legacy source file was deleted: " + source.getKey());
-                require(Arrays.equals(source.getValue(), Files.readAllBytes(source.getKey().toPath())),
-                        "Legacy source file was modified: " + source.getKey());
+            for (File source : sourceFiles) {
+                require(!source.exists(), "Verified legacy source file was not retired: " + source);
             }
             TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
             require(dao.loadRelational(123, "PLAYER").size() == 2
