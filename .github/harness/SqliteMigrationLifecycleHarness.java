@@ -30,33 +30,29 @@ public final class SqliteMigrationLifecycleHarness {
             require(SqlitePersistence.isMigrationCompleted(),
                     "Successful migration was not recognized as completed");
 
-            // Simulate a database migrated by a release that did not yet store
-            // the source-backup marker. Startup must defer activation, not abort
-            // the whole Tomcat context; the explicit migration path repairs it.
+            require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
+                    "Application migration must not create or manage the administrator's manual backup");
+            require(!new File(factorx, "sqlite-migration-backup.zip").exists(),
+                    "Factor X migration must not create or manage the administrator's manual backup");
+
+            // Simulate an installation migrated by the previous release: both
+            // data-completion markers exist, but no backup archive/marker exists.
+            // The newer release must activate directly without asking to migrate
+            // again or managing the administrator's manual backups.
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
                  PreparedStatement delete = connection.prepareStatement(
                          "DELETE FROM migration_marker WHERE name=?")) {
                 delete.setString(1, "legacy_source_backup_created");
-                require(delete.executeUpdate() == 1, "Could not simulate the missing legacy backup marker");
+                delete.executeUpdate();
             }
             SqlitePersistence.shutdown();
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isConfigured(),
-                    "Existing databases were not configured after a missing backup marker");
-            require(!SqlitePersistence.isMigrationCompleted(),
-                    "SQLite must not activate before the missing backup marker is repaired");
-
-            final boolean[] importedAgain = new boolean[] { false };
-            SqlitePersistence.migrateLegacy(new SqlitePersistence.MigrationProgressListener() {
-                @Override
-                public void onPhase(String phase) {
-                    if (phase.startsWith("Importando ")) importedAgain[0] = true;
-                }
-            });
+                    "Existing databases were not configured after an application upgrade");
             require(SqlitePersistence.isMigrationCompleted(),
-                    "Explicit metadata upgrade did not repair the missing backup marker and activate SQLite");
-            require(!importedAgain[0],
-                    "An already migrated installation must not run the data importers again");
+                    "Previously migrated SQLite databases must activate without backup markers");
+            require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
+                    "Startup must not create a manual backup archive");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
