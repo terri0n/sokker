@@ -43,12 +43,38 @@ public final class SqliteMigrationLifecycleHarness {
                          "DROP TABLE legacy_import_manifest")) {
                 drop.executeUpdate();
             }
+
+            // A legacy serialized table can survive an earlier cutover. It is
+            // inert in the current DAO layer and must not prevent activation or
+            // be dropped automatically (it may contain recoverable old data).
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement create = connection.prepareStatement(
+                         "CREATE TABLE team_player (tid INTEGER, pid INTEGER, payload BLOB)")) {
+                create.executeUpdate();
+            }
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement insert = connection.prepareStatement(
+                         "INSERT INTO team_player(tid,pid,payload) VALUES(?,?,?)")) {
+                insert.setInt(1, 123);
+                insert.setInt(2, 456);
+                insert.setBytes(3, new byte[] {1, 2, 3});
+                insert.executeUpdate();
+            }
             SqlitePersistence.shutdown();
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isInitialized(),
                     "Completed installation without legacy_import_manifest was not activated");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Missing optional manifest table must not invalidate durable migration markers");
+
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT tid,pid,payload FROM team_player");
+                 java.sql.ResultSet result = query.executeQuery()) {
+                require(result.next() && result.getInt(1) == 123 && result.getInt(2) == 456
+                                && java.util.Arrays.equals(result.getBytes(3), new byte[] {1, 2, 3}),
+                        "Startup must preserve the obsolete serialized table and its contents");
+            }
 
             // Restore a fresh schema for the existing backup-marker compatibility case.
             SqlitePersistence.shutdown();
