@@ -64,9 +64,9 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // Startup is read-only with respect to SQLite: it neither creates
-        // files nor initializes schemas. A completed installation is activated
-        // only if both durable databases and their migration markers exist.
+        // Startup does not create or initialize databases. A completed
+        // installation is activated only after its one-time legacy cutover
+        // cleanup has been verified and finalized.
         if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
             activateIfComplete();
         }
@@ -345,6 +345,31 @@ public final class SqlitePersistence {
                 connection.rollback();
                 if (e instanceof SQLException) throw (SQLException) e;
                 throw new SQLException("Cannot remove obsolete serialized player storage", e);
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+        try (Connection connection = factorxDatabase.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                if (tableExists(connection, "legacy_import_manifest")) {
+                    try (PreparedStatement clear = connection.prepareStatement("DELETE FROM legacy_import_manifest")) {
+                        clear.executeUpdate();
+                    }
+                }
+                if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_storage_cleanup_completed")) {
+                    try (PreparedStatement marker = connection.prepareStatement(
+                            "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {
+                        marker.setString(1, "legacy_storage_cleanup_completed");
+                        marker.setLong(2, System.currentTimeMillis());
+                        marker.executeUpdate();
+                    }
+                }
+                connection.commit();
+            } catch (Exception e) {
+                connection.rollback();
+                if (e instanceof SQLException) throw (SQLException) e;
+                throw new SQLException("Cannot finalize Factor X legacy storage cleanup", e);
             } finally {
                 connection.setAutoCommit(true);
             }
