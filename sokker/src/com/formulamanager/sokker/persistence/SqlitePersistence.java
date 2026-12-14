@@ -220,9 +220,13 @@ public final class SqlitePersistence {
             // table. Their durable migration marker and relational data remain
             // authoritative; do not force a destructive/repeated import merely
             // to recreate an audit table that was not part of that schema.
-            if (!tableExists(connection, "legacy_import_manifest")) {
-                return;
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
+                 ResultSet result = count.executeQuery()) {
+                if (!result.next() || result.getLong(1) != 0L)
+                    throw new SQLException("Obsolete serialized team_player table remains in the definitive schema");
             }
+            if (tableExists(connection, "legacy_import_manifest")) {
             Map<String, File> files = LegacyPropertiesFiles.list(asistenteRoot, null, true);
             for (Map.Entry<String, File> entry : files.entrySet()) {
                 String path = entry.getKey();
@@ -253,20 +257,13 @@ public final class SqlitePersistence {
             }
             verifyManifestSources(connection, files, "USER", "TEAM_PLAYER", "IP_PENALTY",
                     "USER_SCOUT", "APPLICATION_URL", "GENERIC");
-            try (PreparedStatement count = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
-                 ResultSet result = count.executeQuery()) {
-                if (!result.next() || result.getLong(1) != 0L)
-                    throw new SQLException("Obsolete serialized team_player table remains in the definitive schema");
             }
         }
 
         try (Connection connection = factorxDatabase.openConnection()) {
             // Apply the same compatibility rule to Factor X databases created
             // before the import manifest was introduced.
-            if (!tableExists(connection, "legacy_import_manifest")) {
-                return;
-            }
+            if (tableExists(connection, "legacy_import_manifest")) {
             Map<String, File> files = LegacyPropertiesFiles.list(factorxDataRoot, null, true);
             for (Map.Entry<String, File> entry : files.entrySet()) {
                 String path = entry.getKey();
@@ -275,6 +272,7 @@ public final class SqlitePersistence {
                 requireManifest(connection, path, entry.getValue(), "FACTOR_X");
             }
             verifyManifestSources(connection, files, "FACTOR_X");
+            }
         }
     }
 
