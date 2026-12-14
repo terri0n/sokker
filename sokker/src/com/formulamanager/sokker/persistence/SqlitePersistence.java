@@ -151,8 +151,6 @@ public final class SqlitePersistence {
             return;
         }
 
-        boolean asistenteLegacyImported =
-                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         if (!asistenteLegacyImported) {
             reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
