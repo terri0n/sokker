@@ -71,6 +71,14 @@ final class LegacyPropertiesFiles {
         }
     }
 
+    static boolean hasImportManifest(Connection connection) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_import_manifest'");
+             ResultSet result = query.executeQuery()) {
+            return result.next();
+        }
+    }
+
     static void recordImport(Connection connection, String path, File source, String domain)
             throws IOException, SQLException {
         if (connection == null || path == null || source == null || domain == null)

@@ -128,6 +128,34 @@ public final class SqliteMigrationLifecycleHarness {
             Files.delete(testSourceDirectory.toPath());
 
             SqlitePersistence.shutdown();
+
+            // Simulate an older, not-yet-cleaned SQLite installation whose
+            // manifest table never existed, but whose NTDB.properties source
+            // still needs importing. Scout data must survive this upgrade.
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection()) {
+                try (PreparedStatement insertUser = connection.prepareStatement(
+                        "INSERT INTO app_user(login,updated_at,user_type) VALUES(?,0,'ACCOUNT')")) {
+                    insertUser.setString(1, "scout-owner");
+                    insertUser.executeUpdate();
+                    insertUser.setString(1, "scout-target");
+                    insertUser.executeUpdate();
+                }
+                try (PreparedStatement insertAccount = connection.prepareStatement(
+                        "INSERT INTO app_user_account(user_id,field_count,sentinel_present) " +
+                        "SELECT user_id,1,0 FROM app_user WHERE login=?")) {
+                    insertAccount.setString(1, "scout-owner");
+                    insertAccount.executeUpdate();
+                    insertAccount.setString(1, "scout-target");
+                    insertAccount.executeUpdate();
+                }
+                try (PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
+                    drop.executeUpdate();
+                }
+            }
+            File scoutSource = new File(asistente, "NTDB.properties");
+            Files.write(scoutSource.toPath(),
+                    "scout-owner=scout-target\\n".getBytes(StandardCharsets.ISO_8859_1));
+
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isConfigured(),
                     "Existing databases were not configured after an application upgrade");
@@ -135,6 +163,20 @@ public final class SqliteMigrationLifecycleHarness {
                     "Older SQLite installation without the scout marker must activate when NTDB.properties was already retired");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Previously migrated SQLite databases must activate without backup markers");
+            require(!scoutSource.exists(), "Imported NTDB.properties must be retired after successful cutover");
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT COUNT(*) FROM user_scout s " +
+                         "JOIN app_user owner ON owner.user_id=s.owner_user_id " +
+                         "JOIN app_user scout ON scout.user_id=s.scout_user_id " +
+                         "WHERE owner.login=? AND scout.login=?")) {
+                query.setString(1, "scout-owner");
+                query.setString(2, "scout-target");
+                try (ResultSet result = query.executeQuery()) {
+                    require(result.next() && result.getInt(1) == 1,
+                            "Scout relationships were not imported when the optional manifest table was absent");
+                }
+            }
             require(!legacyGeneric.exists(), "Startup must not recreate retired legacy source files");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
