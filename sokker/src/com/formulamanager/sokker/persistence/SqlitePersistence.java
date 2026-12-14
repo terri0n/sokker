@@ -138,22 +138,19 @@ public final class SqlitePersistence {
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
 
+        boolean asistenteLegacyImported =
+                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
+        boolean factorxLegacyImported =
+                migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
         // imported into a live database.
-        if (asistente != null && factorxRoot != null
-                && migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
-                && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+        if (asistente != null && factorxRoot != null && asistenteLegacyImported && factorxLegacyImported) {
             reportPhase(progress, "SQLite ya estaba activado; no hay nada que migrar");
             return;
         }
 
-        reportPhase(progress, "Creando y verificando copias de seguridad de las propiedades originales");
-        LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
-        LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
-
-        boolean asistenteLegacyImported =
-                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         if (!asistenteLegacyImported) {
             reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
@@ -215,8 +212,6 @@ public final class SqlitePersistence {
 
     private static void verifyBeforeActivation(File asistenteRoot, File factorxDataRoot)
             throws IOException, SQLException {
-        LegacySourceBackup.verify(asistenteDatabase, asistenteRoot, "migration_marker");
-        LegacySourceBackup.verify(factorxDatabase, factorxDataRoot, "factorx_migration");
         verifyDatabaseIntegrity(asistenteDatabase, true);
         verifyDatabaseIntegrity(factorxDatabase, false);
 
