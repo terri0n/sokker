@@ -92,14 +92,6 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        // Older completed installations may predate the durable source-backup marker.
-        // Do not fail Tomcat startup or activate routing in that state: the explicit
-        // migration workflow can verify/recreate the archive and persist the marker.
-        // If a marker exists but its archive is missing or invalid, verification below
-        // still fails closed; we never silently replace a previously recorded backup.
-        if (!LegacySourceBackup.hasMarker(asistenteDatabase, "migration_marker")
-                || !LegacySourceBackup.hasMarker(factorxDatabase, "factorx_migration")) return;
-
         verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
@@ -151,24 +143,6 @@ public final class SqlitePersistence {
         boolean factorxLegacyImported =
                 migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
 
-        // An installation may have completed the data migration with a release
-        // that did not yet create the durable source-backup marker. In that case
-        // this is an upgrade of migration metadata, not a data migration: create
-        // or verify the retained-source archives, validate all existing manifests
-        // and database integrity, then activate routing without invoking importers.
-        if (asistenteLegacyImported && factorxLegacyImported
-                && (asistente == null || factorxRoot == null)) {
-            reportPhase(progress, "La migración de datos ya estaba completada; verificando las copias de seguridad");
-            LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
-            LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
-            reportPhase(progress, "Verificando inventario, hashes e integridad de las bases existentes");
-            verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
-            asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
-            factorxRoot = currentFactorxRoot;
-            reportPhase(progress, "Actualización completada; no se han vuelto a importar datos");
-            return;
-        }
-
         // Once both domains have been activated, repeated servlet submissions
         // are a true no-op. New files created after cutover are not retroactively
         // imported into a live database.
@@ -176,10 +150,6 @@ public final class SqlitePersistence {
             reportPhase(progress, "SQLite ya estaba activado; no hay nada que migrar");
             return;
         }
-
-        reportPhase(progress, "Creando y verificando copias de seguridad de las propiedades originales");
-        LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
-        LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
 
         boolean asistenteLegacyImported =
                 migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
@@ -244,8 +214,6 @@ public final class SqlitePersistence {
 
     private static void verifyBeforeActivation(File asistenteRoot, File factorxDataRoot)
             throws IOException, SQLException {
-        LegacySourceBackup.verify(asistenteDatabase, asistenteRoot, "migration_marker");
-        LegacySourceBackup.verify(factorxDatabase, factorxDataRoot, "factorx_migration");
         verifyDatabaseIntegrity(asistenteDatabase, true);
         verifyDatabaseIntegrity(factorxDatabase, false);
 
