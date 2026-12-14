@@ -46,9 +46,17 @@ public final class SqliteMigrationLifecycleHarness {
             require(!SqlitePersistence.isMigrationCompleted(),
                     "SQLite must not activate before the missing backup marker is repaired");
 
-            SqlitePersistence.migrateLegacy();
+            final boolean[] importedAgain = new boolean[] { false };
+            SqlitePersistence.migrateLegacy(new SqlitePersistence.MigrationProgressListener() {
+                @Override
+                public void onPhase(String phase) {
+                    if (phase.startsWith("Importando ")) importedAgain[0] = true;
+                }
+            });
             require(SqlitePersistence.isMigrationCompleted(),
-                    "Explicit migration did not repair the missing backup marker and activate SQLite");
+                    "Explicit metadata upgrade did not repair the missing backup marker and activate SQLite");
+            require(!importedAgain[0],
+                    "An already migrated installation must not run the data importers again");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
