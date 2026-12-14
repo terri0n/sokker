@@ -220,12 +220,11 @@ public final class SqlitePersistence {
             // table. Their durable migration marker and relational data remain
             // authoritative; do not force a destructive/repeated import merely
             // to recreate an audit table that was not part of that schema.
-            try (PreparedStatement count = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
-                 ResultSet result = count.executeQuery()) {
-                if (!result.next() || result.getLong(1) != 0L)
-                    throw new SQLException("Obsolete serialized team_player table remains in the definitive schema");
-            }
+            // A pre-existing serialized team_player table may remain from an
+            // earlier release. Current persistence never reads or writes it:
+            // normalized team_player_* tables are authoritative. Keep the
+            // obsolete table untouched rather than blocking startup or deleting
+            // potentially recoverable historical data.
             if (tableExists(connection, "legacy_import_manifest")) {
             Map<String, File> files = LegacyPropertiesFiles.list(asistenteRoot, null, true);
             for (Map.Entry<String, File> entry : files.entrySet()) {
