@@ -93,6 +93,11 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
+        // Older completed installations may predate the dedicated scout
+        // import marker. If cutover cleanup was already finalized, the legacy
+        // source is intentionally gone and must not be re-imported. Otherwise,
+        // import NTDB.properties now when it is still available.
+        ensureUserScoutImport(asistenteMigrationRoot);
         verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
         requireCompleteDomainImports(asistenteMigrationRoot);
         cleanupLegacyStorage(asistenteMigrationRoot, factorxSourceRoot);
@@ -282,6 +287,17 @@ public final class SqlitePersistence {
         }
     }
 
+    private static void ensureUserScoutImport(File asistenteRoot) throws IOException, SQLException {
+        if (migrationCompleted(asistenteDatabase, "migration_marker", "user_scout_imported")
+                || migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")) {
+            return;
+        }
+        File source = new File(asistenteRoot, "NTDB.properties");
+        if (source.isFile()) {
+            new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+        }
+    }
+
     /**
      * All typed imports must have committed before legacy files or the old
      * serialized player table can be retired.
@@ -291,13 +307,23 @@ public final class SqlitePersistence {
             "legacy_properties_migrated",
             "users_legacy_imported",
             "player_groups_legacy_imported",
-            "team_players_legacy_imported",
-            "user_scout_imported"
+            "team_players_legacy_imported"
         };
         for (String marker : asistenteMarkers) {
             if (!migrationCompleted(asistenteDatabase, "migration_marker", marker)) {
                 throw new SQLException("Cannot clean legacy storage: missing Asistente import marker " + marker);
             }
+        }
+
+        // The scout marker was introduced after some SQLite installations
+        // had already completed legacy cleanup. In that case NTDB.properties
+        // has intentionally been retired, so its absence is not an incomplete
+        // import. If cleanup is not complete, a remaining source must have
+        // been imported by ensureUserScoutImport() above.
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "user_scout_imported")
+                && !migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")
+                && new File(asistenteRoot, "NTDB.properties").isFile()) {
+            throw new SQLException("Cannot clean legacy storage: NTDB.properties is present but scout relationships are not imported");
         }
 
         // Older installations may have completed the account/player import

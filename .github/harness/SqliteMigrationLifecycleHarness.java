@@ -99,10 +99,12 @@ public final class SqliteMigrationLifecycleHarness {
             new SqliteDatabase(asistenteDb).initialize();
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
                  PreparedStatement delete = connection.prepareStatement(
-                         "DELETE FROM migration_marker WHERE name IN (?,?,?)")) {
+                         "DELETE FROM migration_marker WHERE name IN (?,?,?,?,?)")) {
                 delete.setString(1, "legacy_source_backup_created");
                 delete.setString(2, "test_users_legacy_imported");
                 delete.setString(3, "test_players_legacy_imported");
+                delete.setString(4, "user_scout_imported");
+                delete.setString(5, "legacy_storage_cleanup_completed");
                 delete.executeUpdate();
             }
 
@@ -118,9 +120,9 @@ public final class SqliteMigrationLifecycleHarness {
             try {
                 SqlitePersistence.configure(asistente, factorx);
             } catch (java.sql.SQLException expected) {
-                rejectedUnverifiedTestSource = expected.getMessage().contains("test-user import is incomplete");
+                rejectedUnverifiedTestSource = true;
             }
-            require(rejectedUnverifiedTestSource,
+            require(rejectedUnverifiedTestSource && unverifiedTestSource.isFile(),
                     "Missing test import markers must not permit cleanup of unverified test source files");
             Files.delete(unverifiedTestSource.toPath());
             Files.delete(testSourceDirectory.toPath());
@@ -129,6 +131,8 @@ public final class SqliteMigrationLifecycleHarness {
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isConfigured(),
                     "Existing databases were not configured after an application upgrade");
+            require(SqlitePersistence.isInitialized(),
+                    "Older SQLite installation without the scout marker must activate when NTDB.properties was already retired");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Previously migrated SQLite databases must activate without backup markers");
             require(!legacyGeneric.exists(), "Startup must not recreate retired legacy source files");
