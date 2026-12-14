@@ -95,7 +95,7 @@ public final class FactorxDAO {
         }
     }
 
-    /** Imports all legacy Factor X player, snapshot, history and formation documents atomically while retaining source backups. */
+    /** Imports all legacy Factor X player, snapshot, history and formation documents atomically. */
     public void migrateLegacy(File root) throws IOException,SQLException {
         final String marker="factorx-normalized-v1";
         java.util.Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
@@ -124,9 +124,8 @@ public final class FactorxDAO {
                 throw new SQLException("Factor X migration failed",e);
             } finally { connection.setAutoCommit(true); }
         }
-        // Keep original Factor X files intact. Import completion is not
-        // sufficient evidence to retire a source; retirement requires a
-        // separate explicit approval after independent verification.
+        // The migration coordinator retires these source files only after the
+        // Asistente and Factor X imports have both passed full verification.
 
     }
 
