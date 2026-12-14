@@ -175,8 +175,8 @@ public final class FactorxPlayerModelHarness {
                          "SELECT COUNT(*) FROM legacy_import_manifest WHERE domain='FACTOR_X' "
                                  + "AND path IN ('config.properties_inter','config.properties_venezuela')")) {
                 try (ResultSet result = query.executeQuery()) {
-                    require(result.next() && result.getInt(1) == 2,
-                            "Both the populated source and empty alias placeholder must be accounted for in the import manifest");
+                    require(result.next() && result.getInt(1) == 0,
+                            "Legacy source manifests must be cleared after successful cutover");
                 }
             }
             require(!Files.exists(factorx.resolve("config.properties_inter"))
