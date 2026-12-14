@@ -315,6 +315,12 @@ public final class SqlitePersistence {
     private static void cleanupLegacyStorage(File asistenteRoot, File factorxRoot)
             throws IOException, SQLException {
         requireCompleteDomainImports();
+        Map<String, File> factorxSources = LegacyPropertiesFiles.list(factorxRoot, null, true);
+        for (String path : factorxSources.keySet()) {
+            if (!FactorxDAO.isFactorxDocument(path)) {
+                throw new SQLException("Cannot remove unclassified Factor X source file: " + path);
+            }
+        }
         boolean compactRequired = !migrationCompleted(
                 asistenteDatabase, "migration_marker", "legacy_storage_compacted");
         boolean obsoleteTableFound;
