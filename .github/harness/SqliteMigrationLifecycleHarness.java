@@ -1,6 +1,9 @@
 import java.io.File;
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 
+import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 
 public final class SqliteMigrationLifecycleHarness {
@@ -26,6 +29,26 @@ public final class SqliteMigrationLifecycleHarness {
             require(factorxDb.isFile(), "Explicit migration did not create factorx.db");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Successful migration was not recognized as completed");
+
+            // Simulate a database migrated by a release that did not yet store
+            // the source-backup marker. Startup must defer activation, not abort
+            // the whole Tomcat context; the explicit migration path repairs it.
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement delete = connection.prepareStatement(
+                         "DELETE FROM migration_marker WHERE name=?")) {
+                delete.setString(1, "legacy_source_backup_created");
+                require(delete.executeUpdate() == 1, "Could not simulate the missing legacy backup marker");
+            }
+            SqlitePersistence.shutdown();
+            SqlitePersistence.configure(asistente, factorx);
+            require(SqlitePersistence.isConfigured(),
+                    "Existing databases were not configured after a missing backup marker");
+            require(!SqlitePersistence.isMigrationCompleted(),
+                    "SQLite must not activate before the missing backup marker is repaired");
+
+            SqlitePersistence.migrateLegacy();
+            require(SqlitePersistence.isMigrationCompleted(),
+                    "Explicit migration did not repair the missing backup marker and activate SQLite");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
