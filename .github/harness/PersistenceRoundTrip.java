@@ -278,7 +278,7 @@ public final class PersistenceRoundTrip {
         Usuario loaded = UsuarioBO.leer_usuario("alice", false);
         require(loaded != null, "Usuario could not be read");
         UsuarioBO.grabar_usuario(loaded);
-        assertUserFutureData();
+        assertUserFutureData(userFile);
 
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
@@ -403,7 +403,7 @@ public final class PersistenceRoundTrip {
         return new UserDAO(new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
     }
 
-    private static void assertUserFutureData() throws Exception {
+    private static void assertUserFutureData(File userFile) throws Exception {
         UserDAO.UserRecord saved = userDao().load("alice");
         require(saved != null, "Migrated user row is missing");
         require("future-value".equals(saved.getExtensions().getProperty("future.key")),
@@ -421,8 +421,7 @@ public final class PersistenceRoundTrip {
                         && "Pases".equals(typed.getTraining(1))
                         && typed.getExtensions().contains("future-training"),
                 "Runtime save did not retain typed training fields and their unknown extensions");
-        require(!new File(SystemUtil.getPath(), "_alice.properties").exists(),
-                "Migrated user source file was not retired after successful cutover");
+        require(!userFile.exists(), "Migrated user source file was not retired after successful cutover");
     }
 
     private static Properties load(File file) throws Exception {
