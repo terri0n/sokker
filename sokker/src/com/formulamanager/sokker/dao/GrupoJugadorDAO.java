@@ -7,10 +7,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -44,6 +46,27 @@ public final class GrupoJugadorDAO {
                 }
             }
             return groups;
+        }
+    }
+
+    public static GrupoJugador obtenerGrupo(String login, int tid, int groupId)
+            throws IOException, SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        try (Connection connection = database().openConnection()) {
+            int userId = obtenerOCrearUsuario(connection, login);
+            return obtenerGrupo(connection, groupId, userId);
+        }
+    }
+
+    public static GrupoJugador obtenerGrupoPredeterminado(String code) throws IOException, SQLException {
+        if (code == null || code.trim().isEmpty()) throw new IllegalArgumentException("Group code is required");
+        try (Connection connection = database().openConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT group_id,user_id,code,name,sort_order FROM player_group WHERE user_id IS NULL AND code=?")) {
+            statement.setString(1, code.trim().toUpperCase(Locale.ROOT));
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? readGroup(result) : null;
+            }
         }
     }
 
@@ -105,37 +128,46 @@ public final class GrupoJugadorDAO {
     }
 
     public static void asignarGrupo(String login, int tid, int pid, int groupId) throws IOException, SQLException {
-        if (tid <= 0 || pid <= 0) throw new IllegalArgumentException("tid and pid must be positive");
+        List<Integer> pids = new ArrayList<Integer>();
+        pids.add(Integer.valueOf(pid));
+        asignarGrupo(login, tid, pids, groupId);
+    }
+
+    /**
+     * Assigns a display group to several players atomically. Every assignment,
+     * including one to a built-in group, belongs to the current account.
+     * This deliberately never changes the shared positional defaults.
+     */
+    public static void asignarGrupo(String login, int tid, List<Integer> pids, int groupId)
+            throws IOException, SQLException {
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        if (pids == null || pids.isEmpty()) throw new IllegalArgumentException("At least one player is required");
+        for (Integer pid : pids) {
+            if (pid == null || pid.intValue() <= 0) throw new IllegalArgumentException("Player ids must be positive");
+        }
         try (Connection connection = database().openConnection()) {
             connection.setAutoCommit(false);
             try {
                 int userId = obtenerOCrearUsuario(connection, login);
                 GrupoJugador group = obtenerGrupo(connection, groupId, userId);
                 if (group == null) throw new IllegalArgumentException("Group does not belong to this user");
-                if (group.isDefault()) {
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?")) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?");
+                     PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO player_group_assignment(user_id,tid,pid,group_id) VALUES(?,?,?,?)")) {
+                    for (Integer pid : pids) {
                         delete.setInt(1, userId);
                         delete.setInt(2, tid);
-                        delete.setInt(3, pid);
-                        delete.executeUpdate();
+                        delete.setInt(3, pid.intValue());
+                        delete.addBatch();
+                        insert.setInt(1, userId);
+                        insert.setInt(2, tid);
+                        insert.setInt(3, pid.intValue());
+                        insert.setInt(4, groupId);
+                        insert.addBatch();
                     }
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id IS NULL AND tid=? AND pid=?")) {
-                        delete.setInt(1, tid);
-                        delete.setInt(2, pid);
-                        delete.executeUpdate();
-                    }
-                    insertAssignment(connection, null, tid, pid, groupId);
-                } else {
-                    try (PreparedStatement delete = connection.prepareStatement(
-                            "DELETE FROM player_group_assignment WHERE user_id=? AND tid=? AND pid=?")) {
-                        delete.setInt(1, userId);
-                        delete.setInt(2, tid);
-                        delete.setInt(3, pid);
-                        delete.executeUpdate();
-                    }
-                    insertAssignment(connection, Integer.valueOf(userId), tid, pid, groupId);
+                    delete.executeBatch();
+                    insert.executeBatch();
                 }
                 connection.commit();
             } catch (Exception e) {
@@ -152,6 +184,12 @@ public final class GrupoJugadorDAO {
 
     public static Map<Integer, GrupoJugador> obtenerAsignaciones(String login, int tid)
             throws IOException, SQLException {
+        return obtenerAsignaciones(login, tid, false);
+    }
+
+    public static Map<Integer, GrupoJugador> obtenerAsignaciones(String login, int tid, boolean historico)
+            throws IOException, SQLException {
+        String recordType = historico ? "PLAYER_HISTORY" : "PLAYER";
         try (Connection connection = database().openConnection()) {
             Integer userId = login == null ? null : obtenerOCrearUsuario(connection, login);
             String sql = "SELECT a.pid,g.group_id,g.user_id,g.code,g.name,g.sort_order " +
@@ -159,22 +197,49 @@ public final class GrupoJugadorDAO {
                     "WHERE a.tid=? AND (a.user_id IS NULL" + (userId == null ? "" : " OR a.user_id=?") + ") " +
                     "ORDER BY a.pid, CASE WHEN a.user_id IS NULL THEN 1 ELSE 0 END";
             Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
+            // Built-in groups are positional defaults rather than persisted
+            // per-player assignments. Resolve them from the selected roster snapshot,
+            // then let explicit shared/user assignments override them.
+            Map<String, GrupoJugador> defaults = new LinkedHashMap<String, GrupoJugador>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT group_id,user_id,code,name,sort_order FROM player_group WHERE user_id IS NULL");
+                 ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    GrupoJugador group = readGroup(result);
+                    defaults.put(group.getCode(), group);
+                }
+            }
+            try (PreparedStatement players = connection.prepareStatement(
+                    "SELECT pid,assistant_demarcation FROM team_player_relational " +
+                    "WHERE tid=? AND record_type=? ORDER BY pid")) {
+                players.setInt(1, tid);
+                players.setString(2, recordType);
+                try (ResultSet result = players.executeQuery()) {
+                    while (result.next()) {
+                        Integer pid = Integer.valueOf(result.getInt(1));
+                        GrupoJugador group = defaults.get(result.getString(2));
+                        if (group != null) groups.put(pid, group);
+                    }
+                }
+            }
+            Map<Integer, GrupoJugador> explicitAssignments = new LinkedHashMap<Integer, GrupoJugador>();
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setInt(1, tid);
                 if (userId != null) statement.setInt(2, userId.intValue());
                 try (ResultSet result = statement.executeQuery()) {
                     while (result.next()) {
                         int pid = result.getInt(1);
-                        if (!groups.containsKey(Integer.valueOf(pid))) {
+                        if (!explicitAssignments.containsKey(Integer.valueOf(pid))) {
                             int groupId = result.getInt(2);
                             int owner = result.getInt(3);
                             Integer ownerId = result.wasNull() ? null : Integer.valueOf(owner);
-                            groups.put(Integer.valueOf(pid), new GrupoJugador(groupId, ownerId,
+                            explicitAssignments.put(Integer.valueOf(pid), new GrupoJugador(groupId, ownerId,
                                     result.getString(4), result.getString(5), result.getInt(6)));
                         }
                     }
                 }
             }
+            groups.putAll(explicitAssignments);
             return groups;
         }
     }

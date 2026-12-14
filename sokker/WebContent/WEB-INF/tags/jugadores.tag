@@ -1,13 +1,15 @@
 <%@tag import="java.util.List"%>
 <%@tag import="java.util.ArrayList"%>
-<%@tag import="java.util.Collections"%>
-<%@tag import="java.util.Comparator"%>
+<%@tag import="java.util.Map"%>
+<%@tag import="com.formulamanager.sokker.entity.GrupoJugador"%>
 <%@tag import="com.formulamanager.sokker.bo.AsistenteBO"%>
 <%@tag import="com.formulamanager.sokker.bo.NtdbBO"%>
 <%@tag import="com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO"%>
 <%@tag import="com.formulamanager.sokker.entity.Usuario"%>
 <%@tag import="com.formulamanager.sokker.entity.Jugador"%>
 <%@ attribute name="demarcacion" type="com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE" required="false" %>
+<%@ attribute name="grupoId" type="java.lang.Integer" required="false" %>
+<%@ attribute name="grupoCodigo" type="java.lang.String" required="false" %>
 <%@ attribute name="titulo" type="java.lang.String" required="true" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%-- Tabla de banderas locales indexada por ID de país Sokker --%>
@@ -20,52 +22,34 @@
 <fmt:setBundle basename="com.formulamanager.sokker.idiomas.ApplicationResources" />
 <c:set var="MAX_ID_SELECCION"><%= NtdbBO.MAX_ID_SELECCION %></c:set>
 
-<%
-	@SuppressWarnings("unchecked")
-	List<Jugador> jugadoresOrdenados = (List<Jugador>) request.getAttribute("jugadores_ordenados_demarcacion");
-	if (jugadoresOrdenados == null) {
-		List<Jugador> todosLosJugadores = (List<Jugador>) request.getAttribute("jugadores");
-		// El DAO ya entrega la lista ordenada por demarcación y valor desde SQLite.
-		jugadoresOrdenados = todosLosJugadores == null ? Collections.<Jugador>emptyList() : todosLosJugadores;
-		request.setAttribute("jugadores_ordenados_demarcacion", jugadoresOrdenados);
-		request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(0));
-	}
-
-	Integer indiceGuardado = (Integer) request.getAttribute("jugadores_indice_demarcacion");
-	int indice = indiceGuardado == null ? 0 : indiceGuardado.intValue();
-	int ordenBuscado = demarcacion == null
-			? Jugador.DEMARCACION_ASISTENTE.values().length : demarcacion.ordinal();
-	// Avanza también sobre grupos cuya tabla no se muestra (por ejemplo, BANQUILLO).
-	while (indice < jugadoresOrdenados.size()) {
-		Jugador jugador = jugadoresOrdenados.get(indice);
-		int ordenJugador = jugador.getDemarcacion() == null
-				? Jugador.DEMARCACION_ASISTENTE.values().length : jugador.getDemarcacion().ordinal();
-		if (ordenJugador >= ordenBuscado) break;
-		indice++;
-	}
-	List<Jugador> lista = new ArrayList<Jugador>();
-	while (indice < jugadoresOrdenados.size()) {
-		Jugador jugador = jugadoresOrdenados.get(indice);
-		int ordenJugador = jugador.getDemarcacion() == null
-				? Jugador.DEMARCACION_ASISTENTE.values().length : jugador.getDemarcacion().ordinal();
-		if (ordenJugador != ordenBuscado) break;
-		lista.add(jugador);
-		indice++;
-	}
-	request.setAttribute("jugadores_indice_demarcacion", Integer.valueOf(indice));
-	jspContext.setAttribute("lista", lista);
+	<%
+List<Jugador> lista;
+if (grupoId != null) {
+    Map<Integer, GrupoJugador> asignaciones = (Map<Integer, GrupoJugador>) request.getAttribute("asignaciones_grupos_jugadores");
+    lista = new ArrayList<Jugador>();
+    List<Jugador> jugadores = (List<Jugador>) request.getAttribute("jugadores");
+    if (jugadores != null) {
+        for (Jugador jugador : jugadores) {
+            GrupoJugador grupoAsignado = asignaciones == null ? null : asignaciones.get(Integer.valueOf(jugador.getPid()));
+            if ((grupoId.intValue() == 0 && grupoAsignado == null) || (grupoAsignado != null && grupoAsignado.getId() == grupoId.intValue())) lista.add(jugador);
+        }
+    }
+} else {
+    lista = AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute("jugadores"), demarcacion);
+}
+request.setAttribute("lista", lista);
 %>
 
 	<thead>
 		<tr>
 			<th class="cabecera_jugadores fijo"
 				<c:if test="${empty sessionScope.juveniles}">
-					style="cursor: pointer;" onclick="jugadores_click('${demarcacion}')"
+					style="cursor: pointer;" onclick="jugadores_click('${grupoId != null ? grupoId : demarcacion}')"
 				</c:if>
 			>
 				<c:if test="${empty sessionScope.juveniles}">
 					<span class="material-icons borde nohist" title="<fmt:message key="training.show_training" />" style="opacity: 0.4; color: white;">directions_run</span>
-					<span class="titulo uppercase"><fmt:message key="${titulo}" /> (<c:out value="${lista.size()}" />)</span>
+					<span class="titulo uppercase"><c:choose><c:when test="${grupoId != null and empty grupoCodigo}"><c:out value="${titulo}" /></c:when><c:otherwise><fmt:message key="${titulo}" /></c:otherwise></c:choose> (<c:out value="${lista.size()}" />)</span>
 				</c:if>
 				<c:if test="${not empty sessionScope.juveniles}">
 					<span class="titulo uppercase"><fmt:message key="common.juniors" /> (<c:out value="${jugadores.size()}" />)</span>
@@ -87,47 +71,47 @@
 				<!-- Editar/borrar -->
 			</c:if>
 			<c:if test="${empty sessionScope.juveniles}">
-				<td class="ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.age" /><span class="span_ordenar"></span></td>
+				<td class="ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.age" /><span class="span_ordenar"></span></td>
 				<c:if test="${not empty sessionScope.usuario}">
-					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.value" /><span class="span_ordenar" style="display: inline;">▾</span></td>
-					<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.form" /><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.stamina" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.pace" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.technique" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.passing" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.keeper" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.defender" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.playmaker" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.striker" /></tags:string><span class="span_ordenar"></span></td>
-					<td class="uppercase ordenar noentr nont" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.talent" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.value" /><span class="span_ordenar" style="display: inline;">▾</span></td>
+					<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.form" /><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.stamina" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.pace" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.technique" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.passing" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.keeper" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.defender" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.playmaker" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.striker" /></tags:string><span class="span_ordenar"></span></td>
+					<td class="uppercase ordenar noentr nont" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.talent" /></tags:string><span class="span_ordenar"></span></td>
 					<c:if test="${sessionScope.usuario.mostrar_salario}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.wage" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.wage" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_experiencia}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.experience" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.experience" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_disciplina_tactica}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.tactical_discipline" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.tactical_discipline" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_trabajo_en_equipo}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.team_work" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.team_work" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_altura}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.height" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.height" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_peso}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.weight" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.weight" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_IMC}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="skills.BMI" /><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="skills.BMI" /><span class="span_ordenar"></span></td>
 					</c:if>
 					<c:if test="${sessionScope.usuario.mostrar_suma_habilidades}">
-						<td class="noentr ordenar" onclick="ordenar_click($(this), '${demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.sumskills" /></tags:string><span class="span_ordenar"></span></td>
+						<td class="noentr ordenar" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><tags:string begin_index="0" end_index="3"><fmt:message key="skills.sumskills" /></tags:string><span class="span_ordenar"></span></td>
 					</c:if>
 				</c:if>
-				<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="common.date" /><span class="span_ordenar"></span></td>
+				<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="common.date" /><span class="span_ordenar"></span></td>
 				<c:if test="${not empty sessionScope.usuario}">
-					<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${demarcacion}')"><fmt:message key="players.reliable" /><span class="span_ordenar"></span></td>
+					<td class="nt ordenar es_texto" onclick="ordenar_click($(this), '${grupoId != null ? grupoId : demarcacion}')"><fmt:message key="players.reliable" /><span class="span_ordenar"></span></td>
 					<td style="border-top-right-radius: 5px;">&nbsp;</td><!-- Editar -->
 				</c:if>
 			</c:if>
@@ -135,7 +119,7 @@
 	</thead>
 	
 	<c:forEach var="j" items="${lista}" varStatus="status">
-		<tr class="${status.count % 2 == 0 ? 'par' : 'impar'}" id="jugadores${demarcacion}">
+		<tr class="${status.count % 2 == 0 ? 'par' : 'impar'}" id="jugadores${grupoId != null ? grupoId : demarcacion}">
 			<c:if test="${empty sessionScope.juveniles}">
 				<td nowrap align="left">
 					<input type="checkbox" id="check${j.pid}" class="nt" />
@@ -154,7 +138,7 @@
 					</c:if>
 					
 					<c:if test="${j.tarjetas <= 2}">
-						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde" class="tarjeta-amarilla" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
+						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
 					</c:if>
 					
 					<c:if test="${j.lesion > 7}">
@@ -257,8 +241,8 @@
 	
 					--%><c:if test="${j.pid <= 0 || sessionScope.usuario.def_tid < MAX_ID_SELECCION}"><span class="material-icons boton gris vertical" title="<fmt:message key="common.remove" />" onclick="if (confirm('<fmt:message key="players.remove_player"><fmt:param value="${j.nombre}"/></fmt:message>')) location.href='${pageContext.request.contextPath}/asistente/borrar_jugadores?pids=${j.pid},';">delete</span></c:if><%--
 					
-					--%><%-- El popup de edición se solicita al abrirlo --%><%--
-					
+					--%><%-- El editor se solicita bajo demanda al abrirlo. --%><%--
+						
 				--%></td>
 				</c:if>
 			</c:if>

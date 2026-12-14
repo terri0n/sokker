@@ -7,32 +7,32 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
-
-import com.formulamanager.sokker.bo.JugadorBO;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Database schemas are prepared at startup, but legacy data is imported only
- * when an administrator explicitly starts the migration servlet.
+ * Startup only configures database locations. Database files and schemas are
+ * created when an administrator explicitly starts the migration servlet.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
-    private static volatile SqlitePropertiesStore asistenteMigrationSource;
-    private static volatile SqlitePropertiesStore factorxMigrationSource;
+    private static volatile File asistenteMigrationRoot;
     private static volatile SqliteDatabase asistenteDatabase;
     private static volatile SqliteDatabase factorxDatabase;
     private static volatile File asistenteDatabaseFile;
     private static volatile File factorxDatabaseFile;
     private static volatile File factorxRoot;
+    private static volatile File factorxSourceRoot;
+    private static volatile boolean migrationInProgress;
 
     private SqlitePersistence() {}
 
     /**
-     * Creates the database files and schemas only. It deliberately does not
-     * import, modify or remove any legacy properties file.
+     * Configures the two persistence roots without creating database files.
+     * The explicit migration operation creates schemas and imports legacy data.
      */
-    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+    public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
         if (asistenteDirectory == null || factorxDirectory == null) {
             throw new IllegalArgumentException("Both data directories are required");
@@ -50,34 +50,51 @@ public final class SqlitePersistence {
                     || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
                 throw new IllegalStateException("SQLite persistence is already configured for different directories");
             }
+            activateIfComplete();
             return;
         }
 
-        ensureDirectory(asistenteRoot);
-        ensureDirectory(factorxDataRoot);
         SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
         SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
-
-        // Store construction initializes only the schema; it does not import data.
-        SqlitePropertiesStore newAsistenteSource =
-                new SqlitePropertiesStore(newAsistenteDatabase, asistenteRoot);
-        SqlitePropertiesStore newFactorxSource =
-                new SqlitePropertiesStore(newFactorxDatabase, factorxDataRoot);
-
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
-        asistenteMigrationSource = newAsistenteSource;
-        factorxMigrationSource = newFactorxSource;
+        factorxSourceRoot = factorxDataRoot;
+        asistenteMigrationRoot = asistenteRoot;
 
-        // A previously completed migration is recognized on every restart;
-        // startup still performs no import or source-file modification.
-        if (migrationCompleted(newAsistenteDatabase, "migration_marker", "legacy_properties_migrated")
-                && migrationCompleted(newFactorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
-            asistente = newAsistenteSource;
-            factorxRoot = factorxDataRoot;
+        // Startup is read-only with respect to SQLite: it neither creates
+        // files nor initializes schemas. A completed installation is activated
+        // only if both durable databases and their migration markers exist.
+        if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
+            activateIfComplete();
         }
+    }
+
+    /**
+     * Explicitly creates the definitive SQLite files and schemas. Normal
+     * application startup must call configure() instead.
+     */
+    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+            throws IOException, SQLException {
+        configure(asistenteDirectory, factorxDirectory);
+        ensureDirectory(asistenteMigrationRoot);
+        ensureDirectory(factorxSourceRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
+        activateIfComplete();
+    }
+
+    private static void activateIfComplete() throws IOException, SQLException {
+        if (asistente != null && factorxRoot != null) return;
+        if (asistenteDatabase == null || factorxDatabase == null
+                || asistenteMigrationRoot == null || factorxSourceRoot == null) return;
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
+
+        verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
+        factorxRoot = factorxSourceRoot;
     }
 
     /**
@@ -95,40 +112,94 @@ public final class SqlitePersistence {
 
     public static synchronized void migrateLegacy(MigrationProgressListener progress)
             throws IOException, SQLException {
+        if (migrationInProgress) throw new IllegalStateException("SQLite migration is already running");
+        migrationInProgress = true;
+        try {
+            migrateLegacyInternal(progress);
+        } finally {
+            migrationInProgress = false;
+        }
+    }
+
+    private static void migrateLegacyInternal(MigrationProgressListener progress)
+            throws IOException, SQLException {
         if (asistenteDatabase == null || factorxDatabase == null
-                || asistenteMigrationSource == null || factorxMigrationSource == null) {
+                || asistenteMigrationRoot == null || factorxSourceRoot == null) {
             throw new IllegalStateException("SQLite schemas have not been initialized");
         }
 
-        File asistenteRoot = asistenteMigrationSource.getRoot();
-        File currentFactorxRoot = factorxMigrationSource.getRoot();
+        File asistenteRoot = asistenteMigrationRoot;
+        File currentFactorxRoot = factorxSourceRoot;
 
-        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")) {
+        // Create the definitive database files and schemas on explicit migration
+        // request, never as a side effect of ordinary Tomcat startup.
+        ensureDirectory(asistenteRoot);
+        ensureDirectory(currentFactorxRoot);
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
+
+        // Once both domains have been activated, repeated servlet submissions
+        // are a true no-op. New files created after cutover are not retroactively
+        // imported into a live database.
+        if (asistente != null && factorxRoot != null
+                && migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
+                && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
+            reportPhase(progress, "SQLite ya estaba activado; no hay nada que migrar");
+            return;
+        }
+
+        reportPhase(progress, "Creando y verificando copias de seguridad de las propiedades originales");
+        LegacySourceBackup.ensure(asistenteDatabase, asistenteRoot, "migration_marker");
+        LegacySourceBackup.ensure(factorxDatabase, currentFactorxRoot, "factorx_migration");
+
+        boolean asistenteLegacyImported =
+                migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
+        if (!asistenteLegacyImported) {
             reportPhase(progress, "Importando propiedades generales de Sokker Asistente");
             LegacyPropertiesImporter importer =
                     new LegacyPropertiesImporter(asistenteDatabase, asistenteRoot);
-            File legacyIberica = new File(JugadorBO.PATH_BASE, "iberica.properties");
-            importer.importExternal(legacyIberica, "iberica.properties");
             importer.importAll();
+        }
 
-            reportPhase(progress, "Migrando jugadores, juveniles y equipos");
-            new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        // Import IP penalty counters from the generic legacy document before
+        // the servlet paths switch to their atomic relational DAO.
+        new LoginIpPenaltyDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
 
-            reportPhase(progress, "Migrando usuarios, cuentas y preferencias");
-            new UserDAO(asistenteDatabase).migrateLegacy(asistenteMigrationSource, asistenteRoot);
+        // URLs are a typed application catalogue, not generic auxiliary data.
+        // Import them before the source-manifest verification and activation.
+        reportPhase(progress, "Importando catálogo de URLs de la aplicación");
+        new ApplicationUrlDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
+        // These domain migrations have their own markers. Run them even when
+        // the general import was completed by an earlier application version:
+        // this allows new, separately managed legacy documents to be imported.
+        // Accounts must be present before player import: their club TIDs
+        // disambiguate low numeric NTDB selection filenames from club files.
+        reportPhase(progress, "Importando cuentas, entrenamiento y preferencias en tablas relacionales");
+        new UserDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
+        reportPhase(progress, "Importando jugadores, juveniles, históricos y backups en tablas relacionales");
+        new TeamPlayerDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
+        new UserScoutDAO(asistenteDatabase).migrateLegacy(asistenteRoot);
+
+        // Player, junior, history and backup files are imported directly by
+        // TeamPlayerDAO into their normalized tables; no serialized backfill phase remains.
+
+        if (!asistenteLegacyImported) {
             reportPhase(progress, "Confirmando migración de Sokker Asistente");
             markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated");
         }
 
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
-            reportPhase(progress, "Importando propiedades generales de Factor X");
-            new LegacyPropertiesImporter(factorxDatabase, currentFactorxRoot).importAll();
-
-            reportPhase(progress, "Migrando jugadores, históricos y formaciones de Factor X");
-            new FactorxDAO(factorxDatabase).migrateLegacy(factorxMigrationSource, currentFactorxRoot);
-            reportPhase(progress, "Confirmando migración de Factor X");
+            reportPhase(progress, "Importando directamente jugadores, históricos, snapshots y formaciones de Factor X");
+            new FactorxDAO(factorxDatabase).migrateLegacy(currentFactorxRoot);
+            reportPhase(progress, "Confirmando migración relacional de Factor X");
             markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         }
+
+        reportPhase(progress, "Verificando inventario, hashes, round-trip e integridad referencial");
+        verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
 
         reportPhase(progress, "Verificando y activando la persistencia SQLite");
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
@@ -137,9 +208,112 @@ public final class SqlitePersistence {
         }
 
         // Activate SQLite routing only after both domains have completed.
-        asistente = asistenteMigrationSource;
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = currentFactorxRoot;
         reportPhase(progress, "Migración completada correctamente");
+    }
+
+    private static void verifyBeforeActivation(File asistenteRoot, File factorxDataRoot)
+            throws IOException, SQLException {
+        LegacySourceBackup.verify(asistenteDatabase, asistenteRoot, "migration_marker");
+        LegacySourceBackup.verify(factorxDatabase, factorxDataRoot, "factorx_migration");
+        verifyDatabaseIntegrity(asistenteDatabase, true);
+        verifyDatabaseIntegrity(factorxDatabase, false);
+
+        try (Connection connection = asistenteDatabase.openConnection()) {
+            Map<String, File> files = LegacyPropertiesFiles.list(asistenteRoot, null, true);
+            for (Map.Entry<String, File> entry : files.entrySet()) {
+                String path = entry.getKey();
+                File source = entry.getValue();
+                if (path.matches("_[^/]+\\.properties")) {
+                    requireManifest(connection, path, source, "USER");
+                } else if (TeamPlayerDAO.isManagedPath(path)) {
+                    Properties properties = LegacyPropertiesFiles.load(source);
+                    if (path.startsWith("prueba/")) requireManifest(connection, path, source, "USER");
+                    if (TeamPlayerDAO.isPlayerGroupAssignmentDocument(properties)) {
+                        requireManifest(connection, path, source, "GENERIC");
+                        if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source))
+                            throw new SQLException("Player group source is not imported or has changed: " + path);
+                    } else {
+                        requireManifest(connection, path, source, "TEAM_PLAYER");
+                    }
+                } else if ("IPs.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "IP_PENALTY");
+                } else if ("NTDB.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "USER_SCOUT");
+                } else if ("URLs.properties".equalsIgnoreCase(path)) {
+                    requireManifest(connection, path, source, "APPLICATION_URL");
+                } else {
+                    requireManifest(connection, path, source, "GENERIC");
+                    if (!LegacyPropertiesFiles.verifyGenericImport(connection, path, source))
+                        throw new SQLException("Unclassified or changed Asistente properties source: " + path);
+                }
+            }
+            verifyManifestSources(connection, files, "USER", "TEAM_PLAYER", "IP_PENALTY",
+                    "USER_SCOUT", "APPLICATION_URL", "GENERIC");
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='team_player'");
+                 ResultSet result = count.executeQuery()) {
+                if (!result.next() || result.getLong(1) != 0L)
+                    throw new SQLException("Obsolete serialized team_player table remains in the definitive schema");
+            }
+        }
+
+        try (Connection connection = factorxDatabase.openConnection()) {
+            Map<String, File> files = LegacyPropertiesFiles.list(factorxDataRoot, null, true);
+            for (Map.Entry<String, File> entry : files.entrySet()) {
+                String path = entry.getKey();
+                if (!FactorxDAO.isFactorxDocument(path))
+                    throw new SQLException("Unclassified Factor X properties source: " + path);
+                requireManifest(connection, path, entry.getValue(), "FACTOR_X");
+            }
+            verifyManifestSources(connection, files, "FACTOR_X");
+        }
+    }
+
+    private static void verifyManifestSources(Connection connection, Map<String, File> sources, String... domains)
+            throws SQLException {
+        if (domains == null || domains.length == 0) return;
+        StringBuilder sql = new StringBuilder("SELECT path,domain FROM legacy_import_manifest WHERE domain IN (");
+        for (int i = 0; i < domains.length; i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(')');
+        try (PreparedStatement query = connection.prepareStatement(sql.toString())) {
+            for (int i = 0; i < domains.length; i++) query.setString(i + 1, domains[i]);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    String path = result.getString(1);
+                    if (!sources.containsKey(path))
+                        throw new SQLException("Imported source file is missing: " + path
+                                + " (" + result.getString(2) + ")");
+                }
+            }
+        }
+    }
+
+    private static void requireManifest(Connection connection, String path, File source, String domain)
+            throws IOException, SQLException {
+        if (!LegacyPropertiesFiles.verifyImport(connection, path, source, domain))
+            throw new SQLException("Missing or changed source checksum for " + domain + ": " + path);
+    }
+
+    private static void verifyDatabaseIntegrity(SqliteDatabase database, boolean asistenteDomain)
+            throws SQLException {
+        try (Connection connection = database.openConnection();
+             PreparedStatement integrity = connection.prepareStatement("PRAGMA integrity_check");
+             ResultSet result = integrity.executeQuery()) {
+            if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1)))
+                throw new SQLException("SQLite integrity_check failed for " + database.getDatabaseFile());
+        }
+        try (Connection connection = database.openConnection();
+             PreparedStatement foreignKeys = connection.prepareStatement("PRAGMA foreign_key_check");
+             ResultSet result = foreignKeys.executeQuery()) {
+            if (result.next())
+                throw new SQLException("SQLite foreign_key_check failed for " + database.getDatabaseFile()
+                        + " at table " + result.getString(1));
+        }
     }
 
     private static void reportPhase(MigrationProgressListener progress, String phase) {
@@ -148,8 +322,7 @@ public final class SqlitePersistence {
 
     private static boolean migrationCompleted(SqliteDatabase database, String table, String name)
             throws SQLException {
-        if (database == null || database.getDatabaseFile() == null
-                || !database.getDatabaseFile().isFile()) return false;
+        if (database == null || !database.getDatabaseFile().isFile()) return false;
         try (Connection connection = database.openConnection();
              PreparedStatement tableQuery = connection.prepareStatement(
                      "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
@@ -189,6 +362,14 @@ public final class SqlitePersistence {
         SqlitePropertiesStore currentAsistente = asistente;
         if (currentAsistente != null && canonical.toPath().startsWith(currentAsistente.getRoot().toPath())) {
             String relative = currentAsistente.relativePath(canonical);
+            if (relative.matches("_[^/]+\\.properties")) {
+                throw new IllegalStateException("Account data must be accessed through UserDAO: " + file);
+            }
+            if ("IPs.properties".equalsIgnoreCase(relative)
+                    || "URLs.properties".equalsIgnoreCase(relative)
+                    || "NTDB.properties".equalsIgnoreCase(relative)) {
+                throw new IllegalStateException("Typed application catalogue must use its dedicated DAO: " + file);
+            }
             if (TeamPlayerDAO.isManagedPath(relative)) {
                 throw new IllegalStateException("Team player data must be accessed through TeamPlayerDAO: " + file);
             }
@@ -274,6 +455,8 @@ public final class SqlitePersistence {
     }
 
     public static boolean isMigrationCompleted() {
+        // The in-memory routing objects are not proof of a durable migration:
+        // database files may have been removed or replaced while Tomcat stayed up.
         if (asistente == null || factorxRoot == null
                 || asistenteDatabase == null || factorxDatabase == null
                 || asistenteDatabaseFile == null || factorxDatabaseFile == null
@@ -284,8 +467,13 @@ public final class SqlitePersistence {
             return migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                     && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
         } catch (SQLException e) {
+            // A missing/corrupt schema must never be reported as COMPLETED.
             return false;
         }
+    }
+
+    public static boolean isMigrationInProgress() {
+        return migrationInProgress;
     }
 
     public static boolean isConfigured() {
@@ -302,12 +490,12 @@ public final class SqlitePersistence {
 
     public static synchronized void shutdown() {
         asistente = null;
-        asistenteMigrationSource = null;
-        factorxMigrationSource = null;
+        asistenteMigrationRoot = null;
         asistenteDatabase = null;
         factorxDatabase = null;
         asistenteDatabaseFile = null;
         factorxDatabaseFile = null;
         factorxRoot = null;
+        factorxSourceRoot = null;
     }
 }

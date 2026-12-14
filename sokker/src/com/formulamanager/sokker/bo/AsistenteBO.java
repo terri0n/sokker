@@ -55,6 +55,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.AsistenteUpdateDAO;
 import com.formulamanager.sokker.persistence.UserDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
+import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.StringWebResponse;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -110,28 +111,98 @@ public class AsistenteBO extends JugadorBO {
 		return new TeamPlayerDAO(new SqliteDatabase(database, true));
 	}
 
-public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario) {
-		return leer_jugadores(tid, equipo, historico, usuario, null);
-	}
+public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean historico, Usuario usuario) {
+        return leer_jugadores(tid, equipo, historico, usuario, null);
+    }
 
-	public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
-		List<Jugador> jugadores = new ArrayList<Jugador>();
-		String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
-		int snapshotRound = jornada == null ? 0 : jornada;
-		try {
-			for (Entry<Integer, String> record : team_player_dao().load(tid, tipo, snapshotRound).entrySet()) {
-				Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-						true, null, null, usuario, null, null);
-				if (equipo != null) jugador.setEquipo(equipo);
-				jugadores.add(jugador);
-			}
-			return jugadores;
-		} catch (SQLException e) {
-			throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
-		} catch (IOException e) {
-			throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
-		}
-	}
+    public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean historico, Usuario usuario, Integer jornada) {
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        List<Jugador> jugadores = new ArrayList<Jugador>();
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        int snapshotRound = jornada == null ? 0 : jornada;
+        try {
+            TeamPlayerDAO dao = team_player_dao();
+            Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
+            Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            for (TeamPlayerRecord record : relational.values()) {
+                Usuario formerOwner = record.formerOwnerLogin == null ? null
+                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                Jugador jugador = record.toEntity(usuario, formerOwner);
+                Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+                if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+                if (equipo != null) jugador.setEquipo(equipo);
+                jugadores.add(jugador);
+            }
+            restaurar_cuentas_vendedoras(jugadores, null, transferSellerTids);
+            cargar_historial_compartido_traspasos(jugadores, transferSellerTids);
+            return jugadores;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Error leyendo la plantilla del equipo " + tid, e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
+        }
+    }
+
+    /**
+     * Reads one player without hydrating the full roster. The typed relational
+     * row is authoritative; legacy CSV is parsed only by the one-way importer.
+     */
+    /**
+     * Reads the fields needed by the editor without resolving former clubs or
+     * transfer provenance. Those lookups belong exclusively to training expansion.
+     */
+    public static Jugador leer_jugador_resumen(Integer tid, String equipo, boolean historico,
+            Usuario usuario, Integer pid) throws IOException {
+        if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        try {
+            TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
+            if (record == null) return null;
+            Jugador jugador = record.toSummaryEntity(usuario, null);
+            if (equipo != null) jugador.setEquipo(equipo);
+            return jugador;
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el resumen del jugador " + pid + " del equipo " + tid, e);
+        }
+    }
+
+    public static Jugador leer_jugador(Integer tid, String equipo, boolean historico,
+            Usuario usuario, Integer pid) throws IOException {
+        if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+        String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
+        try {
+            TeamPlayerDAO dao = team_player_dao();
+            TeamPlayerRecord record = dao.loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
+            Jugador jugador;
+            if (record == null) return null;
+            Usuario formerOwner = record.formerOwnerLogin == null ? null
+                    : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+            jugador = record.toEntity(usuario, formerOwner);
+            Integer transferRound = dao.loadTransferRound(tid.intValue(), pid.intValue());
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            if (equipo != null) jugador.setEquipo(equipo);
+            Integer sellerTid = dao.loadTransferSellerTid(tid.intValue(), pid.intValue());
+            if (sellerTid != null) {
+                Map<Integer, Integer> sellerTids = new LinkedHashMap<Integer, Integer>();
+                sellerTids.put(pid, sellerTid);
+                restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
+            }
+            boolean lookupSuppressed = dao.isTransferLookupSuppressed(tid.intValue(), pid.intValue());
+            if (jugador.getJornada_traspaso() != null
+                    || (!lookupSuppressed && (sellerTid != null || jugador.getUsuario2() != null
+                            || jugador.getUsuario2Login() != null))) {
+                // The single-player detail endpoint reports inconsistent
+                // provenance instead of silently hiding a malformed legacy link.
+                cargar_historial_compartido_traspaso(jugador, sellerTid);
+            }
+            return jugador;
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
+        }
+    }
 
     /**
      * Main-table read: current player data plus at most one previous snapshot
@@ -139,12 +210,17 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
      * by the per-player expansion endpoint.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
+        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
-            for (Entry<Integer, String> record : team_player_dao().loadSummary(tid, tipo, 0).entrySet()) {
-                Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                        true, null, null, usuario, null, null, 1);
+            TeamPlayerDAO dao = team_player_dao();
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
+            for (TeamPlayerRecord record : relational.values()) {
+                // The table does not need former-club accounts or transfer
+                // provenance. They are resolved lazily by leer_jugador when
+                // the user expands this player's training history.
+                Jugador jugador = record.toSummaryEntity(usuario, null);
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
@@ -156,17 +232,418 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
         }
     }
 
-    public static Jugador leer_jugador(Integer tid, String equipo, boolean historico, Usuario usuario, Integer pid) throws IOException {
-		try {
-			String serialized = team_player_dao().load(tid, pid, historico ? "PLAYER_HISTORY" : "PLAYER");
-			if (serialized == null) return null;
-			Jugador jugador = new Jugador(pid, Arrays.asList(serialized.split(",", -1)), true, null, null, usuario, null, null);
-			if (equipo != null) jugador.setEquipo(equipo);
-			return jugador;
-		} catch (SQLException e) {
-			throw new IOException("Error leyendo el jugador " + pid + " del equipo " + tid, e);
-		}
-	}
+    /**
+     * Loads former-club snapshots only for the read-only player history view.
+     * The source records remain stored under the seller's TID and are never
+     * copied into the destination roster.
+     */
+    private static void cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido)
+            throws IOException {
+        Map<Integer, Integer> jornadasEntradaVisitadas = new HashMap<Integer, Integer>();
+        if (jugador != null && jugador.getUsuario() != null && jugador.getUsuario().getTid() != null
+                && jugador.getJornada_traspaso() != null) {
+            jornadasEntradaVisitadas.put(jugador.getUsuario().getTid(), jugador.getJornada_traspaso());
+        }
+        cargar_historial_compartido_traspaso(jugador, sellerTidPersistido, jornadasEntradaVisitadas);
+    }
+
+    /**
+     * Loads the previous account's own history recursively. Each transfer edge
+     * is independently gated by the bilateral sharing preferences of its two
+     * clubs. The returned flag indicates whether history older than this
+     * account's entry boundary was actually authorized and linked.
+     */
+    private static boolean cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido,
+            Map<Integer, Integer> jornadasEntradaVisitadas) throws IOException {
+        if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) return false;
+        if (jugador.getJornada_traspaso() == null) {
+            if (sellerTidPersistido != null || jugador.getUsuario2() != null || jugador.getUsuario2Login() != null) {
+                throw new IOException("El jugador " + jugador.getPid()
+                        + " tiene un club anterior asociado pero carece de jornada de traspaso");
+            }
+            return false;
+        }
+
+        Usuario destino = jugador.getUsuario();
+        Usuario vendedor = jugador.getUsuario2();
+        if (destino == null) return false;
+        if (vendedor == null && sellerTidPersistido == null && jugador.getUsuario2Login() != null) {
+            try {
+                vendedor = UsuarioBO.leer_usuario(jugador.getUsuario2Login(), false);
+                if (vendedor != null && vendedor.getUsuario_principal() != null) vendedor = null;
+                jugador.setUsuario2(vendedor);
+            } catch (RuntimeException e) {
+                throw new IOException("No se pudo resolver el antiguo propietario del jugador " + jugador.getPid(), e);
+            }
+        }
+
+        int jornadaTraspaso = jugador.getJornada_traspaso().intValue();
+        Integer sellerTid = sellerTidPersistido != null ? sellerTidPersistido
+                : (vendedor == null ? null : vendedor.getTid());
+        if (sellerTidPersistido != null) {
+            if (sellerTidPersistido.intValue() <= 0) {
+                throw new IOException("TID vendedor persistido inválido para el jugador " + jugador.getPid());
+            }
+            if (vendedor == null || !sellerTidPersistido.equals(vendedor.getTid())) {
+                // Never evaluate sharing consent against a stale serialized
+                // account. The database edge identifies the actual seller.
+                vendedor = resolver_cuenta_por_tid(sellerTidPersistido);
+                jugador.setUsuario2(vendedor);
+            }
+        }
+        // Both sides may revoke consent while an HTTP session remains open.
+        // Refresh both persisted preferences before exposing former-club weeks.
+        if (!UsuarioBO.refrescar_preferencia_compartir_entrenamiento(destino)
+                || !destino.isCompartir_entrenamiento_traspasados()
+                || vendedor == null
+                || !UsuarioBO.refrescar_preferencia_compartir_entrenamiento(vendedor)
+                || !vendedor.isCompartir_entrenamiento_traspasados()) {
+            enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
+            return false;
+        }
+
+        if (sellerTid == null || sellerTid.intValue() <= 0) {
+            throw new IOException("La cuenta del club anterior no tiene un TID válido para el jugador " + jugador.getPid());
+        }
+        TeamPlayerDAO dao = team_player_dao();
+        TeamPlayerDAO.FormerClubPlayerRecord sellerRecord;
+        try {
+            // Select the seller tenure that existed before this transfer. A club
+            // may legitimately appear again earlier in the player's career.
+            sellerRecord = dao.loadFormerClubPlayerRecord(sellerTid.intValue(),
+                    jugador.getPid().intValue(), Integer.valueOf(jornadaTraspaso));
+        } catch (SQLException e) {
+            throw new IOException("Error leyendo el histórico del jugador " + jugador.getPid()
+                    + " en el club anterior " + sellerTid, e);
+        }
+        TeamPlayerRecord historicoRelacional = sellerRecord == null ? null : sellerRecord.getHistoricalRecord();
+        TeamPlayerRecord actualRelacional = sellerRecord == null ? null : sellerRecord.getCurrentRecord();
+        Integer jornadaEntradaVendedor = sellerRecord == null ? null : sellerRecord.getTransferRound();
+        Integer tidAnteriorVendedor = sellerRecord == null ? null : sellerRecord.getSellerTid();
+        Integer siguienteEntradaVendedor = sellerRecord == null ? null : sellerRecord.getNextTransferRound();
+        registrar_etapa_visitada(jornadasEntradaVisitadas, sellerTid, jornadaEntradaVendedor,
+                siguienteEntradaVendedor, jugador.getPid().intValue());
+        boolean tieneHistoricoVendedor = historicoRelacional != null;
+        boolean tieneActualVendedor = actualRelacional != null;
+        if (tieneHistoricoVendedor && tieneActualVendedor) {
+            throw new IOException("El jugador " + jugador.getPid()
+                    + " aparece simultáneamente en la plantilla y en el histórico del club anterior " + sellerTid);
+        }
+        TeamPlayerRecord registroVendedor = historicoRelacional != null
+                ? historicoRelacional : actualRelacional;
+        if (registroVendedor == null) {
+            // This club has no training record for the player, so it is not a
+            // training tenure in the history chain. Keep older snapshots from
+            // a previous stay at the current club and let the caller include
+            // them directly; this is different from a consent-denied edge.
+            enlazar_historial_traspaso(jugador, null, jornadaTraspaso, null);
+            return true;
+        }
+
+        Jugador origen;
+        try {
+            origen = registroVendedor.toEntity(vendedor, null);
+        } catch (RuntimeException e) {
+            throw new IOException("Histórico inválido del jugador " + jugador.getPid()
+                    + " en el club anterior " + sellerTid, e);
+        }
+        // A club may have several tenures, but its account stores one merged
+        // serialized chain. When no incoming episode exists before this
+        // transfer, retain only snapshots preceding the next return to the
+        // same club; otherwise later-tenure snapshots would leak backwards.
+        if (siguienteEntradaVendedor != null) {
+            origen = recortar_historial_antes_de(origen, siguienteEntradaVendedor.intValue(),
+                    jugador.getPid().intValue(), sellerTid.intValue());
+        }
+        if (jornadaEntradaVendedor != null) {
+            origen.setJornada_traspaso(jornadaEntradaVendedor);
+        } else {
+            // No incoming provenance means this is the player's first tenure
+            // in this club, not the seller of a later return.
+            origen.setJornada_traspaso(null);
+            origen.setUsuario2(null);
+        }
+
+        // For a selected episode, database provenance is authoritative.
+        Integer tidAnterior;
+        if (jornadaEntradaVendedor != null) {
+            tidAnterior = tidAnteriorVendedor;
+            if (tidAnterior == null) {
+                origen.setUsuario2(null);
+            } else if (origen.getUsuario2() == null
+                    || !tidAnterior.equals(origen.getUsuario2().getTid())) {
+                origen.setUsuario2(resolver_cuenta_por_tid(tidAnterior));
+            }
+        } else {
+            tidAnterior = null;
+        }
+
+        boolean tienePropietarioAnterior = tidAnterior != null || origen.getUsuario2() != null;
+        if (tienePropietarioAnterior && jornadaEntradaVendedor == null) {
+            throw new IOException("Falta la jornada de entrada del jugador " + jugador.getPid()
+                    + " en el club anterior " + sellerTid + "; no se puede delimitar su histórico por propietario");
+        }
+
+        boolean historialAnteriorCompartido = false;
+        if (tienePropietarioAnterior && origen.getUsuario2() != null) {
+            historialAnteriorCompartido = cargar_historial_compartido_traspaso(origen, tidAnterior, jornadasEntradaVisitadas);
+        } else if (jornadaEntradaVendedor != null) {
+            // The former owner's account is not available in Sokker Asistente;
+            // keep only the weeks that belong to the immediate seller.
+            enlazar_historial_traspaso(origen, null, jornadaEntradaVendedor.intValue(), null);
+        }
+
+        return enlazar_historial_traspaso(jugador, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                tienePropietarioAnterior, historialAnteriorCompartido);
+    }
+
+    /**
+     * Selects the first snapshot of a tenure before its next recorded return
+     * boundary. The source chain is descending and is never modified.
+     */
+    static Jugador recortar_historial_antes_de(Jugador raiz, int limiteSuperior, int pid, int tid)
+            throws IOException {
+        if (raiz == null || limiteSuperior <= 0) {
+            throw new IllegalArgumentException("A player and a valid upper transfer boundary are required");
+        }
+        int jornadaAnterior = Integer.MAX_VALUE;
+        Jugador cursor = raiz;
+        while (cursor != null) {
+            if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnterior) {
+                throw new IOException("Histórico desordenado al separar etapas del jugador " + pid
+                        + " en el club " + tid);
+            }
+            jornadaAnterior = cursor.getJornada().intValue();
+            if (jornadaAnterior < limiteSuperior) return cursor;
+            cursor = cursor.getOriginal();
+        }
+        throw new IOException("No hay snapshots del jugador " + pid + " en el club " + tid
+                + " anteriores a la jornada de retorno " + limiteSuperior);
+    }
+
+    /**
+     * A repeated TID is valid only when the selected tenure is strictly older.
+     * A null incoming round denotes the first tenure; its next-entry boundary
+     * proves that it predates the already visited return to this club.
+     */
+    static void registrar_etapa_visitada(Map<Integer, Integer> jornadasEntradaVisitadas,
+            Integer tid, Integer jornadaEntrada, int pid) throws IOException {
+        registrar_etapa_visitada(jornadasEntradaVisitadas, tid, jornadaEntrada, null, pid);
+    }
+
+    static void registrar_etapa_visitada(Map<Integer, Integer> jornadasEntradaVisitadas,
+            Integer tid, Integer jornadaEntrada, Integer siguienteEntrada, int pid) throws IOException {
+        if (jornadasEntradaVisitadas == null || tid == null || tid.intValue() <= 0) {
+            throw new IllegalArgumentException("Visit history and a valid club TID are required");
+        }
+        Integer jornadaAnterior = jornadasEntradaVisitadas.get(tid);
+        if (jornadaAnterior != null) {
+            boolean etapaAnterior;
+            if (jornadaEntrada != null) {
+                etapaAnterior = jornadaEntrada.intValue() < jornadaAnterior.intValue();
+            } else {
+                etapaAnterior = jornadaAnterior.intValue() > 0 && siguienteEntrada != null
+                        && siguienteEntrada.intValue() <= jornadaAnterior.intValue();
+            }
+            if (!etapaAnterior) {
+                throw new IOException("La cadena de traspasos no retrocede cronológicamente para el jugador "
+                        + pid + " al volver al club " + tid);
+            }
+        }
+        jornadasEntradaVisitadas.put(tid, jornadaEntrada == null ? Integer.valueOf(0) : jornadaEntrada);
+    }
+
+    private static Usuario resolver_cuenta_por_tid(Integer tid) throws IOException {
+        if (tid == null || tid.intValue() <= 0) throw new IllegalArgumentException("TID vendedor inválido");
+        return resolver_cuentas_por_tid(Collections.singleton(tid)).get(tid);
+    }
+
+    /**
+     * Resolves several former clubs from one account scan. Missing accounts are
+     * intentionally absent from the result; their stable TIDs remain persisted
+     * independently and can be resolved if the account is added later.
+     */
+    private static Map<Integer, Usuario> resolver_cuentas_por_tid(Set<Integer> tids) throws IOException {
+        Map<Integer, Usuario> resultado = new HashMap<Integer, Usuario>();
+        if (tids == null || tids.isEmpty()) return resultado;
+        try {
+            return UsuarioBO.leer_usuarios_por_tid(tids);
+        } catch (IllegalStateException e) {
+            throw new IOException("No se pudieron resolver las cuentas de los clubes vendedores " + tids, e);
+        }
+    }
+
+    /**
+     * Rehydrates seller account references from stable TIDs after loading player
+     * snapshots from SQLite. The persisted TID is authoritative; a serialized
+     * reference is retained only when it identifies that same Sokker team.
+     */
+    static void restaurar_cuentas_vendedoras(List<Jugador> actuales, List<Jugador> historicos,
+            Map<Integer, Integer> sellerTids) throws IOException {
+        if (sellerTids == null || sellerTids.isEmpty()) return;
+        Set<Integer> necesarios = new HashSet<Integer>();
+        recoger_tids_vendedores(actuales, sellerTids, necesarios);
+        recoger_tids_vendedores(historicos, sellerTids, necesarios);
+        Map<Integer, Usuario> cuentas = resolver_cuentas_por_tid(necesarios);
+        restaurar_cuentas_vendedoras(actuales, sellerTids, cuentas);
+        restaurar_cuentas_vendedoras(historicos, sellerTids, cuentas);
+    }
+
+    private static void recoger_tids_vendedores(List<Jugador> jugadores, Map<Integer, Integer> sellerTids,
+            Set<Integer> necesarios) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null) continue;
+            Integer tidPersistido = sellerTids.get(jugador.getPid());
+            Usuario referencia = jugador.getUsuario2();
+            if (tidPersistido != null && (referencia == null || !tidPersistido.equals(referencia.getTid()))) {
+                necesarios.add(tidPersistido);
+            }
+        }
+    }
+
+    /**
+     * Adds authorized former-club snapshots to a read-only player chain.
+     * A bad or unavailable seller history must not make the current roster
+     * unreadable; it is logged and retried on the next full read.
+     */
+    private static void cargar_historial_compartido_traspasos(List<Jugador> jugadores,
+            Map<Integer, Integer> sellerTids) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.getJornada_traspaso() == null) continue;
+            Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
+            cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
+        }
+    }
+
+    private static void cargar_historial_compartido_traspaso_seguro(Jugador jugador, Integer sellerTid) {
+        if (jugador == null) return;
+        try {
+            cargar_historial_compartido_traspaso(jugador, sellerTid);
+        } catch (IOException | RuntimeException e) {
+            Integer tid = jugador.getUsuario() == null ? null : jugador.getUsuario().getTid();
+            try {
+                SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+                        "__TID: " + tid + "__PID: " + jugador.getPid()
+                                + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\n");
+            } catch (IOException | RuntimeException ignored) { }
+        }
+    }
+
+    private static void restaurar_cuentas_vendedoras(List<Jugador> jugadores, Map<Integer, Integer> sellerTids,
+            Map<Integer, Usuario> cuentas) {
+        if (jugadores == null) return;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null) continue;
+            Integer tidPersistido = sellerTids.get(jugador.getPid());
+            if (tidPersistido == null) continue;
+            Usuario referencia = jugador.getUsuario2();
+            if (referencia != null && tidPersistido.equals(referencia.getTid())) continue;
+            // If the configured account is unavailable, clear a stale reference
+            // rather than checking consent against a different club.
+            jugador.setUsuario2(cuentas.get(tidPersistido));
+        }
+    }
+
+    /**
+     * Builds an in-memory, read-only history chain. When seller-owned snapshots
+     * exist, they replace the destination's older chain and are limited to the
+     * seller's own tenure. With no seller week to insert, the destination's
+     * existing chain is retained because it may contain an earlier stay at the
+     * same club. The transfer week itself belongs to the buyer.
+     */
+    public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
+            int jornadaTraspaso, Integer jornadaEntradaVendedor) throws IOException {
+        enlazar_historial_traspaso(destino, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                origen != null && origen.getUsuario2() != null, false);
+    }
+
+    public static void enlazar_historial_traspaso(Jugador destino, Jugador origen,
+            int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior)
+            throws IOException {
+        enlazar_historial_traspaso(destino, origen, jornadaTraspaso, jornadaEntradaVendedor,
+                vendedorTienePropietarioAnterior, false);
+    }
+
+    private static boolean enlazar_historial_traspaso(Jugador destino, Jugador origen,
+            int jornadaTraspaso, Integer jornadaEntradaVendedor, boolean vendedorTienePropietarioAnterior,
+            boolean incluirHistorialAnteriorAutorizado) throws IOException {
+        if (destino == null || jornadaTraspaso <= 0) {
+            throw new IllegalArgumentException("Jugador destino y jornada de traspaso válidos son obligatorios");
+        }
+        if (destino.getJornada() == null) {
+            throw new IOException("El jugador destino no tiene jornada para delimitar su histórico: PID " + destino.getPid());
+        }
+        if (jornadaEntradaVendedor != null && jornadaEntradaVendedor.intValue() <= 0) {
+            throw new IOException("Jornada de entrada inválida en el club anterior para el jugador " + destino.getPid());
+        }
+        if (origen != null && vendedorTienePropietarioAnterior && jornadaEntradaVendedor == null) {
+            throw new IOException("Falta la jornada de entrada del jugador " + destino.getPid()
+                    + " en el club anterior; no se puede delimitar su histórico por propietario");
+        }
+
+        // Validate and calculate both cuts before mutating either chain.
+        int jornadaRaizDestino = destino.getJornada().intValue();
+        int limiteHistorialVendedor = Math.min(jornadaTraspaso, jornadaRaizDestino);
+        Jugador colaDestino = destino;
+        Jugador corteDestino = null;
+        int jornadaAnteriorDestino = jornadaRaizDestino;
+        while (colaDestino.getOriginal() != null) {
+            Jugador anterior = colaDestino.getOriginal();
+            if (anterior.getJornada() == null || anterior.getJornada().intValue() >= jornadaAnteriorDestino) {
+                throw new IOException("Histórico destino desordenado para el jugador " + destino.getPid());
+            }
+            if (anterior.getJornada().intValue() < jornadaTraspaso) {
+                corteDestino = colaDestino;
+                break;
+            }
+            colaDestino = anterior;
+            jornadaAnteriorDestino = anterior.getJornada().intValue();
+        }
+
+        Jugador primeraJornadaVendedor = null;
+        Jugador ultimaJornadaVendedor = null;
+        if (origen != null) {
+            int jornadaAnteriorOrigen = Integer.MAX_VALUE;
+            Jugador cursor = origen;
+            while (cursor != null) {
+                if (cursor.getJornada() == null || cursor.getJornada().intValue() >= jornadaAnteriorOrigen) {
+                    throw new IOException("Histórico del club anterior desordenado para el jugador " + destino.getPid());
+                }
+                int ronda = cursor.getJornada().intValue();
+                jornadaAnteriorOrigen = ronda;
+
+                if (ronda < limiteHistorialVendedor) {
+                    if (!incluirHistorialAnteriorAutorizado && jornadaEntradaVendedor != null
+                            && ronda < jornadaEntradaVendedor.intValue()) {
+                        break;
+                    }
+                    if (primeraJornadaVendedor == null) primeraJornadaVendedor = cursor;
+                    ultimaJornadaVendedor = cursor;
+                }
+                cursor = cursor.getOriginal();
+            }
+        }
+
+        if (primeraJornadaVendedor != null) {
+            // Only replace the destination's older chain when there are actual
+            // seller-owned snapshots to insert. If the former club has no
+            // training record (or no authorized week), older destination
+            // snapshots may belong to a previous stay at this same club.
+            if (corteDestino != null) corteDestino.setOriginal(null);
+
+            // Transfer metadata was applied before recursively attaching the
+            // previous owner's chain. Do not propagate it now: that chain has
+            // its own independent owner boundary.
+            if (!incluirHistorialAnteriorAutorizado && ultimaJornadaVendedor.getOriginal() != null) {
+                ultimaJornadaVendedor.setOriginal(null);
+            }
+            colaDestino.setOriginalCompartido(primeraJornadaVendedor);
+            return true;
+        }
+        return false;
+    }
 
 public static boolean existe_jugador(Integer pid, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		XmlPage pagina = navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/player-" + pid + ".xml");
@@ -315,23 +792,74 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return lista;
 	}*/
 	
-		public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
-		Map<Integer, String> records = new LinkedHashMap<Integer, String>();
-		for (Jugador jugador : jugadores) records.put(jugador.getPid(), jugador.serializar(true));
+	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(List<? extends Jugador> jugadores) {
+		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null)
+				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador));
+		}
+		return records;
+	}
+
+	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(
+			List<? extends Jugador> jugadores, int datasetTid, boolean allowUnknownClubTid) {
+		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+		for (Jugador jugador : jugadores) {
+			if (jugador == null || jugador.getPid() == null)
+				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			records.put(jugador.getPid(),
+					TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
+		}
+		return records;
+	}
+
+
+	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
+		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
 		try {
-			team_player_dao().save(tid, historico ? "PLAYER_HISTORY" : "PLAYER", 0, records);
+			for (Jugador jugador : jugadores) {
+				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
+					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
+			}
+			team_player_dao().saveRelationalSnapshot(tid,
+					historico ? "PLAYER_HISTORY" : "PLAYER", crear_registros_relacionales(jugadores),
+					transferRounds, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de jugador inválidos al guardar el equipo " + tid, e);
+		}
+	}
+
+	public static void grabar_jugadores_ntdb(List<Jugador> jugadores, int selectionId,
+			int jornada_actual, boolean historico) throws IOException {
+		if (!TeamPlayerDAO.isNtdbSelectionId(selectionId))
+			throw new IOException("Identificador de selección NTDB inválido: " + selectionId);
+		try {
+			if (team_player_dao().hasClubAccountForTid(selectionId))
+				throw new IOException("El identificador NTDB " + selectionId
+						+ " coincide con el TID de un club; se evita sobrescribir su plantilla");
+			team_player_dao().saveRelationalSnapshot(selectionId,
+					historico ? "PLAYER_HISTORY" : "PLAYER",
+					crear_registros_relacionales(jugadores, selectionId, true),
+				new LinkedHashMap<Integer, Integer>(), null);
+		} catch (SQLException e) {
+			throw new IOException("Error guardando jugadores NTDB " + selectionId, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de jugador NTDB inválidos para " + selectionId, e);
 		}
 	}
 
 	public static void grabar_juveniles(List<Juvenil> juveniles, int tid, int jornada_actual, boolean historico) throws IOException {
-		Map<Integer, String> records = new LinkedHashMap<Integer, String>();
-		for (Juvenil juvenil : juveniles) records.put(juvenil.getPid(), juvenil.serializar(true));
 		try {
-			team_player_dao().save(tid, historico ? "JUVENILE_HISTORY" : "JUVENILE", 0, records);
+			team_player_dao().saveRelationalSnapshot(tid,
+					historico ? "JUVENILE_HISTORY" : "JUVENILE",
+					crear_registros_relacionales(juveniles), null, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando juveniles del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos de juvenil inválidos al guardar el equipo " + tid, e);
 		}
 	}
 
@@ -463,6 +991,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	
 	public static HashMap<String, String> obtener_entrenamiento(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		HashMap<String, String> minutos = new HashMap<String, String>();
+		Map<Integer, Long> ultima_formacion_orden = new HashMap<Integer, Long>();
+		Map<Integer, DEMARCACION> ultima_formacion = new HashMap<Integer, DEMARCACION>();
 		
 		XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml");
 		ArrayList<DomNode> partidos = (ArrayList<DomNode>) pagina.getByXPath("//match");
@@ -495,9 +1025,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 								DEMARCACION demarcacion = DEMARCACION.values()[new Integer(((DomText) nodoJugador.getFirstByXPath("formation/text()")).asText())];
 //								int rating = new Integer(((DomText) nodoJugador.getFirstByXPath("rating/text()")).asText());
 								
-								// Si el jugador aún no tiene una demarcación asignada en el asistente, le ponemos esta por defecto
-								if (j.getDemarcacion() == null) {
-									j.setDemarcacion(demarcacion);
+								// Guardamos la formación más reciente del jugador, sin depender del orden
+								// en el que Sokker devuelva los partidos.
+								long orden_partido = ((long) week) * 7L + dia;
+								Integer pid = Integer.valueOf(j.getPid());
+								Long orden_anterior = ultima_formacion_orden.get(pid);
+								if (orden_anterior == null || orden_partido > orden_anterior.longValue()) {
+									ultima_formacion_orden.put(pid, Long.valueOf(orden_partido));
+									ultima_formacion.put(pid, demarcacion);
 								}
 								
 								if (number <= 11 || timeIn > 0) {
@@ -529,6 +1064,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 						}
 					}
 				}
+			}
+		}
+		
+		// Solo los jugadores sin etiqueta previa reciben la formación de su último partido.
+		for (Jugador jugador : jugadores) {
+			if (jugador.getDemarcacion() == null) {
+				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
+				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
 			}
 		}
 		
@@ -603,19 +1146,47 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		}
 	}
 
+	/**
+	 * Keeps club-specific player annotations when a player is refreshed or
+	 * returns from the archive. These fields are not supplied by Sokker.
+	 */
+	static void copiar_configuracion_personal_jugador(Jugador destino, Jugador origen) {
+		if (destino == null || origen == null) return;
+		if (origen.getDemarcacion() != null) destino.setDemarcacion(origen.getDemarcacion());
+		origen.addNotas(destino.getNotas());
+		destino.setNotas(origen.getNotas());
+		destino.setDestacar(origen.isDestacar());
+		destino.setColor(origen.getColor());
+		destino.setTalento(origen.getTalento());
+	}
+
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
+		// A new transfer boundary starts a new tenure. Its seller reference is
+		// authoritative even when the seller account is not configured locally;
+		// never inherit the previous tenure's account in that case.
+		boolean nuevaEtapa = nuevo.getJornada_traspaso() != null;
+		Usuario usuarioAnterior = nuevaEtapa ? nuevo.getUsuario2()
+				: (nuevo.getUsuario2() != null ? nuevo.getUsuario2() : historico.getUsuario2());
+		Integer jornadaTraspaso = nuevo.getJornada_traspaso() != null
+				? nuevo.getJornada_traspaso() : historico.getJornada_traspaso();
+		if (nuevaEtapa || usuarioAnterior != null) {
+			// Transfer metadata belongs to the new tenure only. The archived chain
+			// may contain snapshots from an earlier stay at this same club; applying
+			// the new seller/boundary recursively would misattribute those weeks.
+			nuevo.setUsuario2(usuarioAnterior);
+		}
+		if (jornadaTraspaso != null) {
+			nuevo.setJornada_traspaso(jornadaTraspaso);
+		}
 		if (!nuevo.getJornada().equals(historico.getJornada())) {
 			if (nuevo.getCondicion() != null) {
 				// Si tiene valores y los valores públicos han cambiado, mantengo la demarcación antigua, las notas, etc
-				if (historico.getDemarcacion() != null) {
-					nuevo.setDemarcacion(historico.getDemarcacion());
+				copiar_configuracion_personal_jugador(nuevo, historico);
+				if (nuevaEtapa) {
+					nuevo.fusionar_historial_sin_rellenar(historico);
+				} else {
+					nuevo.anyadir_original(historico);
 				}
-				historico.addNotas(nuevo.getNotas());
-				nuevo.setNotas(historico.getNotas());
-				nuevo.setDestacar(historico.isDestacar());
-				nuevo.setColor(historico.getColor());
-				nuevo.setTalento(historico.getTalento());
-				nuevo.anyadir_original(historico);
 				
 				return nuevo;
 			} else {
@@ -625,6 +1196,14 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 				copia.setOriginal(historico.getOriginal());
 				historico.setOriginal(copia);
 				historico.copiar_valores_publicos(nuevo);
+				if (nuevaEtapa) {
+					// This object becomes the new tenure root. The detached copy
+					// inserted above remains the seller-owned snapshot; only the
+					// promoted root changes owner and receives the new transfer edge.
+					historico.setUsuario(nuevo.getUsuario());
+					historico.setUsuario2(usuarioAnterior);
+					historico.setJornada_traspaso(jornadaTraspaso);
+				}
 
 				return historico;
 			}
@@ -644,6 +1223,15 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		} else {
 			// Solo actualizo tarjetas, nt, lesion, en_venta 
 			historico.copiar_valores_publicos(nuevo);
+			if (nuevaEtapa) {
+				// The transfer week belongs to the destination. When the incoming
+				// snapshot has no skills and shares the same round as the archived
+				// root, promote that root in place rather than retaining the seller
+				// as owner or duplicating a same-week snapshot.
+				historico.setUsuario(nuevo.getUsuario());
+				historico.setUsuario2(usuarioAnterior);
+				historico.setJornada_traspaso(jornadaTraspaso);
+			}
 
 			return historico;
 		}
@@ -664,7 +1252,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 		return tid > NtdbBO.MAX_ID_SELECCION;
 	}
 
-public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
+	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, boolean incrementar_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		return actualizar_equipo(_usuario, jornada_actual, incrementar_edad ? 1 : 0, registro, navegadorXML, navegador);
 	}
 
@@ -677,18 +1265,24 @@ public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actu
 		if (database == null) throw new IOException("Asistente SQLite no está inicializado");
 		long expectedUserUpdatedAt = UsuarioBO.obtener_ultima_actualizacion(_usuario.getLogin());
 		TeamPlayerDAO playerDao = new TeamPlayerDAO(new SqliteDatabase(database, true));
-		Map<Integer, String> expectedCurrentPlayers;
-		Map<Integer, String> expectedHistoricalPlayers;
-		Map<Integer, String> expectedCurrentJuniors;
-		Map<Integer, String> expectedHistoricalJuniors;
-		try {
-			expectedCurrentPlayers = playerDao.load(tid, "PLAYER", 0);
-			expectedHistoricalPlayers = playerDao.load(tid, "PLAYER_HISTORY", 0);
-			expectedCurrentJuniors = playerDao.load(tid, "JUVENILE", 0);
-			expectedHistoricalJuniors = playerDao.load(tid, "JUVENILE_HISTORY", 0);
-		} catch (SQLException e) {
+        Map<Integer, Integer> expectedTransferRounds;
+        Map<Integer, Integer> expectedTransferSellerTids;
+        Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers;
+        Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers;
+        Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors;
+        Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors;
+        try {
+            expectedTypedCurrentPlayers = playerDao.loadRelational(tid, "PLAYER");
+            expectedTypedHistoricalPlayers = playerDao.loadRelational(tid, "PLAYER_HISTORY");
+            expectedTypedCurrentJuniors = playerDao.loadRelational(tid, "JUVENILE");
+            expectedTypedHistoricalJuniors = playerDao.loadRelational(tid, "JUVENILE_HISTORY");
+            expectedTransferRounds = playerDao.loadTransferRounds(tid);
+            expectedTransferSellerTids = playerDao.loadTransferSellerTids(tid);
+        } catch (SQLException e) {
 			throw new IOException("No se pudo leer el estado inicial del equipo " + tid, e);
 		}
+		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>(expectedTransferRounds);
+        Map<Integer, Integer> transferSellerTids = new LinkedHashMap<Integer, Integer>(expectedTransferSellerTids);
 		
 //		List<Jugador> jugadores_nuevos = AsistenteBO.obtener_jugadores(tid, jornada_actual, _usuario, navegador);
 		List<Jugador> jugadores_nuevos;
@@ -699,22 +1293,111 @@ public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actu
 		} else {
 			jugadores_nuevos = AsistenteDAO.obtener_jugadores(tid, jornada_actual, incrementar_edad, _usuario, navegador);
 		}
-        // Reutilizamos las cuatro lecturas iniciales: además de evitar consultas
-        // duplicadas, estos mapas son exactamente los que se validarán al confirmar.
+
+		// La experiencia del jugador solo se consulta al incorporarse a la plantilla.
+		// Si no hay PID nuevos, no se realizan peticiones de transferencias.
+		if (tid > NtdbBO.MAX_ID_SELECCION && !jugadores_nuevos.isEmpty()) {
+			Set<Integer> reintentosPendientes;
+			try {
+				reintentosPendientes = playerDao.loadPendingTransferLookups(tid);
+			} catch (SQLException e) {
+				throw new IOException("No se pudieron leer los reintentos de procedencia del equipo " + tid, e);
+			}
+			Set<Integer> pidsExistentes = new HashSet<Integer>(expectedTypedCurrentPlayers.keySet());
+			// A player already present in the roster is queried again only when a
+			// previous transfer lookup failed and is explicitly pending.
+			pidsExistentes.removeAll(reintentosPendientes);
+			AsistenteDAO.TransferLookupResult lookup = AsistenteDAO.obtener_procedencia_traspasos_resultado(
+					jugadores_nuevos, pidsExistentes, tid, navegador);
+			Map<Integer, AsistenteDAO.TransferProvenance> procedencias = lookup.getProvenance();
+			for (Entry<Integer, String> fallo : lookup.getFailures().entrySet()) {
+				try {
+					playerDao.markTransferLookupPending(tid, fallo.getKey().intValue(), fallo.getValue());
+				} catch (SQLException e) {
+					// Provenance is optional for this refresh; keep the roster update running.
+					System.err.println("No se pudo guardar el reintento de traspaso para PID " + fallo.getKey() + ": " + e);
+				}
+				try {
+					SERVLET_ASISTENTE._log_linea(_usuario.getLogin(), "No se pudo consultar el traspaso del jugador "
+							+ fallo.getKey() + "; se reintentará en la próxima actualización: " + fallo.getValue());
+				} catch (IOException ignored) {
+					// Logging must not turn an optional provenance lookup into a failed roster refresh.
+				}
+			}
+			for (Integer pidConsultado : lookup.getAttempted()) {
+				if (!lookup.getFailures().containsKey(pidConsultado)) {
+					try {
+						if (procedencias.containsKey(pidConsultado)) {
+							// A confirmed transfer supersedes a previous NONE result.
+							playerDao.clearTransferLookupNone(tid, pidConsultado.intValue());
+						} else {
+							// Keep older transfer episodes, but hide them from the current roster.
+							// Write NONE first so a failed write leaves PENDING in place.
+							playerDao.markTransferLookupNone(tid, pidConsultado.intValue());
+						}
+						playerDao.clearTransferLookupPending(tid, pidConsultado.intValue());
+					} catch (SQLException e) {
+						System.err.println("No se pudo actualizar el estado de procedencia del PID " + pidConsultado + ": " + e);
+					}
+				}
+			}
+			List<Usuario> usuariosSA = null;
+			Map<Integer, Usuario> cuentasVendedoras = new HashMap<Integer, Usuario>();
+			Set<Integer> vendedoresResueltos = new HashSet<Integer>();
+			for (Jugador nuevo : jugadores_nuevos) {
+				AsistenteDAO.TransferProvenance procedencia = procedencias.get(nuevo.getPid());
+				if (procedencia == null) continue;
+				int sellerTid = procedencia.getSellerTid();
+				int transferRound = procedencia.getTransferRound();
+				transferRounds.put(nuevo.getPid(), Integer.valueOf(transferRound));
+                transferSellerTids.put(nuevo.getPid(), Integer.valueOf(sellerTid));
+				nuevo.setJornada_traspaso(Integer.valueOf(transferRound));
+
+				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
+					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
+					Usuario cuentaVendedora = null;
+					for (Usuario candidato : usuariosSA) {
+						if (candidato.getUsuario_principal() == null
+                                && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
+							if (cuentaVendedora != null) {
+								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
+							}
+							cuentaVendedora = candidato;
+						}
+					}
+					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
+				}
+				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
+				if (cuentaVendedora != null) nuevo.setUsuario2(cuentaVendedora);
+				cargar_historial_compartido_traspaso_seguro(nuevo, Integer.valueOf(sellerTid));
+			}
+		}
+
+        // Prefer normalized player rows when their PID set is complete.
+        // The serialized maps remain a one-way fallback while old installations
+        // are being lazily backfilled.
         List<Jugador> jugadores = new ArrayList<Jugador>();
-        for (Entry<Integer, String> record : expectedCurrentPlayers.entrySet()) {
-            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, null, _usuario, null, null);
+        for (TeamPlayerRecord record : expectedTypedCurrentPlayers.values()) {
+            Jugador jugador = record.toEntity(_usuario, null);
+            Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores.add(jugador);
         }
         List<Jugador> jugadores_historico = new ArrayList<Jugador>();
-        for (Entry<Integer, String> record : expectedHistoricalPlayers.entrySet()) {
-            Jugador jugador = new Jugador(record.getKey(), Arrays.asList(record.getValue().split(",", -1)),
-                    true, null, null, _usuario, null, null);
+        for (TeamPlayerRecord record : expectedTypedHistoricalPlayers.values()) {
+            Jugador jugador = record.toEntity(_usuario, null);
+            Integer transferRound = expectedTransferRounds.get(Integer.valueOf(record.pid));
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             jugador.setEquipo(_usuario.getDef_equipo());
             jugadores_historico.add(jugador);
         }
+        // These objects were loaded from the persisted pre-update state. Restore
+        // their seller references from that same snapshot; transferSellerTids may
+        // already contain the incoming tenure and must not rewrite the old root.
+        restaurar_cuentas_vendedoras(jugadores, jugadores_historico, expectedTransferSellerTids);
+        cargar_historial_compartido_traspasos(jugadores, expectedTransferSellerTids);
+        cargar_historial_compartido_traspasos(jugadores_historico, expectedTransferSellerTids);
 
 		// Añado o actualizo jugadores
 		for (Jugador nuevo : jugadores_nuevos) {
@@ -783,11 +1466,13 @@ if (nuevo.getLesion() > 0) {
 			if (jugadores_historico.contains(j)) {
 				Jugador historico = jugadores_historico.get(jugadores_historico.indexOf(j));
 //System.out.println(j.getNombre() + " " + jugadores_historico.indexOf(j));
-				if (historico.getJornada().equals(j.getJornada())) {
-					j.anyadir_original(historico.getOriginal());
-				} else {
-					j.anyadir_original(historico);
-				}
+				// Sokker does not return the club's manual player annotations.
+				// Restore them before merging the old tenure's snapshots.
+				copiar_configuracion_personal_jugador(j, historico);
+				// The missing interval belongs to the club(s) where the player
+				// was between tenures. Never synthesize those weeks as training
+				// snapshots of the account to which he has now returned.
+				j.fusionar_historial_sin_rellenar(historico);
 				jugadores_historico.remove(historico);
 			}
 		}
@@ -799,43 +1484,67 @@ if (nuevo.getLesion() > 0) {
 		// Actualizamos entrenadores
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
-		Map<Integer, String> currentJuniors = new LinkedHashMap<Integer, String>(expectedCurrentJuniors);
-		Map<Integer, String> historicalJuniors = new LinkedHashMap<Integer, String>(expectedHistoricalJuniors);
+		Map<Integer, TeamPlayerRecord> typedCurrentJuniors;
+		Map<Integer, TeamPlayerRecord> typedHistoricalJuniors;
 		if (debe_actualizar_juveniles(tid)) {
-			// Solo los clubes tienen escuela de juveniles. En selecciones se preserva íntegro el estado existente.
+			// Juveniles
 			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
 			if (ajuste_edad < 0) {
-				for (Juvenil juvenil : juveniles_nuevos) juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
+				for (Juvenil juvenil : juveniles_nuevos) {
+					juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
+				}
 			}
-			List<Juvenil> juveniles = new ArrayList<Juvenil>();
-			for (Entry<Integer, String> record : expectedCurrentJuniors.entrySet()) {
-				juveniles.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)), true, null, _usuario));
-			}
-			List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
-			for (Entry<Integer, String> record : expectedHistoricalJuniors.entrySet()) {
-				juveniles_historico.add(new Juvenil(record.getKey(), Arrays.asList(record.getValue().split(",", -1)), true, null, _usuario));
-			}
+	        List<Juvenil> juveniles = new ArrayList<Juvenil>();
+	        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
+	            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
+	            juveniles.add((Juvenil) record.toEntity(_usuario, null));
+	        }
+	        List<Juvenil> juveniles_historico = new ArrayList<Juvenil>();
+	        for (TeamPlayerRecord record : expectedTypedHistoricalJuniors.values()) {
+	            if (!record.junior) throw new IllegalStateException("Non-junior record in historical junior dataset: " + record.pid);
+	            juveniles_historico.add((Juvenil) record.toEntity(_usuario, null));
+	        }
 			List<Juvenil> juveniles_actualizados = new ArrayList<Juvenil>();
-			for (Juvenil nuevo : juveniles_nuevos) {
-				Juvenil anyadir = nuevo;
-				if (juveniles.contains(nuevo)) anyadir = combinar_juveniles(nuevo, juveniles.get(juveniles.indexOf(nuevo)));
-				AsistenteDAO.obtener_juvenil(anyadir, navegador);
-				juveniles_actualizados.add(anyadir);
+			
+			// Añado o actualizo juveniles
+	/*		if (registro) {
+				// NOTA: los no plus solo reciben unas 11 semanas. Por eso solo lo uso al registrarte
+				for (Juvenil nuevo : juveniles_nuevos) {
+					AsistenteDAO.obtener_juvenil(nuevo, navegador);
+				}
+				juveniles_actualizados = juveniles_nuevos;
+			} else {
+	*/			for (Juvenil nuevo : juveniles_nuevos) {
+					Juvenil anyadir = nuevo;
+					if (juveniles != null) {
+						if (juveniles.contains(nuevo)) {
+							Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
+							anyadir = combinar_juveniles(nuevo, j);
+						}
+					}
+					
+					// Obtenemos semanas previas
+					AsistenteDAO.obtener_juvenil(anyadir, navegador);
+		
+					juveniles_actualizados.add(anyadir);
+	//			}
 			}
+			
+			// Archivamos los juveniles desaparecidos
 			juveniles.removeAll(juveniles_actualizados);
 			juveniles_historico.addAll(juveniles);
-			currentJuniors.clear();
-			for (Juvenil juvenil : juveniles_actualizados) currentJuniors.put(juvenil.getPid(), juvenil.serializar(true));
-			historicalJuniors.clear();
-			for (Juvenil juvenil : juveniles_historico) historicalJuniors.put(juvenil.getPid(), juvenil.serializar(true));
+			typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados);
+			typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico);
+		} else {
+			// Las selecciones no tienen escuela de juveniles: no alteramos sus snapshots tipados.
+			typedCurrentJuniors = expectedTypedCurrentJuniors;
+			typedHistoricalJuniors = expectedTypedHistoricalJuniors;
 		}
+		// Los cuatro conjuntos tipados y el marcador de jornada se confirman en una única transacción.
+		Map<Integer, TeamPlayerRecord> typedCurrentPlayers = crear_registros_relacionales(jugadores_actualizados);
+		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers = crear_registros_relacionales(jugadores_historico);
 
-		// Los cuatro conjuntos y el marcador de jornada se confirman en una única transacción.
-		Map<Integer, String> currentPlayers = new LinkedHashMap<Integer, String>();
-		for (Jugador jugador : jugadores_actualizados) currentPlayers.put(jugador.getPid(), jugador.serializar(true));
-		Map<Integer, String> historicalPlayers = new LinkedHashMap<Integer, String>();
-		for (Jugador jugador : jugadores_historico) historicalPlayers.put(jugador.getPid(), jugador.serializar(true));
-
+        // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
 			UserDAO.SaveData userData;
 			_usuario.setDef_jornada(jornada_actual);
@@ -845,10 +1554,12 @@ if (nuevo.getLesion() > 0) {
 				_usuario.setDef_jornada(jornada_anterior);
 			}
 			try {
-				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).save(tid,
-					expectedCurrentPlayers, expectedHistoricalPlayers, expectedCurrentJuniors, expectedHistoricalJuniors,
-					currentPlayers, historicalPlayers, currentJuniors, historicalJuniors,
-					userData, expectedUserUpdatedAt);
+				new AsistenteUpdateDAO(new SqliteDatabase(database, true)).saveTyped(tid,
+                    expectedTransferRounds, expectedTransferSellerTids, transferRounds, transferSellerTids,
+                    expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
+                    expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
+                    typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
+                    userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("No se pudo confirmar la actualización completa del equipo " + tid, e);
@@ -874,22 +1585,27 @@ if (nuevo.getLesion() > 0) {
 	}
 
 		public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario) {
-		return leer_juveniles(tid, historico, usuario, null);
+		return leer_juveniles(tid, historico, usuario, null, null);
 	}
 
 	public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario, Set<String> nombres) {
+		return leer_juveniles(tid, historico, usuario, nombres, null);
+	}
+
+	public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario,
+			Set<String> nombres, Integer jornada) {
 		List<Juvenil> juveniles = new ArrayList<Juvenil>();
+		String tipo = historico ? "JUVENILE_HISTORY" : "JUVENILE";
+		int snapshotRound = jornada == null ? 0 : jornada;
 		try {
-			Map<Integer, String> records = team_player_dao().load(tid,
-					historico ? "JUVENILE_HISTORY" : "JUVENILE", 0);
-			for (Entry<Integer, String> record : records.entrySet()) {
-				String serialized = record.getValue();
-				if (nombres != null) {
-					int separator = serialized.indexOf(',');
-					if (separator >= 0 && !nombres.contains(serialized.substring(0, separator))) continue;
-				}
-				juveniles.add(new Juvenil(record.getKey(), Arrays.asList(serialized.split(",", -1)), true, null, usuario));
-			}
+			TeamPlayerDAO dao = team_player_dao();
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            for (TeamPlayerRecord record : relational.values()) {
+                if (!record.junior)
+                    throw new IllegalStateException("Non-junior record in " + tipo + " for PID " + record.pid);
+                Juvenil juvenil = (Juvenil) record.toEntity(usuario, null);
+                if (nombres == null || nombres.contains(juvenil.getNombre())) juveniles.add(juvenil);
+            }
 			return juveniles;
 		} catch (SQLException e) {
 			throw new IllegalStateException("Error leyendo los juveniles del equipo " + tid, e);
@@ -942,51 +1658,83 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 	 * @param *jornada_actual
 	 */
 	private static final long CACHE_JORNADA_ACTUAL_MS = 5L * 60L * 1000L;
+	private static final long RETRY_JORNADA_ACTUAL_MS = 60L * 1000L;
 	private static volatile Integer jornada_actual_cache;
 	private static volatile long jornada_actual_cache_timestamp;
+	private static volatile long jornada_actual_retry_after;
+	private static boolean jornada_actual_refresh_in_progress;
 
-	private static Integer obtener_jornada_actual_cacheada(HttpServletRequest request) throws Exception {
+	/**
+	 * Devuelve inmediatamente la última jornada conocida y actualiza la caché
+	 * fuera de la petición web. La disponibilidad de Sokker nunca debe retrasar
+	 * la carga de la plantilla.
+	 */
+	private static Integer obtener_jornada_actual_cacheada() {
 		long ahora = System.currentTimeMillis();
 		Integer jornada = jornada_actual_cache;
 		if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
 			return jornada;
 		}
 
-		// Evita que varias peticiones simultáneas abran sesiones Sokker para consultar la misma jornada.
 		synchronized (AsistenteBO.class) {
 			ahora = System.currentTimeMillis();
 			jornada = jornada_actual_cache;
 			if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
 				return jornada;
 			}
-
-			final Integer[] jornada_obtenida = { null };
-			// La autenticación JSON y la autenticación XML son independientes.
-			new Navegador(true, request) {
-				@Override
-				protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
-					jornada_obtenida[0] = obtener_jornada(navegador);
-				}
-			};
-
-			if (jornada_obtenida[0] != null) {
-				jornada_actual_cache = jornada_obtenida[0];
-				jornada_actual_cache_timestamp = System.currentTimeMillis();
+			if (ahora < jornada_actual_retry_after || jornada_actual_refresh_in_progress) {
+				return jornada;
 			}
-			return jornada_obtenida[0];
+
+			jornada_actual_refresh_in_progress = true;
+			Thread refresh = new Thread(new Runnable() {
+				@Override
+				public void run() {
+					try {
+						final Integer[] obtenida = { null };
+						// /api/current usa la sesión JSON; no es necesario abrir la sesión XML.
+						new Navegador(false, SystemUtil.getVar(SystemUtil.LOGIN),
+								SystemUtil.getVar(SystemUtil.PASSWORD), null) {
+							@Override
+							protected void execute(WebClient navegador) throws FailingHttpStatusCodeException,
+									MalformedURLException, IOException, LoginException {
+								obtenida[0] = obtener_jornada(navegador);
+							}
+						};
+						if (obtenida[0] != null) {
+							synchronized (AsistenteBO.class) {
+								jornada_actual_cache = obtenida[0];
+								jornada_actual_cache_timestamp = System.currentTimeMillis();
+								jornada_actual_retry_after = 0L;
+							}
+						}
+					} catch (Exception e) {
+						synchronized (AsistenteBO.class) {
+							jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
+						}
+						try {
+							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+									"Error actualizando /api/current en segundo plano: " + e);
+						} catch (IOException ignored) { }
+					} finally {
+						synchronized (AsistenteBO.class) {
+							jornada_actual_refresh_in_progress = false;
+						}
+					}
+				}
+			}, "sokker-current-round-refresh");
+			refresh.setDaemon(true);
+			refresh.start();
 		}
+		return jornada;
 	}
 
 	public static void setActualizado(HttpServletRequest request, Usuario usuario, Integer jornada_actual) {
-		try {
-			if (jornada_actual == null) {
-				jornada_actual = obtener_jornada_actual_cacheada(request);
-			}
-			if (jornada_actual != null) {
-				request.setAttribute("actualizado", jornada_actual.equals(usuario.getDef_jornada()));
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
+		if (jornada_actual == null) {
+			jornada_actual = obtener_jornada_actual_cacheada();
+		}
+		if (jornada_actual != null) {
+			request.setAttribute("actualizado", jornada_actual.equals(usuario.getDef_jornada()));
 		}
 	}
 

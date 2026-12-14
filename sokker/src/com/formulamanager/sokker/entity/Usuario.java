@@ -14,6 +14,7 @@ import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 
 public class Usuario {
 	private String login;
+	private String usuario_principal;
 	private String password;
 	private String login_sokker;
 	private Integer tid;
@@ -28,6 +29,8 @@ public class Usuario {
 	private String locale;
 	private Integer countryID;
 	private boolean recibir_ntdb;
+	// Consentimiento bilateral para compartir y utilizar entrenamiento de exclubes.
+	private boolean compartir_entrenamiento_traspasados;
 	
 	// Entrenamiento por jornada
 	private HashMap<Integer, TIPO_ENTRENAMIENTO> tipo_entrenamiento[];
@@ -131,6 +134,7 @@ public class Usuario {
 	public Usuario(String login, Usuario usuario) {
 		this((Integer)null, (String)null);
 		this.login = login;
+		this.usuario_principal = usuario.getLogin();
 		countryID = usuario.getCountryID();
 		tid = usuario.getTid();
 		def_tid = tid;
@@ -279,7 +283,7 @@ public class Usuario {
 		nivel_juveniles = new HashMap<Integer, BigDecimal>();
 	}
 	
-	public String serializar() {
+	public List<String> serializar_campos() {
 		List<String> valores = new ArrayList<String>();
 
 		valores.add(login.toLowerCase());
@@ -351,10 +355,14 @@ public class Usuario {
 		valores.add(new Boolean(mostrar_suma_habilidades).toString());
 		valores.add(""); // Hueco histórico de la contraseña en texto plano
 		valores.add(factor_edad_rapidez + "");
-		valores.add(actualizacion_automatica == null ? "" : Base64.getEncoder().encodeToString(actualizacion_automatica.getBytes()));
+		valores.add(""); // Credencial de actualización automática retirada
 
-		// NOTA: es necesario acabar con ",*" porque String.split no añade las últimas cadenas al array si están vacías
-		return String.join(",", valores) + ",*";
+		return valores;
+	}
+
+	/** Legacy compatibility view. Runtime persistence should use serializar_campos(). */
+	public String serializar() {
+		return String.join(",", serializar_campos()) + ",*";
 	}
 
 	private void inicializar_residual_formacion() {
@@ -478,6 +486,12 @@ public class Usuario {
 	 * G&S
 	 ******/
 	
+	public boolean isCompartir_entrenamiento_traspasados() { return compartir_entrenamiento_traspasados; }
+	public void setCompartir_entrenamiento_traspasados(boolean compartir) { this.compartir_entrenamiento_traspasados = compartir; }
+
+	public String getUsuario_principal() { return usuario_principal; }
+	public void setUsuario_principal(String login) { this.usuario_principal = login; }
+
 	public String getLogin() {
 		return login;
 	}

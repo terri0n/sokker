@@ -22,51 +22,110 @@ public final class AsistenteUpdateDAO {
         this.users = new UserDAO(database);
     }
 
-    public void save(int tid,
-            Map<Integer, String> expectedCurrentPlayers,
-            Map<Integer, String> expectedHistoricalPlayers,
-            Map<Integer, String> expectedCurrentJuniors,
-            Map<Integer, String> expectedHistoricalJuniors,
-            Map<Integer, String> currentPlayers,
-            Map<Integer, String> historicalPlayers,
-            Map<Integer, String> currentJuniors,
-            Map<Integer, String> historicalJuniors,
-            UserDAO.SaveData user,
-            long expectedUserUpdatedAt) throws SQLException {
+    public void saveTyped(int tid,
+            Map<Integer, Integer> expectedTransferRounds,
+            Map<Integer, Integer> expectedTransferSellerTids,
+            Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> transferSellerTids,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors,
+            Map<Integer, TeamPlayerRecord> typedCurrentPlayers,
+            Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
+            Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
+            Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
+            UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
+        if (expectedTransferRounds == null || expectedTransferSellerTids == null
+                || expectedTypedCurrentPlayers == null || expectedTypedHistoricalPlayers == null
+                || expectedTypedCurrentJuniors == null || expectedTypedHistoricalJuniors == null
+                || typedCurrentPlayers == null || typedHistoricalPlayers == null
+                || typedCurrentJuniors == null || typedHistoricalJuniors == null) {
+            throw new IllegalArgumentException("All expected and updated team datasets are required");
+        }
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
-                assertUnchanged(connection, tid, "PLAYER", expectedCurrentPlayers);
-                assertUnchanged(connection, tid, "PLAYER_HISTORY", expectedHistoricalPlayers);
-                assertUnchanged(connection, tid, "JUVENILE", expectedCurrentJuniors);
-                assertUnchanged(connection, tid, "JUVENILE_HISTORY", expectedHistoricalJuniors);
+                assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
+                assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
+                assertRelationalUnchanged(connection, tid, "JUVENILE", expectedTypedCurrentJuniors);
+                assertRelationalUnchanged(connection, tid, "JUVENILE_HISTORY", expectedTypedHistoricalJuniors);
+                assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
+                assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
-                players.saveWithinTransaction(connection, tid, "PLAYER", 0, currentPlayers);
-                players.saveWithinTransaction(connection, tid, "PLAYER_HISTORY", 0, historicalPlayers);
-                players.saveWithinTransaction(connection, tid, "JUVENILE", 0, currentJuniors);
-                players.saveWithinTransaction(connection, tid, "JUVENILE_HISTORY", 0, historicalJuniors);
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
+                        typedCurrentPlayers, transferRounds, transferSellerTids, true);
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
+                        typedHistoricalPlayers, null, null, true);
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE",
+                        typedCurrentJuniors, null, null, true);
+                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE_HISTORY",
+                        typedHistoricalJuniors, null, null, true);
+                players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 users.saveWithinTransaction(connection, user);
                 connection.commit();
             } catch (Exception e) {
                 connection.rollback();
                 if (e instanceof SQLException) throw (SQLException)e;
                 if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
-                throw new SQLException("Cannot commit Asistente update for tid " + tid, e);
+                throw new SQLException("Cannot commit typed Asistente update for tid " + tid, e);
             } finally {
                 connection.setAutoCommit(true);
             }
         }
     }
 
-    private void assertUnchanged(Connection connection, int tid, String recordType,
-            Map<Integer, String> expected) throws SQLException {
-        if (expected == null) throw new IllegalArgumentException("Expected player state is required");
-        Map<Integer, String> current = players.loadWithinTransaction(connection, tid, recordType, 0);
+    private void assertRelationalUnchanged(Connection connection, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected typed player state is required");
+        Map<Integer, TeamPlayerRecord> current =
+                players.loadRelationalWithinTransaction(connection, tid, recordType);
         if (!current.equals(expected)) {
-            throw new SQLException("Team data changed during update: tid=" + tid + ", recordType=" + recordType);
+            throw new SQLException("Typed team data changed during update: tid=" + tid + ", recordType=" + recordType);
+        }
+    }
+
+    private static void assertTransferRoundsUnchanged(Connection connection, int tid,
+            Map<Integer, Integer> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected transfer provenance is required");
+        Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
+        try (java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT p.pid,MAX(p.transfer_round) FROM player_transfer_provenance p WHERE p.destination_tid=? " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid) GROUP BY p.pid")) {
+            query.setInt(1, tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
+            }
+        }
+        if (!current.equals(expected)) {
+            throw new SQLException("Player transfer provenance changed during update: tid=" + tid);
+        }
+    }
+
+    private static void assertTransferSellerTidsUnchanged(Connection connection, int tid,
+            Map<Integer, Integer> expected) throws SQLException {
+        if (expected == null) throw new IllegalArgumentException("Expected seller team provenance is required");
+        Map<Integer, Integer> current = new java.util.LinkedHashMap<Integer, Integer>();
+        try (java.sql.PreparedStatement query = connection.prepareStatement(
+                "SELECT p.pid,p.seller_tid FROM player_transfer_provenance p " +
+                "JOIN (SELECT pid,MAX(transfer_round) transfer_round FROM player_transfer_provenance " +
+                "WHERE destination_tid=? GROUP BY pid) latest " +
+                "ON latest.pid=p.pid AND latest.transfer_round=p.transfer_round " +
+                "WHERE p.destination_tid=? AND p.seller_tid IS NOT NULL " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_pending x WHERE x.destination_tid=p.destination_tid AND x.pid=p.pid) " +
+                "AND NOT EXISTS (SELECT 1 FROM player_transfer_lookup_none n WHERE n.destination_tid=p.destination_tid AND n.pid=p.pid)")) {
+            query.setInt(1, tid);
+            query.setInt(2, tid);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                while (result.next()) current.put(Integer.valueOf(result.getInt(1)), Integer.valueOf(result.getInt(2)));
+            }
+        }
+        if (!current.equals(expected)) {
+            throw new SQLException("Player seller provenance changed during update: tid=" + tid);
         }
     }
 

@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.HashMap;
 
 import javax.security.auth.login.LoginException;
 import javax.servlet.ServletException;
@@ -16,7 +15,9 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.acciones.asistente.Login;
+import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 
 public abstract class SERVLET_ASISTENTE extends HttpServlet {
@@ -27,7 +28,12 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	}
 	
 	protected Usuario getUsuario(HttpServletRequest request) {
-		return (Usuario)request.getSession().getAttribute("usuario");
+		Usuario usuario = (Usuario)request.getSession().getAttribute("usuario");
+		if (usuario != null && request.getAttribute("former_club_sharing_preference_refreshed") == null) {
+			request.setAttribute("former_club_sharing_preference_refreshed", Boolean.TRUE);
+			UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+		}
+		return usuario;
 	}
 
 	protected boolean admin(HttpServletRequest request) {
@@ -133,10 +139,8 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				// Error al acceder a Sokker: contraseña errónea, usuario baneado, sin equipo, en bancarrota...
 				synchronized (request.getSession().getServletContext()) {
 					String ip = getIP(request);
-					HashMap<String, String> ips = Util.leer_hashmap("IPs");
 					int penalizacion = this instanceof Login ? 1 : 4;
-					ips.put(ip, String.valueOf(Integer.valueOf(ips.getOrDefault(ip, "0")) + penalizacion));
-					Util.guardar_hashmap(ips, "IPs");
+					int penalizacionActual = LoginIpPenaltyDAO.incrementApplication(ip, penalizacion);
 
 					LoginExceptionExt ex = (LoginExceptionExt)e;
 					// Registramos el error si se ha escrito un usuario, sin conservar la contraseña enviada.
@@ -144,7 +148,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 						_log_linea(ex.getUsuario(), ex.getMessage());
 					}
 
-					if (Integer.valueOf(ips.get(ip)) >= 8) {
+					if (penalizacionActual >= 8) {
 						Usuario usuario = getUsuario(request);
 _log(request, "IP deshabilitada: " + ip);
 _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " + usuario.getLogin()));

@@ -19,6 +19,7 @@ import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
@@ -56,6 +57,14 @@ public class Asistente extends SERVLET_ASISTENTE {
 			}
 			Integer tid = usuario.getDef_tid();
 			AsistenteBO.setActualizado(request, usuario, null);
+			if (!juveniles) {
+				try {
+					request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue(), historico));
+				} catch (java.sql.SQLException e) {
+					throw new ServletException("No se pudieron cargar las etiquetas de jugadores", e);
+				}
+			}
 
 			if (juveniles) {
 				List<Juvenil> lista_juveniles = AsistenteBO.leer_juveniles(tid, historico, usuario);
@@ -76,7 +85,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
 				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores_resumen(tid, usuario.getDef_equipo(), historico, usuario);
-                // SQLite ya devuelve la plantilla ordenada por demarcación y valor.
+                Collections.sort(lista_jugadores, Jugador.getComparator());
                 // El histórico de entrenamiento se calcula solo al desplegar el jugador
                 // o solicitar su proyección.
 

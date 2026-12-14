@@ -142,7 +142,7 @@ public class EquipoBO {
 				navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/trainers.xml");
 			}
 
-			// Solo los clubes tienen escuela de juveniles; las selecciones no consultan este recurso.
+			// Solo los clubes tienen escuela de juveniles; las selecciones no disponen de este recurso.
 			if (AsistenteBO.debe_actualizar_juveniles(usuario.getDef_tid())) {
 				navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/juniors.xml");
 			}

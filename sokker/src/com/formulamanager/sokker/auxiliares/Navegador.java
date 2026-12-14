@@ -23,6 +23,7 @@ import com.gargoylesoftware.htmlunit.WebClient;
 import com.gargoylesoftware.htmlunit.WebRequest;
 import com.gargoylesoftware.htmlunit.util.NameValuePair;
 import com.gargoylesoftware.htmlunit.xml.XmlPage;
+import com.jayway.jsonpath.Configuration;
 
 public abstract class Navegador {
 	public static final String USER_AGENT = "Sokker Asistente (+https://raqueto.com/sokker/asistente)";
@@ -72,24 +73,41 @@ public abstract class Navegador {
 
 	protected abstract void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException;
 
+	/**
+	 * Serializa las credenciales como JSON real. La concatenación directa rompe
+	 * el cuerpo si la contraseña contiene comillas, barras inversas o controles.
+	 */
+	static String crear_cuerpo_login(String login, String password) throws LoginException {
+		if (login == null || login.isEmpty()) {
+			throw new LoginException("Sokker login is empty");
+		}
+		if (password == null || password.isEmpty()) {
+			throw new LoginException("Sokker password is empty");
+		}
+
+		LinkedHashMap<String, Object> payload = new LinkedHashMap<String, Object>();
+		payload.put("login", login);
+		payload.put("password", password);
+		payload.put("remember", Boolean.FALSE);
+		return Configuration.defaultConfiguration().jsonProvider().toJson(payload);
+	}
+
 	public WebClient hacer_login(String login, String password) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
 		WebClient navegador = crear_navegador();
+
 		try {
 			SokkerApiHttp.login(navegador, AsistenteBO.SOKKER_URL + "/api/auth/login", login, password);
 		} catch (SokkerApiHttp.HttpStatusException e) {
 			navegador.close();
-			if (e.getStatusCode() == 401) throw new LoginExceptionExt("Error when logging in to Sokker: bad password", login);
+			if (e.getStatusCode() == 401) {
+				throw new LoginExceptionExt("Error when logging in to Sokker: bad password", login);
+			}
 			throw e;
 		} catch (IOException e) {
 			navegador.close();
 			throw e;
 		}
-		try {
-			startXmlSession(navegador, AsistenteBO.SOKKER_URL, login, password);
-		} catch (IOException | LoginException e) {
-			navegador.close();
-			throw e;
-		}
+
 		return navegador;
 	}
 

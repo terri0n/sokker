@@ -363,7 +363,7 @@
 				url: "${pageContext.request.contextPath}/servlet/editar_jugador?pid=" + encodeURIComponent(id),
 				dataType: "html"
 			}).done(function(html) {
-				var popup = $(html).appendTo(document.body);
+				var popup = $(html).filter('#editar' + id).appendTo(document.body);
 				popup.css('left', boton.offset().left + boton.width() - popup.outerWidth());
 				popup.css('top', boton.offset().top + boton.outerHeight());
 				popup.slideDown('fast');
@@ -460,7 +460,43 @@
 			}
 		}
 
-		function cambiar_color(span) {
+		function cambiar_grupo(boton, groupId) {
+			let checked = get_checked();
+			if (checked) {
+				if (confirm('<fmt:message key="players.groups.assign_confirm" />')) {
+					location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + checked;
+				}
+			} else {
+				alert('<fmt:message key="players.groups.no_selection" />');
+			}
+		}
+				function cambiar_grupo_jugador(pid, groupId) {
+			if (confirm('<fmt:message key="players.groups.assign_confirm" />')) {
+				location.href = '${pageContext.request.contextPath}/asistente/cambiar_demarcacion?groupId=' + encodeURIComponent(groupId) + '&pids=' + encodeURIComponent(pid);
+			}
+		}
+
+		function gestionar_grupo(operacion, groupId) {
+			let nombre = null;
+			if (operacion === 'crear' || operacion === 'renombrar') {
+				nombre = prompt('<fmt:message key="players.groups.name" />');
+				if (nombre === null || nombre.trim() === '') return;
+			}
+			if (operacion === 'eliminar' && !confirm('<fmt:message key="players.groups.delete_confirm" />')) return;
+			const form = document.createElement('form');
+			form.method = 'post';
+			form.action = '${pageContext.request.contextPath}/asistente/gestionar_grupo_jugadores';
+			const fields = {operacion: operacion, groupId: groupId, nombre: nombre};
+			Object.keys(fields).forEach(function(key) {
+				if (fields[key] === null || fields[key] === undefined) return;
+				const input = document.createElement('input');
+				input.type = 'hidden'; input.name = key; input.value = fields[key];
+				form.appendChild(input);
+			});
+			document.body.appendChild(form);
+			form.submit();
+		}
+				function cambiar_color(span) {
 		    // Buscar el input de color dentro del mismo div .boton
 		    let colorInput = $(span).closest('.boton').find('input[type="color"]');
 		    let color = colorInput.val(); // tomamos el color ya seleccionado
@@ -1107,7 +1143,7 @@ request.setAttribute("j", new Jugador());
 			<%----------%>
 			<div class="menu" style="border-radius: 50px;">
 				<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
-					<img class="logo-sa" width="180" src="${pageContext.request.contextPath}/img/sa.webp" style="display: block; width: 180px; max-width: 100%; height: auto; margin: 0 auto;" />
+					<img width="175" src="${pageContext.request.contextPath}/img/sa.png" />
 				</div>
 			</div>
 
@@ -1470,22 +1506,15 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.GK %>" titulo="common.goalkeepers" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.DEF %>" titulo="common.defenders" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.MID %>" titulo="common.midfielders" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.ATT %>" titulo="common.forwards" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					<c:if test="${sessionScope.usuario.mostrar_banquillo}">
-						<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.BANQUILLO %>" titulo="common.bench" />
+				<c:forEach items="${grupos_jugadores}" var="grupo">
+						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
 						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
-					</c:if>
-					<xtag:jugadores demarcacion="<%= DEMARCACION_ASISTENTE.OTRA %>" titulo="common.other_position" />
-					<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
+					</c:forEach>
+					<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" />
 				</c:if>
-				<xtag:jugadores demarcacion="${null}" titulo="common.not_assigned" />
+				<c:if test="${not empty sessionScope.juveniles}">
+					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
+				</c:if>
 			</table>
 			<br />
 			
@@ -2022,36 +2051,22 @@ Thank you!</textarea>
 				<div class="boton" onclick="borrar_jugadores_click($(this))">
 					<fmt:message key="common.remove" />
 				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'GK')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.goalkeepers" /></fmt:param>
-					</fmt:message>
+				<div class="boton" onclick="gestionar_grupo('crear')">
+					<fmt:message key="players.groups.create" />
 				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'DEF')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.defenders" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'MID')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.midfielders" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'ATT')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.forwards" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'BANQUILLO')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.bench" /></fmt:param>
-					</fmt:message>
-				</div>
-				<div class="boton" onclick="cambiar_demarcacion($(this), 'OTRA')">
-					<fmt:message key="menu.set_as">
-						<fmt:param><fmt:message key="common.other_position" /></fmt:param>
-					</fmt:message>
-				</div>
+				<c:forEach items="${grupos_jugadores}" var="grupo">
+					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id})">
+						<fmt:message key="menu.set_as">
+							<fmt:param>
+								<c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose>
+							</fmt:param>
+						</fmt:message>
+						<c:if test="${empty grupo.code}">
+							<span class="material-icons vertical" title='<fmt:message key="players.groups.rename" />' onclick="event.stopPropagation(); gestionar_grupo('renombrar', ${grupo.id})">edit</span>
+							<span class="material-icons vertical" title='<fmt:message key="players.groups.delete" />' onclick="event.stopPropagation(); gestionar_grupo('eliminar', ${grupo.id})">delete</span>
+						</c:if>
+					</div>
+				</c:forEach>
 				<div class="boton">
 					<span onclick="cambiar_color($(this))">
 						<fmt:message key="menu.set_color" />
