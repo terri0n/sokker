@@ -228,13 +228,10 @@ public final class PersistenceRoundTrip {
             properties.store(output, null);
         }
 
-        byte[] initialBytes = Files.readAllBytes(initial.toPath());
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
-            require(initial.exists(), "Initial legacy source was deleted during import");
-            require(Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
-                    "Initial legacy source was modified during import");
+            require(!initial.exists(), "Initial legacy source was not retired after successful import");
             require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
                     "Initial legacy source was not imported into SQLite");
 
@@ -247,8 +244,8 @@ public final class PersistenceRoundTrip {
 
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
-            require(initial.exists() && Arrays.equals(initialBytes, Files.readAllBytes(initial.toPath())),
-                    "Repeated initialization changed or deleted the original source");
+            require(!initial.exists(),
+                    "Repeated initialization recreated or retained the retired legacy source");
             require(late.exists(), "A post-migration file was unexpectedly treated as a legacy source");
             require(!SqlitePersistence.exists(late),
                     "A post-migration .properties file was imported into the SQLite store");
