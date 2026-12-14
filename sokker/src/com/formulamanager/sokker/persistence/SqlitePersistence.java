@@ -93,9 +93,33 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
-        requireCompleteDomainImports(asistenteMigrationRoot);
-        cleanupLegacyStorage(asistenteMigrationRoot, factorxSourceRoot);
+        boolean asistenteCleanupDone = migrationCompleted(
+                asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed");
+        boolean factorxCleanupDone = migrationCompleted(
+                factorxDatabase, "factorx_migration", "legacy_storage_cleanup_completed");
+
+        // Normal startup of an already-cut-over installation must be cheap and
+        // must not replay migration/cleanup checks against retired source files.
+        // The cleanup markers are written only after the legacy table/manifest
+        // transaction has committed in each database.
+        if (asistenteCleanupDone && factorxCleanupDone) {
+            asistenteDatabase.verifySchema();
+            factorxDatabase.verifySchema();
+            verifyDatabaseIntegrity(asistenteDatabase, true);
+            verifyDatabaseIntegrity(factorxDatabase, false);
+            try (Connection connection = asistenteDatabase.openConnection()) {
+                if (tableExists(connection, "team_player")) {
+                    throw new SQLException("SQLite cutover is marked complete, but obsolete table team_player still exists");
+                }
+            }
+        } else {
+            // First activation (or a migration that did not finish) still
+            // validates the source inventory and completes the one-time cutover.
+            verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
+            requireCompleteDomainImports(asistenteMigrationRoot);
+            cleanupLegacyStorage(asistenteMigrationRoot, factorxSourceRoot);
+        }
+
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
     }
@@ -659,7 +683,9 @@ public final class SqlitePersistence {
         }
         try {
             return migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
-                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated");
+                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")
+                    && migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")
+                    && migrationCompleted(factorxDatabase, "factorx_migration", "legacy_storage_cleanup_completed");
         } catch (SQLException e) {
             // A missing/corrupt schema must never be reported as COMPLETED.
             return false;
