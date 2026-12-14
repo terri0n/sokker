@@ -1,6 +1,9 @@
 import java.io.File;
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 
+import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 
 public final class SqliteMigrationLifecycleHarness {
@@ -26,6 +29,30 @@ public final class SqliteMigrationLifecycleHarness {
             require(factorxDb.isFile(), "Explicit migration did not create factorx.db");
             require(SqlitePersistence.isMigrationCompleted(),
                     "Successful migration was not recognized as completed");
+
+            require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
+                    "Application migration must not create or manage the administrator's manual backup");
+            require(!new File(factorx, "sqlite-migration-backup.zip").exists(),
+                    "Factor X migration must not create or manage the administrator's manual backup");
+
+            // Simulate an installation migrated by the previous release: both
+            // data-completion markers exist, but no backup archive/marker exists.
+            // The newer release must activate directly without asking to migrate
+            // again or managing the administrator's manual backups.
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement delete = connection.prepareStatement(
+                         "DELETE FROM migration_marker WHERE name=?")) {
+                delete.setString(1, "legacy_source_backup_created");
+                delete.executeUpdate();
+            }
+            SqlitePersistence.shutdown();
+            SqlitePersistence.configure(asistente, factorx);
+            require(SqlitePersistence.isConfigured(),
+                    "Existing databases were not configured after an application upgrade");
+            require(SqlitePersistence.isMigrationCompleted(),
+                    "Previously migrated SQLite databases must activate without backup markers");
+            require(!new File(asistente, "sqlite-migration-backup.zip").exists(),
+                    "Startup must not create a manual backup archive");
             System.out.println("SqliteMigrationLifecycleHarness: OK");
         } finally {
             SqlitePersistence.shutdown();
