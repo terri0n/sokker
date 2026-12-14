@@ -93,8 +93,8 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        requireCompleteDomainImports();
         verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
+        requireCompleteDomainImports(asistenteMigrationRoot);
         cleanupLegacyStorage(asistenteMigrationRoot, factorxSourceRoot);
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
@@ -199,8 +199,8 @@ public final class SqlitePersistence {
         }
 
         reportPhase(progress, "Verificando inventario, hashes, round-trip e integridad referencial");
-        requireCompleteDomainImports();
         verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
+        requireCompleteDomainImports(asistenteRoot);
 
         reportPhase(progress, "Eliminando almacenamiento legacy ya migrado");
         cleanupLegacyStorage(asistenteRoot, currentFactorxRoot);
@@ -286,14 +286,12 @@ public final class SqlitePersistence {
      * All typed imports must have committed before legacy files or the old
      * serialized player table can be retired.
      */
-    private static void requireCompleteDomainImports() throws SQLException {
+    private static void requireCompleteDomainImports(File asistenteRoot) throws IOException, SQLException {
         String[] asistenteMarkers = {
             "legacy_properties_migrated",
             "users_legacy_imported",
-            "test_users_legacy_imported",
             "player_groups_legacy_imported",
             "team_players_legacy_imported",
-            "test_players_legacy_imported",
             "user_scout_imported"
         };
         for (String marker : asistenteMarkers) {
@@ -301,10 +299,49 @@ public final class SqlitePersistence {
                 throw new SQLException("Cannot clean legacy storage: missing Asistente import marker " + marker);
             }
         }
+
+        // Older installations may have completed the account/player import
+        // before the dedicated test-user/test-player markers were introduced.
+        // A missing split marker is compatible only when no corresponding
+        // source remains, or every remaining source is checksum-verified in
+        // the import manifest. Unverified files must never be retired.
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "test_users_legacy_imported")
+                && !testSourcesAreImported(asistenteRoot, false)) {
+            throw new SQLException("Cannot clean legacy storage: test-user import is incomplete");
+        }
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "test_players_legacy_imported")
+                && !testSourcesAreImported(asistenteRoot, true)) {
+            throw new SQLException("Cannot clean legacy storage: test-player import is incomplete");
+        }
+
         if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "factorx-normalized-v1")) {
             throw new SQLException("Cannot clean legacy storage: Factor X relational import is incomplete");
         }
+    }
+
+    private static boolean testSourcesAreImported(File root, boolean players)
+            throws IOException, SQLException {
+        Map<String, File> files = LegacyPropertiesFiles.list(root, null, true);
+        Map<String, File> testSources = new java.util.LinkedHashMap<String, File>();
+        for (Map.Entry<String, File> entry : files.entrySet()) {
+            String path = entry.getKey().replace('\\\\', '/');
+            boolean testSource = players
+                    ? TeamPlayerDAO.isManagedPath(path) && path.startsWith("prueba/")
+                    : path.matches("prueba/[0-9]+\\\\.properties");
+            if (testSource) testSources.put(path, entry.getValue());
+        }
+        if (testSources.isEmpty()) return true;
+
+        try (Connection connection = asistenteDatabase.openConnection()) {
+            if (!tableExists(connection, "legacy_import_manifest")) return false;
+            String domain = players ? "TEAM_PLAYER" : "USER";
+            for (Map.Entry<String, File> entry : testSources.entrySet()) {
+                if (!LegacyPropertiesFiles.verifyImport(connection, entry.getKey(), entry.getValue(), domain))
+                    return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -314,7 +351,7 @@ public final class SqlitePersistence {
      */
     private static void cleanupLegacyStorage(File asistenteRoot, File factorxRoot)
             throws IOException, SQLException {
-        requireCompleteDomainImports();
+        requireCompleteDomainImports(asistenteRoot);
         Map<String, File> factorxSources = LegacyPropertiesFiles.list(factorxRoot, null, true);
         for (String path : factorxSources.keySet()) {
             if (!FactorxDAO.isFactorxDocument(path)) {
