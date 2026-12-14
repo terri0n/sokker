@@ -283,7 +283,7 @@ public final class PersistenceRoundTrip {
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
         UsuarioBO.grabar_usuario(loadedAgain);
-        assertUserFutureData(userFile, originalUserBytes);
+        assertUserFutureData(userFile);
     }
 
     private static void trainingWeekInNonPrimaryFormationRoundTrip() throws Exception {
