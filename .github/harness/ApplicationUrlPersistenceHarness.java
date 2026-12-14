@@ -23,9 +23,6 @@ public final class ApplicationUrlPersistenceHarness {
             Path settings = root.resolve("settings.properties");
             byte[] settingsBytes = "theme=dark\\n".getBytes(StandardCharsets.ISO_8859_1);
             Files.write(settings, settingsBytes);
-            byte[] before = Files.readAllBytes(source);
-            long sourceModified = source.toFile().lastModified();
-
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
             ApplicationUrlDAO dao = new ApplicationUrlDAO(
@@ -57,50 +54,19 @@ public final class ApplicationUrlPersistenceHarness {
             Util.guardar_hashmap(updated, "URLs");
             require("https://sokker.org/training/".equals(dao.loadAll().get("training")),
                     "URL catalogue writes did not reach the relational table");
-            require(java.util.Arrays.equals(before, Files.readAllBytes(source)),
-                    "The original URLs.properties source was modified during import or updates");
+            require(!Files.exists(source) && !Files.exists(settings),
+                    "Imported legacy source files were not retired after successful cutover");
+            require("dark".equals(genericStore.load("settings.properties").getProperty("theme")),
+                    "Generic properties data was not retained in SQLite after source cleanup");
 
             SqlitePersistence.shutdown();
-            Files.write(source, (original + "tampered=true\\n").getBytes(StandardCharsets.ISO_8859_1));
-            boolean changedSourceRejected = false;
-            try {
-                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
-            } catch (Exception expected) {
-                changedSourceRejected = true;
-            }
-            require(changedSourceRejected && !SqlitePersistence.isMigrationCompleted(),
-                    "Restart must not activate SQLite when a retained source hash no longer matches");
-
-            SqlitePersistence.shutdown();
-            Files.write(source, before);
-            require(source.toFile().setLastModified(sourceModified), "Could not restore source timestamp fixture");
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
             require(SqlitePersistence.isMigrationCompleted(),
-                    "A restart with restored source files must be able to verify and activate");
-
-            SqlitePersistence.shutdown();
-            require(source.toFile().setLastModified(sourceModified + 2000L),
-                    "Could not modify source timestamp fixture");
-            boolean timestampChangeRejected = false;
-            try {
-                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
-            } catch (Exception expected) {
-                timestampChangeRejected = true;
-            }
-            require(timestampChangeRejected && !SqlitePersistence.isMigrationCompleted(),
-                    "Restart must reject activation when a retained source timestamp no longer matches");
-
-            SqlitePersistence.shutdown();
-            require(source.toFile().setLastModified(sourceModified), "Could not restore source timestamp");
-            Files.delete(settings);
-            boolean missingSourceRejected = false;
-            try {
-                SqlitePersistence.initialize(root.toFile(), factorx.toFile());
-            } catch (Exception expected) {
-                missingSourceRejected = true;
-            }
-            require(missingSourceRejected && !SqlitePersistence.isMigrationCompleted(),
-                    "Restart must reject activation when an imported source file is missing");
+                    "A clean restart must activate without legacy source files or manifests");
+            require("https://sokker.org/training/".equals(dao.loadAll().get("training")),
+                    "Restart lost the updated typed URL catalogue");
+            require(!Files.exists(source) && !Files.exists(settings),
+                    "Restart must not recreate or retain imported legacy source files");
         } finally {
             SqlitePersistence.shutdown();
             delete(root.toFile());
