@@ -27,6 +27,12 @@
 	
 	<div style="text-align: justify; max-height: 300px; overflow: auto;">
 		<div class="bloque">
+			<span class="fecha peque">2026-12-14</span>
+			<b>Sokker Asistente Turbo!</b>
+			<p>Sokker Asistente has been successfully migrated from text files to a database, resulting in a significant performance improvement. Enjoy it!</p>
+		</div>
+
+		<div class="bloque">
 			<span class="fecha peque">2025-11-06</span>
 			<b>New language <img src="${pageContext.request.contextPath}/img/banderas/SK.png" /> added.</b>
 			<p>Slovak is the latest language added to SA. Many thanks to Divoch for his great work!</p>
