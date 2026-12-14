@@ -169,7 +169,7 @@ final class LegacySourceBackup {
         }
     }
 
-    private static boolean hasMarker(SqliteDatabase database, String table) throws SQLException {
+    static boolean hasMarker(SqliteDatabase database, String table) throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement("SELECT 1 FROM " + table + " WHERE name=?")) {
             query.setString(1, MARKER);
