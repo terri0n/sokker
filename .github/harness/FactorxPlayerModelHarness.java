@@ -179,9 +179,9 @@ public final class FactorxPlayerModelHarness {
                             "Both the populated source and empty alias placeholder must be accounted for in the import manifest");
                 }
             }
-            require(Files.exists(factorx.resolve("config.properties_inter"))
-                    && Files.exists(factorx.resolve("config.properties_venezuela")),
-                    "Factor X source files must remain untouched after alias-placeholder import");
+            require(!Files.exists(factorx.resolve("config.properties_inter"))
+                    && !Files.exists(factorx.resolve("config.properties_venezuela")),
+                    "Both populated and empty alias source files must be retired after verified import");
         } finally {
             SqlitePersistence.shutdown();
             FactorxJugadorBO.setPathBase(previousRoot);
