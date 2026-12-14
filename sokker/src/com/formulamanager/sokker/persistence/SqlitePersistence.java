@@ -323,6 +323,8 @@ public final class SqlitePersistence {
         }
         boolean compactRequired = !migrationCompleted(
                 asistenteDatabase, "migration_marker", "legacy_storage_compacted");
+        boolean factorxCompactRequired = !migrationCompleted(
+                factorxDatabase, "factorx_migration", "legacy_storage_compacted");
         boolean obsoleteTableFound;
         try (Connection connection = asistenteDatabase.openConnection()) {
             connection.setAutoCommit(false);
@@ -394,6 +396,13 @@ public final class SqlitePersistence {
             if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_compacted")) {
                 markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_compacted");
             }
+        }
+        if (factorxCompactRequired) {
+            try (Connection connection = factorxDatabase.openConnection();
+                 PreparedStatement vacuum = connection.prepareStatement("VACUUM")) {
+                vacuum.executeUpdate();
+            }
+            markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_storage_compacted");
         }
         try (Connection connection = asistenteDatabase.openConnection()) {
             if (tableExists(connection, "team_player")) {
