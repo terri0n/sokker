@@ -123,11 +123,13 @@ final class LegacyPropertiesFiles {
             throw new IllegalStateException("SHA-256 is unavailable", impossible);
         }
         try (PreparedStatement query = connection.prepareStatement(
-                "SELECT sha256 FROM legacy_import_manifest WHERE path=? AND domain=?")) {
+                "SELECT sha256,source_modified_at FROM legacy_import_manifest WHERE path=? AND domain=?")) {
             query.setString(1, path);
             query.setString(2, domain);
             try (ResultSet result = query.executeQuery()) {
-                return result.next() && checksum.equals(result.getString(1));
+                return result.next()
+                        && checksum.equals(result.getString(1))
+                        && source.lastModified() == result.getLong(2);
             }
         }
     }
