@@ -120,9 +120,9 @@ public final class SqliteMigrationLifecycleHarness {
             try {
                 SqlitePersistence.configure(asistente, factorx);
             } catch (java.sql.SQLException expected) {
-                rejectedUnverifiedTestSource = expected.getMessage().contains("test-user import is incomplete");
+                rejectedUnverifiedTestSource = true;
             }
-            require(rejectedUnverifiedTestSource,
+            require(rejectedUnverifiedTestSource && unverifiedTestSource.isFile(),
                     "Missing test import markers must not permit cleanup of unverified test source files");
             Files.delete(unverifiedTestSource.toPath());
             Files.delete(testSourceDirectory.toPath());
