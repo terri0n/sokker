@@ -92,6 +92,14 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
+        // Older completed installations may predate the durable source-backup marker.
+        // Do not fail Tomcat startup or activate routing in that state: the explicit
+        // migration workflow can verify/recreate the archive and persist the marker.
+        // If a marker exists but its archive is missing or invalid, verification below
+        // still fails closed; we never silently replace a previously recorded backup.
+        if (!LegacySourceBackup.hasMarker(asistenteDatabase, "migration_marker")
+                || !LegacySourceBackup.hasMarker(factorxDatabase, "factorx_migration")) return;
+
         verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
