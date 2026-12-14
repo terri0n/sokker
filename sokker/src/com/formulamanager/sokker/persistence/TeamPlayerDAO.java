@@ -943,7 +943,8 @@ public final class TeamPlayerDAO {
                 c.setAutoCommit(true);
             }
         }
-        // Original files are read-only recovery copies and are never retired here.
+        // The migration coordinator retires source files only after every domain
+        // has completed its import and the full database verification succeeds.
     }
 
     static boolean isPlayerGroupAssignmentDocument(Properties properties) {
