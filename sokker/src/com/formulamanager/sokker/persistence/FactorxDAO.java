@@ -364,42 +364,51 @@ public final class FactorxDAO {
 
     private static void verifyPlayerRows(Connection c,List<JugadorFactorX> players,TIPO_FACTORX scope,
             String kind,int edition,int snapshot,String path) throws SQLException {
+        // The source document is indexed by its legacy list position, whereas
+        // the relational query is ordered by PID. Never compare those two
+        // independent orders: associate each expected row by its stable PID.
+        Map<Integer, JugadorFactorX> expectedByPid = new HashMap<Integer, JugadorFactorX>();
+        for (JugadorFactorX player : players) {
+            expectedByPid.put(player.getPid(), player);
+        }
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT * FROM factorx_player WHERE scope=? AND record_type=? AND edition=? AND snapshot_round=? ORDER BY pid")) {
             q.setString(1,scope.name());q.setString(2,kind);q.setInt(3,edition);q.setInt(4,snapshot);
             try (ResultSet r = q.executeQuery()) {
-                int index=0;
+                int verified = 0;
                 while (r.next()) {
-                    if (index>=players.size())
-                        throw new SQLException("Unexpected extra Factor X player row in " + path);
-                    JugadorFactorX expected=players.get(index++);
+                    int pid = r.getInt("pid");
+                    JugadorFactorX expected = expectedByPid.remove(pid);
+                    if (expected == null)
+                        throw new SQLException("Unexpected Factor X player row in " + path + " at PID " + pid);
+                    verified++;
                     JugadorFactorX original=expected.getOriginal();
-                    if (r.getInt("pid")!=expected.getPid().intValue()
-                            || !java.util.Objects.equals(r.getString("name"),expected.getNombre())
+                    if (!java.util.Objects.equals(r.getString("name"),expected.getNombre())
                             || !java.util.Objects.equals(r.getString("team"),expected.getEquipo())
                             || !java.util.Objects.equals(nullableInt(r,"tid"),expected.getTid())
                             || !java.util.Objects.equals(nullableInt(r,"age"),expected.getEdad())
                             || !java.util.Objects.equals(nullableInt(r,"value"),expected.getValor())
                             || !java.util.Objects.equals(nullableInt(r,"round_no"),expected.getJornada())
                             || !java.util.Objects.equals(r.getString("position"),expected.getDemarcacion()==null?null:expected.getDemarcacion().name())) {
-                        throw new SQLException("Factor X player core round-trip mismatch in " + path + " at PID " + expected.getPid());
+                        throw new SQLException("Factor X player core round-trip mismatch in " + path + " at PID " + pid);
                     }
                     for (String skill : SKILLS) {
                         if (!java.util.Objects.equals(nullableInt(r,skill),getSkill(expected,skill))
                                 || !java.util.Objects.equals(nullableInt(r,"original_"+skill),original==null?null:getSkill(original,skill))) {
                             throw new SQLException("Factor X skill round-trip mismatch in " + path
-                                    + " at PID " + expected.getPid() + " for " + skill);
+                                    + " at PID " + pid + " for " + skill);
                         }
                     }
                     if (!java.util.Objects.equals(nullableInt(r,"original_value"),original==null?null:original.getValor())
                             || !java.util.Objects.equals(nullableInt(r,"original_round"),original==null?null:original.getJornada())) {
                         throw new SQLException("Factor X original snapshot round-trip mismatch in " + path
-                                + " at PID " + expected.getPid());
+                                + " at PID " + pid);
                     }
                 }
-                if (index!=players.size())
+                if (!expectedByPid.isEmpty())
                     throw new SQLException("Factor X player count mismatch in " + path
-                            + ": expected " + players.size() + ", got " + index);
+                            + ": expected " + players.size() + ", got " + verified
+                            + "; missing PID " + expectedByPid.keySet().iterator().next());
             }
         }
     }
