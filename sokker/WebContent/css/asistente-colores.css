@@ -214,3 +214,174 @@
 .page-login #menu_principal .inicio_bloque.doble .boton_menu:hover {
   filter: brightness(1.13);
 }
+
+/* -------------------------------------------------------------------------
+   Degradados globales y estados claramente visibles.
+   Estas reglas se mantienen al final para prevalecer sobre los estilos base.
+   ------------------------------------------------------------------------- */
+
+/* Fondo general: profundidad azul sin perder la imagen clásica. */
+.page-assistant,
+.page-selection,
+.page-login,
+.page-ntdb {
+  background-color: #41637e;
+  background-image:
+    linear-gradient(135deg, rgba(28, 75, 108, .24) 0%, rgba(83, 155, 205, .08) 48%, rgba(20, 57, 83, .28) 100%),
+    url("../img/fondo.jpg");
+}
+
+/* Todas las superficies principales comparten una escala de azules claros. */
+.page-assistant .menu,
+.page-login .menu,
+.page-ntdb .menu,
+.page-assistant .assistant-content,
+.page-selection .assistant-content,
+.page-assistant .tabla,
+.page-selection .tabla,
+.page-login .tabla,
+.page-ntdb .tabla,
+.page-assistant .editar,
+.page-login .editar,
+.page-ntdb .editar {
+  background: linear-gradient(145deg, #f8fcff 0%, #edf6ff 52%, #ddeeff 100%);
+}
+
+/* Bloques, paneles y bandas: variaciones del mismo degradado. */
+.page-assistant .bloque.doble,
+.page-assistant .fin_bloque.doble,
+.page-login .inicio_bloque.doble,
+.page-login .fin_bloque.doble,
+.page-ntdb .bloque.doble,
+.page-ntdb .fin_bloque.doble {
+  background: linear-gradient(100deg, #f8fcff 0%, #edf6ff 48%, #ddeeff 100%);
+}
+
+/* Cabeceras y títulos azules con degradado continuo. */
+.page-assistant .cabecera,
+.page-login .cabecera,
+.page-ntdb .cabecera,
+.page-ntdb .titulo,
+.page-assistant #jugadores .cabecera_jugadores,
+.page-selection #jugadores .cabecera_jugadores {
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+  color: #fff;
+}
+
+/* Botones: regla común y explícita para cubrir botones, inputs y accesos. */
+.page-assistant .boton,
+.page-selection .boton,
+.page-login .boton,
+.page-ntdb .boton,
+.page-assistant button,
+.page-selection button,
+.page-login button,
+.page-ntdb button,
+.page-assistant input[type="submit"],
+.page-assistant input[type="button"],
+.page-selection input[type="submit"],
+.page-selection input[type="button"],
+.page-login input[type="submit"],
+.page-login input[type="button"],
+.page-ntdb input[type="submit"],
+.page-ntdb input[type="button"] {
+  background: linear-gradient(180deg, #ffffff 0%, #dceefa 48%, #b9d9ef 100%) !important;
+  border: 1px solid #6f9fbd !important;
+  color: #174d70 !important;
+  box-shadow: 0 2px 5px rgba(20, 60, 88, .2) !important;
+}
+.page-assistant .boton:hover,
+.page-selection .boton:hover,
+.page-login .boton:hover,
+.page-ntdb .boton:hover,
+.page-assistant button:hover,
+.page-selection button:hover,
+.page-login button:hover,
+.page-ntdb button:hover,
+.page-assistant input[type="submit"]:hover,
+.page-assistant input[type="button"]:hover,
+.page-selection input[type="submit"]:hover,
+.page-selection input[type="button"]:hover,
+.page-login input[type="submit"]:hover,
+.page-login input[type="button"]:hover,
+.page-ntdb input[type="submit"]:hover,
+.page-ntdb input[type="button"]:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #c9e7f8 48%, #94c5e5 100%) !important;
+  border-color: #397da9 !important;
+  color: #103e5d !important;
+  box-shadow: 0 3px 9px rgba(20, 60, 88, .28) !important;
+}
+
+/* Botones de menú: azul Sokker, diferenciados de los botones neutros. */
+.page-assistant .boton_menu,
+.page-selection .boton_menu,
+.page-login .boton_menu,
+.page-ntdb .boton_menu {
+  background: linear-gradient(180deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
+  border: 1px solid #28658f !important;
+  color: #fff !important;
+  box-shadow: 0 2px 6px rgba(8, 45, 72, .28) !important;
+}
+.page-assistant .boton_menu:hover,
+.page-selection .boton_menu:hover,
+.page-login .boton_menu:hover,
+.page-ntdb .boton_menu:hover {
+  background: linear-gradient(180deg, #91cbed 0%, #68add8 48%, #4389ba 100%) !important;
+  color: #fff !important;
+}
+
+/* La pestaña activa usa el tono claro del bloque, no el azul oscuro inactivo. */
+.page-assistant .seleccionada,
+.page-selection .seleccionada,
+.page-login .seleccionada,
+.page-ntdb .seleccionada,
+.page-assistant .cabecera.seleccionada,
+.page-login .cabecera.seleccionada,
+.page-ntdb .cabecera.seleccionada,
+.page-assistant #menu_principal .seleccionada,
+.page-login #menu_principal .seleccionada,
+.page-ntdb #menu_principal .seleccionada {
+  background: linear-gradient(100deg, #f8fcff 0%, #edf6ff 48%, #ddeeff 100%) !important;
+  border: 1px solid rgba(63, 105, 133, .38);
+  color: #263746 !important;
+  box-shadow: inset 0 -2px 0 rgba(57, 125, 169, .28);
+}
+.page-assistant .seleccionada a,
+.page-selection .seleccionada a,
+.page-login .seleccionada a,
+.page-ntdb .seleccionada a,
+.page-assistant .cabecera.seleccionada a,
+.page-login .cabecera.seleccionada a,
+.page-ntdb .cabecera.seleccionada a {
+  color: #164f78 !important;
+}
+
+/* Fondo del contenedor del logo: degradado azul, sin alterar el logotipo. */
+.page-login .login-logo-shell {
+  background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
+  border: 1px solid #28658f;
+  color: #fff;
+}
+
+/* Cabeceras de tabla y filas conservan bandas graduadas, no planos aislados. */
+.page-assistant .fondo_tabla thead th,
+.page-assistant .fondo_tabla tfoot th,
+.page-selection .fondo_tabla thead th,
+.page-selection .fondo_tabla tfoot th,
+.page-login .fondo_tabla thead th,
+.page-login .fondo_tabla tfoot th,
+.page-ntdb .fondo_tabla thead th,
+.page-ntdb .fondo_tabla tfoot th {
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+}
+.page-assistant .fondo_tabla tbody tr:nth-child(odd),
+.page-login .fondo_tabla tbody tr:nth-child(odd),
+.page-ntdb .fondo_tabla tbody tr:nth-child(odd) {
+  background: linear-gradient(90deg, #ddeeff 0%, #eaf5fc 100%);
+}
+.page-assistant .fondo_tabla tbody tr:nth-child(even),
+.page-login .fondo_tabla tbody tr:nth-child(even),
+.page-ntdb .fondo_tabla tbody tr:nth-child(even) {
+  background: linear-gradient(90deg, #f8fcff 0%, #edf6ff 100%);
+}
+
