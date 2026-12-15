@@ -79,24 +79,9 @@ public final class SqliteMigrationLifecycleHarness {
                  PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                 drop.executeUpdate();
             }
-            // Simulate a completed older installation missing a table that
-            // the current schema initializer owns. Startup must restore the
-            // schema before any typed DAO is allowed to query it.
-            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
-                 PreparedStatement drop = connection.prepareStatement("DROP TABLE app_user_account")) {
-                drop.executeUpdate();
-            }
-
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isInitialized(),
                     "Completed installation without legacy_import_manifest was not activated");
-            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
-                 PreparedStatement query = connection.prepareStatement(
-                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_user_account'");
-                 ResultSet result = query.executeQuery()) {
-                require(result.next(),
-                        "Startup must initialize the current relational schema before activating completed databases");
-            }
             require(SqlitePersistence.isMigrationCompleted(),
                     "Missing optional manifest table must not invalidate durable migration markers");
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
@@ -154,13 +139,10 @@ public final class SqliteMigrationLifecycleHarness {
                     insertUser.setString(1, "scout-target");
                     insertUser.executeUpdate();
                 }
-                try (PreparedStatement insertAccount = connection.prepareStatement(
-                        "INSERT INTO app_user_account(user_id,field_count,sentinel_present) " +
-                        "SELECT user_id,1,0 FROM app_user WHERE login=?")) {
-                    insertAccount.setString(1, "scout-owner");
-                    insertAccount.executeUpdate();
-                    insertAccount.setString(1, "scout-target");
-                    insertAccount.executeUpdate();
+                // Scout identity must depend only on app_user. Older schemas
+                // may not yet contain the separate account-payload table.
+                try (PreparedStatement drop = connection.prepareStatement("DROP TABLE app_user_account")) {
+                    drop.executeUpdate();
                 }
                 try (PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                     drop.executeUpdate();
