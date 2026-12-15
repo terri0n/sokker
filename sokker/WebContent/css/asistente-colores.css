@@ -26,7 +26,7 @@
 .page-assistant .assistant-content,
 .page-selection .assistant-content {
   /* Deja visible el fondo clásico sin perder legibilidad del contenido. */
-  background: rgba(222,239,251,.90);
+  background: rgba(177,207,230,.96);
   border-color: rgba(63,105,133,.28);
   box-shadow: 0 4px 18px rgba(20,48,68,.14);
 }
@@ -235,7 +235,7 @@
 .page-assistant .assistant-content,
 .page-selection .assistant-content {
   /* Deja visible el fondo clásico sin perder legibilidad del contenido. */
-  background: rgba(222,239,251,.90);
+  background: rgba(177,207,230,.96);
   border-color: rgba(63,105,133,.28);
   box-shadow: 0 4px 18px rgba(20,48,68,.14);
 }
@@ -431,16 +431,15 @@ body.page-assistant {
 }
 
 /* El logo es el único bloque con el degradado azul oscuro del login. */
-.page-assistant #menu > .menu:first-child > .bloque.doble {
-  background: linear-gradient(135deg, #28648e 0%, #397da9 52%, #539bcd 100%) !important;
-  border-color: #245879;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 10px rgba(15,45,68,.24);
-  color: #fff;
+.page-assistant #menu > .menu:first-child {
+  background: linear-gradient(100deg, #245675 0%, #315f7d 48%, #397da9 100%);
+  border-color: #204b68;
+  box-shadow: 0 3px 12px rgba(15,45,68,.24);
 }
 
 /* El panel principal de jugadores gana un matiz azul, sin perder transparencia. */
 .page-assistant .assistant-content {
-  background: rgba(222,239,251,.90);
+  background: rgba(177,207,230,.96);
 }
 
 /* También el bloque lateral de controles de jugadores mantiene el mismo tono. */
