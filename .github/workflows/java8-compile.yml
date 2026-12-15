@@ -210,6 +210,7 @@ jobs:
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerGroupHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxPlayerModelHarness
+          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxMigrationOrderHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteBackupHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteUserRoundTripHarness
           java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AsistenteUpdateAtomicityHarness
