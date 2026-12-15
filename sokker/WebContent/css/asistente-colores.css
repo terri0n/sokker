@@ -446,3 +446,11 @@ body.page-assistant {
 .page-assistant #menu > .menu:nth-of-type(3) {
   background: linear-gradient(100deg, #e5f2fcf2 0%, #dcecf9f2 48%, #cfe4f5f2 100%);
 }
+
+/* Las filas de jugadores acompañan el nuevo fondo azul del panel. */
+.page-assistant #jugadores tr.par td {
+  background-color: #c9e0f1;
+}
+.page-assistant #jugadores tr.impar td {
+  background-color: #d8e9f6;
+}
