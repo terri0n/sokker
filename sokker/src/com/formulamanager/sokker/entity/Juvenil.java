@@ -48,7 +48,11 @@ public class Juvenil extends Jugador {
 
 	public Juvenil(int pid, List<String> valores, boolean primero, String nombre, Usuario usuario) {
 		setPid(pid);
-		setTid(usuario == null ? null : usuario.getDef_tid());
+		if (usuario == null) throw new IllegalArgumentException("A junior requires an owner");
+		Integer tid = usuario.getDef_tid();
+		if (tid == null || tid.intValue() <= 0)
+			throw new IllegalArgumentException("A junior requires an owner with a valid team TID");
+		setTid(tid);
 		setUsuario(usuario);
 		int i = 0;
 
