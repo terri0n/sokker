@@ -1507,9 +1507,8 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-				<c:forEach items="${grupos_jugadores}" var="grupo">
-						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
-						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
+				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
+						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
 					</c:forEach>
 					<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" />
 				</c:if>
