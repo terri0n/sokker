@@ -16,13 +16,14 @@ import com.formulamanager.sokker.persistence.SqlitePersistence;
 
 /**
  * Keeps the whole application unavailable until both SQLite databases report
- * a completed migration. Only the migration screen and its status/start requests
- * are reachable before that point.
+ * a completed migration. Only the maintenance logo and migration screen are
+ * reachable before that point.
  */
 @WebFilter(urlPatterns = {"/*"})
 public class MigrationAvailabilityFilter implements Filter {
 
     private static final String MIGRATION_PATH = "/admin/migracion-sqlite";
+    private static final String MAINTENANCE_LOGO_PATH = "/img/sa.webp";
 
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
@@ -36,7 +37,7 @@ public class MigrationAvailabilityFilter implements Filter {
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
         String path = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
-        if (MIGRATION_PATH.equals(path)) {
+        if (MIGRATION_PATH.equals(path) || MAINTENANCE_LOGO_PATH.equals(path)) {
             chain.doFilter(request, response);
             return;
         }
