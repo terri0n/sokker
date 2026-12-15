@@ -209,23 +209,35 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
      * for the comparison indicators. Older training history is loaded only
      * by the per-player expansion endpoint.
      */
-    public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
-        if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+	public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
+		long perfTotal = System.nanoTime();
+		if (usuario != null) {
+			long perfPreferencia = System.nanoTime();
+			UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
+			System.out.printf("[PERF][jugadores] refrescar preferencia: %.1f ms%n", (System.nanoTime() - perfPreferencia) / 1_000_000.0);
+		}
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
-            TeamPlayerDAO dao = team_player_dao();
-            Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
-            for (TeamPlayerRecord record : relational.values()) {
+			long perfDao = System.nanoTime();
+			TeamPlayerDAO dao = team_player_dao();
+			System.out.printf("[PERF][jugadores] abrir DAO SQLite: %.1f ms%n", (System.nanoTime() - perfDao) / 1_000_000.0);
+			long perfQuery = System.nanoTime();
+			Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
+			System.out.printf("[PERF][jugadores] loadRelationalSummary: %.1f ms (%d registros)%n", (System.nanoTime() - perfQuery) / 1_000_000.0, relational.size());
+			long perfMapping = System.nanoTime();
+			for (TeamPlayerRecord record : relational.values()) {
                 // The table does not need former-club accounts or transfer
                 // provenance. They are resolved lazily by leer_jugador when
                 // the user expands this player's training history.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
                 if (equipo != null) jugador.setEquipo(equipo);
-                jugadores.add(jugador);
-            }
-            return jugadores;
-        } catch (SQLException e) {
+				jugadores.add(jugador);
+			}
+			System.out.printf("[PERF][jugadores] convertir registros a Jugador: %.1f ms%n", (System.nanoTime() - perfMapping) / 1_000_000.0);
+			System.out.printf("[PERF][jugadores] leer_jugadores_resumen total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
+			return jugadores;
+		} catch (SQLException e) {
             throw new IllegalStateException("Error leyendo el resumen de jugadores del equipo " + tid, e);
         } catch (IOException e) {
             throw new IllegalStateException("Persistencia SQLite no disponible para el equipo " + tid, e);
