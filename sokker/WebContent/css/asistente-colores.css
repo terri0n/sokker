@@ -439,7 +439,7 @@ body.page-assistant {
 
 /* El panel principal de jugadores gana un matiz azul, sin perder transparencia. */
 .page-assistant .assistant-content {
-  background: rgba(177,207,230,.96);
+  background: rgba(177,207,230,.5);
 }
 
 /* También el bloque lateral de controles de jugadores mantiene el mismo tono. */
