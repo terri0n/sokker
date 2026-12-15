@@ -160,6 +160,7 @@ jobs:
             .github/harness/JugadorPersistenceContractHarness.java \
             .github/harness/TeamPlayerRelationalHarness.java \
             .github/harness/FactorxPlayerModelHarness.java \
+            .github/harness/FactorxMigrationOrderHarness.java \
             .github/harness/SqliteBackupHarness.java \
             .github/harness/SqliteUserRoundTripHarness.java \
             .github/harness/AsistenteUpdateAtomicityHarness.java \
