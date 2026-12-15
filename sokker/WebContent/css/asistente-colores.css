@@ -454,3 +454,11 @@ body.page-assistant {
 .page-assistant #jugadores tr.impar td {
   background-color: #d8e9f6;
 }
+
+
+/* Se elimina la fila vacía entre grupos; su altura se conserva como espacio
+   transparente antes de la cabecera del siguiente grupo. */
+.page-assistant #jugadores thead.separador-grupo th.cabecera_jugadores {
+  border-top: 20px solid transparent;
+  background-clip: padding-box;
+}
