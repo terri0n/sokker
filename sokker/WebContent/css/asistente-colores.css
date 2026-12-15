@@ -202,3 +202,11 @@
 .page-ntdb .titulo {
   background: #539bcd;
 }
+
+
+/* El logo del login queda en una única superficie neutra, sin la tarjeta interior. */
+.page-login .login-logo-shell {
+  background: rgba(215, 222, 227, .94);
+  border-color: rgba(63, 85, 101, .34);
+  box-shadow: 0 3px 12px rgba(20, 40, 54, .16);
+}
