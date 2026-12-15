@@ -204,9 +204,28 @@
 }
 
 
-/* El logo del login queda en una única superficie neutra, sin la tarjeta interior. */
-.page-login .login-logo-shell {
-  background: rgba(215, 222, 227, .94);
-  border-color: rgba(63, 85, 101, .34);
-  box-shadow: 0 3px 12px rgba(20, 40, 54, .16);
+/* El login recupera el azul clásico de Sokker Asistente en sus superficies principales. */
+.page-login .login-logo-shell,
+.page-login #menu_principal .inicio_bloque.doble {
+  background: #539bcd;
+  border-color: #397da9;
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
+  color: #fff;
+}
+
+/* Mantener legibles los enlaces y etiquetas sobre el azul, sin teñir los campos. */
+.page-login #menu_principal .inicio_bloque.doble a,
+.page-login #menu_principal .inicio_bloque.doble label {
+  color: #fff;
+}
+.page-login #menu_principal .inicio_bloque.doble input:not([type="submit"]),
+.page-login #menu_principal .inicio_bloque.doble select,
+.page-login #menu_principal .inicio_bloque.doble textarea {
+  background: #fff;
+  color: #263746;
+}
+.page-login #menu_principal .inicio_bloque.doble input[type="submit"] {
+  border-color: #285f85;
+  background: #397da9;
+  color: #fff;
 }
