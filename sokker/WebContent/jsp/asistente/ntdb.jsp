@@ -42,7 +42,7 @@
 			border: 1px solid black;
 		}
 	</style>
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">\n\t<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?1">
 </head>
 
 <body class="page-ntdb">
