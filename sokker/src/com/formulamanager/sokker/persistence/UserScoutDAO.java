@@ -243,7 +243,13 @@ public final class UserScoutDAO {
                 }
                 File source = new File(root, "NTDB.properties");
                 Properties properties = source.isFile() ? LegacyPropertiesFiles.load(source) : null;
-                if (source.isFile()) LegacyPropertiesFiles.recordImport(c, "NTDB.properties", source, "USER_SCOUT");
+                // The import manifest was added after some installations had already
+                // migrated. Preserve scout import compatibility with those schemas:
+                // the durable marker and relational round-trip verification remain
+                // authoritative when this optional audit table is absent.
+                if (source.isFile() && LegacyPropertiesFiles.hasImportManifest(c)) {
+                    LegacyPropertiesFiles.recordImport(c, "NTDB.properties", source, "USER_SCOUT");
+                }
                 Set<Long> expectedOwners = new HashSet<Long>();
                 Map<Long, List<String>> expectedEdges = new HashMap<Long, List<String>>();
                 if (properties != null) {
