@@ -76,7 +76,8 @@
 }
 .page-assistant .equipo-titulo,
 .page-selection .equipo-titulo {
-  color: #244b66;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .72);
 }
 .page-assistant .equipo-titulo::after,
 .page-selection .equipo-titulo::after {
