@@ -12,6 +12,8 @@
 <%@ taglib uri="/WEB-INF/mistags.tld" prefix="tags" %>
 <%@ tag pageEncoding="UTF-8" %>
 
+
+<% long inicioRenderJugadoresTag = System.nanoTime(); %>
 <fmt:setBundle basename="com.formulamanager.sokker.idiomas.ApplicationResources" />
 <c:set var="MAX_ID_SELECCION"><%= NtdbBO.MAX_ID_SELECCION %></c:set>
 
@@ -281,4 +283,5 @@
 			<tbody id="tbody${j.pid}" style="display: none;" data-loaded="false"></tbody>
 		</c:if>
 	</c:forEach>
+<% System.out.printf("[PERF][JSP jugadores.tag] demarcacion=%s filas=%d: %.1f ms%n", demarcacion, lista.size(), (System.nanoTime() - inicioRenderJugadoresTag) / 1_000_000.0); %>
 <!-- </table> -->
