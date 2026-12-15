@@ -25,7 +25,8 @@
 }
 .page-assistant .assistant-content,
 .page-selection .assistant-content {
-  background: rgba(255,255,255,.96);
+  /* Deja visible el fondo clásico sin perder legibilidad del contenido. */
+  background: rgba(255,255,255,.86);
   border-color: rgba(63,105,133,.28);
   box-shadow: 0 4px 18px rgba(20,48,68,.14);
 }
@@ -233,7 +234,8 @@
    respirar el fondo sin convertirlo en una tarjeta blanca opaca. */
 .page-assistant .assistant-content,
 .page-selection .assistant-content {
-  background: rgba(255,255,255,.96);
+  /* Deja visible el fondo clásico sin perder legibilidad del contenido. */
+  background: rgba(255,255,255,.86);
   border-color: rgba(63,105,133,.28);
   box-shadow: 0 4px 18px rgba(20,48,68,.14);
 }
@@ -401,4 +403,15 @@
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
+}
+
+/* Centrado del logo y del contenido del bloque de jugadores. */
+.page-assistant #menu > .menu:first-child .bloque.doble {
+  text-align: center;
+}
+.page-assistant #menu > .menu:nth-of-type(3) > .cabecera {
+  text-align: center;
+}
+.page-assistant #menu > .menu:nth-of-type(3) > .bloque.doble {
+  text-align: center;
 }
