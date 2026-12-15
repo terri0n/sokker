@@ -351,7 +351,18 @@ public class Jugador implements Comparable<Jugador> {
 	 * @param edad_anterior Edad de la jornada anterior, para corregir los casos en los que se actualizó el equipo el jueves antes de cumplir años
 	 */
 	public Jugador(Integer pid, List<String> valores, boolean primero, String nombre, DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2, Integer edad_anterior) {
-        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, Integer.MAX_VALUE, false);
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, Integer.MAX_VALUE, false, true);
+    }
+
+    /**
+     * Legacy import constructor. Former-owner identity is retained without
+     * resolving the account while the importer holds its SQLite write transaction.
+     */
+    public Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
+            DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
+            Integer edad_anterior, boolean resolveFormerOwner) {
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior,
+                Integer.MAX_VALUE, false, resolveFormerOwner);
     }
 
     /**
@@ -361,12 +372,12 @@ public class Jugador implements Comparable<Jugador> {
     public Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
             DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
             Integer edad_anterior, int maxOriginales) {
-        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, maxOriginales, true);
+        this(pid, valores, primero, nombre, demarcacion, usuario, usuario2, edad_anterior, maxOriginales, true, true);
     }
 
     private Jugador(Integer pid, List<String> valores, boolean primero, String nombre,
             DEMARCACION_ASISTENTE demarcacion, Usuario usuario, Usuario usuario2,
-            Integer edad_anterior, int maxOriginales, boolean resumen) {
+            Integer edad_anterior, int maxOriginales, boolean resumen, boolean resolveFormerOwner) {
         try {
 			this.pid = pid;
 			this.usuario = usuario;
@@ -417,7 +428,7 @@ public class Jugador implements Comparable<Jugador> {
 						if (valores.get(i).startsWith("-")) {
 							String login2 = Util.nnvl(valores.get(i++).substring(1));
 							this.usuario2_login = login2;
-							if (login2 != null) {
+							if (login2 != null && resolveFormerOwner) {
 								this.usuario2 = UsuarioBO.leer_usuario(login2, false);
 							}
 						}
@@ -490,7 +501,7 @@ public class Jugador implements Comparable<Jugador> {
                     try {
                         Jugador anterior = new Jugador(pid, valores.subList(i, valores.size()), false,
                                 this.nombre, this.demarcacion, usuario, this.usuario2, edad,
-                                maxOriginales - 1, resumen);
+                                maxOriginales - 1, resumen, resolveFormerOwner);
                         if (Objects.equals(anterior.getJornada(), jornada)) campos_extra_serializacion = sublista;
                         else original = anterior;
                     } catch (RuntimeException formato_desconocido) {
