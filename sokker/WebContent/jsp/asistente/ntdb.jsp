@@ -42,9 +42,10 @@
 			border: 1px solid black;
 		}
 	</style>
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
 </head>
 
-<body>
+<body class="page-ntdb">
 	<div style="vertical-align: top; padding: 1px; text-align: center; margin: auto;">
 		<%@include file="ntdb_menu.jsp" %>
 
