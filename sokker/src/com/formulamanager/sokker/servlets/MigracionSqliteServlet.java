@@ -102,11 +102,18 @@ public class MigracionSqliteServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.setHeader("Cache-Control", "no-store");
-        HttpSession session = request.getSession(false);
-        boolean authorized = session != null
-                && Boolean.TRUE.equals(session.getAttribute(SESSION_AUTHORIZED));
+        // Create the session when the login page is first opened. This ensures
+        // the browser receives its session cookie before the subsequent POST
+        // and status-polling requests.
+        HttpSession session = request.getSession(true);
+        boolean authorized = Boolean.TRUE.equals(session.getAttribute(SESSION_AUTHORIZED));
 
         if (!authorized) {
+            if ("XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                        "La sesión de migración no está autorizada. Vuelve a cargar la página e inicia sesión.");
+                return;
+            }
             response.setContentType("text/html;charset=UTF-8");
             response.getWriter().write(renderLoginPage());
             return;
@@ -183,7 +190,7 @@ public class MigracionSqliteServlet extends HttpServlet {
                 + "<script>"
                 + "var endpoint=window.location.pathname,box=document.getElementById('progress'),button=document.getElementById('start'),timer=null;"
                 + "function show(text){box.textContent=text;}"
-                + "function poll(){fetch(endpoint,{cache:'no-store',credentials:'same-origin'}).then(function(r){"
+                + "function poll(){fetch(endpoint,{cache:'no-store',credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}}).then(function(r){"
                 + "if(!r.ok)throw new Error('No se pudo consultar el estado ('+r.status+')');return r.text();"
                 + "}).then(function(t){show(t.replace(/\\n/g,'\\n'));if(t.indexOf('COMPLETED')===0||t.indexOf('FAILED')===0){"
                 + "clearInterval(timer);button.disabled=false;} }).catch(function(e){show(e.message);});}"
