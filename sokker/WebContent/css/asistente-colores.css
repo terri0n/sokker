@@ -356,13 +356,6 @@
   color: #164f78 !important;
 }
 
-/* Fondo del contenedor del logo: degradado azul, sin alterar el logotipo. */
-.page-login .login-logo-shell,
-.page-assistant .login-logo-shell {
-  background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
-  border: 1px solid #28658f;
-  color: #fff;
-}
 
 /* Cabeceras de tabla y filas conservan bandas graduadas, no planos aislados. */
 .page-assistant .fondo_tabla thead th,
@@ -417,5 +410,11 @@
   background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%) !important;
   border-color: rgba(63, 105, 133, .34);
   box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
+}
+
+/* El logo es transparente: el degradado se aplica a su capa contenedora real. */
+.page-assistant #menu > .menu > .bloque.doble {
+  background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
+  border: 1px solid #28658f;
 }
 
