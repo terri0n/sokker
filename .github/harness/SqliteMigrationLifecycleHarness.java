@@ -79,10 +79,24 @@ public final class SqliteMigrationLifecycleHarness {
                  PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                 drop.executeUpdate();
             }
+            // Simulate a completed older installation missing a table that
+            // the current schema initializer owns. Startup must restore the
+            // schema before any typed DAO is allowed to query it.
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement drop = connection.prepareStatement("DROP TABLE app_user_account")) {
+                drop.executeUpdate();
+            }
 
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isInitialized(),
                     "Completed installation without legacy_import_manifest was not activated");
+            try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
+                 PreparedStatement query = connection.prepareStatement(
+                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_user_account'");
+                 ResultSet result = query.executeQuery()) {
+                require(result.next(),
+                        "Startup must initialize the current relational schema before activating completed databases");
+            }
             require(SqlitePersistence.isMigrationCompleted(),
                     "Missing optional manifest table must not invalidate durable migration markers");
             try (Connection connection = new SqliteDatabase(asistenteDb).openConnection();
