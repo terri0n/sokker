@@ -558,12 +558,19 @@ public final class TeamPlayerDAO {
      * needed for the comparison indicators. Older training history is loaded
      * by the per-player detail endpoint.
      */
-    public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
-            throws SQLException {
-        try (Connection c = database.openConnection()) {
-            return loadRelational(c, tid, recordType, 0, null, 2);
-        }
-    }
+	public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
+			throws SQLException {
+		long perfTotal = System.nanoTime();
+		long perfOpen = System.nanoTime();
+		try (Connection c = database.openConnection()) {
+			System.out.printf("[PERF][sqlite] abrir conexión resumen: %.1f ms%n", (System.nanoTime() - perfOpen) / 1_000_000.0);
+			long perfRead = System.nanoTime();
+			Map<Integer, TeamPlayerRecord> records = loadRelational(c, tid, recordType, 0, null, 2);
+			System.out.printf("[PERF][sqlite] consultas + materialización resumen: %.1f ms (%d jugadores)%n", (System.nanoTime() - perfRead) / 1_000_000.0, records.size());
+			System.out.printf("[PERF][sqlite] loadRelationalSummary total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
+			return records;
+		}
+	}
 
     /** Reads the current roster using the caller's active update transaction. */
     public Map<Integer, TeamPlayerRecord> loadRelationalWithinTransaction(
