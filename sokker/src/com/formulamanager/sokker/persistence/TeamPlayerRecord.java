@@ -150,7 +150,10 @@ public final class TeamPlayerRecord {
     }
 
     public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
-        if (player == null || player.getPid() == null || player.getTid() == null
+        if (player == null || player.getUsuario() == null) {
+            throw new IllegalArgumentException("A persisted player requires an owner");
+        }
+        if (player.getPid() == null || player.getTid() == null
                 || player.getPid().intValue() < 0 || player.getTid().intValue() < 0
                 || (!allowUnknownClubTid && player.getTid().intValue() == 0)
                 || datasetTid <= 0) {
