@@ -235,7 +235,7 @@
 .page-assistant .assistant-content,
 .page-selection .assistant-content {
   /* Deja visible el fondo clásico sin perder legibilidad del contenido. */
-  background: rgba(177,207,230,.96);
+  background: rgba(177,207,230,.5);
   border-color: rgba(63,105,133,.28);
   box-shadow: 0 4px 18px rgba(20,48,68,.14);
 }
@@ -439,7 +439,7 @@ body.page-assistant {
 
 /* El panel principal de jugadores gana un matiz azul, sin perder transparencia. */
 .page-assistant .assistant-content {
-  background: rgba(177,207,230,.96);
+  background: rgba(177,207,230,.5);
 }
 
 /* También el bloque lateral de controles de jugadores mantiene el mismo tono. */
