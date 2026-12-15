@@ -35,6 +35,7 @@
 <head>
 	<link href="//cdnjs.cloudflare.com/ajax/libs/font-awesome/4.1.0/css/font-awesome.min.css" rel="stylesheet">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?1">
 	<script src="//cdnjs.cloudflare.com/ajax/libs/jquery/2.1.0/jquery.min.js"></script>
 	<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -57,7 +58,7 @@
 	</style>
 </head>
 
-<body>
+<body class="page-ntdb">
 	<div style="vertical-align: top; padding: 1px; text-align: center; margin: auto;">
 		<%@include file="ntdb_menu.jsp" %>
 
