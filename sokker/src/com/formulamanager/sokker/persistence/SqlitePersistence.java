@@ -93,16 +93,6 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        // Existing databases may have been created by a release whose startup
-        // did not run the current schema initializer. Apply the current
-        // CREATE TABLE IF NOT EXISTS schema before any DAO touches typed tables.
-        // This does not create a new installation: both database files and
-        // their durable legacy migration markers were verified above.
-        // SqliteDatabase.initialize() also rejects unknown schema versions and
-        // identities instead of guessing how to upgrade an incompatible DB.
-        asistenteDatabase.initialize();
-        factorxDatabase.initialize();
-
         // Older completed installations may predate the dedicated scout
         // import marker. If cutover cleanup was already finalized, the legacy
         // source is intentionally gone and must not be re-imported. Otherwise,
