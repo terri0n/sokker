@@ -975,6 +975,7 @@ if (nuevo.getLesion() > 0) {
 		long ahora = System.currentTimeMillis();
 		Integer jornada = jornada_actual_cache;
 		if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
+			System.out.println("[PERF][jornada] cache HIT");
 			return jornada;
 		}
 
@@ -983,6 +984,7 @@ if (nuevo.getLesion() > 0) {
 			ahora = System.currentTimeMillis();
 			jornada = jornada_actual_cache;
 			if (jornada != null && ahora - jornada_actual_cache_timestamp < CACHE_JORNADA_ACTUAL_MS) {
+				System.out.println("[PERF][jornada] cache HIT (otra petición actualizó mientras esperaba)");
 				return jornada;
 			}
 
