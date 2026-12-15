@@ -193,6 +193,27 @@ public final class TeamPlayerRelationalHarness {
                         && restoredJunior.getCamposExtraSerializacion().contains("future-junior-field"),
                 "Junior-specific fields or history were not restored");
 
+        // The current-player table only needs youth histories belonging to
+        // players currently in the roster. Unrelated youth records must not be
+        // materialized when that subset is requested.
+        Juvenil matchingHistory = new Juvenil(9100, "Relational Junior", 1090, 16, 6, 1, true, owner);
+        matchingHistory.setTid(Integer.valueOf(123));
+        matchingHistory.setOriginal(oldJunior);
+        Juvenil unrelatedHistory = new Juvenil(9101, "Unrelated Junior", 1090, 16, 5, 2, true, owner);
+        unrelatedHistory.setTid(Integer.valueOf(123));
+        Juvenil unrelatedPrevious = new Juvenil(9101, "Unrelated Junior", 1070, 16, 4, 1, true, owner);
+        unrelatedPrevious.setTid(Integer.valueOf(123));
+        unrelatedHistory.setOriginal(unrelatedPrevious);
+        Map<Integer, TeamPlayerRecord> juniorHistory = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        juniorHistory.put(Integer.valueOf(9100), TeamPlayerRecord.fromEntity(matchingHistory));
+        juniorHistory.put(Integer.valueOf(9101), TeamPlayerRecord.fromEntity(unrelatedHistory));
+        dao.saveRelational(123, "JUVENILE_HISTORY", juniorHistory);
+        Map<Integer, TeamPlayerRecord> matchingOnly = dao.loadRelationalByNames(123, "JUVENILE_HISTORY", 0,
+                java.util.Collections.singleton("Relational Junior"));
+        require(matchingOnly.size() == 1 && matchingOnly.containsKey(Integer.valueOf(9100))
+                        && matchingOnly.get(Integer.valueOf(9100)).snapshots.size() == 2,
+                "Name-filtered junior history loaded unrelated records or lost the matching history chain");
+
         // Transfer provenance remains while either typed current or history
         // dataset contains the player, and is removed after both disappear.
         TeamPlayerRecord transferRecord = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
