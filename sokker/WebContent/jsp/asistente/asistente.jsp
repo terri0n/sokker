@@ -76,7 +76,7 @@
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?9">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?10">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
 	<c:if test="${pageContext.request.serverName != 'localhost'}">
@@ -1509,9 +1509,8 @@ request.setAttribute("j", new Jugador());
 
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
-				<c:forEach items="${grupos_jugadores}" var="grupo">
-						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" />
-						<tr><td class="fijo" colspan="100">&nbsp;</td></tr>
+				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
+						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
 					</c:forEach>
 					<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" />
 				</c:if>
