@@ -122,7 +122,9 @@ public class Asistente extends SERVLET_ASISTENTE {
 			}
 			
 			System.out.printf("[PERF][asistente] preparar respuesta total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
+			long perfForward = System.nanoTime();
 			request.getRequestDispatcher("/jsp/asistente/asistente.jsp").forward(request, response);
+			System.out.printf("[PERF][asistente] render JSP completo (forward): %.1f ms%n", (System.nanoTime() - perfForward) / 1_000_000.0);
 		}
 	}
 
