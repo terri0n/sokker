@@ -175,8 +175,8 @@
 }
 
 .page-login #menu_principal .inicio_bloque.doble {
-  /* Banda neutra más marcada: el bloque debe distinguirse del fondo y de sus controles. */
-  background: #ddeeffdd;
+  /* Degradado clásico del bloque, con la banda neutra algo más marcada. */
+  background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%);
   border-color: rgba(63, 105, 133, .34);
   box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
   color: #263746;
