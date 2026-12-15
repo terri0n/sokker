@@ -11,6 +11,7 @@
 <%@ attribute name="grupoId" type="java.lang.Integer" required="false" %>
 <%@ attribute name="grupoCodigo" type="java.lang.String" required="false" %>
 <%@ attribute name="titulo" type="java.lang.String" required="true" %>
+<%@ attribute name="separador" type="java.lang.Boolean" required="false" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%-- Tabla de banderas locales indexada por ID de país Sokker --%>
 <c:set var="banderas" value="<%= NtdbBO.BANDERAS %>" />
@@ -40,7 +41,7 @@ if (grupoId != null) {
 request.setAttribute("lista", lista);
 %>
 
-	<thead>
+	<thead class="${separador ? 'separador-grupo' : ''}">
 		<tr>
 			<th class="cabecera_jugadores fijo"
 				<c:if test="${empty sessionScope.juveniles}">
