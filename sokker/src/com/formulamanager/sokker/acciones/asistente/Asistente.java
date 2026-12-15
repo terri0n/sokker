@@ -42,6 +42,8 @@ public class Asistente extends SERVLET_ASISTENTE {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		final long perfTotal = System.nanoTime();
+		long perfBlock = perfTotal;
 		if (!login(request)) {
 			request.getRequestDispatcher("/jsp/asistente/login.jsp").forward(request, response);
 		} else {
@@ -55,12 +57,20 @@ public class Asistente extends SERVLET_ASISTENTE {
 			if (usuario.getDef_tid() > NtdbBO.MAX_ID_SELECCION) {
 				UsuarioBO.cargar_scouts(usuario);
 			}
+			System.out.printf("[PERF][asistente] cargar_scouts: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+			perfBlock = System.nanoTime();
 			Integer tid = usuario.getDef_tid();
 			AsistenteBO.setActualizado(request, usuario, null);
+			System.out.printf("[PERF][asistente] setActualizado: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+			perfBlock = System.nanoTime();
 			if (!juveniles) {
 				try {
 					request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+					System.out.printf("[PERF][asistente] obtenerGrupos: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+					perfBlock = System.nanoTime();
 					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue(), historico));
+					System.out.printf("[PERF][asistente] obtenerAsignaciones: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+					perfBlock = System.nanoTime();
 				} catch (java.sql.SQLException e) {
 					throw new ServletException("No se pudieron cargar las etiquetas de jugadores", e);
 				}
@@ -85,7 +95,11 @@ public class Asistente extends SERVLET_ASISTENTE {
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
 				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores_resumen(tid, usuario.getDef_equipo(), historico, usuario);
+				System.out.printf("[PERF][asistente] leer_jugadores_resumen: %.1f ms (%d jugadores)%n", (System.nanoTime() - perfBlock) / 1_000_000.0, lista_jugadores.size());
+				perfBlock = System.nanoTime();
                 Collections.sort(lista_jugadores, Jugador.getComparator());
+				System.out.printf("[PERF][asistente] ordenar_jugadores: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+				perfBlock = System.nanoTime();
                 // El histórico de entrenamiento se calcula solo al desplegar el jugador
                 // o solicitar su proyección.
 
@@ -96,6 +110,8 @@ public class Asistente extends SERVLET_ASISTENTE {
 						nombres_jugadores.add(jugador.getNombre());
 					}
 					List<Juvenil> lista_juveniles_historico = AsistenteBO.leer_juveniles(tid, true, usuario, nombres_jugadores);
+					System.out.printf("[PERF][asistente] leer_juveniles_historico: %.1f ms (%d juveniles)%n", (System.nanoTime() - perfBlock) / 1_000_000.0, lista_juveniles_historico.size());
+					perfBlock = System.nanoTime();
 				
 					// Asociamos los juveniles a los jugadores
 					HashMap<String, Juvenil> hm_juveniles = new HashMap<>();
@@ -109,13 +125,20 @@ public class Asistente extends SERVLET_ASISTENTE {
 							jug.setJuvenil(juv);
 						}
 					}
+					System.out.printf("[PERF][asistente] asociar_historial_juveniles: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+					perfBlock = System.nanoTime();
 				}
 				
 				request.setAttribute("jugadores", lista_jugadores);
 				request.setAttribute("salario_jugadores", getSalario(lista_jugadores));
+				System.out.printf("[PERF][asistente] salario jugadores: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+				perfBlock = System.nanoTime();
 			}
 			
+			System.out.printf("[PERF][asistente] preparación previa al JSP: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
+			long perfForward = System.nanoTime();
 			request.getRequestDispatcher("/jsp/asistente/asistente.jsp").forward(request, response);
+			System.out.printf("[PERF][asistente] render JSP completo (forward): %.1f ms%n", (System.nanoTime() - perfForward) / 1_000_000.0);
 		}
 	}
 
