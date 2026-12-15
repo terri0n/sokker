@@ -407,6 +407,16 @@
 }
 
 /* Centrado del logo y del contenido del bloque de jugadores. */
+/* La regla body.page-assistant de asistente.css tiene más especificidad
+   que .page-assistant; esta declaración restablece realmente fondo.jpg. */
+body.page-assistant {
+  background-color: #41637e;
+  background-image: url("../img/fondo.jpg");
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+}
+
 .page-assistant #menu > .menu:first-child .bloque.doble {
   text-align: center;
 }
@@ -414,5 +424,8 @@
   text-align: center;
 }
 .page-assistant #menu > .menu:nth-of-type(3) > .bloque.doble {
+  text-align: center;
+}
+.page-assistant #menu > .menu:nth-of-type(3) > .fin_bloque.doble {
   text-align: center;
 }
