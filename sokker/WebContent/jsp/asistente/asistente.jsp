@@ -76,7 +76,7 @@
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?5">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?6">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
 	<c:if test="${pageContext.request.serverName != 'localhost'}">
@@ -1207,7 +1207,7 @@ request.setAttribute("j", new Jugador());
 					<b><fmt:message key="common.players" /></b>
 				</div>
 				<div class="bloque doble">
-					<div style="display: inline-block; margin: auto; text-align: right;">
+					<div style="display: inline-block; margin: auto; text-align: center;">
 						<form method="post" action="${pageContext.request.contextPath}/asistente/actualizar" onsubmit="return actualizar_submit()">
 							<input type="hidden" id="confirmed" name="confirmed" value="${pageContext.request.serverName == 'localhost' ? '1' : ''}" />
 
