@@ -31,9 +31,10 @@ public class Juvenil extends Jugador {
 
 	public Juvenil(int pid, String nombre, int jornada, int edad, int nivel, int semanas, boolean jugador_campo, Usuario usuario) {
 		setPid(pid);
-		Objects.requireNonNull(usuario, "A junior requires an owner");
-		Integer tid = Objects.requireNonNull(usuario.getDef_tid(), "A junior owner requires a team TID");
-		if (tid.intValue() <= 0) throw new IllegalArgumentException("A junior owner requires a valid team TID");
+		if (usuario == null) throw new IllegalArgumentException("A junior requires an owner");
+		Integer tid = usuario.getDef_tid();
+		if (tid == null || tid.intValue() <= 0)
+			throw new IllegalArgumentException("A junior requires an owner with a valid team TID");
 		setTid(tid);
 		setUsuario(usuario);
 		setNombre(nombre);
