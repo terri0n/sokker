@@ -175,8 +175,9 @@
 }
 
 .page-login #menu_principal .inicio_bloque.doble {
-  background: #f8fcffdd;
-  border-color: rgba(63, 105, 133, .28);
+  /* Banda neutra más marcada: el bloque debe distinguirse del fondo y de sus controles. */
+  background: #ddeeffdd;
+  border-color: rgba(63, 105, 133, .34);
   box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
   color: #263746;
 }
@@ -191,4 +192,25 @@
 .page-login #menu_principal .inicio_bloque.doble textarea {
   background: #fff;
   color: #263746;
+}
+
+/* Los controles conservan contraste propio sobre la banda neutra del login. */
+.page-login #menu_principal .inicio_bloque.doble .boton {
+  color: #263746;
+  background: linear-gradient(180deg, #ffffff 0%, #e7f0f7 100%);
+  border: 1px solid #9aafbf;
+  box-shadow: 0 1px 2px rgba(20, 50, 75, .12);
+}
+.page-login #menu_principal .inicio_bloque.doble .boton:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #d5edfc 100%);
+  border-color: #559bc7;
+}
+.page-login #menu_principal .inicio_bloque.doble .boton_menu {
+  color: #fff;
+  background: linear-gradient(180deg, #68add8 0%, #4389ba 100%);
+  border: 1px solid #28658f;
+  box-shadow: 0 2px 4px rgba(8, 33, 51, .18);
+}
+.page-login #menu_principal .inicio_bloque.doble .boton_menu:hover {
+  filter: brightness(1.13);
 }
