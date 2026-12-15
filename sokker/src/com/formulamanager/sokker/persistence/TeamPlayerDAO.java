@@ -705,7 +705,7 @@ public final class TeamPlayerDAO {
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND pid=? ") +
+                    pidFilter +
                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
                     "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
