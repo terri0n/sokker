@@ -24,6 +24,7 @@
 <c:set var="MAX_ID_SELECCION"><%= NtdbBO.MAX_ID_SELECCION %></c:set>
 
 	<%
+long perfTagFilterStart = System.nanoTime();
 List<Jugador> lista;
 if (grupoId != null) {
     Map<Integer, GrupoJugador> asignaciones = (Map<Integer, GrupoJugador>) request.getAttribute("asignaciones_grupos_jugadores");
@@ -39,6 +40,8 @@ if (grupoId != null) {
     lista = AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute("jugadores"), demarcacion);
 }
 request.setAttribute("lista", lista);
+System.out.printf("[PERF][JSP jugadores.tag] grupo=%s filtrar jugadores: %.1f ms (%d filas)%n", grupoId, (System.nanoTime() - perfTagFilterStart) / 1_000_000.0, lista.size());
+long perfTagRenderStart = System.nanoTime();
 %>
 
 	<thead>
@@ -255,5 +258,5 @@ request.setAttribute("lista", lista);
 			<tbody id="tbody${j.pid}" style="display: none;" data-loaded="false"></tbody>
 		</c:if>
 	</c:forEach>
-<% System.out.printf("[PERF][JSP jugadores.tag] grupo=%s demarcacion=%s filas=%d total: %.1f ms%n", grupoId, demarcacion, lista.size(), (System.nanoTime() - perfTagStart) / 1_000_000.0); %>
+<% System.out.printf("[PERF][JSP jugadores.tag] grupo=%s demarcacion=%s filas=%d render filas: %.1f ms; total: %.1f ms%n", grupoId, demarcacion, lista.size(), (System.nanoTime() - perfTagRenderStart) / 1_000_000.0, (System.nanoTime() - perfTagStart) / 1_000_000.0); %>
 <!-- </table> -->
