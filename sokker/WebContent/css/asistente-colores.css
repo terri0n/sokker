@@ -392,7 +392,8 @@
 /* En el menú, el color pertenece al contenedor exterior.
    Los bloques interiores son transparentes y no crean tarjetas anidadas. */
 .page-assistant #menu > .menu {
-  background: linear-gradient(100deg, #f8fcff 0%, #edf6ff 48%, #ddeeff 100%);
+  /* Mantiene la paleta clásica, dejando ver fondo.jpg en las zonas vacías. */
+  background: linear-gradient(100deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%);
   border-color: rgba(63, 105, 133, .34);
   box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
 }
