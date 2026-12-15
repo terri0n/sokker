@@ -89,28 +89,7 @@ public class Asistente extends SERVLET_ASISTENTE {
                 // El histórico de entrenamiento se calcula solo al desplegar el jugador
                 // o solicitar su proyección.
 
-				if (tid > NtdbBO.MAX_ID_SELECCION) {
-					// Solo reconstruimos el historial de juveniles que corresponde a jugadores actuales.
-					Set<String> nombres_jugadores = new HashSet<>();
-					for (Jugador jugador : lista_jugadores) {
-						nombres_jugadores.add(jugador.getNombre());
-					}
-					List<Juvenil> lista_juveniles_historico = AsistenteBO.leer_juveniles(tid, true, usuario, nombres_jugadores);
-				
-					// Asociamos los juveniles a los jugadores
-					HashMap<String, Juvenil> hm_juveniles = new HashMap<>();
-					for (Juvenil juv : lista_juveniles_historico) {
-						hm_juveniles.put(juv.getNombre(), juv);
-					}
-					for (Jugador jug : lista_jugadores) {
-						Juvenil juv = hm_juveniles.get(jug.getNombre());
-						if (juv != null) {
-							juv.calcular_niveles();
-							jug.setJuvenil(juv);
-						}
-					}
-				}
-				
+
 				request.setAttribute("jugadores", lista_jugadores);
 				request.setAttribute("salario_jugadores", getSalario(lista_jugadores));
 			}
