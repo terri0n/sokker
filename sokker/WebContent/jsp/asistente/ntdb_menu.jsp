@@ -69,7 +69,8 @@
 	<script type="text/javascript" src="${pageContext.request.contextPath}/js/util.js"></script>
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">\n\t<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?1">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?24">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?1">
 	<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7610610063984650" crossorigin="anonymous"></script>
 
 	<meta http-equiv="Content-Type" content="text/html; UTF-8">
