@@ -988,12 +988,15 @@ if (nuevo.getLesion() > 0) {
 
 			final Integer[] jornada_obtenida = { null };
 			// La autenticación JSON y la autenticación XML son independientes.
+			long inicioConsultaJornada = System.nanoTime();
+			System.out.println("[PERF][jornada] cache MISS; consultando Sokker...");
 			new Navegador(true, request) {
 				@Override
 				protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException {
 					jornada_obtenida[0] = obtener_jornada(navegador);
 				}
 			};
+			System.out.printf("[PERF][jornada] login + consulta jornada: %.1f ms (jornada=%s)%n", (System.nanoTime() - inicioConsultaJornada) / 1_000_000.0, jornada_obtenida[0]);
 
 			if (jornada_obtenida[0] != null) {
 				jornada_actual_cache = jornada_obtenida[0];
