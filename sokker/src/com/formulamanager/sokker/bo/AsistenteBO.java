@@ -1599,7 +1599,9 @@ if (nuevo.getLesion() > 0) {
 		int snapshotRound = jornada == null ? 0 : jornada;
 		try {
 			TeamPlayerDAO dao = team_player_dao();
-            Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            Map<Integer, TeamPlayerRecord> relational = nombres == null
+                    ? dao.loadRelational(tid, tipo, snapshotRound)
+                    : dao.loadRelationalByNames(tid, tipo, snapshotRound, nombres);
             for (TeamPlayerRecord record : relational.values()) {
                 if (!record.junior)
                     throw new IllegalStateException("Non-junior record in " + tipo + " for PID " + record.pid);
