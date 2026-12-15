@@ -357,7 +357,8 @@
 }
 
 /* Fondo del contenedor del logo: degradado azul, sin alterar el logotipo. */
-.page-login .login-logo-shell {
+.page-login .login-logo-shell,
+.page-assistant .login-logo-shell {
   background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
   border: 1px solid #28658f;
   color: #fff;
