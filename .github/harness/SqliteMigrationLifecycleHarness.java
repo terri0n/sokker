@@ -79,7 +79,6 @@ public final class SqliteMigrationLifecycleHarness {
                  PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                 drop.executeUpdate();
             }
-
             SqlitePersistence.configure(asistente, factorx);
             require(SqlitePersistence.isInitialized(),
                     "Completed installation without legacy_import_manifest was not activated");
@@ -140,13 +139,10 @@ public final class SqliteMigrationLifecycleHarness {
                     insertUser.setString(1, "scout-target");
                     insertUser.executeUpdate();
                 }
-                try (PreparedStatement insertAccount = connection.prepareStatement(
-                        "INSERT INTO app_user_account(user_id,field_count,sentinel_present) " +
-                        "SELECT user_id,1,0 FROM app_user WHERE login=?")) {
-                    insertAccount.setString(1, "scout-owner");
-                    insertAccount.executeUpdate();
-                    insertAccount.setString(1, "scout-target");
-                    insertAccount.executeUpdate();
+                // Scout identity must depend only on app_user. Older schemas
+                // may not yet contain the separate account-payload table.
+                try (PreparedStatement drop = connection.prepareStatement("DROP TABLE app_user_account")) {
+                    drop.executeUpdate();
                 }
                 try (PreparedStatement drop = connection.prepareStatement("DROP TABLE legacy_import_manifest")) {
                     drop.executeUpdate();

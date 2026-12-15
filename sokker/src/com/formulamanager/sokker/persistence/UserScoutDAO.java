@@ -345,9 +345,12 @@ public final class UserScoutDAO {
     }
 
     private static Long findAccount(Connection c, String login) throws SQLException {
+        // Scout ownership is defined by the principal account identity in
+        // app_user. Account payload fields live in app_user_account, but are
+        // irrelevant to resolving a scout relationship and that table may be
+        // absent in older, partially upgraded SQLite schemas.
         try (PreparedStatement q = c.prepareStatement(
-                "SELECT u.user_id FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
-                "WHERE u.login=? AND u.user_type='ACCOUNT'")) {
+                "SELECT u.user_id FROM app_user u WHERE u.login=? AND u.user_type='ACCOUNT'")) {
             q.setString(1, normalize(login));
             try (ResultSet r = q.executeQuery()) { return r.next() ? Long.valueOf(r.getLong(1)) : null; }
         }
