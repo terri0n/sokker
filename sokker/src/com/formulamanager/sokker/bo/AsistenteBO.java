@@ -1614,8 +1614,8 @@ if (nuevo.getLesion() > 0) {
         return juvenil;
     }
 
-        /** Loads one junior history only when its graph is requested. */
-        public static Juvenil leer_juvenil(int tid, boolean historico, Usuario usuario, int pid) {
+    /** Loads one junior history only when its graph is requested. */
+    public static Juvenil leer_juvenil(int tid, boolean historico, Usuario usuario, int pid) {
             String tipo = historico ? "JUVENILE_HISTORY" : "JUVENILE";
             try {
                 TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid, tipo, pid);

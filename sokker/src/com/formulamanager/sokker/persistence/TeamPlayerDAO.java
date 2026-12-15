@@ -700,9 +700,20 @@ public final class TeamPlayerDAO {
             Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
             String juniorCtes = includeJuniorTalent
                     ? "WITH junior_team AS (SELECT ? AS tid), " +
+                      "player_names AS (" +
+                      " SELECT DISTINCT p0.name FROM team_player_relational p0 " +
+                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0), " +
+                      "junior_candidates AS (" +
+                      " SELECT jr.tid,jr.name,jr.pid FROM team_player_relational jr " +
+                      " JOIN player_names pn ON pn.name=jr.name " +
+                      " WHERE jr.tid=(SELECT tid FROM junior_team) AND jr.record_type='JUVENILE_HISTORY' " +
+                      " AND jr.snapshot_round=0 AND jr.is_junior=1 " +
+                      " AND jr.pid=(SELECT MAX(jr2.pid) FROM team_player_relational jr2 " +
+                      " WHERE jr2.tid=jr.tid AND jr2.record_type='JUVENILE_HISTORY' " +
+                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name)), " +
                       "junior_first AS (" +
                       " SELECT s.tid,s.pid,MIN(s.round_no) AS first_round " +
-                      " FROM team_player_snapshot s JOIN junior_team t ON t.tid=s.tid " +
+                      " FROM team_player_snapshot s JOIN junior_candidates jc ON jc.tid=s.tid AND jc.pid=s.pid " +
                       " WHERE s.record_type='JUVENILE_HISTORY' AND s.snapshot_round=0 AND s.round_no IS NOT NULL " +
                       " GROUP BY s.tid,s.pid), " +
                       "junior_stats AS (" +
@@ -719,12 +730,7 @@ public final class TeamPlayerDAO {
                       " CASE WHEN (js.last_round-js.first_round+1)<5 THEN NULL " +
                       " WHEN (js.n*js.sxx-js.sx*js.sx)=0 THEN NULL " +
                       " ELSE (js.n*js.sxy-js.sx*js.sy)*1.0/(js.n*js.sxx-js.sx*js.sx) END AS talent_slope " +
-                      " FROM team_player_relational jr JOIN junior_stats js ON js.tid=jr.tid AND js.pid=jr.pid " +
-                      " WHERE jr.tid=(SELECT tid FROM junior_team) AND jr.record_type='JUVENILE_HISTORY' " +
-                      " AND jr.snapshot_round=0 AND jr.is_junior=1 " +
-                      " AND jr.pid=(SELECT MAX(jr2.pid) FROM team_player_relational jr2 " +
-                      " WHERE jr2.tid=jr.tid AND jr2.record_type='JUVENILE_HISTORY' " +
-                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name)) "
+                      " FROM junior_candidates jr JOIN junior_stats js ON js.tid=jr.tid AND js.pid=jr.pid) "
                     : "";
             String coreSql = juniorCtes +
                     "SELECT p.pid,p.is_junior,p.name,p.assistant_demarcation,p.country_id,p.updated_at,p.updated,p.cards,p.national_team," +
@@ -737,7 +743,10 @@ public final class TeamPlayerDAO {
                     (onlyPid == null ? "" : "AND p.pid=? ") + "ORDER BY p.pid";
             try (PreparedStatement coreQuery = c.prepareStatement(coreSql)) {
                 int coreParameterIndex = 1;
-                if (includeJuniorTalent) coreQuery.setInt(coreParameterIndex++, tid);
+                if (includeJuniorTalent) {
+                    coreQuery.setInt(coreParameterIndex++, tid);
+                    coreQuery.setString(coreParameterIndex++, recordType);
+                }
                 coreQuery.setInt(coreParameterIndex++, tid);
                 coreQuery.setString(coreParameterIndex++, recordType);
                 coreQuery.setInt(coreParameterIndex++, snapshotRound);
