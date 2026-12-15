@@ -11,9 +11,11 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -554,6 +556,38 @@ public final class TeamPlayerDAO {
     }
 
     /**
+     * Loads full history only for junior records whose names are requested by
+     * the current-player roster. The name filter is applied before snapshots
+     * and extensions are materialized, not after building every junior chain.
+     */
+    public Map<Integer, TeamPlayerRecord> loadRelationalByNames(int tid, String recordType,
+            int snapshotRound, Set<String> names) throws SQLException {
+        validate(tid, recordType, snapshotRound);
+        if (names == null) return loadRelational(tid, recordType, snapshotRound);
+        if (names.isEmpty()) return Collections.emptyMap();
+        StringBuilder sql = new StringBuilder(
+                "SELECT pid FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? AND name IN (");
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(')');
+        try (Connection c = database.openConnection(); PreparedStatement q = c.prepareStatement(sql.toString())) {
+            q.setInt(1, tid);
+            q.setString(2, recordType);
+            q.setInt(3, snapshotRound);
+            int parameter = 4;
+            for (String name : names) q.setString(parameter++, name);
+            Set<Integer> pids = new LinkedHashSet<Integer>();
+            try (ResultSet rows = q.executeQuery()) {
+                while (rows.next()) pids.add(Integer.valueOf(rows.getInt(1)));
+            }
+            if (pids.isEmpty()) return Collections.emptyMap();
+            return loadRelational(c, tid, recordType, snapshotRound, null, pids, 0);
+        }
+    }
+
+    /**
      * Main-page read: only the current and immediately previous snapshot are
      * needed for the comparison indicators. Older training history is loaded
      * by the per-player detail endpoint.
@@ -598,7 +632,17 @@ public final class TeamPlayerDAO {
     private Map<Integer, TeamPlayerRecord> loadRelational(
             Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
             int maxSnapshotsPerPlayer) throws SQLException {
+        return loadRelational(c, tid, recordType, snapshotRound, onlyPid, null, maxSnapshotsPerPlayer);
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
+            Set<Integer> onlyPids, int maxSnapshotsPerPlayer) throws SQLException {
         validate(tid, recordType, snapshotRound);
+        if (onlyPid != null && onlyPids != null)
+            throw new IllegalArgumentException("Use either one PID or a PID set, not both");
+        if (onlyPids != null && onlyPids.isEmpty()) return Collections.emptyMap();
+        String pidFilter = onlyPid != null ? "AND pid=? " : buildPidFilter(onlyPids);
         if (maxSnapshotsPerPlayer < 0) throw new IllegalArgumentException("maxSnapshotsPerPlayer must be non-negative");
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
@@ -609,14 +653,14 @@ public final class TeamPlayerDAO {
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                     (onlyPid == null ? "" : "AND pid=? ") +
+                     pidFilter +
                      (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
                      "ORDER BY pid,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
             snapshotQuery.setString(2, recordType);
             snapshotQuery.setInt(3, snapshotRound);
             int parameterIndex = 4;
-            if (onlyPid != null) snapshotQuery.setInt(parameterIndex++, onlyPid.intValue());
+            parameterIndex = bindPidFilter(snapshotQuery, parameterIndex, onlyPid, onlyPids);
             if (maxSnapshotsPerPlayer > 0) snapshotQuery.setInt(parameterIndex, maxSnapshotsPerPlayer);
             try (ResultSet r = snapshotQuery.executeQuery()) {
                 while (r.next()) {
@@ -668,7 +712,7 @@ public final class TeamPlayerDAO {
                 extensionQuery.setString(2, recordType);
                 extensionQuery.setInt(3, snapshotRound);
                 int extensionParameterIndex = 4;
-                if (onlyPid != null) extensionQuery.setInt(extensionParameterIndex++, onlyPid.intValue());
+                extensionParameterIndex = bindPidFilter(extensionQuery, extensionParameterIndex, onlyPid, onlyPids);
                 if (maxSnapshotsPerPlayer > 0) extensionQuery.setInt(extensionParameterIndex, maxSnapshotsPerPlayer);
                 try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
@@ -687,7 +731,7 @@ public final class TeamPlayerDAO {
                 coreQuery.setInt(1, tid);
                 coreQuery.setString(2, recordType);
                 coreQuery.setInt(3, snapshotRound);
-                if (onlyPid != null) coreQuery.setInt(4, onlyPid.intValue());
+                bindPidFilter(coreQuery, 4, onlyPid, onlyPids);
                 try (ResultSet r = coreQuery.executeQuery()) {
                     while (r.next()) {
                         int pid = r.getInt(1);
@@ -719,6 +763,26 @@ public final class TeamPlayerDAO {
             }
             return records;
         }
+    }
+
+    private static String buildPidFilter(Set<Integer> pids) {
+        if (pids == null) return "";
+        StringBuilder filter = new StringBuilder("AND pid IN (");
+        for (int i = 0; i < pids.size(); i++) {
+            if (i > 0) filter.append(',');
+            filter.append('?');
+        }
+        return filter.append(") ").toString();
+    }
+
+    private static int bindPidFilter(PreparedStatement query, int parameter,
+            Integer onlyPid, Set<Integer> onlyPids) throws SQLException {
+        if (onlyPid != null) {
+            query.setInt(parameter++, onlyPid.intValue());
+        } else if (onlyPids != null) {
+            for (Integer pid : onlyPids) query.setInt(parameter++, pid.intValue());
+        }
+        return parameter;
     }
 
     private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
