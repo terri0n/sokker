@@ -168,10 +168,10 @@
 
 /* El login utiliza las mismas bandas suaves que el fondo de las noticias. */
 .page-login .login-logo-shell {
-  background: #ddeeffdd;
-  border-color: rgba(63, 105, 133, .28);
-  box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
-  color: #263746;
+  background: #539bcd;
+  border-color: #397da9;
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
+  color: #fff;
 }
 
 .page-login #menu_principal .inicio_bloque.doble {
