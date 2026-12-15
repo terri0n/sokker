@@ -41,6 +41,8 @@ public class Asistente extends SERVLET_ASISTENTE {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		final long perfTotal = System.nanoTime();
+		long perfBlock = perfTotal;
 		if (!login(request)) {
 			request.getRequestDispatcher("/jsp/asistente/login.jsp").forward(request, response);
 		} else {
@@ -54,8 +56,12 @@ public class Asistente extends SERVLET_ASISTENTE {
 			if (usuario.getDef_tid() > NtdbBO.MAX_ID_SELECCION) {
 				UsuarioBO.cargar_scouts(usuario);
 			}
+			System.out.printf("[PERF][asistente] cargar_scouts: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+			perfBlock = System.nanoTime();
 			Integer tid = usuario.getDef_tid();
 			AsistenteBO.setActualizado(request, usuario, null);
+			System.out.printf("[PERF][asistente] setActualizado/jornada Sokker: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+			perfBlock = System.nanoTime();
 
 			if (juveniles) {
 				List<Juvenil> lista_juveniles = AsistenteBO.leer_juveniles(tid, historico, usuario);
@@ -76,8 +82,14 @@ public class Asistente extends SERVLET_ASISTENTE {
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
 				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores(tid, usuario.getDef_equipo(), historico, usuario);
+				System.out.printf("[PERF][asistente] leer_jugadores: %.1f ms (%d jugadores)%n", (System.nanoTime() - perfBlock) / 1_000_000.0, lista_jugadores.size());
+				perfBlock = System.nanoTime();
 				Collections.sort(lista_jugadores, Jugador.getComparator());
+				System.out.printf("[PERF][asistente] ordenar_jugadores: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+				perfBlock = System.nanoTime();
 				AsistenteBO.calcular(lista_jugadores, usuario);
+				System.out.printf("[PERF][asistente] calcular jugadores: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+				perfBlock = System.nanoTime();
 
 				if (tid > NtdbBO.MAX_ID_SELECCION) {
 					// Solo reconstruimos el historial de juveniles que corresponde a jugadores actuales.
@@ -86,6 +98,8 @@ public class Asistente extends SERVLET_ASISTENTE {
 						nombres_jugadores.add(jugador.getNombre());
 					}
 					List<Juvenil> lista_juveniles_historico = AsistenteBO.leer_juveniles(tid, true, usuario, nombres_jugadores);
+					System.out.printf("[PERF][asistente] leer_juveniles_historico: %.1f ms (%d juveniles)%n", (System.nanoTime() - perfBlock) / 1_000_000.0, lista_juveniles_historico.size());
+					perfBlock = System.nanoTime();
 				
 					// Asociamos los juveniles a los jugadores
 					HashMap<String, Juvenil> hm_juveniles = new HashMap<>();
@@ -99,12 +113,15 @@ public class Asistente extends SERVLET_ASISTENTE {
 							jug.setJuvenil(juv);
 						}
 					}
+					System.out.printf("[PERF][asistente] asociar_historial_juveniles: %.1f ms%n", (System.nanoTime() - perfBlock) / 1_000_000.0);
+					perfBlock = System.nanoTime();
 				}
 				
 				request.setAttribute("jugadores", lista_jugadores);
 				request.setAttribute("salario_jugadores", getSalario(lista_jugadores));
 			}
 			
+			System.out.printf("[PERF][asistente] preparar respuesta total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
 			request.getRequestDispatcher("/jsp/asistente/asistente.jsp").forward(request, response);
 		}
 	}
