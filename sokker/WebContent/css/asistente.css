@@ -729,10 +729,13 @@ body.page-selection {
 	text-align: left;
 }
 
-.page-assistant #menu > .menu,
-.page-assistant #menu > .menu + br + .menu,
-.page-assistant #menu > .menu + br + .menu + br + .menu {
+.page-assistant #menu > .menu {
 	margin-bottom: 16px;
+}
+
+/* Los saltos HTML entre bloques añadían una segunda separación vertical. */
+.page-assistant #menu > br {
+	display: none;
 }
 
 .page-assistant .menu {
