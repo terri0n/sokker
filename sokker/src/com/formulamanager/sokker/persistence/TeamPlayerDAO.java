@@ -560,8 +560,21 @@ public final class TeamPlayerDAO {
      */
     public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
             throws SQLException {
+        return loadRelationalSummary(tid, recordType, false);
+    }
+
+    /**
+     * Main player-table projection. For club rosters, the optional LEFT JOIN
+     * resolves only the former junior's talent regression summary; it does not
+     * hydrate any junior snapshots.
+     */
+    public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType,
+            boolean includeJuniorTalent) throws SQLException {
+        if (includeJuniorTalent && !("PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType))) {
+            throw new IllegalArgumentException("Junior talent can only be joined to player datasets");
+        }
         try (Connection c = database.openConnection()) {
-            return loadRelational(c, tid, recordType, 0, null, 2);
+            return loadRelational(c, tid, recordType, 0, null, 2, includeJuniorTalent);
         }
     }
 
@@ -598,6 +611,12 @@ public final class TeamPlayerDAO {
     private Map<Integer, TeamPlayerRecord> loadRelational(
             Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
             int maxSnapshotsPerPlayer) throws SQLException {
+        return loadRelational(c, tid, recordType, snapshotRound, onlyPid, maxSnapshotsPerPlayer, false);
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
+            int maxSnapshotsPerPlayer, boolean includeJuniorTalent) throws SQLException {
         validate(tid, recordType, snapshotRound);
         if (maxSnapshotsPerPlayer < 0) throw new IllegalArgumentException("maxSnapshotsPerPlayer must be non-negative");
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
@@ -679,15 +698,59 @@ public final class TeamPlayerDAO {
             }
 
             Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-            try (PreparedStatement coreQuery = c.prepareStatement(
-                    "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
-                    "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
-                    "bot,edition,field_player,player_tid FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid")) {
-                coreQuery.setInt(1, tid);
-                coreQuery.setString(2, recordType);
-                coreQuery.setInt(3, snapshotRound);
-                if (onlyPid != null) coreQuery.setInt(4, onlyPid.intValue());
+            String juniorCtes = includeJuniorTalent
+                    ? "WITH junior_team AS (SELECT ? AS tid), " +
+                      "player_names AS (" +
+                      " SELECT DISTINCT p0.name FROM team_player_relational p0 " +
+                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0), " +
+                      "junior_candidates AS (" +
+                      " SELECT jr.tid,jr.name,jr.pid FROM team_player_relational jr " +
+                      " JOIN player_names pn ON pn.name=jr.name " +
+                      " WHERE jr.tid=(SELECT tid FROM junior_team) AND jr.record_type='JUVENILE_HISTORY' " +
+                      " AND jr.snapshot_round=0 AND jr.is_junior=1 " +
+                      " AND jr.pid=(SELECT MAX(jr2.pid) FROM team_player_relational jr2 " +
+                      " WHERE jr2.tid=jr.tid AND jr2.record_type='JUVENILE_HISTORY' " +
+                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name)), " +
+                      "junior_first AS (" +
+                      " SELECT s.tid,s.pid,MIN(s.round_no) AS first_round " +
+                      " FROM team_player_snapshot s JOIN junior_candidates jc ON jc.tid=s.tid AND jc.pid=s.pid " +
+                      " WHERE s.record_type='JUVENILE_HISTORY' AND s.snapshot_round=0 AND s.round_no IS NOT NULL " +
+                      " GROUP BY s.tid,s.pid), " +
+                      "junior_stats AS (" +
+                      " SELECT s.tid,s.pid,f.first_round,MAX(s.round_no) AS last_round,COUNT(*) AS n," +
+                      " SUM(s.round_no-f.first_round) AS sx," +
+                      " SUM(ABS(COALESCE(s.junior_level,0))) AS sy," +
+                      " SUM((s.round_no-f.first_round)*ABS(COALESCE(s.junior_level,0))) AS sxy," +
+                      " SUM((s.round_no-f.first_round)*(s.round_no-f.first_round)) AS sxx " +
+                      " FROM team_player_snapshot s JOIN junior_first f ON f.tid=s.tid AND f.pid=s.pid " +
+                      " WHERE s.record_type='JUVENILE_HISTORY' AND s.snapshot_round=0 AND s.round_no IS NOT NULL " +
+                      " GROUP BY s.tid,s.pid,f.first_round), " +
+                      "junior_summary AS (" +
+                      " SELECT jr.tid,jr.name,jr.pid,js.first_round,js.last_round," +
+                      " CASE WHEN (js.last_round-js.first_round+1)<5 THEN NULL " +
+                      " WHEN (js.n*js.sxx-js.sx*js.sx)=0 THEN NULL " +
+                      " ELSE (js.n*js.sxy-js.sx*js.sy)*1.0/(js.n*js.sxx-js.sx*js.sx) END AS talent_slope " +
+                      " FROM junior_candidates jr JOIN junior_stats js ON js.tid=jr.tid AND js.pid=jr.pid) "
+                    : "";
+            String coreSql = juniorCtes +
+                    "SELECT p.pid,p.is_junior,p.name,p.assistant_demarcation,p.country_id,p.updated_at,p.updated,p.cards,p.national_team," +
+                    "p.injury,p.sale_status,p.notes,p.salary,p.height,p.weight,p.bmi,p.talent,p.highlight,p.color,p.former_owner_login," +
+                    "p.bot,p.edition,p.field_player,p.player_tid" +
+                    (includeJuniorTalent ? ",j.pid,j.first_round,j.last_round,j.talent_slope " : " ") +
+                    "FROM team_player_relational p " +
+                    (includeJuniorTalent ? "LEFT JOIN junior_summary j ON j.tid=p.tid AND j.name=p.name " : "") +
+                    "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? " +
+                    (onlyPid == null ? "" : "AND p.pid=? ") + "ORDER BY p.pid";
+            try (PreparedStatement coreQuery = c.prepareStatement(coreSql)) {
+                int coreParameterIndex = 1;
+                if (includeJuniorTalent) {
+                    coreQuery.setInt(coreParameterIndex++, tid);
+                    coreQuery.setString(coreParameterIndex++, recordType);
+                }
+                coreQuery.setInt(coreParameterIndex++, tid);
+                coreQuery.setString(coreParameterIndex++, recordType);
+                coreQuery.setInt(coreParameterIndex++, snapshotRound);
+                if (onlyPid != null) coreQuery.setInt(coreParameterIndex, onlyPid.intValue());
                 try (ResultSet r = coreQuery.executeQuery()) {
                     while (r.next()) {
                         int pid = r.getInt(1);
@@ -713,6 +776,13 @@ public final class TeamPlayerDAO {
                                 getInteger(r, 16), talent, r.getInt(18) != 0, r.getString(19),
                                 r.getString(20), r.getInt(21) != 0, getInteger(r, 22),
                                 r.getInt(23) != 0, rows);
+                        if (includeJuniorTalent) {
+                            record.linkedJuniorPid = getInteger(r, 25);
+                            record.linkedJuniorFirstRound = getInteger(r, 26);
+                            record.linkedJuniorLastRound = getInteger(r, 27);
+                            float slope = r.getFloat(28);
+                            record.linkedJuniorTalentSlope = r.wasNull() ? null : Float.valueOf(slope);
+                        }
                         records.put(Integer.valueOf(pid), record);
                     }
                 }

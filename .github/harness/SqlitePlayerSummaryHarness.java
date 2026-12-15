@@ -7,6 +7,7 @@ import java.util.Map;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
@@ -187,9 +188,105 @@ public final class SqlitePlayerSummaryHarness {
             require(dao.loadRelational(457, "PLAYER").equals(relationalRecords),
                     "Player reads modified the normalized source records");
 
+            // The player-table projection joins only the linked junior's
+            // regression summary. The graph endpoint then loads that one full
+            // junior history on demand.
+            Usuario juniorOwner = new Usuario(Integer.valueOf(900), "Junior Talent Club");
+            juniorOwner.setLogin("junior-talent-club");
+            juniorOwner.setDef_tid(Integer.valueOf(900));
+            juniorOwner.setEquipo("Junior Talent Club");
+            juniorOwner.setJornada(Integer.valueOf(1200));
+            juniorOwner.setIntentos_fallidos(Integer.valueOf(0));
+            UsuarioBO.grabar_usuario(juniorOwner);
+            Jugador promoted = new Jugador(Integer.valueOf(131), "Junior Talent Test",
+                    Integer.valueOf(20), Integer.valueOf(1000), Integer.valueOf(900), juniorOwner);
+            promoted.setJornada(Integer.valueOf(1200));
+            promoted.setPais(Integer.valueOf(1));
+            promoted.setFecha(new java.util.Date(1700000000000L));
+            AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(promoted), 900, 1200, false);
+
+            Juvenil junior = new Juvenil(501);
+            junior.setTid(Integer.valueOf(900));
+            junior.setUsuario(juniorOwner);
+            junior.setNombre("Junior Talent Test");
+            junior.setJornada(Integer.valueOf(1200));
+            junior.setEdad(Integer.valueOf(16));
+            junior.setNivel(6);
+            junior.setSemanas(0);
+            junior.setJugador_campo(true);
+            Juvenil junior1199 = new Juvenil(501);
+            junior1199.setTid(Integer.valueOf(900));
+            junior1199.setUsuario(juniorOwner);
+            junior1199.setNombre("Junior Talent Test");
+            junior1199.setJornada(Integer.valueOf(1199));
+            junior1199.setEdad(Integer.valueOf(16));
+            junior1199.setNivel(5);
+            junior1199.setSemanas(0);
+            junior1199.setJugador_campo(true);
+            Juvenil junior1198 = new Juvenil(501);
+            junior1198.setTid(Integer.valueOf(900));
+            junior1198.setUsuario(juniorOwner);
+            junior1198.setNombre("Junior Talent Test");
+            junior1198.setJornada(Integer.valueOf(1198));
+            junior1198.setEdad(Integer.valueOf(16));
+            junior1198.setNivel(4);
+            junior1198.setSemanas(0);
+            junior1198.setJugador_campo(true);
+            Juvenil junior1197 = new Juvenil(501);
+            junior1197.setTid(Integer.valueOf(900));
+            junior1197.setUsuario(juniorOwner);
+            junior1197.setNombre("Junior Talent Test");
+            junior1197.setJornada(Integer.valueOf(1197));
+            junior1197.setEdad(Integer.valueOf(16));
+            junior1197.setNivel(4);
+            junior1197.setSemanas(0);
+            junior1197.setJugador_campo(true);
+            Juvenil junior1196 = new Juvenil(501);
+            junior1196.setTid(Integer.valueOf(900));
+            junior1196.setUsuario(juniorOwner);
+            junior1196.setNombre("Junior Talent Test");
+            junior1196.setJornada(Integer.valueOf(1196));
+            junior1196.setEdad(Integer.valueOf(16));
+            junior1196.setNivel(3);
+            junior1196.setSemanas(0);
+            junior1196.setJugador_campo(true);
+            junior.setOriginal(junior1199);
+            junior1199.setOriginal(junior1198);
+            junior1198.setOriginal(junior1197);
+            junior1197.setOriginal(junior1196);
+            AsistenteBO.grabar_juveniles(java.util.Collections.singletonList(junior), 900, 1200, true);
+
+            TeamPlayerRecord joinedJunior = dao.loadRelationalSummary(900, "PLAYER", true)
+                    .get(Integer.valueOf(131));
+            require(joinedJunior != null && Integer.valueOf(501).equals(joinedJunior.linkedJuniorPid)
+                            && Integer.valueOf(1196).equals(joinedJunior.linkedJuniorFirstRound)
+                            && Integer.valueOf(1200).equals(joinedJunior.linkedJuniorLastRound)
+                            && joinedJunior.linkedJuniorTalentSlope != null,
+                    "Player summary JOIN did not return the linked junior's aggregate talent data");
+            List<Jugador> juniorRosterSummary =
+                    AsistenteBO.leer_jugadores_resumen(900, "Junior Talent Club", false, juniorOwner);
+            Juvenil juniorSummary = juniorRosterSummary.get(0).getJuvenil();
+            require(juniorSummary != null && Integer.valueOf(501).equals(juniorSummary.getPid())
+                            && juniorSummary.getTalento() != null && juniorSummary.getNum_jornadas() == 5
+                            && juniorSummary.getOriginal() != null
+                            && juniorSummary.getOriginal().getOriginal() == null,
+                    "Player table hydrated the full junior history instead of a lightweight talent summary");
+            Juvenil juniorGraph = AsistenteBO.leer_juvenil(900, true, juniorOwner, 501);
+            require(juniorGraph != null && juniorGraph.getNum_jornadas() == 5
+                            && juniorGraph.getOriginal() != null
+                            && juniorGraph.getOriginal().getOriginal() != null
+                            && juniorGraph.getOriginal().getOriginal().getOriginal() != null,
+                    "On-demand junior graph read did not load the selected junior's full history");
+            juniorGraph.calcular_niveles();
+            require(juniorGraph.getTalento() != null
+                            && Math.abs(juniorGraph.getTalento().doubleValue()
+                                    - juniorSummary.getTalento().doubleValue()) < 0.01D,
+                    "Joined junior talent differs from the full-history regression calculation");
+
             // Definitive team deletion must also remove its ownership provenance.
             dao.deleteTeam(456);
             dao.deleteTeam(457);
+            dao.deleteTeam(900);
             require(dao.loadTransferRound(456, 123) == null
                             && dao.loadTransferRound(456, 124) == null,
                     "Deleting team data left orphaned transfer provenance");

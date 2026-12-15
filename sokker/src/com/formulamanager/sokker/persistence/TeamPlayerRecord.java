@@ -102,6 +102,12 @@ public final class TeamPlayerRecord {
     public final boolean fieldPlayer;
     public final List<Snapshot> snapshots;
 
+    /** Lightweight former-junior link populated only by the main player-list JOIN. */
+    public Integer linkedJuniorPid;
+    public Integer linkedJuniorFirstRound;
+    public Integer linkedJuniorLastRound;
+    public Float linkedJuniorTalentSlope;
+
     TeamPlayerRecord(int pid, int tid, int datasetTid, boolean junior, String name,
             String assistantDemarcation, Integer countryId, Date updatedAt, boolean updated,
             Integer cards, Integer nationalTeam, Integer injury, Integer saleStatus, String notes,

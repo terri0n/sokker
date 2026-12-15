@@ -215,12 +215,16 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
             TeamPlayerDAO dao = team_player_dao();
-            Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(tid, tipo);
+            Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
+                    tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
             for (TeamPlayerRecord record : relational.values()) {
                 // The table does not need former-club accounts or transfer
                 // provenance. They are resolved lazily by leer_jugador when
                 // the user expands this player's training history.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
+                if (record.linkedJuniorPid != null) {
+                    jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
+                }
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
@@ -1584,6 +1588,46 @@ if (nuevo.getLesion() > 0) {
 		return jugadores_actualizados;
 	}
 
+    /**
+     * Builds only the two boundary points needed by the table's legacy
+     * j.juvenil.pid / talento / num_jornadas bindings. The junior history
+     * itself is not materialized here.
+     */
+    private static Juvenil crear_resumen_juvenil(TeamPlayerRecord record, Usuario usuario) {
+        Juvenil juvenil = new Juvenil(record.linkedJuniorPid.intValue());
+        juvenil.setUsuario(usuario);
+        juvenil.setNombre(record.name);
+        juvenil.setJornada(record.linkedJuniorLastRound);
+        if (record.linkedJuniorFirstRound != null
+                && !record.linkedJuniorFirstRound.equals(record.linkedJuniorLastRound)) {
+            Juvenil primera = new Juvenil(record.linkedJuniorPid.intValue());
+            primera.setJornada(record.linkedJuniorFirstRound);
+            juvenil.setOriginal(primera);
+        }
+        Float slope = record.linkedJuniorTalentSlope;
+        if (slope != null && slope.floatValue() > 0f && juvenil.getNum_jornadas() >= 5) {
+            double talento = 1D / slope.floatValue();
+            juvenil.setTalento(usuario == null
+                    ? Double.valueOf(talento)
+                    : Double.valueOf(Util.round(talento, usuario.getNumero_decimales())));
+        }
+        return juvenil;
+    }
+
+    /** Loads one junior history only when its graph is requested. */
+    public static Juvenil leer_juvenil(int tid, boolean historico, Usuario usuario, int pid) {
+            String tipo = historico ? "JUVENILE_HISTORY" : "JUVENILE";
+            try {
+                TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid, tipo, pid);
+                if (record == null || !record.junior) return null;
+                return (Juvenil) record.toEntity(usuario, null);
+            } catch (SQLException e) {
+                throw new IllegalStateException("Error leyendo el historial del juvenil " + pid, e);
+            } catch (IOException e) {
+                throw new IllegalStateException("Persistencia SQLite no disponible para el juvenil " + pid, e);
+            }
+        }
+
 		public static List<Juvenil> leer_juveniles(int tid, boolean historico, Usuario usuario) {
 		return leer_juveniles(tid, historico, usuario, null, null);
 	}
@@ -2249,23 +2293,17 @@ System.out.println("Limpiando selección " + tid);
 	 * @return
 	 */
 	public static Jugador buscar_jugador(HttpServletRequest request, int pid, boolean historico, boolean juveniles) {
-		Usuario usuario = (Usuario)request.getSession().getAttribute("usuario");
-
-		List<? extends Jugador> jugadores;
-		if (juveniles) {
-			jugadores = AsistenteBO.leer_juveniles(usuario.getDef_tid(), historico, usuario);
-		} else {
-			jugadores = AsistenteBO.leer_jugadores(usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario);
-		}
-
-		for (Jugador j : jugadores) {
-			if (j.getPid() == pid) {
-				return j;
-			}
-		}
-		
-		return null;
-	}
+        Usuario usuario = (Usuario)request.getSession().getAttribute("usuario");
+        if (juveniles) {
+            return AsistenteBO.leer_juvenil(usuario.getDef_tid(), historico, usuario, pid);
+        }
+        List<Jugador> jugadores = AsistenteBO.leer_jugadores(
+                usuario.getDef_tid(), usuario.getDef_equipo(), historico, usuario);
+        for (Jugador j : jugadores) {
+            if (j.getPid() == pid) return j;
+        }
+        return null;
+    }
 
 	public static void actualizacion_automatica() {
 System.out.print("Actualizaciones automáticas...");
