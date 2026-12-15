@@ -49,18 +49,29 @@ public class Asistente extends SERVLET_ASISTENTE {
 			boolean historico = Util.getInt(request.getSession(), "historico") > 0;
 			
 			// Leer jugadores
+			long perfRequestStart = System.nanoTime();
+			long perfStageStart = perfRequestStart;
 			Usuario usuario = getUsuario(request);
+			System.out.printf("[PERF][asistente] getUsuario: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
+			perfStageStart = System.nanoTime();
 			// La relación de scouts se carga bajo demanda, pero el menú principal la necesita
 			// para mostrar los enlaces de cambio a las selecciones que el usuario asesora.
 			if (usuario.getDef_tid() > NtdbBO.MAX_ID_SELECCION) {
 				UsuarioBO.cargar_scouts(usuario);
 			}
+			System.out.printf("[PERF][asistente] cargar_scouts: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 			Integer tid = usuario.getDef_tid();
+			perfStageStart = System.nanoTime();
 			AsistenteBO.setActualizado(request, usuario, null);
+			System.out.printf("[PERF][asistente] setActualizado: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 			if (!juveniles) {
 				try {
+					perfStageStart = System.nanoTime();
 					request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+					System.out.printf("[PERF][asistente] obtenerGrupos: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
+					perfStageStart = System.nanoTime();
 					request.setAttribute("asignaciones_grupos_jugadores", GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), tid.intValue(), historico));
+					System.out.printf("[PERF][asistente] obtenerAsignaciones: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 				} catch (java.sql.SQLException e) {
 					throw new ServletException("No se pudieron cargar las etiquetas de jugadores", e);
 				}
@@ -84,17 +95,26 @@ public class Asistente extends SERVLET_ASISTENTE {
 //}
 				request.setAttribute("jugadores", lista_juveniles);
 			} else {
+				perfStageStart = System.nanoTime();
 				List<Jugador> lista_jugadores = AsistenteBO.leer_jugadores_resumen(tid, usuario.getDef_equipo(), historico, usuario);
+				System.out.printf("[PERF][asistente] leer_jugadores_resumen (%d jugadores): %.1f ms%n", lista_jugadores.size(), (System.nanoTime() - perfStageStart) / 1_000_000.0);
+				perfStageStart = System.nanoTime();
                 Collections.sort(lista_jugadores, Jugador.getComparator());
+				System.out.printf("[PERF][asistente] ordenar jugadores: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
                 // El histórico de entrenamiento se calcula solo al desplegar el jugador
                 // o solicitar su proyección.
 
 
 				request.setAttribute("jugadores", lista_jugadores);
+				perfStageStart = System.nanoTime();
 				request.setAttribute("salario_jugadores", getSalario(lista_jugadores));
+				System.out.printf("[PERF][asistente] calcular salario: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 			}
 			
+			System.out.printf("[PERF][asistente] preparación previa al JSP: %.1f ms%n", (System.nanoTime() - perfRequestStart) / 1_000_000.0);
+			perfStageStart = System.nanoTime();
 			request.getRequestDispatcher("/jsp/asistente/asistente.jsp").forward(request, response);
+			System.out.printf("[PERF][asistente] forward JSP completo: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 		}
 	}
 
