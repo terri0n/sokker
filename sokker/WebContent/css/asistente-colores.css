@@ -122,45 +122,7 @@
   background-color: #c9e4f6 !important;
 }
 
-/* Botones: discretos, con el azul solo como acento de interacción. */
-.page-assistant .boton,
-.page-assistant .boton_menu,
-.page-login .boton_menu,
-.page-ntdb .boton_menu {
-  border-color: #a9c2d4;
-  background: #f4f8fb;
-  color: #244b66;
-  box-shadow: 0 1px 3px rgba(20,48,68,.12);
-}
-.page-assistant .boton:hover,
-.page-assistant .boton_menu:hover,
-.page-login .boton_menu:hover,
-.page-ntdb .boton_menu:hover {
-  border-color: #539bcd;
-  background: #e4f1fa;
-  color: #164f78;
-  box-shadow: 0 2px 7px rgba(20,75,110,.16);
-  filter: none;
-}
-.page-assistant input[type="submit"],
-.page-assistant input[type="button"],
-.page-login input[type="submit"],
-.page-login input[type="button"],
-.page-ntdb input[type="submit"],
-.page-ntdb input[type="button"] {
-  border-color: #397da9;
-  background: #539bcd;
-  color: #fff;
-}
-.page-assistant input[type="submit"]:hover,
-.page-assistant input[type="button"]:hover,
-.page-login input[type="submit"]:hover,
-.page-login input[type="button"]:hover,
-.page-ntdb input[type="submit"]:hover,
-.page-ntdb input[type="button"]:hover {
-  border-color: #285f85;
-  background: #397da9;
-}
+/* Los botones conservan íntegramente los estilos originales de asistente.css. */
 
 /* Campos y estados conservan tonos neutros; alertas mantienen su semántica. */
 .page-assistant input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
@@ -204,28 +166,29 @@
 }
 
 
-/* El login recupera el azul clásico de Sokker Asistente en sus superficies principales. */
-.page-login .login-logo-shell,
-.page-login #menu_principal .inicio_bloque.doble {
-  background: #539bcd;
-  border-color: #397da9;
-  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
-  color: #fff;
+/* El login utiliza las mismas bandas suaves que el fondo de las noticias. */
+.page-login .login-logo-shell {
+  background: #ddeeffdd;
+  border-color: rgba(63, 105, 133, .28);
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
+  color: #263746;
 }
 
-/* Mantener legibles los enlaces y etiquetas sobre el azul, sin teñir los campos. */
+.page-login #menu_principal .inicio_bloque.doble {
+  background: #f8fcffdd;
+  border-color: rgba(63, 105, 133, .28);
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
+  color: #263746;
+}
+
+/* Enlaces y campos mantienen el contraste habitual sobre las superficies claras. */
 .page-login #menu_principal .inicio_bloque.doble a,
 .page-login #menu_principal .inicio_bloque.doble label {
-  color: #fff;
+  color: #164f78;
 }
 .page-login #menu_principal .inicio_bloque.doble input:not([type="submit"]),
 .page-login #menu_principal .inicio_bloque.doble select,
 .page-login #menu_principal .inicio_bloque.doble textarea {
   background: #fff;
   color: #263746;
-}
-.page-login #menu_principal .inicio_bloque.doble input[type="submit"] {
-  border-color: #285f85;
-  background: #397da9;
-  color: #fff;
 }
