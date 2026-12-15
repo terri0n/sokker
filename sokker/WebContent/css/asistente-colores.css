@@ -385,3 +385,22 @@
   background: linear-gradient(90deg, #f8fcff 0%, #edf6ff 100%);
 }
 
+/* La pestaña activa se integra con el panel: redondeada solo arriba y
+   completamente recta en el borde inferior, sin una línea que la separe. */
+.page-assistant .seleccionada,
+.page-selection .seleccionada,
+.page-login .seleccionada,
+.page-ntdb .seleccionada,
+.page-assistant .cabecera.seleccionada,
+.page-login .cabecera.seleccionada,
+.page-ntdb .cabecera.seleccionada,
+.page-assistant #menu_principal .seleccionada,
+.page-login #menu_principal .seleccionada,
+.page-ntdb #menu_principal .seleccionada {
+  border-radius: 8px 8px 0 0 !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  position: relative;
+  z-index: 1;
+}
+
