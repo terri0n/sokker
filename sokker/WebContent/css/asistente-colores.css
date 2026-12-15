@@ -220,31 +220,22 @@
    Estas reglas se mantienen al final para prevalecer sobre los estilos base.
    ------------------------------------------------------------------------- */
 
-/* Fondo general: profundidad azul sin perder la imagen clásica. */
+/* La imagen clásica es el fondo; no se cubre con otro degradado. */
 .page-assistant,
 .page-selection,
 .page-login,
 .page-ntdb {
   background-color: #41637e;
-  background-image:
-    linear-gradient(135deg, rgba(28, 75, 108, .24) 0%, rgba(83, 155, 205, .08) 48%, rgba(20, 57, 83, .28) 100%),
-    url("../img/fondo.jpg");
+  background-image: url("../img/fondo.jpg");
 }
 
-/* Todas las superficies principales comparten una escala de azules claros. */
-.page-assistant .menu,
-.page-login .menu,
-.page-ntdb .menu,
+/* El menú conserva su superficie clara. El panel de jugadores deja
+   respirar el fondo sin convertirlo en una tarjeta blanca opaca. */
 .page-assistant .assistant-content,
-.page-selection .assistant-content,
-.page-assistant .tabla,
-.page-selection .tabla,
-.page-login .tabla,
-.page-ntdb .tabla,
-.page-assistant .editar,
-.page-login .editar,
-.page-ntdb .editar {
-  background: linear-gradient(145deg, #f8fcff 0%, #edf6ff 52%, #ddeeff 100%);
+.page-selection .assistant-content {
+  background: rgba(218, 232, 243, .88);
+  border-color: rgba(63, 105, 133, .38);
+  box-shadow: 0 4px 18px rgba(20, 48, 68, .18);
 }
 
 /* Bloques, paneles y bandas: variaciones del mismo degradado. */
@@ -399,22 +390,4 @@
 }
 
 
-/* El interior del asistente utiliza la misma paleta que el bloque del login:
-   azul muy suave, sin introducir grises ni cambiar el tono de la interfaz. */
-.page-assistant .menu,
-.page-assistant .assistant-content,
-.page-assistant .tabla,
-.page-assistant .editar,
-.page-assistant .bloque.doble,
-.page-assistant .fin_bloque.doble {
-  background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%) !important;
-  border-color: rgba(63, 105, 133, .34);
-  box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
-}
-
-/* El logo es transparente: el degradado se aplica a su capa contenedora real. */
-.page-assistant #menu > .menu > .bloque.doble {
-  background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
-  border: 1px solid #28658f;
-}
 
