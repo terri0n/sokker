@@ -405,27 +405,16 @@
 }
 
 
-/* Interior del asistente: superficies más neutras, siguiendo el tratamiento
-   del bloque principal del login y reduciendo el exceso de blanco/azul claro. */
+/* El interior del asistente utiliza la misma paleta que el bloque del login:
+   azul muy suave, sin introducir grises ni cambiar el tono de la interfaz. */
 .page-assistant .menu,
 .page-assistant .assistant-content,
 .page-assistant .tabla,
-.page-assistant .editar {
-  background: linear-gradient(90deg, #f4f7f9 0%, #eaf0f3 48%, #dce5ea 100%) !important;
-  border-color: rgba(63, 85, 101, .34);
-  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
-}
-
+.page-assistant .editar,
 .page-assistant .bloque.doble,
 .page-assistant .fin_bloque.doble {
-  background: linear-gradient(100deg, #f5f8fa 0%, #eaf0f3 48%, #dce5ea 100%) !important;
-  color: #263746;
+  background: linear-gradient(90deg, #f8fcffdd 0%, #edf6ffdd 48%, #ddeeffdd 100%) !important;
+  border-color: rgba(63, 105, 133, .34);
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .13);
 }
 
-/* El logo del asistente comparte exactamente el degradado azul del login. */
-.page-assistant .login-logo-shell {
-  background: linear-gradient(135deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
-  border: 1px solid #28658f;
-  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
-  color: #fff;
-}
