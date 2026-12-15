@@ -138,7 +138,7 @@ request.setAttribute("lista", lista);
 					</c:if>
 					
 					<c:if test="${j.tarjetas <= 2}">
-						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
+						<c:forEach var="i" begin="${1}" end="${j.tarjetas}"><span class="material-icons borde tarjeta-amarilla" style="color: yellow; font-size: 0.6em; transform: scaleY(1.4);">square</span></c:forEach>
 					</c:if>
 					
 					<c:if test="${j.lesion > 7}">
