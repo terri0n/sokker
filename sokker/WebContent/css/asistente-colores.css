@@ -1,0 +1,204 @@
+/*
+ * Paleta clásica de Sokker Asistente.
+ * Conserva la estructura moderna, recuperando los azules originales,
+ * los fondos claros y el contraste moderado de las tablas históricas.
+ */
+.page-assistant,
+.page-selection,
+.page-login,
+.page-ntdb {
+  color: #263746;
+  background-color: #41637e;
+  background-image: url("../img/fondo.jpg");
+  background-size: cover;
+  background-attachment: fixed;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* Superficies: blanco y gris muy claro, sin tinte azulado dominante. */
+.page-assistant .menu,
+.page-login .menu,
+.page-ntdb .menu {
+  background: rgba(255,255,255,.96);
+  border-color: rgba(63,105,133,.28);
+  box-shadow: 0 3px 12px rgba(20,48,68,.13);
+}
+.page-assistant .assistant-content,
+.page-selection .assistant-content {
+  background: rgba(255,255,255,.96);
+  border-color: rgba(63,105,133,.28);
+  box-shadow: 0 4px 18px rgba(20,48,68,.14);
+}
+.page-assistant .bloque.doble,
+.page-assistant .fin_bloque.doble {
+  background: #f8fcff;
+  color: #263746;
+}
+.page-assistant .cabecera,
+.page-login .cabecera,
+.page-ntdb .cabecera {
+  background: #539bcd;
+  border-color: #397da9;
+  color: #fff;
+}
+.page-assistant .cabecera a,
+.page-login .cabecera a,
+.page-ntdb .cabecera a {
+  color: #fff;
+}
+.page-assistant .cabecera:hover,
+.page-login .cabecera:hover,
+.page-ntdb .cabecera:hover,
+.page-assistant #menu_principal .cabecera:hover,
+.page-login #menu_principal .cabecera:hover,
+.page-ntdb #menu_principal .cabecera:hover {
+  background: #397da9;
+}
+
+/* Enlaces y acentos azules, como en la interfaz original. */
+.page-assistant a,
+.page-selection a,
+.page-login a,
+.page-ntdb a {
+  color: #164f78;
+}
+.page-assistant a:hover,
+.page-selection a:hover,
+.page-login a:hover,
+.page-ntdb a:hover {
+  color: #0877b5;
+}
+.page-assistant .cabecera a,
+.page-login .cabecera a,
+.page-ntdb .cabecera a {
+  color: #fff;
+}
+.page-assistant .equipo-titulo,
+.page-selection .equipo-titulo {
+  color: #244b66;
+}
+.page-assistant .equipo-titulo::after,
+.page-selection .equipo-titulo::after {
+  background: #539bcd;
+}
+
+/* Tablas: bandas azul pálido y blanco, cabecera azul Sokker. */
+.page-assistant #jugadores,
+.page-selection #jugadores {
+  color: #263746;
+}
+.page-assistant #jugadores .cabecera_jugadores,
+.page-selection #jugadores .cabecera_jugadores,
+.page-assistant .fondo_tabla thead th,
+.page-assistant .fondo_tabla tfoot th,
+.page-selection .fondo_tabla thead th,
+.page-selection .fondo_tabla tfoot th,
+.page-login .fondo_tabla thead th,
+.page-login .fondo_tabla tfoot th,
+.page-ntdb .fondo_tabla thead th,
+.page-ntdb .fondo_tabla tfoot th {
+  background: #539bcd;
+  color: #fff;
+}
+.page-assistant #jugadores tr:not(.cabecera) td,
+.page-selection #jugadores tr:not(.cabecera) td,
+.page-assistant .fondo_tabla tbody tr:nth-child(odd),
+.page-login .fondo_tabla tbody tr:nth-child(odd),
+.page-ntdb .fondo_tabla tbody tr:nth-child(odd) {
+  background-color: #ddeeff;
+}
+.page-assistant #jugadores tr:not(.cabecera):nth-child(even) td,
+.page-selection #jugadores tr:not(.cabecera):nth-child(even) td,
+.page-assistant .fondo_tabla tbody tr:nth-child(even),
+.page-login .fondo_tabla tbody tr:nth-child(even),
+.page-ntdb .fondo_tabla tbody tr:nth-child(even) {
+  background-color: #f8fcff;
+}
+.page-assistant #jugadores tr:hover td,
+.page-selection #jugadores tr:hover td,
+.page-assistant .fondo_tabla tbody tr:hover td,
+.page-login .fondo_tabla tbody tr:hover td,
+.page-ntdb .fondo_tabla tbody tr:hover td {
+  background-color: #c9e4f6 !important;
+}
+
+/* Botones: discretos, con el azul solo como acento de interacción. */
+.page-assistant .boton,
+.page-assistant .boton_menu,
+.page-login .boton_menu,
+.page-ntdb .boton_menu {
+  border-color: #a9c2d4;
+  background: #f4f8fb;
+  color: #244b66;
+  box-shadow: 0 1px 3px rgba(20,48,68,.12);
+}
+.page-assistant .boton:hover,
+.page-assistant .boton_menu:hover,
+.page-login .boton_menu:hover,
+.page-ntdb .boton_menu:hover {
+  border-color: #539bcd;
+  background: #e4f1fa;
+  color: #164f78;
+  box-shadow: 0 2px 7px rgba(20,75,110,.16);
+  filter: none;
+}
+.page-assistant input[type="submit"],
+.page-assistant input[type="button"],
+.page-login input[type="submit"],
+.page-login input[type="button"],
+.page-ntdb input[type="submit"],
+.page-ntdb input[type="button"] {
+  border-color: #397da9;
+  background: #539bcd;
+  color: #fff;
+}
+.page-assistant input[type="submit"]:hover,
+.page-assistant input[type="button"]:hover,
+.page-login input[type="submit"]:hover,
+.page-login input[type="button"]:hover,
+.page-ntdb input[type="submit"]:hover,
+.page-ntdb input[type="button"]:hover {
+  border-color: #285f85;
+  background: #397da9;
+}
+
+/* Campos y estados conservan tonos neutros; alertas mantienen su semántica. */
+.page-assistant input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+.page-assistant select,
+.page-assistant textarea,
+.page-login input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+.page-login select,
+.page-login textarea,
+.page-ntdb input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+.page-ntdb select,
+.page-ntdb textarea {
+  border-color: #b9cbd8;
+  background: #fff;
+  color: #263746;
+}
+.page-assistant .mensaje,
+.page-login .mensaje,
+.page-ntdb .mensaje {
+  border-color: #d7a64a;
+  background: #fff2cf;
+  color: #76500e;
+}
+.page-assistant .error,
+.page-login .error,
+.page-ntdb .error {
+  border-color: #d58c8c;
+  background: #fff0f0;
+  color: #922b2b;
+}
+
+/* Las tarjetas amarillas nunca deben heredar el azul del hover. */
+.page-assistant #jugadores tr:hover td .tarjeta-amarilla,
+.page-selection #jugadores tr:hover td .tarjeta-amarilla,
+.page-assistant tr[id^="jugadores"]:hover .tarjeta-amarilla {
+  color: #facc15 !important;
+  -webkit-text-fill-color: #facc15 !important;
+}
+
+.page-ntdb .titulo {
+  background: #539bcd;
+}
