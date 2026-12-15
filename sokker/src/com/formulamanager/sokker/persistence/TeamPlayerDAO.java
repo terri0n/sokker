@@ -727,7 +727,7 @@ public final class TeamPlayerDAO {
                     "SELECT pid,is_junior,name,assistant_demarcation,country_id,updated_at,updated,cards,national_team," +
                     "injury,sale_status,notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login," +
                     "bot,edition,field_player,player_tid FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND pid=? ") + "ORDER BY pid")) {
+                    pidFilter + "ORDER BY pid")) {
                 coreQuery.setInt(1, tid);
                 coreQuery.setString(2, recordType);
                 coreQuery.setInt(3, snapshotRound);
