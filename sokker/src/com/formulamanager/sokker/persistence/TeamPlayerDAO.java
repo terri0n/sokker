@@ -1054,7 +1054,7 @@ public final class TeamPlayerDAO {
                             fields, true, null, owner);
                 } else {
                     entity = new com.formulamanager.sokker.entity.Jugador(Integer.valueOf(pid),
-                            fields, true, null, null, owner, null, null);
+                            fields, true, null, null, owner, null, null, false);
                 }
                 boolean ntdbDocument = isNtdbDocumentPath(path) && !hasAccountForTid(c, tid);
                 if (!ntdbDocument) entity.setTid(Integer.valueOf(tid));

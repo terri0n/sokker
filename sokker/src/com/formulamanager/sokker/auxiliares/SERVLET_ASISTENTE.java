@@ -113,11 +113,18 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	public static void _log_linea(String login, String linea) throws IOException {
 		linea = new SimpleDateFormat("dd/MM/yy HH:mm").format(new Date()) + "\t" + linea + "\r\n";
 
-		String LOG = SystemUtil.getLogsPath() + "_" + login + ".log";
-		
-		File file = new File(LOG);
-		if (!file.exists()) {
-			file.createNewFile();
+		// Test-user logins contain a path separator (for example "prueba/112023").
+		// They must remain a single log file name, not create nested directories.
+		String safeLogin = login == null ? "_unknown"
+				: login.replaceAll("[\\\\/:*?\\\"<>|\\p{Cntrl}]", "_");
+		if (safeLogin.length() == 0) safeLogin = "_unknown";
+		File file = new File(SystemUtil.getLogsPath(), "_" + safeLogin + ".log");
+		File parent = file.getParentFile();
+		if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
+			throw new IOException("Cannot create log directory: " + parent);
+		}
+		if (!file.exists() && !file.createNewFile()) {
+			throw new IOException("Cannot create log file: " + file);
 		}
 		
 		try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(file, true))) {
