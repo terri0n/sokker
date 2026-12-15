@@ -322,8 +322,11 @@ tr[id^="jugadores"]:hover td a {
 }
 
 /* Las tarjetas amarillas conservan su color al resaltar la fila. */
-tr[id^="jugadores"]:hover td .tarjeta-amarilla {
-	color: yellow !important;
+tr[id^="jugadores"]:hover td .tarjeta-amarilla,
+.page-assistant #jugadores tr:hover td .tarjeta-amarilla,
+.page-selection #jugadores tr:hover td .tarjeta-amarilla {
+	color: #facc15 !important;
+	-webkit-text-fill-color: #facc15 !important;
 }
 
 /* Quita algo de transparencia a los popups */
