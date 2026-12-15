@@ -31,6 +31,7 @@ public class Juvenil extends Jugador {
 
 	public Juvenil(int pid, String nombre, int jornada, int edad, int nivel, int semanas, boolean jugador_campo, Usuario usuario) {
 		setPid(pid);
+		setTid(usuario == null ? null : usuario.getDef_tid());
 		setUsuario(usuario);
 		setNombre(nombre);
 		this.setJugador_campo(jugador_campo);
@@ -43,6 +44,7 @@ public class Juvenil extends Jugador {
 
 	public Juvenil(int pid, List<String> valores, boolean primero, String nombre, Usuario usuario) {
 		setPid(pid);
+		setTid(usuario == null ? null : usuario.getDef_tid());
 		setUsuario(usuario);
 		int i = 0;
 
