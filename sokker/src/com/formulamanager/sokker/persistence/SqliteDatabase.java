@@ -220,6 +220,18 @@ public final class SqliteDatabase {
                     "FOREIGN KEY(tid,pid,record_type,snapshot_round) REFERENCES team_player_relational(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_snapshot_round " +
                     "ON team_player_snapshot(tid,record_type,pid,round_no)");
+            // Junior snapshots only need their progression data. Their chronological
+            // identity is the Sokker round, so no synthetic snapshot index is stored.
+            statement.execute("CREATE TABLE IF NOT EXISTS team_junior_snapshot (" +
+                    "tid INTEGER NOT NULL, pid INTEGER NOT NULL, " +
+                    "record_type TEXT NOT NULL CHECK(record_type IN ('JUVENILE','JUVENILE_HISTORY')), " +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0, round_no INTEGER NOT NULL, " +
+                    "age INTEGER, junior_level INTEGER, junior_weeks INTEGER, " +
+                    "PRIMARY KEY(tid,pid,record_type,snapshot_round,round_no), " +
+                    "FOREIGN KEY(tid,pid,record_type,snapshot_round) " +
+                    "REFERENCES team_player_relational(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_junior_snapshot_round " +
+                    "ON team_junior_snapshot(tid,record_type,pid,round_no)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot_extension (" +
                     "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
                     "snapshot_round INTEGER NOT NULL DEFAULT 0," +
