@@ -27,7 +27,7 @@ public class SolicitarEliminacionCuenta extends SERVLET_ASISTENTE {
         if (UsuarioBO.obtener_fecha_solicitud_borrado(usuario.getLogin()) == null) {
             UsuarioBO.solicitar_borrado(usuario.getLogin(), System.currentTimeMillis());
         }
-        FlashMessage.success(request, "/asistente", "account_deletion_requested");
+        FlashMessage.success(request, "/asistente", "updated");
         response.sendRedirect(request.getContextPath() + "/asistente");
     }
 
