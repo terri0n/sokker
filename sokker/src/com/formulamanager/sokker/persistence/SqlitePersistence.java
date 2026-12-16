@@ -50,7 +50,7 @@ public final class SqlitePersistence {
                     || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
                 throw new IllegalStateException("SQLite persistence is already configured for different directories");
             }
-            activateIfComplete();
+            activateConfiguredDatabases();
             return;
         }
 
@@ -63,12 +63,10 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // Startup does not create or initialize databases. A completed
-        // installation is activated only after its one-time legacy cutover
-        // cleanup has been verified and finalized.
-        if (asistenteDatabaseFile.isFile() && factorxDatabaseFile.isFile()) {
-            activateIfComplete();
-        }
+        // The one-time migration has already been completed. Startup only
+        // opens the configured databases; it must not re-import, verify or
+        // clean up legacy files on every restart.
+        activateConfiguredDatabases();
     }
 
     /**
@@ -83,6 +81,16 @@ public final class SqlitePersistence {
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
         activateIfComplete();
+    }
+
+    private static void activateConfiguredDatabases() throws IOException, SQLException {
+        if (asistente != null && factorxRoot != null) return;
+        if (asistenteDatabase == null || factorxDatabase == null
+                || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
+            throw new IOException("No se encuentran las bases de datos SQLite configuradas");
+        }
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
+        factorxRoot = factorxSourceRoot;
     }
 
     private static void activateIfComplete() throws IOException, SQLException {
