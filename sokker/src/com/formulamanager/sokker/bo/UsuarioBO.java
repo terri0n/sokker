@@ -125,7 +125,15 @@ public class UsuarioBO {
 	}
 
 	public static List<String> obtener_usuarios_con_borrado_solicitado() {
-		List<UserDAO.AdminUserSummary> resumenes = obtener_resumenes_usuarios();
+		return obtener_usuarios_con_borrado_solicitado(obtener_resumenes_usuarios());
+	}
+
+	/**
+	 * Obtains pending deletion logins from an already loaded admin summary,
+	 * avoiding a second database query when the caller also needs the full list.
+	 */
+	public static List<String> obtener_usuarios_con_borrado_solicitado(
+			List<UserDAO.AdminUserSummary> resumenes) {
 		List<UserDAO.AdminUserSummary> pendientes = new ArrayList<UserDAO.AdminUserSummary>();
 		for (UserDAO.AdminUserSummary resumen : resumenes) {
 			if (resumen.getDeletionRequestedAt() != null) pendientes.add(resumen);
