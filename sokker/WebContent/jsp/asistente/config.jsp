@@ -111,12 +111,10 @@
 		
 		function config_click() {
 			if ($('#config').is(":hidden")) {
-				$('#config').css("display", "inline-block");
+				$('#config').css("display", "block");
 				$('#hide_config').show();
 				$('#show_config').hide();
-				$('#config').parent().parent().css("display", "inline-block");
 			} else {
-				$('#config').parent().parent().css("display", "block");
 				$('#config').hide();
 				$('#show_config').show();
 				$('#hide_config').hide();
@@ -132,7 +130,7 @@
 		
 		<div id="config">
 			<form id="config_form" method="post" action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">
-				<div align="center" class="config-save-top"><button type="submit" id="save_config_top"><fmt:message key="common.save" /></button></div>						
+				<div class="config-save-top" style="text-align: left;"><button type="submit" id="save_config_top"><fmt:message key="common.save" /></button></div>						
 				<b><fmt:message key="common.training" />:</b>
 				<hr class="hr" />
 	
@@ -140,7 +138,6 @@
 					<label for="compartir_entrenamiento_traspasados" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.compartir_entrenamiento_traspasados ? 'checked' : ''}" /> id="compartir_entrenamiento_traspasados" name="compartir_entrenamiento_traspasados"><fmt:message key="config.former_club_sharing" />
 					</label><br/>
-					<span class="peque"><fmt:message key="config.info_former_club_sharing" /></span><br/><br/>
 					<label for="numeros" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.numeros ? 'checked' : ''}" /> id="numeros" name="numeros"><fmt:message key="menu.show_skill_numbers" />
 					</label><br/>
