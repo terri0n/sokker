@@ -94,7 +94,8 @@ public class OLD_SETE extends HttpServlet {
 			request.getRequestDispatcher("jsp/sete/oldsete.jsp").forward(request, response);
 		} catch (FailingHttpStatusCodeException | LoginException | IOException | ParseException e) {
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/oldsete?error=" + e.getMessage());
+			FlashMessage.error(request, "/oldsete", e.getMessage());
+			response.sendRedirect(request.getContextPath() + "/oldsete");
 		}
 	}
 
