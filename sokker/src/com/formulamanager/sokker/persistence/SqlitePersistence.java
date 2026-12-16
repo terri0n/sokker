@@ -335,6 +335,13 @@ public final class SqlitePersistence {
             throw new SQLException("Cannot clean legacy storage: NTDB.properties is present but scout relationships are not imported");
         }
 
+        // Once the source snapshot was verified and recorded, its files are
+        // intentionally independent of this WAR. Do not re-check their hashes
+        // here: the classic WAR may continue updating its own properties.
+        if (migrationCompleted(asistenteDatabase, "migration_marker", "legacy_source_snapshot_verified")) {
+            return;
+        }
+
         // Older installations may have completed the account/player import
         // before the dedicated test-user/test-player markers were introduced.
         // A missing split marker is compatible only when no corresponding
