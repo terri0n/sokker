@@ -15,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
 import com.formulamanager.sokker.entity.factorx.JugadorFactorX;
@@ -68,7 +69,8 @@ public class Borrar extends SERVLET_FACTORX {
 			}
 		}
 
-		response.sendRedirect(request.getContextPath() + "/factorx?mensaje=Borrado&tipo=" + tipo.name());
+		FlashMessage.successText(request, "/factorx", "Borrado");
+		response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 	}
 
 	/**
