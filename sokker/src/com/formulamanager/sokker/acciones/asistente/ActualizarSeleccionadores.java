@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -46,7 +47,8 @@ public class ActualizarSeleccionadores extends SERVLET_ASISTENTE {
 			}
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=Ok");
+		FlashMessage.successText(request, "/asistente", "Ok");
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
