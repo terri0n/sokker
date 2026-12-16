@@ -1,5 +1,7 @@
 package com.formulamanager.sokker.acciones.factorx;
 
+import com.formulamanager.sokker.auxiliares.FlashMessage;
+
 import java.io.IOException;
 
 import javax.servlet.ServletException;
