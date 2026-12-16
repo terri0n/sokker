@@ -198,14 +198,14 @@ tfoot, .peque {
 	color: Red;
 }
 .cambio_subida {
-	background-color: Green;
-	color: white;
+	background-color: transparent;
+	color: green;
 	font-weight: bold;
 	/* text-shadow: 0 1px black, 1px 0 black; */ 	
 }
 .cambio_bajada {
-	background-color: Red;
-	color: white;
+	background-color: transparent;
+	color: red;
 	font-weight: bold;
 	/* text-shadow: 0 1px black, 1px 0 black; */ 	
 }
