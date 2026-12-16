@@ -36,9 +36,10 @@
   color: #263746;
 }
 .page-assistant .cabecera,
+.page-selection .cabecera,
 .page-login .cabecera,
 .page-ntdb .cabecera {
-  background: #539bcd;
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
   border-color: #397da9;
   color: #fff;
 }
@@ -48,12 +49,14 @@
   color: #fff;
 }
 .page-assistant .cabecera:hover,
+.page-selection .cabecera:hover,
 .page-login .cabecera:hover,
 .page-ntdb .cabecera:hover,
 .page-assistant #menu_principal .cabecera:hover,
+.page-selection #menu_principal .cabecera:hover,
 .page-login #menu_principal .cabecera:hover,
 .page-ntdb #menu_principal .cabecera:hover {
-  background: #397da9;
+  background: linear-gradient(100deg, #245675 0%, #397da9 55%, #539bcd 100%);
 }
 
 /* Enlaces y acentos azules, como en la interfaz original. */
