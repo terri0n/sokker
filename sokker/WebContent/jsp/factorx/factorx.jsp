@@ -196,6 +196,9 @@
 		</c:if>
 	</div>
 
+	<c:forEach var="flash" items="${requestScope.flashMessages}">
+		<div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><c:out value="${flash.raw ? flash.text : flash.key}" /></div>
+	</c:forEach>
 	<c:if test="${not empty(param.mensaje)}">
 		<div class="mensaje"><c:out value="${param.mensaje}" /></div>
 	</c:if>
