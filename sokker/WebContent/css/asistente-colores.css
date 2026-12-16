@@ -460,11 +460,19 @@ body.page-assistant {
 }
 
 
-/* Se elimina la fila vacía entre grupos; su altura se conserva como espacio
-   transparente antes de la cabecera del siguiente grupo. */
-.page-assistant #jugadores thead.separador-grupo th.cabecera_jugadores {
-  border-top: 20px solid transparent;
-  background-clip: padding-box;
+/* El separador es una fila independiente: el espacio queda fuera de la
+   cabecera y no aumenta su padding ni desplaza su contenido. */
+.page-assistant #jugadores thead.separador-grupo::before {
+  content: "";
+  display: table-row;
+  height: 20px;
+}
+
+/* Las tarjetas rojas y amarillas conservan su color al resaltar la fila. */
+.page-assistant #jugadores tr:hover td .tarjeta-roja,
+.page-selection #jugadores tr:hover td .tarjeta-roja {
+  color: #ff0000 !important;
+  -webkit-text-fill-color: #ff0000 !important;
 }
 
 
