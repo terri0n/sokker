@@ -184,16 +184,16 @@ public class FileUtil {
 	/**
 	 * Lee un fichero y lo almacena en un array de bytes
 	 * @param fichero Nombre del fichero
-	 * @param longitudMaxima Máxima longitud del fichero permitida
+	 * @param longitudMaxima Mï¿½xima longitud del fichero permitida
 	 * @return Array de bytes con el contenido del fichero leÃ­do
 	 * @throws FileNotFoundException Si no se encuentra el fichero
 	 * @throws IOException Si se produce un error durante la lectura
-	 * @throws AuxException Si la longitud del fichero supera el máximo permitido
+	 * @throws AuxException Si la longitud del fichero supera el mï¿½ximo permitido
 	 */
 	public static byte[] leerFichero(String fichero, Integer longitudMaxima) throws FileNotFoundException, IOException, Exception {
 		File f = new File (fichero);
 		if (longitudMaxima != null && f.length() > longitudMaxima) {
-			throw new Exception("La longitud del fichero supera el máximo permitido");
+			throw new Exception("La longitud del fichero supera el mï¿½ximo permitido");
 		}
 		byte[] bytes = new byte[(int)f.length()];
 		FileInputStream fis = new FileInputStream(f);
@@ -401,7 +401,7 @@ public class FileUtil {
 	 * @param ruta
 	 */	
 	public static void comprobarCarpeta(String ruta) {
-		//TODO Hacer que también cree las subcarpetas que no existan. 
+		//TODO Hacer que tambiï¿½n cree las subcarpetas que no existan. 
 		File f = new File(ruta);
 		if (!f.exists()) {
 			try {
