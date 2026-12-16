@@ -196,12 +196,14 @@
 		</c:if>
 	</div>
 
-	<c:if test="${not empty(param.mensaje)}">
-		<div class="mensaje"><c:out value="${param.mensaje}" /></div>
-	</c:if>
-	<c:if test="${not empty(param.error)}">
-		<div class="error"><c:out value="${param.error}" /></div>
-	</c:if>
+	<c:forEach var="flash" items="${requestScope.flashMessages}">
+		<c:choose>
+			<c:when test="${flash.raw}"><div class="error"><c:out value="${flash.text}" /></div></c:when>
+			<c:otherwise><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><c:out value="${flash.key}" /></div></c:otherwise>
+		</c:choose>
+	</c:forEach>
+	<c:if test="${not empty(param.mensaje)}"><div class="mensaje"><c:out value="${param.mensaje}" /></div></c:if>
+	<c:if test="${not empty(param.error)}"><div class="error"><c:out value="${param.error}" /></div></c:if>
 
 	<div style="float: right; width:250px;height:800px;text-align: right;" class="solo_pc_ancho">
 		<!-- Display-columna -->
