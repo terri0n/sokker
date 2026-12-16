@@ -588,3 +588,16 @@ body.page-assistant {
   color: #fff !important;
   font-weight: 700;
 }
+
+
+/* Las noticias del login alternan dos tonos claros, como en el diseño original.
+   Se aplica a todos los bloques div directos, incluido el último fin_bloque.
+   Esta regla prevalece sobre el fondo común definido para .login-news .bloque. */
+.page-login .login-news .login-news-content > div:nth-of-type(odd) {
+  background: #ddeeffdd;
+  color: #263746;
+}
+.page-login .login-news .login-news-content > div:nth-of-type(even) {
+  background: #f8fcffdd;
+  color: #263746;
+}
