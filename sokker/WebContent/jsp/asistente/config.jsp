@@ -45,8 +45,7 @@
         #config_form {
             width: 100%;
         }
-        #config_form #save_config,
-        #config_form #save_config_top {
+        #config_form #save_config {
             display: inline-block;
             min-width: 112px;
             margin: 8px auto 4px;
@@ -59,33 +58,10 @@
             font-weight: 700;
             cursor: pointer;
         }
-        #config_form #save_config:disabled,
-        #config_form #save_config_top:disabled {
+        #config_form #save_config:disabled {
             opacity: .65;
             cursor: wait;
         }
-		/* El botón superior permanece visible y distinguible al desplegar Configuración. */
-		#config_form .config-save-top {
-			position: sticky;
-			top: 0;
-			z-index: 30;
-			display: block;
-			padding: 4px 0 7px;
-			margin: -5px -5px 8px;
-			background: #eaf1f7;
-			border-bottom: 1px solid #b8cbd9;
-		}
-		#config_form #save_config_top {
-			min-height: 40px;
-			background: #245f83;
-			border-color: #174766;
-			color: #fff;
-			box-shadow: 0 2px 6px rgba(20, 55, 78, .25);
-		}
-		#config_form #save_config_top:hover {
-			background: #174766;
-			border-color: #10364e;
-		}
 		#config {
 			position: relative;
 			text-align: left;
@@ -130,7 +106,6 @@
 		
 		<div id="config">
 			<form id="config_form" method="post" action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">
-				<div class="config-save-top" style="text-align: left;"><button type="submit" id="save_config_top"><fmt:message key="common.save" /></button></div>						
 				<b><fmt:message key="common.training" />:</b>
 				<hr class="hr" />
 	
