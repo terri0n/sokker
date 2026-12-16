@@ -106,7 +106,8 @@ public class Anyadir extends SERVLET_FACTORX {
 		} catch (Exception e) {
 			e.printStackTrace();
 			String error = e instanceof RuntimeException ? e.getMessage() : e.toString();
-			response.sendRedirect(request.getContextPath() + "/factorx?error=Error: " + error + "&tipo=" + tipo.name());
+			FlashMessage.error(request, "/factorx", "Error: " + error);
+			response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 		}
 	}
 
