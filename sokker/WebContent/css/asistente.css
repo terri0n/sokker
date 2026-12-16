@@ -1279,14 +1279,28 @@ body.page-selection {
 }
 
 
-/* La configuración desplegable del menú debe quedar por encima de la tabla
-   de jugadores, que ocupa la columna derecha del layout. */
+/* La configuración debe poder sobresalir del menú y superponerse a la tabla. */
 .page-assistant #menu {
 	position: relative;
-	z-index: 20;
+	z-index: 100;
+}
+
+/* El menú de usuario contiene el desplegable: no debe recortarlo con overflow:hidden. */
+.page-assistant #menu > .menu-config-container {
+	position: relative;
+	z-index: 101;
+	overflow: visible;
 }
 
 .page-assistant .assistant-content {
 	position: relative;
 	z-index: 1;
+}
+
+/* El botón superior de configuración siempre debe ocupar espacio y ser visible. */
+.page-assistant #config_form .config-save-top,
+.page-assistant #config_form #save_config_top {
+	display: block;
+	visibility: visible;
+	op: 0;
 }
