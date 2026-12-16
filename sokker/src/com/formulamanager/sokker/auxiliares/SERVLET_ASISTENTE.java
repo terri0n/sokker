@@ -152,7 +152,10 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 					LoginExceptionExt ex = (LoginExceptionExt)e;
 					// Registramos el error si se ha escrito un usuario, sin conservar la contraseña enviada.
 					if (ex.getUsuario() != null) {
-						_log_linea(ex.getUsuario(), ex.getMessage());
+						String logMessage = ex.isInvalidCredentials()
+								? Util.getTexto(request.getLocale().getLanguage(), "messages.login_error")
+								: ex.getMessage();
+						_log_linea(ex.getUsuario(), logMessage);
 					}
 
 					if (penalizacionActual >= 8) {
@@ -165,7 +168,11 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/asistente?error=2&mensaje=" + e.getMessage());
+			if (e instanceof LoginExceptionExt && ((LoginExceptionExt) e).isInvalidCredentials()) {
+				response.sendRedirect(request.getContextPath() + "/asistente?error=1&mensaje=login_error");
+			} else {
+				response.sendRedirect(request.getContextPath() + "/asistente?error=2&mensaje=" + e.getMessage());
+			}
 		}
 	}
 	
