@@ -1507,6 +1507,7 @@ request.setAttribute("j", new Jugador());
 				</c:if>
 			</h2>
 
+			<script>console.time('[PERF] tabla jugadores'); console.timeStamp('[PERF] inicio tabla jugadores');</script>
 			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
 				<c:if test="${empty sessionScope.juveniles}">
 				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
@@ -1518,6 +1519,7 @@ request.setAttribute("j", new Jugador());
 					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
 				</c:if>
 			</table>
+			<script>console.timeStamp('[PERF] fin tabla jugadores'); console.timeEnd('[PERF] tabla jugadores');</script>
 			<br />
 			
 			<c:if test="${pageContext.request.serverName != 'localhost'}">
@@ -2105,5 +2107,11 @@ Thank you!</textarea>
 		&nbsp;|&nbsp;
 		<a href="${pageContext.request.contextPath}/asistente/eliminar_cuenta"><fmt:message key="account.delete.request" /></a>
 	</div>
+	<script>
+	window.addEventListener('DOMContentLoaded', function() {
+		var nav = performance.getEntriesByType('navigation')[0];
+		if (nav) console.log('[PERF] navegación: TTFB=' + (nav.responseStart - nav.requestStart).toFixed(1) + ' ms; DOMContentLoaded=' + nav.domContentLoadedEventEnd.toFixed(1) + ' ms; load=' + nav.loadEventEnd.toFixed(1) + ' ms');
+	});
+	</script>
 </body>
 </html>
