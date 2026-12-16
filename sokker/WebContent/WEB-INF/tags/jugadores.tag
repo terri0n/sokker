@@ -139,7 +139,7 @@ System.out.printf("[PERF][JSP jugadores.tag] grupo=%s demarcacion=%s filas=%d fi
 
 					<%-- 3 tarjetas = roja. Si hay más (amarillas) se limpian tras el partido de sanción --%>
 					<c:if test="${j.tarjetas > 2}">
-						<span class="material-icons borde" style="color: red; font-size: 0.6em; transform: scaleY(1.4);">square</span>
+						<span class="material-icons borde tarjeta-roja" style="color: red; font-size: 0.6em; transform: scaleY(1.4);">square</span>
 					</c:if>
 					
 					<c:if test="${j.tarjetas <= 2}">
