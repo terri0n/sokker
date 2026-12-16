@@ -1026,7 +1026,7 @@ request.setAttribute("j", new Jugador());
 <body onload="carga()">
 	<c:forEach var="flash" items="${requestScope.flashMessages}">
 		<c:choose>
-			<c:when test="${flash.raw}"><div class="error"><c:out value="${flash.text}" /></div></c:when>
+			<c:when test="${flash.raw}"><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><c:out value="${flash.text}" /></div></c:when>
 			<c:otherwise><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><fmt:message key="messages.${flash.key}" /></div></c:otherwise>
 		</c:choose>
 	</c:forEach>
