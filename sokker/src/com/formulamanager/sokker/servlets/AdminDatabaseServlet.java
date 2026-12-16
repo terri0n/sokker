@@ -134,7 +134,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             for(int index=0;index<statements.size();index++){
                 String statement=statements.get(index);Map<String,Object> item=new LinkedHashMap<String,Object>();item.put("type",firstWord(statement));
                 try(Statement s=c.createStatement()){
-                    s.setQueryTimeout(30);s.setMaxRows(SQL_MAX_ROWS);boolean hasResult=s.execute(statement);
+                    s.setQueryTimeout(30);s.setMaxRows(SQL_MAX_ROWS+1);boolean hasResult=s.execute(statement);
                     if(hasResult){List<String> names=new ArrayList<String>();List<Object> rows=new ArrayList<Object>();boolean truncated=false;
                         try(ResultSet r=s.getResultSet()){ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)names.add(md.getColumnLabel(i));while(r.next()){if(rows.size()>=SQL_MAX_ROWS){truncated=true;break;}List<Object> row=new ArrayList<Object>();for(int i=1;i<=md.getColumnCount();i++)row.add(r.getObject(i));rows.add(row);}}
                         item.put("columns",names);item.put("rows",rows);item.put("truncated",truncated);
