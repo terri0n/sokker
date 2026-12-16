@@ -28,12 +28,18 @@ public final class SqlitePropertiesStore {
     private final File root;
 
     public SqlitePropertiesStore(SqliteDatabase database, File root) throws IOException, SQLException {
+        this(database, root, true);
+    }
+
+    /** Runtime activation skips schema/migration initialization; the schema is already provisioned. */
+    public SqlitePropertiesStore(SqliteDatabase database, File root, boolean initializeSchema)
+            throws IOException, SQLException {
         if (database == null || root == null) {
             throw new IllegalArgumentException("database and root are required");
         }
         this.database = database;
         this.root = root.getCanonicalFile();
-        database.initialize();
+        if (initializeSchema) database.initialize();
     }
 
     public File getRoot() {
