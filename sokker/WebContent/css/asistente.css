@@ -335,6 +335,17 @@ tr[id^="jugadores"]:hover td.cambio_bajada {
 	-webkit-text-fill-color: #fff !important;
 }
 
+/* Las estrellas del jugador mantienen el amarillo anaranjado durante el hover. */
+tr[id^="jugadores"]:hover td .estrella,
+tr[id^="jugadores"]:hover td .estrella_sup,
+.page-assistant #jugadores tr:hover td .estrella,
+.page-assistant #jugadores tr:hover td .estrella_sup,
+.page-selection #jugadores tr:hover td .estrella,
+.page-selection #jugadores tr:hover td .estrella_sup {
+	color: #facc15 !important;
+	-webkit-text-fill-color: #facc15 !important;
+}
+
 /* Las tarjetas amarillas conservan su color al resaltar la fila. */
 tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 .page-assistant #jugadores tr:hover td .tarjeta-amarilla,
