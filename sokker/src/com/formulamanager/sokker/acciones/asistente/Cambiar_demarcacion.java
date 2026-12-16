@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Jugador;
@@ -78,7 +79,8 @@ _log(request, pids);
 			mensaje = "changed";
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=" + mensaje);
+		FlashMessage.success(request, "/asistente", mensaje);
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
