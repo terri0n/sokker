@@ -322,6 +322,19 @@ tr[id^="jugadores"]:hover td a {
 	text-decoration: underline;
 }
 
+/* Los cambios de habilidad mantienen el contraste blanco al pasar por la fila. */
+.fondo_tabla tbody tr:hover td .cambio_subida,
+.fondo_tabla tbody tr:hover td.cambio_subida,
+.fondo_tabla tbody tr:hover td .cambio_bajada,
+.fondo_tabla tbody tr:hover td.cambio_bajada,
+tr[id^="jugadores"]:hover td .cambio_subida,
+tr[id^="jugadores"]:hover td.cambio_subida,
+tr[id^="jugadores"]:hover td .cambio_bajada,
+tr[id^="jugadores"]:hover td.cambio_bajada {
+	color: #fff !important;
+	-webkit-text-fill-color: #fff !important;
+}
+
 /* Las tarjetas amarillas conservan su color al resaltar la fila. */
 tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 .page-assistant #jugadores tr:hover td .tarjeta-amarilla,
