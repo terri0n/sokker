@@ -1305,6 +1305,11 @@ body.page-selection {
 	overflow: visible;
 }
 
+/* Reduce el espacio entre los encabezados y el borde de las tarjetas del menú lateral. */
+.page-assistant #menu > .menu {
+	padding: 2px;
+}
+
 .page-assistant .assistant-content {
 	position: relative;
 	z-index: 1;
