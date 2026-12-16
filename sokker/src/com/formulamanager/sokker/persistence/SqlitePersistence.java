@@ -2,7 +2,6 @@ package com.formulamanager.sokker.persistence;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -93,14 +92,12 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        // Older completed installations may predate the dedicated scout
-        // import marker. If cutover cleanup was already finalized, the legacy
-        // source is intentionally gone and must not be re-imported. Otherwise,
-        // import NTDB.properties now when it is still available.
+        // Older installations may already have completed a destructive cutover.
+        // Preserve compatibility with their marker, but new migrations never
+        // delete or rewrite the legacy source documents.
         ensureUserScoutImport(asistenteMigrationRoot);
         verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
         requireCompleteDomainImports(asistenteMigrationRoot);
-        cleanupLegacyStorage(asistenteMigrationRoot, factorxSourceRoot);
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
     }
@@ -108,7 +105,8 @@ public final class SqlitePersistence {
     /**
      * Imports both legacy persistence domains. This method is synchronized so
      * concurrent servlet requests cannot run overlapping migrations.
-     * Legacy source files are removed only after every import and round-trip check succeeds.
+     * Legacy source .properties files are read-only inputs and are retained
+     * after cutover so the classic WAR can continue using them independently.
      */
     public interface MigrationProgressListener {
         void onPhase(String phase);
@@ -207,9 +205,6 @@ public final class SqlitePersistence {
         verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
         requireCompleteDomainImports(asistenteRoot);
 
-        reportPhase(progress, "Eliminando almacenamiento legacy ya migrado");
-        cleanupLegacyStorage(asistenteRoot, currentFactorxRoot);
-
         reportPhase(progress, "Verificando y activando la persistencia SQLite");
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) {
@@ -299,8 +294,8 @@ public final class SqlitePersistence {
     }
 
     /**
-     * All typed imports must have committed before legacy files or the old
-     * serialized player table can be retired.
+     * All typed imports must have committed before SQLite is activated.
+     * Legacy source files remain available to the classic WAR.
      */
     private static void requireCompleteDomainImports(File asistenteRoot) throws IOException, SQLException {
         String[] asistenteMarkers = {
@@ -368,117 +363,6 @@ public final class SqlitePersistence {
             }
         }
         return true;
-    }
-
-    /**
-     * One-way cutover finalization. It is deliberately idempotent so a restart
-     * can finish deleting source files after an interrupted cleanup. The
-     * manifest is cleared only after verifyBeforeActivation has checked it.
-     */
-    private static void cleanupLegacyStorage(File asistenteRoot, File factorxRoot)
-            throws IOException, SQLException {
-        requireCompleteDomainImports(asistenteRoot);
-        Map<String, File> factorxSources = LegacyPropertiesFiles.list(factorxRoot, null, true);
-        for (String path : factorxSources.keySet()) {
-            if (!FactorxDAO.isFactorxDocument(path)) {
-                throw new SQLException("Cannot remove unclassified Factor X source file: " + path);
-            }
-        }
-        boolean compactRequired = !migrationCompleted(
-                asistenteDatabase, "migration_marker", "legacy_storage_compacted");
-        boolean factorxCompactRequired = !migrationCompleted(
-                factorxDatabase, "factorx_migration", "legacy_storage_compacted");
-        boolean obsoleteTableFound;
-        try (Connection connection = asistenteDatabase.openConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                obsoleteTableFound = tableExists(connection, "team_player");
-                if (obsoleteTableFound) {
-                    try (PreparedStatement drop = connection.prepareStatement("DROP TABLE team_player")) {
-                        drop.executeUpdate();
-                    }
-                }
-                if (tableExists(connection, "legacy_import_manifest")) {
-                    try (PreparedStatement clear = connection.prepareStatement("DELETE FROM legacy_import_manifest")) {
-                        clear.executeUpdate();
-                    }
-                }
-                if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")) {
-                    try (PreparedStatement marker = connection.prepareStatement(
-                            "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-                        marker.setString(1, "legacy_storage_cleanup_completed");
-                        marker.setLong(2, System.currentTimeMillis());
-                        marker.executeUpdate();
-                    }
-                }
-                connection.commit();
-            } catch (Exception e) {
-                connection.rollback();
-                if (e instanceof SQLException) throw (SQLException) e;
-                throw new SQLException("Cannot remove obsolete serialized player storage", e);
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
-        try (Connection connection = factorxDatabase.openConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                if (tableExists(connection, "legacy_import_manifest")) {
-                    try (PreparedStatement clear = connection.prepareStatement("DELETE FROM legacy_import_manifest")) {
-                        clear.executeUpdate();
-                    }
-                }
-                if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_storage_cleanup_completed")) {
-                    try (PreparedStatement marker = connection.prepareStatement(
-                            "INSERT INTO factorx_migration(name,completed_at) VALUES(?,?)")) {
-                        marker.setString(1, "legacy_storage_cleanup_completed");
-                        marker.setLong(2, System.currentTimeMillis());
-                        marker.executeUpdate();
-                    }
-                }
-                connection.commit();
-            } catch (Exception e) {
-                connection.rollback();
-                if (e instanceof SQLException) throw (SQLException) e;
-                throw new SQLException("Cannot finalize Factor X legacy storage cleanup", e);
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
-
-        deleteImportedLegacyFiles(asistenteRoot);
-        deleteImportedLegacyFiles(factorxRoot);
-
-        // DROP TABLE frees pages for reuse; VACUUM returns them to the
-        // filesystem so obsolete serialized payloads do not keep occupying disk.
-        if (compactRequired || obsoleteTableFound) {
-            try (Connection connection = asistenteDatabase.openConnection();
-                 PreparedStatement vacuum = connection.prepareStatement("VACUUM")) {
-                vacuum.executeUpdate();
-            }
-            if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_compacted")) {
-                markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_compacted");
-            }
-        }
-        if (factorxCompactRequired) {
-            try (Connection connection = factorxDatabase.openConnection();
-                 PreparedStatement vacuum = connection.prepareStatement("VACUUM")) {
-                vacuum.executeUpdate();
-            }
-            markMigrationCompleted(factorxDatabase, "factorx_migration", "legacy_storage_compacted");
-        }
-        try (Connection connection = asistenteDatabase.openConnection()) {
-            if (tableExists(connection, "team_player")) {
-                throw new SQLException("Obsolete serialized team_player table remains after cleanup");
-            }
-        }
-    }
-
-    private static void deleteImportedLegacyFiles(File root) throws IOException {
-        Map<String, File> files = LegacyPropertiesFiles.list(root, null, true);
-        for (Map.Entry<String, File> entry : files.entrySet()) {
-            Files.deleteIfExists(entry.getValue().toPath());
-        }
     }
 
     private static boolean tableExists(Connection connection, String table) throws SQLException {
