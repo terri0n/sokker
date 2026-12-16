@@ -15,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.NtdbBO;
@@ -42,6 +43,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		FlashMessage.consume(request, "/asistente");
 		if (!login(request)) {
 			request.getRequestDispatcher("/jsp/asistente/login.jsp").forward(request, response);
 		} else {
