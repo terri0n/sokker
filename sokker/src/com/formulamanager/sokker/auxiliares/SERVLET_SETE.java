@@ -16,7 +16,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.entity.Usuario;
-import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 
 public abstract class SERVLET_SETE extends HttpServlet {
