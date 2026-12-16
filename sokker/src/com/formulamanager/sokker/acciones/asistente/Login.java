@@ -15,6 +15,7 @@ import javax.servlet.jsp.jstl.core.Config;
 
 import com.formulamanager.sokker.auxiliares.LoginExceptionExt;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.UsuarioBO;
@@ -50,7 +51,7 @@ public class Login extends SERVLET_ASISTENTE {
         if (ips.containsKey(ip) && Integer.valueOf(ips.get(ip)) >= 8) {
             _log(request, "Acceso denegado: " + ip);
             _log_linea("_BLOQUEO", "Acceso denegado: " + ip + " " + alogin);
-            error = "?mensaje=user_disabled";
+            FlashMessage.errorKey(request, "/asistente", "user_disabled");
         } else {
             // La autenticación solo necesita los datos propios; las relaciones de scouts se cargan al usarlas.
             Usuario usuario = UsuarioBO.leer_usuario(alogin, false);
@@ -91,11 +92,11 @@ public class Login extends SERVLET_ASISTENTE {
                     _log(request, "Contraseña errónea");
                     throw new LoginExceptionExt(Util.getTexto(request.getLocale().getLanguage(), "messages.login_error"), alogin);
                 }
-                error = "?mensaje=login_error&error=1";
+                FlashMessage.errorKey(request, "/asistente", "login_error");
             }
         }
 
-        response.sendRedirect(request.getContextPath() + "/asistente" + error);
+        response.sendRedirect(request.getContextPath() + "/asistente");
     }
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
