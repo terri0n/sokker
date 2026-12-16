@@ -1332,6 +1332,17 @@ body.page-selection {
 	z-index: 1;
 }
 
+/* Todos los diálogos flotantes deben quedar por encima de la tabla de jugadores.
+ * Incluye gráficas y popups históricos que no tenían z-index propio.
+ * La regla se limita a las páginas del asistente para no alterar otras vistas.
+ */
+.page-assistant [id^="editar_"],
+.page-assistant .grafica,
+.page-selection [id^="editar_"],
+.page-selection .grafica {
+	z-index: 2000 !important;
+}
+
 /* El botón superior de configuración siempre debe ocupar espacio y ser visible. */
 .page-assistant #config_form .config-save-top,
 .page-assistant #config_form #save_config_top {
