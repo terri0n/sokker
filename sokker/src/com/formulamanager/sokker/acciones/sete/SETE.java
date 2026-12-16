@@ -17,6 +17,7 @@ import javax.servlet.http.HttpServletResponse;
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Navegador;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
@@ -90,7 +91,8 @@ public class SETE extends HttpServlet {
 			}
 		} catch (FailingHttpStatusCodeException | LoginException | IOException | ParseException e) {
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/sete?error=" + e.getMessage());
+			FlashMessage.error(request, "/sete", e.getMessage());
+			response.sendRedirect(request.getContextPath() + "/sete");
 		}
 	}
 
