@@ -1171,7 +1171,7 @@ request.setAttribute("j", new Jugador());
 			<%----------%>
 			<%-- MENÚ --%>
 			<%----------%>
-			<div class="menu">
+			<div class="menu menu-config-container">
 				<div class="cabecera">
 					<b><fmt:message key="menu.hello">
 						<fmt:param value="${sessionScope.usuario.login}" />
