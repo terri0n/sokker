@@ -153,12 +153,11 @@
 	
 	<script type="text/javascript">
 		function mostrar_mensaje(mensaje) {
-			$(`<div>
-					<img style="opacity: 0.8; position: fixed; top: 0; display:block; width:100%; height:100%; object-fit: cover;" src="${pageContext.request.contextPath}/img/cargando.gif"/>
-					<h1 class="borde" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -125%); color: white;">` + mensaje + `...</h1>
+			$(`<div style="position: fixed; inset: 0; z-index: 10000;">
+					<img style="opacity: 0.8; position: fixed; z-index: 10000; top: 0; display:block; width:100%; height:100%; object-fit: cover;" src="${pageContext.request.contextPath}/img/cargando.gif"/>
+					<h1 class="borde" style="position: fixed; z-index: 10001; top: 50%; left: 50%; transform: translate(-50%, -125%); color: white;">` + mensaje + `...</h1>
 				</div>`).appendTo(document.body);
 		}
-
 		function ocultar_mensaje() {
 			$('div:last').remove();
 		}
