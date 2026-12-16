@@ -74,7 +74,7 @@ public final class TeamPlayerRecord {
     }
 
     public final int pid;
-    /** Actual Sokker club TID carried by the player payload (zero is valid for NTDB records). */
+    /** Actual Sokker club TID carried by the player payload (zero means the payload has no club TID). */
     public final int tid;
     /** Dataset key: a club TID for club rosters, or a country/selection ID for NTDB. */
     public final int datasetTid;
@@ -159,6 +159,10 @@ public final class TeamPlayerRecord {
                 || datasetTid <= 0) {
             throw new IllegalArgumentException("A persisted player requires a valid PID, dataset ID and club TID");
         }
+        // The dataset identifies the roster being saved. Sokker can report
+        // team.id=0 for a player even when the player is present in that
+        // roster; keep that unknown club identity as 0 instead of confusing
+        // it with the dataset key.
         boolean junior = player instanceof Juvenil;
         List<Snapshot> snapshots = new ArrayList<Snapshot>();
         Jugador cursor = player;
