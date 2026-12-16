@@ -75,7 +75,7 @@
 	<meta property="og:url" content="https://raqueto.com${pageContext.request.contextPath}/asistente">
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?25">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?26">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?15">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
@@ -1508,7 +1508,7 @@ request.setAttribute("j", new Jugador());
 			</h2>
 
 			<script>console.time('[PERF] tabla jugadores'); console.timeStamp('[PERF] inicio tabla jugadores');</script>
-			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
+			<table id="jugadores" style="text-align: center;">
 				<c:if test="${empty sessionScope.juveniles}">
 				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
 						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
