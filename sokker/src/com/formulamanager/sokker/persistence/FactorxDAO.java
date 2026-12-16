@@ -124,8 +124,8 @@ public final class FactorxDAO {
                 throw new SQLException("Factor X migration failed",e);
             } finally { connection.setAutoCommit(true); }
         }
-        // The migration coordinator retires these source files only after the
-        // Asistente and Factor X imports have both passed full verification.
+        // The migration coordinator retains these source files so the
+        // classic WAR can continue using its own properties independently.
 
     }
 
