@@ -92,9 +92,8 @@ public class UsuarioBO {
 
 	public static Long obtener_fecha_solicitud_borrado(String login) {
 		try {
-			UserDAO.UserRecord record = load_user_record(login);
-			return record == null ? null : record.getDeletionRequestedAt();
-		} catch (IOException e) {
+			return user_dao().loadDeletionRequestedAt(login);
+		} catch (IOException | java.sql.SQLException e) {
 			throw new IllegalStateException("Error leyendo solicitud de borrado para " + login, e);
 		}
 	}
