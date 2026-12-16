@@ -249,7 +249,10 @@ public class JugadorBO {
 						Integer demarcacion = new Integer(((DomText) nodoJugador.getFirstByXPath("formation/text()")).asText());
 						Integer rating = new Integer(((DomText) nodoJugador.getFirstByXPath("rating/text()")).asText());
 						if (rating > 0) {
-							j.setDemarcacion(DEMARCACION.values()[demarcacion]);
+							// La demarcación del Asistente es una elección del usuario; Sokker solo la inicializa.
+							if (j.getDemarcacion() == null) {
+								j.setDemarcacion(DEMARCACION.values()[demarcacion]);
+							}
 							j.setPuntos(new BigDecimal(rating));
 							return;
 						}
