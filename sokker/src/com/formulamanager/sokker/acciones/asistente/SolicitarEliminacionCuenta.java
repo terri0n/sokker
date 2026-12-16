@@ -8,6 +8,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -26,7 +27,8 @@ public class SolicitarEliminacionCuenta extends SERVLET_ASISTENTE {
         if (UsuarioBO.obtener_fecha_solicitud_borrado(usuario.getLogin()) == null) {
             UsuarioBO.solicitar_borrado(usuario.getLogin(), System.currentTimeMillis());
         }
-        response.sendRedirect(request.getContextPath() + "/asistente?mensaje=account_deletion_requested");
+        FlashMessage.success(request, "/asistente", "account_deletion_requested");
+        response.sendRedirect(request.getContextPath() + "/asistente");
     }
 
     @Override
