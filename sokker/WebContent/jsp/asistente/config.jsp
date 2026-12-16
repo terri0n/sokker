@@ -25,8 +25,11 @@
 			font-size: 16px;
 		}
 		#sumskills input[type="number"] {
- 			width:35px;
-		}
+            box-sizing: border-box;
+            width: 35px;
+            padding: 1px 2px;
+            margin: 0;
+        }
 		#config {
 			position: relative;
 			text-align: left;
