@@ -818,12 +818,18 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(
 			List<? extends Jugador> jugadores, int datasetTid, boolean allowUnknownClubTid) {
+		if (datasetTid <= 0) throw new IllegalArgumentException("Dataset ID inválido: " + datasetTid);
 		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
 		for (Jugador jugador : jugadores) {
 			if (jugador == null || jugador.getPid() == null)
-				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
-			records.put(jugador.getPid(),
-					TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
+				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional del dataset " + datasetTid);
+			try {
+				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException("Jugador inválido en dataset " + datasetTid
+						+ ": PID=" + jugador.getPid() + ", TID=" + jugador.getTid()
+						+ ", allowUnknownClubTid=" + allowUnknownClubTid, e);
+			}
 		}
 		return records;
 	}
@@ -1003,163 +1009,133 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 */	
 	
+	private static int requiredXmlInteger(Map<String, String> fields, String name) throws IOException {
+		String value = fields == null ? null : fields.get(name);
+		if (value == null || value.trim().isEmpty()) throw new IOException("Missing Sokker XML field: " + name);
+		try { return Integer.parseInt(value.trim()); }
+		catch (NumberFormatException e) { throw new IOException("Invalid Sokker XML field " + name + ": " + value, e); }
+	}
+
 	public static HashMap<String, String> obtener_entrenamiento(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		HashMap<String, String> minutos = new HashMap<String, String>();
 		Map<Integer, Long> ultima_formacion_orden = new HashMap<Integer, Long>();
 		Map<Integer, DEMARCACION> ultima_formacion = new HashMap<Integer, DEMARCACION>();
-		
+
 		XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml");
-		ArrayList<DomNode> partidos = (ArrayList<DomNode>) pagina.getByXPath("//match");
-		
-		for (DomNode partido : partidos) {
-			int week = obtener_jornada(partido);
-			
-			//////////////////////////////////////////
-			int dia = obtener_dia(partido);
-			//////////////////////////////////////////
-
-			// Si el partido es posterior a la última actualización...
-			if (week >= usuario.getDef_jornada() - 1 && week <= jornada_actual) {
-				
-				if (((DomText) partido.getFirstByXPath("isFinished/text()")).asText().equals("1")) {
-					Integer mid = new Integer(((DomText) partido.getFirstByXPath("matchID/text()")).asText());
-					pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/match-" + mid + ".xml");
-
-					int leagueID = new Integer(((DomText) pagina.getFirstByXPath("//info/leagueID/text()")).asText());
-
-					if (leagueID != ID_ARCADE && leagueID != ID_ARCADE_CUP) {
-						for (Jugador j : jugadores) {
-							DomNode nodoJugador = pagina.getFirstByXPath("//playerStats[playerID='" + j.getPid() + "']");
-							if (nodoJugador != null) {
-								int number = new Integer(((DomText) nodoJugador.getFirstByXPath("number/text()")).asText());
-//								int timePlaying = new Integer(((DomText) nodoJugador.getFirstByXPath("timePlaying/text()")).asText());
-//								int timeDefending = new Integer(((DomText) nodoJugador.getFirstByXPath("timeDefending/text()")).asText());
-								int timeIn = new Integer(((DomText) nodoJugador.getFirstByXPath("timeIn/text()")).asText());
-								int timeOut = new Integer(((DomText) nodoJugador.getFirstByXPath("timeOut/text()")).asText());
-								DEMARCACION demarcacion = DEMARCACION.values()[new Integer(((DomText) nodoJugador.getFirstByXPath("formation/text()")).asText())];
-//								int rating = new Integer(((DomText) nodoJugador.getFirstByXPath("rating/text()")).asText());
-								
-								// Guardamos la formación más reciente del jugador, sin depender del orden
-								// en el que Sokker devuelva los partidos.
-								long orden_partido = ((long) week) * 7L + dia;
-								Integer pid = Integer.valueOf(j.getPid());
-								Long orden_anterior = ultima_formacion_orden.get(pid);
-								if (orden_anterior == null || orden_partido > orden_anterior.longValue()) {
-									ultima_formacion_orden.put(pid, Long.valueOf(orden_partido));
-									ultima_formacion.put(pid, demarcacion);
-								}
-								
-								if (number <= 11 || timeIn > 0) {
-									float porcentaje_entrenamiento = obtener_porcentaje_entrenamiento_liga(tid, usuario, leagueID, navegador);
-									int tiempo_total = (int) (timeIn > 90 ? 0f : ((timeOut == 0 || timeOut > 90 ? 90 : timeOut) - (timeIn == 0 ? 0 : timeIn - 1)) * porcentaje_entrenamiento);
-
-									if (week >= JORNADA_NUEVO_ENTRENO) {
-										if (j.getDemarcacion_entrenamiento() == demarcacion) {
-											Jugador jug_semana = j.buscar_jornada(week);
-											if (jug_semana != null) {
-												jug_semana.setMinutos(Util.fnvl(jug_semana.getMinutos()));
-												// Deshago la conversión de puntos de entrenamiento a efectividad y le sumo los nuevos puntos de entrenamiento
-												float puntos_entrenamiento = jug_semana.getPuntos_entrenamiento() + tiempo_total;
-
-												// Vuelvo a calcular la efectividad con la conversion inversa y limitada al 100%
-								jug_semana.setMinutos(Jugador.getEfectividad_entrenamiento(puntos_entrenamiento, jug_semana.isEntrenamiento_avanzado()));
-SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week + ": " + tiempo_total);
-											}
-										}
-									} else {
-										String clave = j.getPid() + "_" + week + "_" + dia;
-	
-//										int tiempo_total = timeIn > 90 ? 0 : (int) (((timeOut == 0 || timeOut > 90 ? 90 : timeOut) - (timeIn == 0 ? 0 : timeIn - 1)) * porcentaje_entrenamiento);
-										minutos.put(clave, tiempo_total + "_" + demarcacion.name());
-SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_total);
+		List<Map<String, String>> partidos = SokkerLegacyXmlParser.parseElements(pagina.getWebResponse().getContentAsString(), "match");
+		for (Map<String, String> partido : partidos) {
+			int sokkerWeek = requiredXmlInteger(partido, "week");
+			int sokkerDay = requiredXmlInteger(partido, "day");
+			int week = sokkerWeek - (sokkerDay >= 5 ? 0 : 1);
+			int dia = (sokkerDay + 2) % 7;
+			if (week >= usuario.getDef_jornada() - 1 && week <= jornada_actual && "1".equals(partido.get("isFinished"))) {
+				int mid = requiredXmlInteger(partido, "matchID");
+				pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/match-" + mid + ".xml");
+				String matchXml = pagina.getWebResponse().getContentAsString();
+				List<Map<String, String>> infos = SokkerLegacyXmlParser.parseElements(matchXml, "info");
+				if (infos.isEmpty()) throw new IOException("Missing match info in Sokker match " + mid);
+				int leagueID = requiredXmlInteger(infos.get(0), "leagueID");
+				if (leagueID != ID_ARCADE && leagueID != ID_ARCADE_CUP) {
+					List<Map<String, String>> playerStats = SokkerLegacyXmlParser.parseElements(matchXml, "playerStats");
+					Map<Integer, Map<String, String>> statsByPid = new HashMap<Integer, Map<String, String>>();
+					for (Map<String, String> stats : playerStats)
+						statsByPid.put(Integer.valueOf(requiredXmlInteger(stats, "playerID")), stats);
+					for (Jugador j : jugadores) {
+						Map<String, String> stats = statsByPid.get(Integer.valueOf(j.getPid()));
+						if (stats == null) continue;
+						int number = requiredXmlInteger(stats, "number");
+						int timeIn = requiredXmlInteger(stats, "timeIn");
+						int timeOut = requiredXmlInteger(stats, "timeOut");
+						int formation = requiredXmlInteger(stats, "formation");
+						if (formation < 0 || formation >= DEMARCACION.values().length)
+							throw new IOException("Invalid formation " + formation + " for PID " + j.getPid() + " in match " + mid);
+						DEMARCACION demarcacion = DEMARCACION.values()[formation];
+						long orden_partido = ((long) week) * 7L + dia;
+						Integer pid = Integer.valueOf(j.getPid());
+						Long orden_anterior = ultima_formacion_orden.get(pid);
+						if (orden_anterior == null || orden_partido > orden_anterior.longValue()) {
+							ultima_formacion_orden.put(pid, Long.valueOf(orden_partido));
+							ultima_formacion.put(pid, demarcacion);
+						}
+						if (number <= 11 || timeIn > 0) {
+							float porcentaje_entrenamiento = obtener_porcentaje_entrenamiento_liga(tid, usuario, leagueID, navegador);
+							int tiempo_total = (int) (timeIn > 90 ? 0f : ((timeOut == 0 || timeOut > 90 ? 90 : timeOut)
+									- (timeIn == 0 ? 0 : timeIn - 1)) * porcentaje_entrenamiento);
+							if (week >= JORNADA_NUEVO_ENTRENO) {
+								if (j.getDemarcacion_entrenamiento() == demarcacion) {
+									Jugador jug_semana = j.buscar_jornada(week);
+									if (jug_semana != null) {
+										jug_semana.setMinutos(Util.fnvl(jug_semana.getMinutos()));
+										float puntos_entrenamiento = jug_semana.getPuntos_entrenamiento() + tiempo_total;
+										jug_semana.setMinutos(Jugador.getEfectividad_entrenamiento(puntos_entrenamiento, jug_semana.isEntrenamiento_avanzado()));
+										SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week + ": " + tiempo_total);
 									}
 								}
+							} else {
+								String clave = j.getPid() + "_" + week + "_" + dia;
+								minutos.put(clave, tiempo_total + "_" + demarcacion.name());
+								SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_total);
 							}
 						}
 					}
 				}
 			}
 		}
-		
-		// Solo los jugadores sin etiqueta previa reciben la formación de su último partido.
 		for (Jugador jugador : jugadores) {
 			if (jugador.getDemarcacion() == null) {
 				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
 				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
 			}
 		}
-		
-		// Selecciones
 		if (tid > NtdbBO.MAX_ID_SELECCION) {
-			// Comprobamos si el jugador ha jugado un partido internacional
 			for (Jugador j : jugadores) {
-				// Si pertenece a la selección
 				if (j.getNt() > 0) {
 					List<Jugador> jugadores_nt = new ArrayList<Jugador>();
 					jugadores_nt.add(j);
 					HashMap<String, String> minutos_nt = obtener_entrenamiento(j.getPais() + (j.getNt() == 1 ? 0 : 400), usuario, jornada_actual, jugadores_nt, navegador);
-					
-					for (String key : minutos_nt.keySet()) {
-						minutos.put(key, minutos_nt.get(key));
-					}
+					minutos.putAll(minutos_nt);
 				}
 			}
 		}
-
 		return minutos;
 	}
 
 	private static float obtener_porcentaje_entrenamiento_liga(int tid, Usuario usuario, int leagueID, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		try {
-			if (tid < NtdbBO.MAX_ID_SELECCION) {			// NT
-				if (leagueID == ID_NT_FRIENDLY) {
-					return 0f;
-				} else {
+			if (tid < NtdbBO.MAX_ID_SELECCION)
+				return leagueID == ID_NT_FRIENDLY ? 0f : AsistenteBO.PORCENTAJE_OFICIALES / 90f;
+			switch (leagueID) {
+				case ID_FRIENDLY:
+				case ID_FRIENDLY_CUP:
+					return AsistenteBO.PORCENTAJE_AMISTOSOS / 90f;
+				case ID_CHAMPIONS_CUP:
 					return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
-				}
-			} else {
-				switch (leagueID) {
-					case ID_FRIENDLY:
-					case ID_FRIENDLY_CUP:
-						return AsistenteBO.PORCENTAJE_AMISTOSOS / 90f;
-					case ID_CHAMPIONS_CUP:
-						return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
-					case ID_NT_FRIENDLY:
-						return 0f;
-					case ID_ARCADE:
-					case ID_ARCADE_CUP:
-						return 0f;
-					default:
-						XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/league-" + leagueID + ".xml");
-						DomText domText = (DomText) pagina.getFirstByXPath("league/info/type/text()");
-						if (domText == null) {
-							// La liga no existe. Pas� con una reestructuraci�n de ligas -> lo tomo como oficial
-							return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
-						} else {
-							int tipo = new Integer(domText.asText());
-							boolean oficial = new Integer(((DomText) pagina.getFirstByXPath("league/info/isOfficial/text()")).asText()) > 0;
-							
-							if (tipo == 0 && oficial	// Liga
-									|| tipo == 1		// Copa
-									|| tipo == 2		// Promoci�n
-									|| tipo == 9		// Champions Cup
-									|| tipo == 13) {		// International Cup
-								return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
-							} else if (tipo == 0 && !oficial) {
-								return AsistenteBO.PORCENTAJE_AMISTOSOS / 90f;
-							} else if (tipo == 7) {		// Juniors
-								return 0f;
-							}
-							
-							throw new RuntimeException("Liga " + leagueID + ", tipo " + tipo + " desconocido");
-						}
-				}
+				case ID_NT_FRIENDLY:
+				case ID_ARCADE:
+				case ID_ARCADE_CUP:
+					return 0f;
+				default:
+					XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/league-" + leagueID + ".xml");
+					List<Map<String, String>> infos = SokkerLegacyXmlParser.parseElements(pagina.getWebResponse().getContentAsString(), "info");
+					String typeValue = infos.isEmpty() ? null : infos.get(0).get("type");
+					if (typeValue == null) return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
+					int tipo;
+					try { tipo = Integer.parseInt(typeValue.trim()); }
+					catch (NumberFormatException e) { throw new IOException("Invalid league type for " + leagueID + ": " + typeValue, e); }
+					String officialValue = infos.get(0).get("isOfficial");
+					if (officialValue == null || officialValue.trim().isEmpty()) throw new IOException("Missing isOfficial for league " + leagueID);
+					boolean oficial;
+					try { oficial = Integer.parseInt(officialValue.trim()) > 0; }
+					catch (NumberFormatException e) { throw new IOException("Invalid isOfficial for league " + leagueID + ": " + officialValue, e); }
+					if (tipo == 0 && oficial || tipo == 1 || tipo == 2 || tipo == 9 || tipo == 13) return AsistenteBO.PORCENTAJE_OFICIALES / 90f;
+					if (tipo == 0 && !oficial) return AsistenteBO.PORCENTAJE_AMISTOSOS / 90f;
+					if (tipo == 7) return 0f;
+					throw new RuntimeException("Liga " + leagueID + ", tipo " + tipo + " desconocido");
 			}
 		} catch (Exception e) {
 			throw new RuntimeException("Error al calcular el porcentaje de entrenamiento de la liga " + leagueID, e);
 		}
 	}
-
 	/**
 	 * Keeps club-specific player annotations when a player is refreshed or
 	 * returns from the archive. These fields are not supplied by Sokker.
@@ -1555,8 +1531,14 @@ if (nuevo.getLesion() > 0) {
 			typedHistoricalJuniors = expectedTypedHistoricalJuniors;
 		}
 		// Los cuatro conjuntos tipados y el marcador de jornada se confirman en una única transacción.
-		Map<Integer, TeamPlayerRecord> typedCurrentPlayers = crear_registros_relacionales(jugadores_actualizados);
-		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers = crear_registros_relacionales(jugadores_historico);
+		// The dataset key is the account being updated, not the player's current club.
+		// Historical players may already be clubless (TID 0); NTDB players may also
+		// legitimately have no club TID because their dataset is a national selection.
+		boolean ntdbDataset = tid <= NtdbBO.MAX_ID_SELECCION;
+		Map<Integer, TeamPlayerRecord> typedCurrentPlayers =
+				crear_registros_relacionales(jugadores_actualizados, tid, ntdbDataset);
+		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers =
+				crear_registros_relacionales(jugadores_historico, tid, true);
 
         // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
