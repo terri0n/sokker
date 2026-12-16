@@ -95,7 +95,7 @@ public class EliminarCuentaAdmin extends SERVLET_ASISTENTE {
         session.setAttribute("usuario", originalAdmin);
         session.removeAttribute(LoginComo.ADMIN_IMPERSONATED_LOGIN);
         session.removeAttribute(PENDING_ADMIN_DELETE_TARGET);
-        FlashMessage.success(request, "/asistente", "account_deleted");
+        FlashMessage.success(request, "/asistente", "removed");
         response.sendRedirect(request.getContextPath() + "/asistente");
     }
 
