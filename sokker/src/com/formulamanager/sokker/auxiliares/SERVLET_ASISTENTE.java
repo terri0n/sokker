@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.acciones.asistente.Login;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.entity.Usuario;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 
@@ -154,7 +155,8 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/asistente?error=2&mensaje=" + e.getMessage());
+			FlashMessage.error(request, "/asistente", e.getMessage());
+			response.sendRedirect(request.getContextPath() + "/asistente");
 		}
 	}
 	
