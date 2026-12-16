@@ -330,10 +330,9 @@ public final class SqlitePersistence {
         }
 
         // The scout marker was introduced after some SQLite installations
-        // had already completed legacy cleanup. In that case NTDB.properties
-        // has intentionally been retired, so its absence is not an incomplete
-        // import. If cleanup is not complete, a remaining source must have
-        // been imported by ensureUserScoutImport() above.
+        // had already completed legacy cleanup. Those installations may no
+        // longer have NTDB.properties; preserve that compatibility. For new
+        // migrations, a present source must be imported before activation.
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "user_scout_imported")
                 && !migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")
                 && new File(asistenteRoot, "NTDB.properties").isFile()) {
@@ -351,7 +350,7 @@ public final class SqlitePersistence {
         // before the dedicated test-user/test-player markers were introduced.
         // A missing split marker is compatible only when no corresponding
         // source remains, or every remaining source is checksum-verified in
-        // the import manifest. Unverified files must never be retired.
+        // the import manifest. Unverified sources must never be activated.
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "test_users_legacy_imported")
                 && !testSourcesAreImported(asistenteRoot, false)) {
             throw new SQLException("Cannot activate SQLite: test-user import is incomplete");
