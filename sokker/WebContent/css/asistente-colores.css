@@ -567,3 +567,24 @@ body.page-assistant {
   filter: saturate(.7);
   opacity: .75;
 }
+
+/* Las subidas y bajadas de juveniles se aplican a la propia celda.
+   Su especificidad debe prevalecer sobre los fondos alternos de la tabla
+   y sobre el resaltado azul de hover. */
+.page-assistant #jugadores td.cambio_subida,
+.page-assistant #jugadores tr:hover td.cambio_subida,
+.page-selection #jugadores td.cambio_subida,
+.page-selection #jugadores tr:hover td.cambio_subida {
+  background-color: #008000 !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+
+.page-assistant #jugadores td.cambio_bajada,
+.page-assistant #jugadores tr:hover td.cambio_bajada,
+.page-selection #jugadores td.cambio_bajada,
+.page-selection #jugadores tr:hover td.cambio_bajada {
+  background-color: #ff0000 !important;
+  color: #fff !important;
+  font-weight: 700;
+}
