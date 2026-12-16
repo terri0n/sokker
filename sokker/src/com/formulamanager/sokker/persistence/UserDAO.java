@@ -440,6 +440,42 @@ public final class UserDAO {
         }
     }
 
+    /** Lightweight fields required by the administrator's account list. */
+    public static final class AdminUserSummary {
+        private final String login;
+        private final long updatedAt;
+        private final Long deletionRequestedAt;
+        private final String clubTid;
+        private AdminUserSummary(String login, long updatedAt, Long deletionRequestedAt, String clubTid) {
+            this.login = login; this.updatedAt = updatedAt;
+            this.deletionRequestedAt = deletionRequestedAt; this.clubTid = clubTid;
+        }
+        public String getLogin() { return login; }
+        public long getUpdatedAt() { return updatedAt; }
+        public Long getDeletionRequestedAt() { return deletionRequestedAt; }
+        public String getClubTid() { return clubTid; }
+    }
+
+    /** Reads admin-list fields in one query, without loading account payloads or training history. */
+    public List<AdminUserSummary> listAdminUserSummaries() throws SQLException {
+        List<AdminUserSummary> users = new ArrayList<AdminUserSummary>();
+        String sql = "SELECT u.login,u.updated_at,u.account_deletion_requested_at,a.club_tid " +
+                "FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.user_type='ACCOUNT' ORDER BY u.login";
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(sql);
+             ResultSet r = q.executeQuery()) {
+            while (r.next()) {
+                Object deletionValue = r.getObject("account_deletion_requested_at");
+                Long deletion = deletionValue == null ? null
+                        : Long.valueOf(r.getLong("account_deletion_requested_at"));
+                users.add(new AdminUserSummary(r.getString("login"), r.getLong("updated_at"),
+                        deletion, r.getString("club_tid")));
+            }
+        }
+        return Collections.unmodifiableList(users);
+    }
+
     public List<String> listLogins() throws SQLException {
         List<String> logins = new ArrayList<String>();
         try (Connection c = database.openConnection();
