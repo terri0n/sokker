@@ -14,6 +14,7 @@ import javax.servlet.http.HttpServletResponse;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.FlashMessage;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Juvenil;
@@ -112,7 +113,8 @@ _log(request, pid + " " + niveles);
 			}
 		}
 
-		FlashMessage.success(request, "/asistente", mensaje);
+		if ("error".equals(mensaje)) FlashMessage.errorKey(request, "/asistente", "error");
+		else FlashMessage.success(request, "/asistente", mensaje);
 		response.sendRedirect(request.getContextPath() + "/asistente?juveniles=1");
 	}
 
