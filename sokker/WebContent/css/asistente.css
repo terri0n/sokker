@@ -1117,17 +1117,17 @@ body.page-selection {
 	background: #f7fafc;
 }
 
-/* El panel del logotipo comparte en login y asistente el azul
- * oscuro del login, con un degradado para darle profundidad. */
+/* El panel del logotipo usa el azul saturado de los encabezados
+ * del asistente, con el mismo degradado en login y asistente. */
 .page-assistant #menu > .logo-container,
 .page-login #menu > .menu:first-child {
-	border-color: #244b66;
-	background: linear-gradient(135deg, #315f7d 0%, #244b66 100%);
+	border-color: #125a83;
+	background: linear-gradient(135deg, #176b9b 0%, #1684b9 100%);
 }
 
 .page-assistant #menu > .logo-container > .bloque.doble,
 .page-login #menu > .menu:first-child > .bloque.doble {
-	background: linear-gradient(135deg, #315f7d 0%, #244b66 100%);
+	background: linear-gradient(135deg, #176b9b 0%, #1684b9 100%);
 }
 
 .page-assistant .cabecera {
