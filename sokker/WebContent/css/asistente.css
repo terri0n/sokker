@@ -1277,3 +1277,16 @@ body.page-selection {
 		border-radius: 12px;
 	}
 }
+
+
+/* La configuración desplegable del menú debe quedar por encima de la tabla
+   de jugadores, que ocupa la columna derecha del layout. */
+.page-assistant #menu {
+	position: relative;
+	z-index: 20;
+}
+
+.page-assistant .assistant-content {
+	position: relative;
+	z-index: 1;
+}
