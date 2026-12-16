@@ -39,6 +39,7 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
             if (tid == null || (!tid.equals(usuario.getTid()) && !tid.equals(usuario.getTid_nt()))) {
                 throw new ServletException("The selected team does not belong to this account");
             }
+
             GrupoJugador group;
             String requestedGroupId = request.getParameter("groupId");
             try {
@@ -74,9 +75,19 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
             }
             if (selected.isEmpty()) throw new ServletException("No players selected");
 
-		FlashMessage.success(request, "/asistente", mensaje);
-		response.sendRedirect(request.getContextPath() + "/asistente");
-	}
+            List<Integer> pids = new ArrayList<Integer>(selected);
+            try {
+                GrupoJugadorDAO.asignarGrupo(usuario.getLogin(), tid.intValue(), pids, group.getId());
+            } catch (SQLException e) {
+                throw new ServletException("Cannot change player group", e);
+            }
+
+            mensaje = "Player group updated";
+        }
+
+        FlashMessage.success(request, "/asistente", mensaje);
+        response.sendRedirect(request.getContextPath() + "/asistente");
+    }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
