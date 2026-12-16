@@ -41,8 +41,12 @@ public final class SokkerLegacyXmlParser {
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
             factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-            factory.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "");
-            factory.setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "");
+            // Estas propiedades JAXP no existen en algunas versiones de Xerces
+            // incluidas por dependencias antiguas (xml-apis). Son defensa adicional:
+            // las restricciones SAX y el EntityResolver de abajo son la protección
+            // efectiva y deben seguir funcionando aunque el parser no las admita.
+            setAttributeIfSupported(factory, "http://javax.xml.XMLConstants/property/accessExternalDTD", "");
+            setAttributeIfSupported(factory, "http://javax.xml.XMLConstants/property/accessExternalSchema", "");
             factory.setXIncludeAware(false);
             factory.setExpandEntityReferences(false);
 
@@ -67,6 +71,15 @@ public final class SokkerLegacyXmlParser {
             return result;
         } catch (ParserConfigurationException | SAXException e) {
             throw new IOException("Invalid Sokker XML", e);
+        }
+    }
+
+    private static void setAttributeIfSupported(DocumentBuilderFactory factory, String name, Object value) {
+        try {
+            factory.setAttribute(name, value);
+        } catch (IllegalArgumentException e) {
+            // Xerces anterior a JAXP 1.5 no reconoce accessExternalDTD/Schema.
+            // No se relaja la seguridad: las features SAX y EntityResolver siguen activas.
         }
     }
 
