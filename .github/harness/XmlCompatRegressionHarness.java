@@ -9,6 +9,7 @@ public final class XmlCompatRegressionHarness {
 
     public static void main(String[] args) throws Exception {
         legacyTrainerXmlIsParsedWithoutHtmlUnitXPath();
+        trainerXmlWithDoctypeIsParsedWithoutExternalResolution();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
         unassignedTrainerJobIsMappedToIgnoredLegacyRole();
@@ -28,6 +29,19 @@ public final class XmlCompatRegressionHarness {
         require(trainers.size() == 1, "Real trainers XML must be parsed without HtmlUnit XPath");
         require("3".equals(trainers.get(0).get("job")), "Trainer job must be preserved");
         require("Filipčík".equals(trainers.get(0).get("surname")), "Trainer XML must preserve UTF-8 text");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void trainerXmlWithDoctypeIsParsedWithoutExternalResolution() throws Exception {
+        Class<?> parser = Class.forName("com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser");
+        Method parse = parser.getMethod("parseElements", String.class, String.class);
+        String xml = "<!DOCTYPE trainers SYSTEM \"file:///definitely-not-readable/sokker-trainers.dtd\">"
+                + "<trainers><trainer><ID>10666010</ID><name>Fedor</name></trainer></trainers>";
+
+        List<Map<String, String>> trainers = (List<Map<String, String>>) parse.invoke(null, xml, "trainer");
+        require(trainers.size() == 1, "Sokker trainer XML with DOCTYPE must be accepted");
+        require("10666010".equals(trainers.get(0).get("ID")),
+                "DOCTYPE must not prevent trainer fields from being parsed");
     }
 
     @SuppressWarnings("unchecked")
