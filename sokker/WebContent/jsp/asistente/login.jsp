@@ -175,6 +175,13 @@
 </head>
 
 <body class="page-login">
+	<c:forEach var="flash" items="${requestScope.flashMessages}">
+		<c:choose>
+			<c:when test="${flash.raw}"><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><c:out value="${flash.text}" /></div></c:when>
+			<c:otherwise><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><fmt:message key="messages.${flash.key}" /></div></c:otherwise>
+		</c:choose>
+	</c:forEach>
+	<%-- Compatibilidad temporal con enlaces antiguos. --%>
 	<c:if test="${not empty(param.mensaje)}">
 		<c:if test="${param.error == 2}">
 			<div class="error"><c:out value="${param.mensaje}" /></div>
