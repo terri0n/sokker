@@ -9,6 +9,7 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 
 /**
@@ -42,10 +43,10 @@ public class Login extends SERVLET_FACTORX {
 			request.getSession().setAttribute("password", ipassword);
 			request.getSession().setAttribute("tipo", tipo.name());
 		} else {
-			error = "&error=" + URLEncoder.encode("Error in user or password", "UTF-8");
+			FlashMessage.error(request, "/factorx", "Error in user or password");
 		}
 		
-		response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name() + error);
+		response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 	}
 	
 	@Override
