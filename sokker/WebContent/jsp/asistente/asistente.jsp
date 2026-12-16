@@ -57,6 +57,9 @@
 </c:if>
 
 <fmt:setBundle basename="com.formulamanager.sokker.idiomas.ApplicationResources" />
+<%
+ long perfJspStart=System.nanoTime(); long perfJspLast=perfJspStart;
+%>
 
 <!DOCTYPE html>
 <html prefix="og: http://ogp.me/ns#">
@@ -1109,6 +1112,10 @@
 		}
 	</script>
 </head>
+<%
+ long perfJspNow=System.nanoTime();
+ System.out.printf("[PERF][JSP asistente] cabecera y scripts: %.1f ms (acumulado %.1f ms)%n",(perfJspNow-perfJspLast)/1_000_000.0,(perfJspNow-perfJspStart)/1_000_000.0); perfJspLast=perfJspNow;
+%>
 
 <%-- Para los desplegables --%>
 <%
@@ -1135,6 +1142,10 @@ request.setAttribute("j", new Jugador());
 			</li>
 		</c:forEach>
 	</tags:desplegable>
+<%
+ perfJspNow=System.nanoTime();
+ System.out.printf("[PERF][JSP asistente] idioma y desplegable: %.1f ms (acumulado %.1f ms)%n",(perfJspNow-perfJspLast)/1_000_000.0,(perfJspNow-perfJspStart)/1_000_000.0); perfJspLast=perfJspNow;
+%>
 
 	<div class="assistant-layout" style="vertical-align: top; padding: 1px; text-align: center; margin: auto;">
 		
@@ -1466,13 +1477,13 @@ request.setAttribute("j", new Jugador());
 				<div style="display:none" class="fin_bloque doble" align="left" id="lista_usuarios">
 					<a target="_blank" href="${pageContext.request.contextPath}/asistente/ver?logs/_${fn:toLowerCase(sessionScope.usuario.login)}.log">Logs</a>
 					| Backups:
-					<%= AsistenteBO.listar_jornadas((Usuario)session.getAttribute("usuario")) %>
+					<% long perfBackupsStart=System.nanoTime(); out.print(AsistenteBO.listar_jornadas((Usuario)session.getAttribute("usuario"))); System.out.printf("[PERF][JSP asistente] listar_jornadas: %.1f ms%n",(System.nanoTime()-perfBackupsStart)/1_000_000.0); %>
 					<label for="recuperar">
 						<input type="checkbox" id="recuperar" />Recuperar backup
 					</label>
 					<br/>
 					<hr/>
-					<%= AsistenteBO.listar_usuarios() %>
+					<% long perfUsersStart=System.nanoTime(); out.print(AsistenteBO.listar_usuarios()); System.out.printf("[PERF][JSP asistente] listar_usuarios: %.1f ms%n",(System.nanoTime()-perfUsersStart)/1_000_000.0); %>
 				</div>
 			</c:if>
 
@@ -1492,6 +1503,10 @@ request.setAttribute("j", new Jugador());
 				</div>
 			</c:if>
 		</div>
+<%
+ perfJspNow=System.nanoTime();
+ System.out.printf("[PERF][JSP asistente] menú: %.1f ms (acumulado %.1f ms)%n",(perfJspNow-perfJspLast)/1_000_000.0,(perfJspNow-perfJspStart)/1_000_000.0); perfJspLast=perfJspNow;
+%>
 		
 		<div id="desplegar_menu" title="<fmt:message key="menu.show_menu" />" class="borde flecha" style="display: none; float: left; color: #e2eff8;" onclick="desplegar_menu_click()">▶</div>
 
@@ -1519,6 +1534,10 @@ request.setAttribute("j", new Jugador());
 					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
 				</c:if>
 			</table>
+<%
+ perfJspNow=System.nanoTime();
+ System.out.printf("[PERF][JSP asistente] tabla de jugadores y contenido previo: %.1f ms (acumulado %.1f ms)%n",(perfJspNow-perfJspLast)/1_000_000.0,(perfJspNow-perfJspStart)/1_000_000.0); perfJspLast=perfJspNow;
+%>
 			<script>console.timeStamp('[PERF] fin tabla jugadores'); console.timeEnd('[PERF] tabla jugadores');</script>
 			<br />
 			
@@ -2113,5 +2132,9 @@ Thank you!</textarea>
 		if (nav) console.log('[PERF] navegación: TTFB=' + (nav.responseStart - nav.requestStart).toFixed(1) + ' ms; DOMContentLoaded=' + nav.domContentLoadedEventEnd.toFixed(1) + ' ms; load=' + nav.loadEventEnd.toFixed(1) + ' ms');
 	});
 	</script>
+<%
+ perfJspNow=System.nanoTime();
+ System.out.printf("[PERF][JSP asistente] resto final de página: %.1f ms (acumulado %.1f ms)%n",(perfJspNow-perfJspLast)/1_000_000.0,(perfJspNow-perfJspStart)/1_000_000.0);
+%>
 </body>
 </html>
