@@ -1077,7 +1077,7 @@ body.page-selection {
 .page-login .cabecera,
 .page-ntdb .cabecera {
 	border-radius: 9px;
-	background: linear-gradient(110deg, #176b9b 0%, #1684b9 100%);
+	background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
 	box-shadow: none;
 	text-shadow: none;
 }
@@ -1097,7 +1097,7 @@ body.page-selection {
 .page-selection #menu_principal .cabecera:hover,
 .page-login #menu_principal .cabecera:hover,
 .page-ntdb #menu_principal .cabecera:hover {
-	background: linear-gradient(110deg, #125a83 0%, #176b9b 100%);
+	background: linear-gradient(100deg, #245675 0%, #397da9 55%, #539bcd 100%);
 	box-shadow: none;
 }
 
@@ -1123,14 +1123,13 @@ body.page-selection {
 /* El panel del logotipo usa el azul saturado de los encabezados
  * del asistente, con el mismo degradado en login y asistente. */
 .page-assistant #menu > .logo-container,
-.page-login #menu > .menu:first-child {
-	border-color: #125a83;
-	background: linear-gradient(135deg, #176b9b 0%, #1684b9 100%);
+.page-login #menu > .login-logo-shell {
+	border-color: #397da9;
+	background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
 }
 
-.page-assistant #menu > .logo-container > .bloque.doble,
-.page-login #menu > .menu:first-child > .bloque.doble {
-	background: linear-gradient(135deg, #176b9b 0%, #1684b9 100%);
+.page-assistant #menu > .logo-container > .bloque.doble {
+	background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
 }
 
 .page-assistant .boton_menu,
