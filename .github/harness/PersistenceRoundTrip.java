@@ -255,6 +255,9 @@ public final class PersistenceRoundTrip {
                 lateProperties.store(output, null);
             }
 
+            // Simulate a real restart after the classic WAR has changed its
+            // properties. SQLite activation must no longer depend on them.
+            SqlitePersistence.shutdown();
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
             require(initial.isFile(),
@@ -299,7 +302,7 @@ public final class PersistenceRoundTrip {
         Usuario loadedAgain = UsuarioBO.leer_usuario("alice", false);
         require(loadedAgain != null, "Usuario could not be re-read after save");
         UsuarioBO.grabar_usuario(loadedAgain);
-        assertUserFutureData(userFile);
+        assertUserFutureData(userFile, originalUserSource);
     }
 
     private static void trainingWeekInNonPrimaryFormationRoundTrip() throws Exception {
