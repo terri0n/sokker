@@ -92,12 +92,20 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
                 || !migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")) return;
 
-        // Older installations may already have completed a destructive cutover.
-        // Preserve compatibility with their marker, but new migrations never
-        // delete or rewrite the legacy source documents.
-        ensureUserScoutImport(asistenteMigrationRoot);
-        verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
-        requireCompleteDomainImports(asistenteMigrationRoot);
+        // Complete the one-time source verification before first activation.
+        // After that point the classic WAR is free to keep changing its own
+        // .properties files; those changes must not affect this WAR's SQLite
+        // startup or runtime.
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_source_snapshot_verified")) {
+            ensureUserScoutImport(asistenteMigrationRoot);
+            verifyBeforeActivation(asistenteMigrationRoot, factorxSourceRoot);
+            requireCompleteDomainImports(asistenteMigrationRoot);
+            markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_source_snapshot_verified");
+        } else {
+            verifyDatabaseIntegrity(asistenteDatabase, true);
+            verifyDatabaseIntegrity(factorxDatabase, false);
+            requireCompleteDomainImports(asistenteMigrationRoot);
+        }
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
         factorxRoot = factorxSourceRoot;
     }
@@ -204,6 +212,12 @@ public final class SqlitePersistence {
         reportPhase(progress, "Verificando inventario, hashes, round-trip e integridad referencial");
         verifyBeforeActivation(asistenteRoot, currentFactorxRoot);
         requireCompleteDomainImports(asistenteRoot);
+        // Persist the successful source verification. Subsequent starts must
+        // validate SQLite itself, not compare against properties that the
+        // independent classic WAR may legitimately update.
+        if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_source_snapshot_verified")) {
+            markMigrationCompleted(asistenteDatabase, "migration_marker", "legacy_source_snapshot_verified");
+        }
 
         reportPhase(progress, "Verificando y activando la persistencia SQLite");
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "legacy_properties_migrated")
