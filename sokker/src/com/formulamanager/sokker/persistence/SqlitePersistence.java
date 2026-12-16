@@ -2,7 +2,6 @@ package com.formulamanager.sokker.persistence;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -108,7 +107,9 @@ public final class SqlitePersistence {
     /**
      * Imports both legacy persistence domains. This method is synchronized so
      * concurrent servlet requests cannot run overlapping migrations.
-     * Legacy source files are removed only after every import and round-trip check succeeds.
+     * Legacy .properties source files are retained after import so older application versions
+     * can continue using the same data directories. Only obsolete SQLite-internal storage is
+     * finalized after every import and round-trip check succeeds.
      */
     public interface MigrationProgressListener {
         void onPhase(String phase);
@@ -446,8 +447,9 @@ public final class SqlitePersistence {
             }
         }
 
-        deleteImportedLegacyFiles(asistenteRoot);
-        deleteImportedLegacyFiles(factorxRoot);
+        // Keep all imported .properties files in place. Older Sokker Asistente
+        // releases still use them and may run against these data directories.
+        // The SQLite cutover must not retire or rewrite those compatibility sources.
 
         // DROP TABLE frees pages for reuse; VACUUM returns them to the
         // filesystem so obsolete serialized payloads do not keep occupying disk.
@@ -471,13 +473,6 @@ public final class SqlitePersistence {
             if (tableExists(connection, "team_player")) {
                 throw new SQLException("Obsolete serialized team_player table remains after cleanup");
             }
-        }
-    }
-
-    private static void deleteImportedLegacyFiles(File root) throws IOException {
-        Map<String, File> files = LegacyPropertiesFiles.list(root, null, true);
-        for (Map.Entry<String, File> entry : files.entrySet()) {
-            Files.deleteIfExists(entry.getValue().toPath());
         }
     }
 
