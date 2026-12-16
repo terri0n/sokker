@@ -10,6 +10,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
@@ -180,7 +181,8 @@ _log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilid
 		}
 		
 		String mensaje = "configuration_updated";
-		response.sendRedirect(request.getContextPath() + "/asistente?juveniles=" + (juveniles ? "1" : "") + "&historico=" + (historico ? "1" : "") + "&mensaje=" + mensaje);
+		FlashMessage.success(request, "/asistente", mensaje);
+		response.sendRedirect(request.getContextPath() + "/asistente?juveniles=" + (juveniles ? "1" : "") + "&historico=" + (historico ? "1" : ""));
 	}
 
 	/**
