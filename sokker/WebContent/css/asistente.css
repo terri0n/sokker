@@ -1073,10 +1073,11 @@ body.page-selection {
 }
 
 .page-assistant .cabecera,
+.page-selection .cabecera,
 .page-login .cabecera,
 .page-ntdb .cabecera {
 	border-radius: 9px;
-	background: #315f7d;
+	background: linear-gradient(110deg, #176b9b 0%, #1684b9 100%);
 	box-shadow: none;
 	text-shadow: none;
 }
@@ -1089,12 +1090,14 @@ body.page-selection {
 }
 
 .page-assistant .cabecera:hover,
+.page-selection .cabecera:hover,
 .page-login .cabecera:hover,
 .page-ntdb .cabecera:hover,
 .page-assistant #menu_principal .cabecera:hover,
+.page-selection #menu_principal .cabecera:hover,
 .page-login #menu_principal .cabecera:hover,
 .page-ntdb #menu_principal .cabecera:hover {
-	background: #244b66;
+	background: linear-gradient(110deg, #125a83 0%, #176b9b 100%);
 	box-shadow: none;
 }
 
@@ -1128,15 +1131,6 @@ body.page-selection {
 .page-assistant #menu > .logo-container > .bloque.doble,
 .page-login #menu > .menu:first-child > .bloque.doble {
 	background: linear-gradient(135deg, #176b9b 0%, #1684b9 100%);
-}
-
-.page-assistant .cabecera {
-	background: linear-gradient(110deg, #176b9b 0%, #1684b9 100%);
-}
-
-.page-assistant .cabecera:hover,
-.page-assistant #menu_principal .cabecera:hover {
-	background: #125a83;
 }
 
 .page-assistant .boton_menu,
