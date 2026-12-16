@@ -11,6 +11,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
@@ -39,10 +40,11 @@ public class Borrar_usuario extends SERVLET_ASISTENTE {
 		
 		if (admin(request)) {
 			UsuarioBO.borrar_usuario(Util.getString(request, "usuario"));
-			mensaje = "?mensaje=Usuario borrado correctamente";
+			mensaje = "Usuario borrado correctamente";
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente" + mensaje);
+		FlashMessage.successText(request, "/asistente", mensaje);
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
