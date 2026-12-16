@@ -30,7 +30,8 @@ public class LimpiarIPs extends SERVLET_ASISTENTE {
 			LoginIpPenaltyDAO.clearApplication();
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=Ok");
+		FlashMessage.successText(request, "/asistente", "Ok");
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
