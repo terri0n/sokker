@@ -45,7 +45,8 @@
         #config_form {
             width: 100%;
         }
-        #config_form #save_config {
+        #config_form #save_config,
+        #config_form #save_config_top {
             display: inline-block;
             min-width: 112px;
             margin: 8px auto 4px;
@@ -58,7 +59,8 @@
             font-weight: 700;
             cursor: pointer;
         }
-        #config_form #save_config:disabled {
+        #config_form #save_config:disabled,
+        #config_form #save_config_top:disabled {
             opacity: .65;
             cursor: wait;
         }
@@ -107,7 +109,8 @@
 		</div>
 		
 		<div id="config">
-			<form id="config_form" method="post" action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">						
+			<form id="config_form" method="post" action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">
+				<div align="center" class="config-save-top"><button type="submit" id="save_config_top"><fmt:message key="common.save" /></button></div>						
 				<b><fmt:message key="common.training" />:</b>
 				<hr class="hr" />
 	
