@@ -42,6 +42,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		FlashMessage.consume(request, "/asistente");
 		if (!login(request)) {
 			request.getRequestDispatcher("/jsp/asistente/login.jsp").forward(request, response);
 		} else {
