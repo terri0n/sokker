@@ -10,6 +10,7 @@ public final class XmlCompatRegressionHarness {
     public static void main(String[] args) throws Exception {
         legacyTrainerXmlIsParsedWithoutHtmlUnitXPath();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
+        matchXmlIsParsedWithoutHtmlUnitXPath();
         unassignedTrainerJobIsMappedToIgnoredLegacyRole();
     }
 
@@ -41,6 +42,31 @@ public final class XmlCompatRegressionHarness {
         require(juniors.size() == 1, "Real juniors XML must be parsed without HtmlUnit XPath");
         require("31194458".equals(juniors.get(0).get("ID")), "Junior ID must be preserved");
         require("Bülent".equals(juniors.get(0).get("name")), "Junior XML must preserve UTF-8 text");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void matchXmlIsParsedWithoutHtmlUnitXPath() throws Exception {
+        Class<?> parser = Class.forName("com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser");
+        Method parse = parser.getMethod("parseElements", String.class, String.class);
+        String matchesXml = "<matches><match><matchID>987654</matchID><week>1200</week>"
+                + "<day>5</day><isFinished>1</isFinished></match></matches>";
+        List<Map<String, String>> matches = (List<Map<String, String>>) parse.invoke(null, matchesXml, "match");
+        require(matches.size() == 1, "Team match XML must be parsed without HtmlUnit XPath");
+        require("987654".equals(matches.get(0).get("matchID")), "Match ID must be preserved");
+        require("1200".equals(matches.get(0).get("week")), "Match week must be preserved");
+        require("1".equals(matches.get(0).get("isFinished")), "Match status must be preserved");
+
+        String matchXml = "<match><info><leagueID>2</leagueID></info><playerStatsList>"
+                + "<playerStats><playerID>123456</playerID><number>8</number><timeIn>0</timeIn>"
+                + "<timeOut>90</timeOut><formation>2</formation></playerStats></playerStatsList></match>";
+        List<Map<String, String>> info = (List<Map<String, String>>) parse.invoke(null, matchXml, "info");
+        List<Map<String, String>> stats = (List<Map<String, String>>) parse.invoke(null, matchXml, "playerStats");
+        require(info.size() == 1 && "2".equals(info.get(0).get("leagueID")),
+                "Match league ID must be preserved");
+        require(stats.size() == 1 && "123456".equals(stats.get(0).get("playerID")),
+                "Player statistics must be parsed by PID");
+        require("2".equals(stats.get(0).get("formation")),
+                "Player formation must be preserved");
     }
 
     private static void unassignedTrainerJobIsMappedToIgnoredLegacyRole() {
