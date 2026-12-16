@@ -1305,9 +1305,15 @@ body.page-selection {
 	overflow: visible;
 }
 
-/* Reduce el espacio entre los encabezados y el borde de las tarjetas del menú lateral. */
-.page-assistant #menu > .menu {
-	padding: 2px;
+/* Los encabezados del menú quedan visualmente fuera del contenido de la tarjeta,
+ * pegados a su borde superior; el contenido conserva su padding normal. */
+.page-assistant #menu > .menu:not(.logo-container) {
+	padding: 10px;
+}
+
+.page-assistant #menu > .menu:not(.logo-container) > .cabecera {
+	margin: -10px -10px 10px;
+	border-radius: 12px 12px 0 0;
 }
 
 .page-assistant .assistant-content {
