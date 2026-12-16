@@ -1794,17 +1794,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 
 	public static String listar_usuarios() throws UnsupportedEncodingException {
 		List<UserDAO.AdminUserSummary> usuarios = UsuarioBO.obtener_resumenes_usuarios();
-		List<UserDAO.AdminUserSummary> pendientes = new ArrayList<UserDAO.AdminUserSummary>();
-		for (UserDAO.AdminUserSummary usuario : usuarios) {
-			if (usuario.getDeletionRequestedAt() != null) pendientes.add(usuario);
-		}
-		Collections.sort(pendientes, new java.util.Comparator<UserDAO.AdminUserSummary>() {
-			@Override
-			public int compare(UserDAO.AdminUserSummary a, UserDAO.AdminUserSummary b) {
-				int fecha = a.getDeletionRequestedAt().compareTo(b.getDeletionRequestedAt());
-				return fecha != 0 ? fecha : a.getLogin().compareToIgnoreCase(b.getLogin());
-			}
-		});
+		List<String> pendientes = UsuarioBO.obtener_usuarios_con_borrado_solicitado(usuarios);
 
 		StringBuilder salida = new StringBuilder();
 		salida.append("Total: ").append(usuarios.size())
@@ -1812,8 +1802,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 		Set<String> pendientesSet = new HashSet<String>();
 		if (!pendientes.isEmpty()) {
 			salida.append("<strong>Pending account deletion requests</strong><br/>");
-			for (UserDAO.AdminUserSummary usuario : pendientes) {
-				String login = usuario.getLogin();
+			for (String login : pendientes) {
 				pendientesSet.add(login);
 				String encoded = URLEncoder.encode(login, "UTF-8");
 				salida.append("<a href='asistente/login_como?usuario=").append(encoded).append("'>")
