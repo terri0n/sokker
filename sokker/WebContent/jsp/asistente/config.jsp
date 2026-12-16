@@ -64,6 +64,28 @@
             opacity: .65;
             cursor: wait;
         }
+		/* El botón superior permanece visible y distinguible al desplegar Configuración. */
+		#config_form .config-save-top {
+			position: sticky;
+			top: 0;
+			z-index: 30;
+			display: block;
+			padding: 4px 0 7px;
+			margin: -5px -5px 8px;
+			background: #eaf1f7;
+			border-bottom: 1px solid #b8cbd9;
+		}
+		#config_form #save_config_top {
+			min-height: 40px;
+			background: #245f83;
+			border-color: #174766;
+			color: #fff;
+			box-shadow: 0 2px 6px rgba(20, 55, 78, .25);
+		}
+		#config_form #save_config_top:hover {
+			background: #174766;
+			border-color: #10364e;
+		}
 		#config {
 			position: relative;
 			text-align: left;
