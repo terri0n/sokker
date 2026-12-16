@@ -138,6 +138,7 @@
 					<br/>
 					<input type="submit" />
 					<br/>
+					<c:forEach var="flash" items="${requestScope.flashMessages}"><span class="error"><c:out value="${flash.raw ? flash.text : flash.key}" /></span></c:forEach>
 					<span class="error"><c:out value="${param.error}" /></span>
 					<br/>
 				</form>
