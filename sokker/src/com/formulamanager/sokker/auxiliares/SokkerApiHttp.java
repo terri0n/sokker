@@ -42,6 +42,13 @@ public final class SokkerApiHttp {
         return request(navegador, url, "GET", null);
     }
 
+    /** Sokker returns HTTP 400 with {\"error\":1} when login credentials are rejected. */
+    public static boolean isInvalidCredentialsResponse(int statusCode, String responseBody) {
+        if (statusCode == 401) return true;
+        if (statusCode != 400 || responseBody == null) return false;
+        return responseBody.replaceAll("\\s+", "").equals("{\"error\":1}");
+    }
+
     private static String request(WebClient navegador, String urlText, String method, String requestBody)
             throws IOException {
         HttpURLConnection connection = null;

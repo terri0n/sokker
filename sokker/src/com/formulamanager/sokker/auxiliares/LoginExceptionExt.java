@@ -9,10 +9,16 @@ import javax.security.auth.login.LoginException;
 public class LoginExceptionExt extends LoginException {
 	private static final long serialVersionUID = -3618803381842017364L;
 	private String usuario;
+	private boolean invalidCredentials;
 
 	public LoginExceptionExt(String msg, String usuario) {
+		this(msg, usuario, false);
+	}
+
+	public LoginExceptionExt(String msg, String usuario, boolean invalidCredentials) {
 		super(msg);
 		this.usuario = usuario;
+		this.invalidCredentials = invalidCredentials;
 	}
 
 	/**
@@ -26,6 +32,10 @@ public class LoginExceptionExt extends LoginException {
 
 	public String getUsuario() {
 		return usuario;
+	}
+
+	public boolean isInvalidCredentials() {
+		return invalidCredentials;
 	}
 
 	public void setUsuario(String usuario) {
