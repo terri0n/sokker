@@ -89,7 +89,7 @@ public final class SqlitePersistence {
                 || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
             throw new IOException("No se encuentran las bases de datos SQLite configuradas");
         }
-        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot);
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot, false);
         factorxRoot = factorxSourceRoot;
     }
 
