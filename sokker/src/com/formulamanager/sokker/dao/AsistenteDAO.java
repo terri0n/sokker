@@ -15,6 +15,7 @@ import java.util.Set;
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.SokkerApiHttp;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.bo.JugadorBO;
@@ -157,6 +158,12 @@ public class AsistenteDAO {
 			}
 			
 			return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador);
+		} catch (SokkerApiHttp.HttpStatusException e) {
+			if (e.getStatusCode() == 404) {
+				// La API JSON usa el transporte HTTP propio, no la excepción de HtmlUnit.
+				return null;
+			}
+			throw e;
 		} catch (FailingHttpStatusCodeException e) {
 			if (e.getStatusCode() == 404) {
 				// El jugador no existe. La página devuelve este código de error
