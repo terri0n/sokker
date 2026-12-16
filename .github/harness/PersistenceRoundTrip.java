@@ -231,11 +231,21 @@ public final class PersistenceRoundTrip {
         try (FileOutputStream output = new FileOutputStream(initial)) {
             properties.store(output, null);
         }
+        File factorxSource = factorx.resolve("factorx.properties").toFile();
+        Properties factorxProperties = new Properties();
+        factorxProperties.setProperty("formacion", "4-4-2");
+        try (FileOutputStream output = new FileOutputStream(factorxSource)) {
+            factorxProperties.store(output, null);
+        }
+        byte[] originalFactorxSource = Files.readAllBytes(factorxSource.toPath());
 
         try {
             SqlitePersistence.initialize(data.toFile(), factorx.toFile());
             SqlitePersistence.migrateLegacy();
             require(initial.isFile(), "Initial legacy source was removed after successful import");
+            require(factorxSource.isFile(), "Factor X properties source was removed during migration");
+            require(Arrays.equals(originalFactorxSource, Files.readAllBytes(factorxSource.toPath())),
+                    "Factor X properties source was modified during migration");
             require("initial".equals(SqlitePersistence.load(initial).getProperty("alice")),
                     "Initial legacy source was not imported into SQLite");
 
