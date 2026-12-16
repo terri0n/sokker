@@ -165,7 +165,8 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/asistente?error=2&mensaje=" + e.getMessage());
+			FlashMessage.error(request, "/asistente", e.getMessage());
+			response.sendRedirect(request.getContextPath() + "/asistente");
 		}
 	}
 	
