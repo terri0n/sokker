@@ -44,7 +44,8 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             else if("insert".equals(action)){int n=insert(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"));audit(req,"Admin SQLite INSERT "+logValue(table)+" rows="+n);write(resp,changed("inserted",n));}
             else if("update".equals(action)){int n=update(db,table,req.getParameterValues("column"),req.getParameterValues("value"),req.getParameterValues("nullFlag"),req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite UPDATE "+logValue(table)+" rows="+n);write(resp,changed("updated",n));}
             else if("delete".equals(action)){int n=delete(db,table,req.getParameterValues("pk"),req.getParameterValues("old"));audit(req,"Admin SQLite DELETE "+logValue(table)+" rows="+n);write(resp,changed("deleted",n));}
-            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);audit(req,"Admin SQLite SQL "+firstWord(sql));write(resp,out);}
+            else if("sqlCheck".equals(action)){write(resp,checkSql(req.getParameter("sql")));}
+            else if("sql".equals(action)){String sql=req.getParameter("sql");Object out=runSql(db,sql);audit(req,"Admin SQLite SQL statements="+((Map<?,?>)out).get("statementCount"));write(resp,out);}
             else {resp.sendError(400,"Unknown action");}
         } catch(IllegalArgumentException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
           catch(SQLException e){resp.setStatus(400);write(resp,error(e.getMessage()));}
@@ -120,15 +121,54 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
         StringBuilder s=new StringBuilder("DELETE FROM "+quote(t)+" WHERE ");where(s,pk);
         try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(s.toString())){bind(q,old,1);return q.executeUpdate();}
     }
-    private static Object runSql(SqliteDatabase db,String sql)throws SQLException{
-        if(sql==null||sql.trim().isEmpty())throw new IllegalArgumentException("SQL is empty");if(multiple(sql))throw new IllegalArgumentException("Execute one SQL statement at a time");
-        try(Connection c=db.openConnection();Statement s=c.createStatement()){s.setQueryTimeout(30);s.setMaxRows(SQL_MAX_ROWS);boolean result=s.execute(sql);Map<String,Object> out=new LinkedHashMap<String,Object>();
-            if(result){List<String> names=new ArrayList<String>();List<Object> rows=new ArrayList<Object>();try(ResultSet r=s.getResultSet()){ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)names.add(md.getColumnLabel(i));while(r.next()){List<Object> row=new ArrayList<Object>();for(int i=1;i<=md.getColumnCount();i++)row.add(r.getObject(i));rows.add(row);}}
-                out.put("columns",names);out.put("rows",rows);out.put("maxRows",SQL_MAX_ROWS);
-            }else{out.put("affectedRows",s.getUpdateCount());out.put("message","Statement executed");}return out;
-        }
+    private static Object checkSql(String sql){
+        List<String> statements=splitSql(sql);
+        Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("statementCount",statements.size());
+        boolean allSelect=!statements.isEmpty();for(String statement:statements)if(!isSelect(statement)){allSelect=false;break;}
+        out.put("allSelect",allSelect);return out;
     }
-    private static boolean multiple(String sql){boolean a=false,b=false;for(int i=0;i<sql.length();i++){char x=sql.charAt(i);if(x=='\''&&!b){if(a&&i+1<sql.length()&&sql.charAt(i+1)=='\''){i++;continue;}a=!a;}else if(x=='"'&&!a){if(b&&i+1<sql.length()&&sql.charAt(i+1)=='"'){i++;continue;}b=!b;}else if(x==';'&&!a&&!b){for(int j=i+1;j<sql.length();j++)if(!Character.isWhitespace(sql.charAt(j)))return true;}}return false;}
+    private static Object runSql(SqliteDatabase db,String sql)throws SQLException{
+        List<String> statements=splitSql(sql);if(statements.isEmpty())throw new IllegalArgumentException("SQL is empty");
+        List<Object> results=new ArrayList<Object>();Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("statementCount",statements.size());out.put("results",results);
+        try(Connection c=db.openConnection()){
+            for(int index=0;index<statements.size();index++){
+                String statement=statements.get(index);Map<String,Object> item=new LinkedHashMap<String,Object>();item.put("type",firstWord(statement));
+                try(Statement s=c.createStatement()){
+                    s.setQueryTimeout(30);s.setMaxRows(SQL_MAX_ROWS);boolean hasResult=s.execute(statement);
+                    if(hasResult){List<String> names=new ArrayList<String>();List<Object> rows=new ArrayList<Object>();boolean truncated=false;
+                        try(ResultSet r=s.getResultSet()){ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)names.add(md.getColumnLabel(i));while(r.next()){if(rows.size()>=SQL_MAX_ROWS){truncated=true;break;}List<Object> row=new ArrayList<Object>();for(int i=1;i<=md.getColumnCount();i++)row.add(r.getObject(i));rows.add(row);}}
+                        item.put("columns",names);item.put("rows",rows);item.put("truncated",truncated);
+                    }else{item.put("affectedRows",s.getUpdateCount());}
+                    results.add(item);
+                }catch(SQLException e){out.put("error","Sentencia "+(index+1)+": "+(e.getMessage()==null?"Error SQL":e.getMessage()));out.put("failedStatement",index+1);out.put("success",false);return out;}
+            }
+        }
+        out.put("success",true);return out;
+    }
+    private static List<String> splitSql(String sql){
+        if(sql==null)throw new IllegalArgumentException("SQL is empty");List<String> out=new ArrayList<String>();int start=0;char quote=0;boolean lineComment=false,blockComment=false;
+        for(int i=0;i<sql.length();i++){char ch=sql.charAt(i),next=i+1<sql.length()?sql.charAt(i+1):0;
+            if(lineComment){if(ch=='\n'||ch=='\r')lineComment=false;continue;}
+            if(blockComment){if(ch=='*'&&next=='/'){blockComment=false;i++;}continue;}
+            if(quote!=0){if(ch==quote){if((quote=='\''||quote=='"'||quote==96)&&next==quote){i++;continue;}quote=0;}else if(quote=='['&&ch==']')quote=0;continue;}
+            if(ch=='-'&&next=='-'){lineComment=true;i++;continue;}if(ch=='/'&&next=='*'){blockComment=true;i++;continue;}
+            if(ch=='\''||ch=='"'||ch==96){quote=ch;continue;}if(ch=='['){quote='[';continue;}
+            if(ch==';'){String part=sql.substring(start,i).trim();if(!part.isEmpty()&&!onlyComments(part))out.add(part);start=i+1;}
+        }
+        String tail=sql.substring(start).trim();if(!tail.isEmpty()&&!onlyComments(tail))out.add(tail);return out;
+    }
+    private static boolean onlyComments(String sql){int i=0;while(i<sql.length()){while(i<sql.length()&&Character.isWhitespace(sql.charAt(i)))i++;if(i>=sql.length())return true;if(i+1<sql.length()&&sql.charAt(i)=='-'&&sql.charAt(i+1)=='-'){i+=2;while(i<sql.length()&&sql.charAt(i)!='\n'&&sql.charAt(i)!='\r')i++;continue;}if(i+1<sql.length()&&sql.charAt(i)=='/'&&sql.charAt(i+1)=='*'){int end=sql.indexOf("*/",i+2);if(end<0)return true;i=end+2;continue;}return false;}return true;}
+    private static boolean isSelect(String sql){
+        int depth=0;String lastMainKeyword=null;char quote=0;boolean lineComment=false,blockComment=false;
+        for(int i=0;i<sql.length();){char ch=sql.charAt(i),next=i+1<sql.length()?sql.charAt(i+1):0;
+            if(lineComment){if(ch=='\n'||ch=='\r')lineComment=false;i++;continue;}if(blockComment){if(ch=='*'&&next=='/'){blockComment=false;i+=2;}else i++;continue;}
+            if(quote!=0){if(ch==quote){if((quote=='\''||quote=='"'||quote==96)&&next==quote){i+=2;continue;}quote=0;}else if(quote=='['&&ch==']')quote=0;i++;continue;}
+            if(ch=='-'&&next=='-'){lineComment=true;i+=2;continue;}if(ch=='/'&&next=='*'){blockComment=true;i+=2;continue;}
+            if(ch=='\''||ch=='"'||ch==96){quote=ch;i++;continue;}if(ch=='['){quote='[';i++;continue;}if(ch=='('){depth++;i++;continue;}if(ch==')'){depth=Math.max(0,depth-1);i++;continue;}
+            if(Character.isLetter(ch)||ch=='_'){int start=i++;while(i<sql.length()&&(Character.isLetterOrDigit(sql.charAt(i))||sql.charAt(i)=='_'))i++;if(depth==0){String word=sql.substring(start,i).toUpperCase(Locale.ROOT);if("SELECT".equals(word)||"INSERT".equals(word)||"UPDATE".equals(word)||"DELETE".equals(word)||"REPLACE".equals(word))lastMainKeyword=word;}continue;}i++;
+        }
+        return "SELECT".equals(lastMainKeyword);
+    }
     private static String firstWord(String s){if(s==null)return "unknown";String x=s.trim();int i=x.indexOf(' ');return (i<0?x:x.substring(0,i)).toUpperCase();}
     private static Map<String,Object> changed(String action,int n){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("message",action);m.put("affectedRows",n);return m;}
     private static Map<String,Object> error(String s){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("error",s==null?"Database error":s);return m;}
