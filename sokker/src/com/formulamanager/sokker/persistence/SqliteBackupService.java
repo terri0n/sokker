@@ -209,7 +209,7 @@ public final class SqliteBackupService {
                 output.flush();
             }
 
-            restoreCompressedOrLegacySnapshot(temporaryArchive, temporaryDatabase);
+            restoreZipSnapshot(temporaryArchive, temporaryDatabase);
             verifyIntegrity(temporaryDatabase);
             moveAtomically(temporaryDatabase, destination);
             completed = true;
@@ -234,10 +234,10 @@ public final class SqliteBackupService {
     }
 
     /**
-     * New backups contain one ZIP entry. Accept raw SQLite snapshots as well
-     * so fragment sets created by previous application versions remain restorable.
+     * Extracts the single SQLite database entry from a compressed backup.
+     * Raw, uncompressed backup fragments are deliberately not supported.
      */
-    private static void restoreCompressedOrLegacySnapshot(File archive, File database) throws IOException {
+    private static void restoreZipSnapshot(File archive, File database) throws IOException {
         byte[] signature = new byte[4];
         int signatureLength;
         try (InputStream input = new FileInputStream(archive)) {
@@ -247,11 +247,7 @@ public final class SqliteBackupService {
                 && (signature[2] == 3 && signature[3] == 4
                     || signature[2] == 5 && signature[3] == 6
                     || signature[2] == 7 && signature[3] == 8);
-
-        if (!zip) {
-            Files.copy(archive.toPath(), database.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            return;
-        }
+        if (!zip) throw new IOException("SQLite backup is not a ZIP archive");
 
         try (ZipInputStream input = new ZipInputStream(new FileInputStream(archive));
              OutputStream output = new FileOutputStream(database)) {
