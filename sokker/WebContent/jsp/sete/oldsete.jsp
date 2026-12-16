@@ -118,6 +118,7 @@
 </head>
 
 <body onload="carga();">
+	<c:forEach var="flash" items="${requestScope.flashMessages}"><div class="error"><c:out value="${flash.raw ? flash.text : flash.key}" /></div></c:forEach>
 	<div style="background-color: #4f8ea2; color: white; margin: 1px; text-align: center;">
 		<b>Sokker Extended Tactic Editor, by Terrion :)</b>
 		<span class="help" title="Help">?</span>
