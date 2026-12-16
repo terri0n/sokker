@@ -36,7 +36,8 @@ public class Formacion extends SERVLET_FACTORX {
 			FactorxBO.grabar_formacion(formacion, tipo);
 		}
 
-		response.sendRedirect(request.getContextPath() + "/factorx?mensaje=Formacion%20actualizada&tipo=" + tipo.name());
+		FlashMessage.successText(request, "/factorx", "Formación actualizada");
+		response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 	}
 
 	/**
