@@ -20,6 +20,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Consistent SQLite online backup and bounded-size email attachments.
@@ -27,7 +30,7 @@ import java.util.TimeZone;
  * backup parts are placed beside the database.
  */
 public final class SqliteBackupService {
-    public static final long MAX_EMAIL_PART_BYTES = 9L * 1024L * 1024L;
+    public static final long MAX_EMAIL_PART_BYTES = 20L * 1024L * 1024L;
     private static final int BUFFER_SIZE = 64 * 1024;
 
     private SqliteBackupService() {}
@@ -45,6 +48,7 @@ public final class SqliteBackupService {
         }
 
         File snapshot = Files.createTempFile("sokker-sqlite-", ".db").toFile();
+        File compressed = Files.createTempFile("sokker-sqlite-", ".zip").toFile();
         List<File> created = new ArrayList<File>();
         boolean completed = false;
         String generation = databasePrefix + "-" + timestamp();
@@ -52,14 +56,15 @@ public final class SqliteBackupService {
             Files.delete(snapshot.toPath());
             createSnapshot(databaseFile, snapshot);
             verifyIntegrity(snapshot);
-            long snapshotLength = snapshot.length();
+            createCompressedSnapshot(snapshot, compressed, databasePrefix + ".db");
+            long snapshotLength = compressed.length();
             int totalParts = (int)((snapshotLength + MAX_EMAIL_PART_BYTES - 1L) / MAX_EMAIL_PART_BYTES);
             if (totalParts < 1 || totalParts > 9999) {
                 throw new IOException("SQLite backup requires an unsupported number of email fragments: " + totalParts);
             }
 
             byte[] buffer = new byte[BUFFER_SIZE];
-            try (InputStream input = new FileInputStream(snapshot)) {
+            try (InputStream input = new FileInputStream(compressed)) {
                 int partNumber = 1;
                 while (true) {
                     File staging = Files.createTempFile("sokker-part-", ".tmp").toFile();
@@ -95,6 +100,7 @@ public final class SqliteBackupService {
             return Collections.unmodifiableList(created);
         } finally {
             Files.deleteIfExists(snapshot.toPath());
+            Files.deleteIfExists(compressed.toPath());
             if (!completed) {
                 for (File part : created) Files.deleteIfExists(part.toPath());
             }
@@ -117,7 +123,7 @@ public final class SqliteBackupService {
             java.util.regex.Matcher matcher = partPattern.matcher(file.getName());
             if (!matcher.matches()) continue;
             if (file.length() > MAX_EMAIL_PART_BYTES) {
-                throw new IOException("Existing backup part exceeds 10 MB: " + file);
+                throw new IOException("Existing backup part exceeds 20 MiB: " + file);
             }
             String generation = matcher.group(1);
             int partNumber = Integer.parseInt(matcher.group(2));
@@ -186,24 +192,80 @@ public final class SqliteBackupService {
         if (ordered.size() != totalParts) {
             throw new IOException("Incomplete SQLite backup: expected " + totalParts + " fragments, received " + ordered.size());
         }
-        File temporary = File.createTempFile("sokker-restore-", ".db", destination.getAbsoluteFile().getParentFile());
+        File temporaryArchive = File.createTempFile("sokker-restore-", ".zip",
+                destination.getAbsoluteFile().getParentFile());
+        File temporaryDatabase = File.createTempFile("sokker-restore-", ".db",
+                destination.getAbsoluteFile().getParentFile());
         boolean completed = false;
-        try (OutputStream output = new FileOutputStream(temporary)) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-            for (File part : ordered) {
-                try (InputStream input = new FileInputStream(part)) {
-                    int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        try {
+            try (OutputStream output = new FileOutputStream(temporaryArchive)) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                for (File part : ordered) {
+                    try (InputStream input = new FileInputStream(part)) {
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
                 }
+                output.flush();
             }
-            output.flush();
-            verifyIntegrity(temporary);
-            moveAtomically(temporary, destination);
+
+            restoreCompressedOrLegacySnapshot(temporaryArchive, temporaryDatabase);
+            verifyIntegrity(temporaryDatabase);
+            moveAtomically(temporaryDatabase, destination);
             completed = true;
         } catch (SQLException e) {
             throw new IOException("Restored SQLite database failed integrity check", e);
         } finally {
-            if (!completed) Files.deleteIfExists(temporary.toPath());
+            Files.deleteIfExists(temporaryArchive.toPath());
+            if (!completed) Files.deleteIfExists(temporaryDatabase.toPath());
+        }
+    }
+
+    private static void createCompressedSnapshot(File snapshot, File compressed, String entryName)
+            throws IOException {
+        try (InputStream input = new FileInputStream(snapshot);
+             ZipOutputStream output = new ZipOutputStream(new FileOutputStream(compressed))) {
+            output.putNextEntry(new ZipEntry(entryName));
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            output.closeEntry();
+        }
+    }
+
+    /**
+     * New backups contain one ZIP entry. Accept raw SQLite snapshots as well
+     * so fragment sets created by previous application versions remain restorable.
+     */
+    private static void restoreCompressedOrLegacySnapshot(File archive, File database) throws IOException {
+        byte[] signature = new byte[4];
+        int signatureLength;
+        try (InputStream input = new FileInputStream(archive)) {
+            signatureLength = input.read(signature);
+        }
+        boolean zip = signatureLength == 4 && signature[0] == 'P' && signature[1] == 'K'
+                && (signature[2] == 3 && signature[3] == 4
+                    || signature[2] == 5 && signature[3] == 6
+                    || signature[2] == 7 && signature[3] == 8);
+
+        if (!zip) {
+            Files.copy(archive.toPath(), database.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
+
+        try (ZipInputStream input = new ZipInputStream(new FileInputStream(archive));
+             OutputStream output = new FileOutputStream(database)) {
+            ZipEntry entry = input.getNextEntry();
+            if (entry == null || entry.isDirectory()) {
+                throw new IOException("SQLite backup ZIP does not contain a database file");
+            }
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            input.closeEntry();
+            if (input.getNextEntry() != null) {
+                throw new IOException("SQLite backup ZIP contains unexpected additional entries");
+            }
         }
     }
 
