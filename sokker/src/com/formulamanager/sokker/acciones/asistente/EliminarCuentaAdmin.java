@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.AccountDeletionService;
 import com.formulamanager.sokker.bo.AccountDeletionService.DeletionManifest;
@@ -94,7 +95,8 @@ public class EliminarCuentaAdmin extends SERVLET_ASISTENTE {
         session.setAttribute("usuario", originalAdmin);
         session.removeAttribute(LoginComo.ADMIN_IMPERSONATED_LOGIN);
         session.removeAttribute(PENDING_ADMIN_DELETE_TARGET);
-        response.sendRedirect(request.getContextPath() + "/asistente?mensaje=account_deleted");
+        FlashMessage.success(request, "/asistente", "account_deleted");
+        response.sendRedirect(request.getContextPath() + "/asistente");
     }
 
     private static String normalizeLogin(String value) {
