@@ -14,6 +14,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.JugadorBO;
@@ -100,7 +101,8 @@ public class Anyadir extends SERVLET_FACTORX {
 				};
 			}
 			
-			response.sendRedirect(request.getContextPath() + "/factorx?mensaje=A�adido&tipo=" + tipo.name());
+			FlashMessage.successText(request, "/factorx", "Añadido");
+			response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 		} catch (Exception e) {
 			e.printStackTrace();
 			String error = e instanceof RuntimeException ? e.getMessage() : e.toString();
