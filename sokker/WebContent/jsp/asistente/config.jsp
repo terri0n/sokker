@@ -1,10 +1,6 @@
 <%@ page language="java" contentType="text/html; UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
-<!DOCTYPE html>
-<html>
-<head>
-	<meta http-equiv="Content-Type" content="text/html; UTF-8">
 	<style>
 		.help {
 			cursor: pointer;
@@ -26,9 +22,45 @@
 		}
 		#sumskills input[type="number"] {
             box-sizing: border-box;
-            width: 35px;
-            padding: 1px 2px;
+            width: 44px;
+            min-width: 0;
+            padding: 4px 3px;
             margin: 0;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        #sumskills input[type="number"]::-webkit-inner-spin-button,
+        #sumskills input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        #config {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            white-space: normal;
+        }
+        #config_form {
+            width: 100%;
+        }
+        #config_form #save_config {
+            display: inline-block;
+            min-width: 112px;
+            margin: 8px auto 4px;
+            padding: 9px 22px;
+            border: 1px solid #8fb5cf;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #ffffff 0%, #e5f2fb 100%);
+            color: #245675;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        #config_form #save_config:disabled {
+            opacity: .65;
+            cursor: wait;
         }
 		#config {
 			position: relative;
@@ -67,9 +99,6 @@
 			}
 		}
 	</script>
-</head>
-
-<body style="text-align: center;">
 	<div style="text-align: left;">
 		<div class="flecha" onclick="config_click();">
 			<span id="show_config">▶</span>
@@ -78,7 +107,7 @@
 		</div>
 		
 		<div id="config">
-			<form action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">						
+			<form id="config_form" method="post" action="${pageContext.request.contextPath}/asistente/actualizar_configuracion?juveniles=${param.juveniles}&historico=${param.historico}" onsubmit="$(this).find('button[type=submit]').prop('disabled', true);">						
 				<b><fmt:message key="common.training" />:</b>
 				<hr class="hr" />
 	
@@ -284,10 +313,8 @@
 								
 				<br/>
 				<div align="center">
-					<button type="submit"><fmt:message key="common.save" /></button>
+					<button type="submit" id="save_config"><fmt:message key="common.save" /></button>
 				</div>
 			</form>
 		</div>
 	</div>
-</body>
-</html>
