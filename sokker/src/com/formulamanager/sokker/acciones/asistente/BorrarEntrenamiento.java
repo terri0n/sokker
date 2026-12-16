@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
@@ -97,7 +98,8 @@ _log(request, pid + " " + jornada);
 			mensaje = "updated";
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=" + mensaje);
+		FlashMessage.success(request, "/asistente", mensaje);
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
