@@ -138,7 +138,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
                     if(hasResult){List<String> names=new ArrayList<String>();List<Object> rows=new ArrayList<Object>();boolean truncated=false;
                         try(ResultSet r=s.getResultSet()){ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)names.add(md.getColumnLabel(i));while(r.next()){if(rows.size()>=SQL_MAX_ROWS){truncated=true;break;}List<Object> row=new ArrayList<Object>();for(int i=1;i<=md.getColumnCount();i++)row.add(r.getObject(i));rows.add(row);}}
                         item.put("columns",names);item.put("rows",rows);item.put("truncated",truncated);
-                    }else{item.put("affectedRows",s.getUpdateCount());}
+                    }else{int affected=s.getUpdateCount();if(affected>=0)item.put("affectedRows",affected);else item.put("message","Sentencia ejecutada.");}
                     results.add(item);
                 }catch(SQLException e){out.put("error","Sentencia "+(index+1)+": "+(e.getMessage()==null?"Error SQL":e.getMessage()));out.put("failedStatement",index+1);out.put("success",false);return out;}
             }
