@@ -10,6 +10,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
@@ -48,11 +49,11 @@ public class LoginComo extends SERVLET_ASISTENTE {
                 }
             } else {
                 request.getSession().removeAttribute(ADMIN_IMPERSONATED_LOGIN);
-                error = "?mensaje=" + URLEncoder.encode("Usuario incorrecto", "UTF-8");
+                FlashMessage.error(request, "/asistente", "Usuario incorrecto");
             }
         }
 
-        response.sendRedirect(redirect + error);
+        response.sendRedirect(redirect);
     }
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
