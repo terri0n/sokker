@@ -1506,7 +1506,7 @@ request.setAttribute("j", new Jugador());
 			</h2>
 
 			<script>console.time('[PERF] tabla jugadores'); console.timeStamp('[PERF] inicio tabla jugadores');</script>
-			<table id="jugadores" style="text-align: center; border-spacing: 1px;">
+			<table id="jugadores" style="text-align: center;">
 				<c:if test="${empty sessionScope.juveniles}">
 				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
 						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
