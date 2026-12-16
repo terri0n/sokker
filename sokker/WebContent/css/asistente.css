@@ -127,6 +127,9 @@ tfoot, .peque {
 .cabecera_jugadores {
 	background-color: transparent;
 	text-align: left;
+	border-top-left-radius: 10px;
+	border-top-right-radius: 10px;
+	background-clip: padding-box;
 }
 .GK, .GK a {
 	color: blue;

@@ -116,30 +116,37 @@ public class UsuarioBO {
 		}
 	}
 
-	public static List<String> obtener_usuarios_con_borrado_solicitado() {
-		String[] archivos = obtener_usuarios();
-		final HashMap<String, Long> fechas = new HashMap<String, Long>();
-		List<String> usuarios = new ArrayList<String>();
-
-		for (String archivo : archivos) {
-			if (archivo == null || !archivo.startsWith("_") || !archivo.endsWith(".properties")) {
-				continue;
-			}
-			String login = archivo.substring(1, archivo.length() - ".properties".length());
-			Long fecha = obtener_fecha_solicitud_borrado(login);
-			if (fecha != null) {
-				fechas.put(login, fecha);
-				usuarios.add(login);
-			}
+	public static List<UserDAO.AdminUserSummary> obtener_resumenes_usuarios() {
+		try {
+			return user_dao().listAdminUserSummaries();
+		} catch (Exception e) {
+			throw new IllegalStateException("Error leyendo resumen de usuarios desde SQLite", e);
 		}
+	}
 
-		Collections.sort(usuarios, new Comparator<String>() {
+	public static List<String> obtener_usuarios_con_borrado_solicitado() {
+		return obtener_usuarios_con_borrado_solicitado(obtener_resumenes_usuarios());
+	}
+
+	/**
+	 * Obtains pending deletion logins from an already loaded admin summary,
+	 * avoiding a second database query when the caller also needs the full list.
+	 */
+	public static List<String> obtener_usuarios_con_borrado_solicitado(
+			List<UserDAO.AdminUserSummary> resumenes) {
+		List<UserDAO.AdminUserSummary> pendientes = new ArrayList<UserDAO.AdminUserSummary>();
+		for (UserDAO.AdminUserSummary resumen : resumenes) {
+			if (resumen.getDeletionRequestedAt() != null) pendientes.add(resumen);
+		}
+		Collections.sort(pendientes, new Comparator<UserDAO.AdminUserSummary>() {
 			@Override
-			public int compare(String a, String b) {
-				int fecha = fechas.get(a).compareTo(fechas.get(b));
-				return fecha != 0 ? fecha : a.compareToIgnoreCase(b);
+			public int compare(UserDAO.AdminUserSummary a, UserDAO.AdminUserSummary b) {
+				int fecha = a.getDeletionRequestedAt().compareTo(b.getDeletionRequestedAt());
+				return fecha != 0 ? fecha : a.getLogin().compareToIgnoreCase(b.getLogin());
 			}
 		});
+		List<String> usuarios = new ArrayList<String>();
+		for (UserDAO.AdminUserSummary pendiente : pendientes) usuarios.add(pendiente.getLogin());
 		return usuarios;
 	}
 

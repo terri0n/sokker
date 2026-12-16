@@ -1793,39 +1793,37 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 	}
 
 	public static String listar_usuarios() throws UnsupportedEncodingException {
-		String[] archivos = UsuarioBO.obtener_usuarios();
-		List<String> pendientes = UsuarioBO.obtener_usuarios_con_borrado_solicitado();
-		Set<String> pendientesSet = new HashSet<String>(pendientes);
+		List<UserDAO.AdminUserSummary> usuarios = UsuarioBO.obtener_resumenes_usuarios();
+		List<String> pendientes = UsuarioBO.obtener_usuarios_con_borrado_solicitado(usuarios);
 
-		String salida = "Total: " + archivos.length + "<br/>"
-				+ "<label id='' for='reset_intentos'><input type='checkbox' id='reset_intentos' /> Resetear</label><br/>";
-
+		StringBuilder salida = new StringBuilder();
+		salida.append("Total: ").append(usuarios.size())
+				.append("<br/><label id='' for='reset_intentos'><input type='checkbox' id='reset_intentos' /> Resetear</label><br/>");
+		Set<String> pendientesSet = new HashSet<String>();
 		if (!pendientes.isEmpty()) {
-			salida += "<strong>Pending account deletion requests</strong><br/>";
-			for (String usuario : pendientes) {
-				salida += "<a href='asistente/login_como?usuario=" + URLEncoder.encode(usuario, "UTF-8") + "'>" + usuario + "</a>"
-						+ " <a href='asistente/examinar_usuario?usuario=" + URLEncoder.encode(usuario, "UTF-8") + "'><i class=\"fa-solid fa-binoculars azul\"></i></a><br/>";
+			salida.append("<strong>Pending account deletion requests</strong><br/>");
+			for (String login : pendientes) {
+				pendientesSet.add(login);
+				String encoded = URLEncoder.encode(login, "UTF-8");
+				salida.append("<a href='asistente/login_como?usuario=").append(encoded).append("'>")
+						.append(login).append("</a> <a href='asistente/examinar_usuario?usuario=")
+						.append(encoded).append("'><i class=\"fa-solid fa-binoculars azul\"></i></a><br/>");
 			}
-			salida += "<hr/>";
+			salida.append("<hr/>");
 		}
 
-		Arrays.sort(archivos);
-		for (String s : archivos) {
-			try {
-				String usuario = s.split(".properties")[0].substring(1);
-				if (pendientesSet.contains(usuario)) continue;
-				Date fecha = new Date(UsuarioBO.obtener_ultima_actualizacion(usuario));
-				Usuario usr = UsuarioBO.leer_usuario(usuario, false);
-				salida += Util.dateToString(fecha)
-						+ " <a href='javascript:void(0)' onclick=\"location.href='asistente/login_como?usuario=" + URLEncoder.encode(usuario, "UTF-8") + "&reset_intentos=' + $('#reset_intentos').val()\">" + usuario + "</a> ";
-				salida += "[" + usr.getTid() + "]"
-						+ " <a href='javascript:void(0)' onclick=\"location.href='asistente/examinar_usuario?usuario=" + URLEncoder.encode(usuario, "UTF-8") + "'\"><i class=\"fa-solid fa-binoculars azul\"></i></a> <br/>";
-			} catch (Exception e) {
-				e.printStackTrace();
-				salida += "-- Error leyendo " + s + "<br />";
-			}
+		for (UserDAO.AdminUserSummary usuario : usuarios) {
+			String login = usuario.getLogin();
+			if (pendientesSet.contains(login)) continue;
+			String encoded = URLEncoder.encode(login, "UTF-8");
+			salida.append(Util.dateToString(new Date(usuario.getUpdatedAt())))
+					.append(" <a href='javascript:void(0)' onclick=\"location.href='asistente/login_como?usuario=")
+					.append(encoded).append("&reset_intentos=' + $('#reset_intentos').val()\">")
+					.append(login).append("</a> [").append(usuario.getClubTid()).append("] ")
+					.append("<a href='javascript:void(0)' onclick=\"location.href='asistente/examinar_usuario?usuario=")
+					.append(encoded).append("'><i class=\"fa-solid fa-binoculars azul\"></i></a><br/>");
 		}
-		return salida;
+		return salida.toString();
 	}
 
 	public static String listar_jornadas(Usuario usuario) {
