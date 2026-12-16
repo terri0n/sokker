@@ -23,6 +23,10 @@ public final class FlashMessage {
         add(request, new Message(destination, "success", key, null));
     }
 
+    public static void successText(HttpServletRequest request, String destination, String text) {
+        add(request, new Message(destination, "success", null, text));
+    }
+
     public static void errorKey(HttpServletRequest request, String destination, String key) {
         add(request, new Message(destination, "error", key, null));
     }
