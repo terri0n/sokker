@@ -60,6 +60,8 @@ public class MainActivity extends AppCompatActivity {
         registerBackHandler();
         myWebView.getSettings().setJavaScriptEnabled(true);
         myWebView.getSettings().setDomStorageEnabled(true);
+        // Permite que el WebView respete el viewport y pueda reducir el zoom por debajo del 100%.
+        myWebView.getSettings().setUseWideViewPort(true);
 
         myWebView.setWebChromeClient(new WebChromeClient() {
             private View mCustomView;
