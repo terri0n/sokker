@@ -1028,7 +1028,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			int sokkerDay = requiredXmlInteger(partido, "day");
 			int week = sokkerWeek - (sokkerDay >= 5 ? 0 : 1);
 			int dia = (sokkerDay + 2) % 7;
-			if (week >= usuario.getDef_jornada() - 1 && week <= jornada_actual && "1".equals(partido.get("isFinished"))) {
+			if (week >= usuario.getDef_jornada() - 1 && week <= jornada_actual && partido.get("isFinished") != null && "1".equals(partido.get("isFinished").trim())) {
 				int mid = requiredXmlInteger(partido, "matchID");
 				pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/match-" + mid + ".xml");
 				String matchXml = pagina.getWebResponse().getContentAsString();
