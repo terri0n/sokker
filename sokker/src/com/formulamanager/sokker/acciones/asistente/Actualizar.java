@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
@@ -87,10 +88,11 @@ public class Actualizar extends SERVLET_ASISTENTE {
 								NtBotUpdater.programar(tid_actualizacion, jornada_actual);
 							}
 
-							mensaje[0] = passwordActualizada ? "?mensaje=updated_credentials" : "?mensaje=updated";
+							mensaje[0] = passwordActualizada ? "updated_credentials" : "updated";
 						} catch (Exception e) {
 							String error = "Error connecting to Sokker: " + e.toString();
-							mensaje[0] = "?error=2&mensaje=" + URLEncoder.encode(error, "UTF-8");
+							FlashMessage.error(request, "/asistente", error);
+							mensaje[0] = "";
 							e.printStackTrace();
 
 							StringWriter sw = new StringWriter();
@@ -106,13 +108,15 @@ public class Actualizar extends SERVLET_ASISTENTE {
 						if (detalle != null && !detalle.trim().isEmpty()) {
 							error += ": " + detalle.trim();
 						}
-						mensaje[0] = "?error=2&mensaje=" + URLEncoder.encode(error, "UTF-8");
+						FlashMessage.error(request, "/asistente", error);
+						mensaje[0] = "";
 						e.printStackTrace();
 					}
 			}
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente" + mensaje[0]);
+		if (!mensaje[0].isEmpty()) FlashMessage.success(request, "/asistente", mensaje[0]);
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
