@@ -492,3 +492,70 @@ body.page-assistant {
 .page-assistant #menu .cabecera:hover {
   background: linear-gradient(100deg, #245675 0%, #397da9 55%, #539bcd 100%) !important;
 }
+
+/* Login: noticias y acciones usan el mismo azul saturado de las cabeceras. */
+.page-login .login-news {
+  overflow: hidden;
+  border: 1px solid #397da9;
+  border-radius: 9px;
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
+  color: #fff;
+}
+.page-login .login-news > .cabecera {
+  border-radius: 0;
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+  color: #fff;
+}
+.page-login .login-news .login-news-content {
+  background: linear-gradient(100deg, rgba(36, 86, 117, .20) 0%, rgba(57, 125, 169, .12) 100%);
+}
+.page-login .login-news .bloque,
+.page-login .login-news .fin_bloque {
+  background: linear-gradient(100deg, rgba(248, 252, 255, .94) 0%, rgba(221, 238, 255, .94) 100%);
+  color: #263746;
+}
+.page-login .login-news .fecha {
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+  color: #fff;
+}
+
+/* Todos los accesos del login, incluido el contador, comparten el degradado. */
+.page-login .login-menu-button,
+.page-login .boton_menu {
+  border: 1px solid #28658f !important;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
+  box-shadow: 0 2px 6px rgba(8, 45, 72, .28) !important;
+  color: #fff !important;
+}
+.page-login .login-menu-button:hover,
+.page-login .boton_menu:hover {
+  border-color: #245675 !important;
+  background: linear-gradient(180deg, #91cbed 0%, #68add8 48%, #4389ba 100%) !important;
+  color: #fff !important;
+  filter: none;
+}
+
+/* Botones de envío de acceso, registro y recuperación. */
+.page-login #menu_principal input[type="submit"],
+.page-login #menu_principal input[type="button"] {
+  border: 1px solid #28658f !important;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #72b8df 0%, #539bcd 48%, #397da9 100%) !important;
+  box-shadow: 0 2px 5px rgba(8, 45, 72, .22) !important;
+  color: #fff !important;
+  font-weight: 600;
+  cursor: pointer;
+}
+.page-login #menu_principal input[type="submit"]:hover,
+.page-login #menu_principal input[type="button"]:hover {
+  background: linear-gradient(180deg, #91cbed 0%, #68add8 48%, #4389ba 100%) !important;
+  border-color: #245675 !important;
+}
+.page-login #menu_principal input[type="submit"]:disabled,
+.page-login #menu_principal input[type="button"]:disabled {
+  cursor: wait;
+  filter: saturate(.7);
+  opacity: .75;
+}

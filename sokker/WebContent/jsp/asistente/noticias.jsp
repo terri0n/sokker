@@ -22,10 +22,10 @@
 	
 </style>
 
-<div style="display: inline-block; max-width: 500px; margin-top: 10px;">
+<div class="login-news" style="display: inline-block; max-width: 500px; margin-top: 10px;">
 	<div class="cabecera" style="font-size: 1.5em;">LATEST NEWS</div>
 	
-	<div style="text-align: justify; max-height: 300px; overflow: auto;">
+	<div class="login-news-content" style="text-align: justify; max-height: 300px; overflow: auto;">
 		<div class="bloque">
 			<span class="fecha peque">2026-12-16</span>
 			<b>Sokker Asistente Turbo!</b>
