@@ -29,7 +29,7 @@
 		<div class="bloque">
 			<span class="fecha peque">2026-12-16</span>
 			<b>Sokker Asistente Turbo!</b>
-			<p>Sokker Between other optimisations, Asistente has been successfully migrated from text files to a database, resulting in a significant performance improvement. Enjoy it!</p>
+			<p>Between other optimisations, Sokker Asistente has been successfully migrated from text files to a database, resulting in a significant performance improvement. Enjoy it!</p>
 		</div>
 
 		<div class="bloque">
