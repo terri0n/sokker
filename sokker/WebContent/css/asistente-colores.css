@@ -8,10 +8,6 @@
 .page-login,
 .page-ntdb {
   color: #263746;
-  background-color: #41637e;
-  background-image: url("../img/fondo.jpg");
-  background-size: cover;
-  background-attachment: fixed;
   font-family: "Segoe UI", Arial, sans-serif;
 }
 
@@ -222,14 +218,7 @@
    Estas reglas se mantienen al final para prevalecer sobre los estilos base.
    ------------------------------------------------------------------------- */
 
-/* La imagen clásica es el fondo; no se cubre con otro degradado. */
-.page-assistant,
-.page-selection,
-.page-login,
-.page-ntdb {
-  background-color: #41637e;
-  background-image: url("../img/fondo.jpg");
-}
+/* El fondo moderno se define en asistente.css para cada tipo de página. */
 
 /* El menú conserva su superficie clara. El panel de jugadores deja
    respirar el fondo sin convertirlo en una tarjeta blanca opaca. */
@@ -408,15 +397,6 @@
 }
 
 /* Centrado del logo y del contenido del bloque de jugadores. */
-/* La regla body.page-assistant de asistente.css tiene más especificidad
-   que .page-assistant; esta declaración restablece realmente fondo.jpg. */
-body.page-assistant {
-  background-color: #41637e;
-  background-image: url("../img/fondo.jpg");
-  background-size: cover;
-  background-position: center top;
-  background-attachment: fixed;
-}
 
 .page-assistant #menu > .menu:first-child .bloque.doble {
   text-align: center;
