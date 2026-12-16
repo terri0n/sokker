@@ -139,7 +139,8 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			
 			e.printStackTrace();
-			response.sendRedirect(request.getContextPath() + "/sete?error=" + e.getMessage());
+			FlashMessage.error(request, "/sete", e.getMessage());
+			response.sendRedirect(request.getContextPath() + "/sete");
 		}
 	}
 
