@@ -2181,7 +2181,7 @@ System.out.println(p.asXml());
 			for (int i = 0; i < parts.size(); i++) {
 				File part = parts.get(i);
 				if (part.length() > SqliteBackupService.MAX_EMAIL_PART_BYTES) {
-					throw new IOException("El fragmento supera 10 MB: " + part);
+					throw new IOException("El fragmento supera 20 MiB: " + part);
 				}
 				HashMap<String, byte[]> attachment = new HashMap<String, byte[]>();
 				attachment.put(part.getName(), FileUtil.leerFichero(part.getAbsolutePath()));
@@ -2263,8 +2263,8 @@ System.out.println("Limpiando selección " + tid);
     }
 	
 	/**
-	 * Genera una instantánea consistente de cada base de datos y la divide en
-	 * fragmentos inferiores a 10 MB. Los fragmentos permanecen junto a su BD
+	 * Genera una instantánea SQLite consistente, la comprime en ZIP y divide
+	 * el archivo comprimido en fragmentos de hasta 20 MiB. Los fragmentos permanecen junto a su BD
 	 * hasta que todos los correos se hayan enviado correctamente.
 	 */
 	public static void crear_backups() {
