@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.NtdbBO;
@@ -171,7 +172,9 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 			};
 		}
 
-		response.sendRedirect(request.getContextPath() + "/asistente?mensaje=" + mensaje[0]);
+		if (mensaje[0].startsWith("Error connecting")) FlashMessage.error(request, "/asistente", mensaje[0]);
+		else FlashMessage.success(request, "/asistente", mensaje[0]);
+		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
 
 	/**
