@@ -1153,7 +1153,7 @@ request.setAttribute("j", new Jugador());
 			<%----------%>
 			<%-- LOGO --%>
 			<%----------%>
-			<div class="menu" style="border-radius: 50px;">
+			<div class="menu logo-container" style="border-radius: 50px;">
 				<div class="bloque doble" style="border-radius: 50px; padding: 10px;">
 					<img width="175" src="${pageContext.request.contextPath}/img/sa.webp" />
 				</div>

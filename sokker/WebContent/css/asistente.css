@@ -1117,6 +1117,28 @@ body.page-selection {
 	background: #f7fafc;
 }
 
+/* El panel del logotipo comparte en login y asistente el azul
+ * oscuro del login, con un degradado para darle profundidad. */
+.page-assistant #menu > .logo-container,
+.page-login #menu > .menu:first-child {
+	border-color: #244b66;
+	background: linear-gradient(135deg, #315f7d 0%, #244b66 100%);
+}
+
+.page-assistant #menu > .logo-container > .bloque.doble,
+.page-login #menu > .menu:first-child > .bloque.doble {
+	background: linear-gradient(135deg, #315f7d 0%, #244b66 100%);
+}
+
+.page-assistant .cabecera {
+	background: linear-gradient(110deg, #176b9b 0%, #1684b9 100%);
+}
+
+.page-assistant .cabecera:hover,
+.page-assistant #menu_principal .cabecera:hover {
+	background: #125a83;
+}
+
 .page-assistant .boton_menu,
 .page-login .boton_menu,
 .page-ntdb .boton_menu {
