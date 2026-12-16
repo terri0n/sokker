@@ -466,3 +466,29 @@ body.page-assistant {
   border-top: 20px solid transparent;
   background-clip: padding-box;
 }
+
+
+/* Ajustes finales del asistente: el selector anterior del logo tenía
+   menos especificidad que la regla histórica del primer menú. */
+.page-assistant #menu > .menu.logo-container:first-child {
+  border-color: #397da9;
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%);
+  box-shadow: 0 3px 12px rgba(20, 48, 68, .16);
+}
+
+.page-assistant #menu > .menu.logo-container:first-child > .bloque.doble {
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%) !important;
+}
+
+.page-assistant #menu .cabecera,
+.page-assistant #jugadores .cabecera_jugadores,
+.page-assistant .fondo_tabla thead th,
+.page-assistant .fondo_tabla tfoot th {
+  background: linear-gradient(100deg, #397da9 0%, #539bcd 55%, #72b1d8 100%) !important;
+  border-color: #397da9;
+  color: #fff;
+}
+
+.page-assistant #menu .cabecera:hover {
+  background: linear-gradient(100deg, #245675 0%, #397da9 55%, #539bcd 100%) !important;
+}
