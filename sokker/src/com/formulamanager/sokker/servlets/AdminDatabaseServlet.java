@@ -57,10 +57,25 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     private static String logValue(String s){return s==null?"":s.replaceAll("[\\r\\n\\t]"," ");}
     private static Object tables(SqliteDatabase db)throws SQLException{
         List<Object> rows=new ArrayList<Object>();
-        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type,name");ResultSet r=q.executeQuery()){
-            while(r.next()){Map<String,Object> m=new LinkedHashMap<String,Object>();m.put("name",r.getString(1));m.put("type",r.getString(2));rows.add(m);}
+        String sql="SELECT t.name,t.type,COALESCE(SUM(d.pgsize),0) AS size_bytes " +
+                "FROM sqlite_master t " +
+                "LEFT JOIN sqlite_master o ON o.name=t.name OR (o.type='index' AND o.tbl_name=t.name) " +
+                "LEFT JOIN dbstat d ON d.name=o.name " +
+                "WHERE t.type IN ('table','view') AND t.name NOT LIKE 'sqlite_%' " +
+                "GROUP BY t.name,t.type ORDER BY t.type,t.name";
+        try(Connection c=db.openConnection();PreparedStatement q=c.prepareStatement(sql);ResultSet r=q.executeQuery()){
+            while(r.next()){
+                Map<String,Object> m=new LinkedHashMap<String,Object>();
+                m.put("name",r.getString("name"));
+                m.put("type",r.getString("type"));
+                m.put("sizeBytes",r.getLong("size_bytes"));
+                rows.add(m);
+            }
         }
-        Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("tables",rows);out.put("database",db.getDatabaseFile().getName());return out;
+        Map<String,Object> out=new LinkedHashMap<String,Object>();
+        out.put("tables",rows);
+        out.put("database",db.getDatabaseFile().getName());
+        return out;
     }
     private static void requireTable(SqliteDatabase db,String table)throws SQLException{
         if(table==null||table.isEmpty())throw new IllegalArgumentException("Table is required");
