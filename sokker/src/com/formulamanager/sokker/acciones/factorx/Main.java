@@ -41,6 +41,7 @@ public class Main extends SERVLET_FACTORX {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		FlashMessage.consume(request, "/factorx");
 		SERVLET_FACTORX.TIPO_FACTORX tipo = getTipo(request);
 
 		final Integer[] jornada = { null };
