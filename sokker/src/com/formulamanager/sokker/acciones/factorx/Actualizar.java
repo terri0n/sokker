@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.JugadorBO;
@@ -79,7 +80,8 @@ public class Actualizar extends SERVLET_FACTORX {
 			}
 		}
 
-		response.sendRedirect(request.getContextPath() + "/factorx?mensaje=Actualizado&tipo=" + tipo.name());
+		FlashMessage.successText(request, "/factorx", "Actualizado");
+		response.sendRedirect(request.getContextPath() + "/factorx?tipo=" + tipo.name());
 	}
 
 	/**
