@@ -320,8 +320,13 @@ public final class SqlitePersistence {
         };
         for (String marker : asistenteMarkers) {
             if (!migrationCompleted(asistenteDatabase, "migration_marker", marker)) {
-                throw new SQLException("Cannot clean legacy storage: missing Asistente import marker " + marker);
+                throw new SQLException("Cannot activate SQLite: missing Asistente import marker " + marker);
             }
+        }
+
+        if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")
+                || !migrationCompleted(factorxDatabase, "factorx_migration", "factorx-normalized-v1")) {
+            throw new SQLException("Cannot activate SQLite: Factor X relational import is incomplete");
         }
 
         // The scout marker was introduced after some SQLite installations
@@ -332,7 +337,7 @@ public final class SqlitePersistence {
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "user_scout_imported")
                 && !migrationCompleted(asistenteDatabase, "migration_marker", "legacy_storage_cleanup_completed")
                 && new File(asistenteRoot, "NTDB.properties").isFile()) {
-            throw new SQLException("Cannot clean legacy storage: NTDB.properties is present but scout relationships are not imported");
+            throw new SQLException("Cannot activate SQLite: NTDB.properties is present but scout relationships are not imported");
         }
 
         // Once the source snapshot was verified and recorded, its files are
@@ -349,17 +354,13 @@ public final class SqlitePersistence {
         // the import manifest. Unverified files must never be retired.
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "test_users_legacy_imported")
                 && !testSourcesAreImported(asistenteRoot, false)) {
-            throw new SQLException("Cannot clean legacy storage: test-user import is incomplete");
+            throw new SQLException("Cannot activate SQLite: test-user import is incomplete");
         }
         if (!migrationCompleted(asistenteDatabase, "migration_marker", "test_players_legacy_imported")
                 && !testSourcesAreImported(asistenteRoot, true)) {
-            throw new SQLException("Cannot clean legacy storage: test-player import is incomplete");
+            throw new SQLException("Cannot activate SQLite: test-player import is incomplete");
         }
 
-        if (!migrationCompleted(factorxDatabase, "factorx_migration", "legacy_properties_migrated")
-                || !migrationCompleted(factorxDatabase, "factorx_migration", "factorx-normalized-v1")) {
-            throw new SQLException("Cannot clean legacy storage: Factor X relational import is incomplete");
-        }
     }
 
     private static boolean testSourcesAreImported(File root, boolean players)
