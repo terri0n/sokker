@@ -41,6 +41,7 @@ public class OLD_SETE extends HttpServlet {
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+		FlashMessage.consume(request, "/oldsete");
 		try {
 			if (request.getServerPort() == 8080) {
 				request.getSession().setAttribute("base", "http://localhost:8080/sokker/");
