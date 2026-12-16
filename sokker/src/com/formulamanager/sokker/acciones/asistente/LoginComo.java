@@ -49,11 +49,11 @@ public class LoginComo extends SERVLET_ASISTENTE {
                 }
             } else {
                 request.getSession().removeAttribute(ADMIN_IMPERSONATED_LOGIN);
-                error = "?mensaje=" + URLEncoder.encode("Usuario incorrecto", "UTF-8");
+                FlashMessage.error(request, "/asistente", "Usuario incorrecto");
             }
         }
 
-        response.sendRedirect(redirect + error);
+        response.sendRedirect(redirect);
     }
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
