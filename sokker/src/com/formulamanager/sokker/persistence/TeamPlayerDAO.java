@@ -853,15 +853,21 @@ public final class TeamPlayerDAO {
                     ? "WITH junior_team AS (SELECT ? AS tid), " +
                       "player_names AS (" +
                       " SELECT DISTINCT p0.name FROM team_player_relational p0 " +
-                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0), " +
+                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0 " +
+                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility v0 WHERE v0.tid=p0.tid " +
+                      " AND v0.pid=p0.pid AND v0.record_type=p0.record_type AND v0.snapshot_round=p0.snapshot_round AND v0.active=0)), " +
                       "junior_candidates AS (" +
                       " SELECT jr.tid,jr.name,jr.pid FROM team_player_relational jr " +
                       " JOIN player_names pn ON pn.name=jr.name " +
                       " WHERE jr.tid=(SELECT tid FROM junior_team) AND jr.record_type='JUVENILE_HISTORY' " +
                       " AND jr.snapshot_round=0 AND jr.is_junior=1 " +
+                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility vj WHERE vj.tid=jr.tid " +
+                      " AND vj.pid=jr.pid AND vj.record_type=jr.record_type AND vj.snapshot_round=jr.snapshot_round AND vj.active=0) " +
                       " AND jr.pid=(SELECT MAX(jr2.pid) FROM team_player_relational jr2 " +
                       " WHERE jr2.tid=jr.tid AND jr2.record_type='JUVENILE_HISTORY' " +
-                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name)), " +
+                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name " +
+                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility vj2 WHERE vj2.tid=jr2.tid " +
+                      " AND vj2.pid=jr2.pid AND vj2.record_type=jr2.record_type AND vj2.snapshot_round=jr2.snapshot_round AND vj2.active=0))), " +
                       "junior_first AS (" +
                       " SELECT s.tid,s.pid,MIN(s.round_no) AS first_round " +
                       " FROM team_player_snapshot s JOIN junior_candidates jc ON jc.tid=s.tid AND jc.pid=s.pid " +
