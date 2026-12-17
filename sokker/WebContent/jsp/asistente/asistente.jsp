@@ -1121,7 +1121,7 @@
 request.setAttribute("j", new Jugador());
 %>
 
-<body class="page-assistant" onload="carga()">
+<body class="page-assistant ${sessionScope.usuario.compact_tables ? 'compact-tables' : ''}" onload="carga()">
 	<c:forEach var="flash" items="${requestScope.flashMessages}">
 		<c:choose>
 			<c:when test="${flash.raw}"><div class="${flash.type == 'error' ? 'error' : 'mensaje'}"><c:out value="${flash.text}" /></div></c:when>
