@@ -107,6 +107,16 @@ public final class TrainingAgeBoundaryHarness {
                         && Integer.valueOf(27).equals(older.getEdad()),
                 "Normalization must preserve current age and correct historical ages");
 
+        current.setPid(Integer.valueOf(39261032));
+        current.setTid(Integer.valueOf(5661));
+        com.formulamanager.sokker.persistence.TeamPlayerRecord persisted =
+                com.formulamanager.sokker.persistence.TeamPlayerRecord.fromEntity(current);
+        com.formulamanager.sokker.entity.Jugador restored = persisted.toEntity(null, null);
+        require(Integer.valueOf(28).equals(restored.getEdad())
+                        && Integer.valueOf(27).equals(restored.getOriginal().getEdad())
+                        && Integer.valueOf(27).equals(restored.getOriginal().getOriginal().getEdad()),
+                "The corrected ages must survive the relational player-record round trip");
+
         com.formulamanager.sokker.entity.Jugador shared = new com.formulamanager.sokker.entity.Jugador();
         shared.setJornada(Integer.valueOf(1200));
         shared.setEdad(Integer.valueOf(23));
