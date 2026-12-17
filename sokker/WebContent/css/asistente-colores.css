@@ -607,8 +607,8 @@ body.page-assistant {
    quedan ligeramente más oscuros. Se define aquí porque esta hoja se carga
    después de asistente.css y vuelve a establecer el fondo de todas las celdas. */
 .page-assistant #jugadores tr.par td.habilidad {
-  background-color: #f7fafc;
+  background-color: #f1f5f8;
 }
 .page-assistant #jugadores tr.impar td.habilidad {
-  background-color: #edf4f9;
+  background-color: #e9f0f5;
 }
