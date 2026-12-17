@@ -1294,6 +1294,30 @@ public final class TeamPlayerDAO {
         return Collections.unmodifiableList(tids);
     }
 
+    /**
+     * Lists club datasets whose current PLAYER document was updated within
+     * the supplied half-open time interval [fromInclusive, toExclusive).
+     */
+    public List<Integer> listTeamIdsUpdatedBetween(long fromInclusive, long toExclusive) throws SQLException {
+        if (toExclusive < fromInclusive) throw new IllegalArgumentException("Invalid update time range");
+        List<Integer> tids = new ArrayList<Integer>();
+        String sql = "SELECT d.source_path,d.tid,EXISTS(SELECT 1 FROM app_user u " +
+                "JOIN app_user_account a ON a.user_id=u.user_id WHERE u.user_type='ACCOUNT' " +
+                "AND CAST(a.club_tid AS INTEGER)=d.tid) FROM team_player_document d " +
+                "WHERE d.record_type='PLAYER' AND d.snapshot_round=0 " +
+                "AND d.updated_at>=? AND d.updated_at<? ORDER BY d.updated_at DESC,d.tid";
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(sql)) {
+            q.setLong(1, fromInclusive);
+            q.setLong(2, toExclusive);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) if (!isNtdbDocumentPath(r.getString(1)) || r.getInt(3) != 0)
+                    tids.add(Integer.valueOf(r.getInt(2)));
+            }
+        }
+        return Collections.unmodifiableList(tids);
+    }
+
     public List<Integer> listRecentTeamIds(long since) throws SQLException {
         List<Integer> tids = new ArrayList<Integer>();
         String sql = "SELECT d.source_path,d.tid,EXISTS(SELECT 1 FROM app_user u " +
