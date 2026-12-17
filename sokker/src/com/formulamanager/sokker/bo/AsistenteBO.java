@@ -2270,6 +2270,22 @@ System.out.println("Limpiando selección " + tid);
 		}
 	}
 
+	/**
+	 * Calcula la edad de un snapshot de entrenamiento a partir del jugador
+	 * actual. Solo se aplica al calendario moderno de temporadas de 13 semanas.
+	 * Las jornadas ya cerradas no se recalculan: este método se usa al crear
+	 * snapshots que todavía no existen en memoria.
+	 */
+	public static Integer calcular_edad_jornada(Jugador referencia, int jornada) {
+		if (referencia == null || referencia.getJornada() == null || referencia.getEdad() == null) return null;
+		int jornadaReferencia = referencia.getJornada().intValue();
+		if (jornadaReferencia < JORNADA_NUEVO_SISTEMA_LIGAS
+				|| jornada < JORNADA_NUEVO_SISTEMA_LIGAS || jornada > jornadaReferencia) return null;
+		int temporadaReferencia = Math.floorDiv(jornadaReferencia - 1209, JORNADAS_TEMPORADA);
+		int temporadaSnapshot = Math.floorDiv(jornada - 1209, JORNADAS_TEMPORADA);
+		return Integer.valueOf(referencia.getEdad().intValue() + temporadaSnapshot - temporadaReferencia);
+	}
+
 	public static int getJornadaMod(int jornada) {
 		// NOTA: a partir de la jornada 976 las temporadas pasan a ser de 13 semanas
 		return jornada < JORNADA_NUEVO_SISTEMA_LIGAS ? jornada % 16 : (jornada - JORNADA_NUEVO_SISTEMA_LIGAS) % JORNADAS_TEMPORADA;
