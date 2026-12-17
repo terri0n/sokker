@@ -214,10 +214,35 @@ public final class TeamPlayerRelationalHarness {
         require(dao.loadTransferRound(123, 9001) == null,
                 "Typed cleanup left orphaned transfer provenance after both player rows were removed");
 
+        verifyOwnerlessSelectionPersistence(dao);
         verifyNtdbLegacyImport();
         System.out.println("TeamPlayerRelationalHarness: OK");
     }
 
+
+    private static void verifyOwnerlessSelectionPersistence(TeamPlayerDAO dao) throws Exception {
+        Jugador selectionPlayer = new Jugador(Integer.valueOf(123459), "NTDB Player",
+                Integer.valueOf(20), Integer.valueOf(100000), Integer.valueOf(0), null);
+        fillSnapshot(selectionPlayer, 1200, 20, 1500);
+        TeamPlayerRecord record = TeamPlayerRecord.fromEntity(selectionPlayer, 10, true);
+
+        Map<Integer, TeamPlayerRecord> current = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        current.put(Integer.valueOf(selectionPlayer.getPid()), record);
+        dao.saveRelationalSnapshot(10, "PLAYER", current, new LinkedHashMap<Integer, Integer>(), null);
+        require(dao.loadRelational(10, "PLAYER").containsKey(Integer.valueOf(selectionPlayer.getPid())),
+                "A player without an Asistente user must be insertable in a national selection");
+
+        // The UI removes a current player by moving it into PLAYER_HISTORY.
+        dao.saveRelationalSnapshot(10, "PLAYER", new LinkedHashMap<Integer, TeamPlayerRecord>(),
+                new LinkedHashMap<Integer, Integer>(), null);
+        Map<Integer, TeamPlayerRecord> historical = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        historical.put(Integer.valueOf(selectionPlayer.getPid()), record);
+        dao.saveRelationalSnapshot(10, "PLAYER_HISTORY", historical,
+                new LinkedHashMap<Integer, Integer>(), null);
+        require(!dao.loadRelational(10, "PLAYER").containsKey(Integer.valueOf(selectionPlayer.getPid()))
+                        && dao.loadRelational(10, "PLAYER_HISTORY").containsKey(Integer.valueOf(selectionPlayer.getPid())),
+                "Removing a national-team player must move the record from current to history");
+    }
 
     private static void verifyNtdbLegacyImport() throws Exception {
         File root = Files.createTempDirectory("ntdb-relational-import").toFile();
