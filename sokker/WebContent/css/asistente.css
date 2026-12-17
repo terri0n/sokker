@@ -943,6 +943,15 @@ body.page-selection {
 	background-color: #edf4f9;
 }
 
+/* Separa visualmente las columnas de datos generales de las columnas de habilidades. */
+.page-assistant #jugadores tr.par td:not(.habilidad) {
+	background-color: #edf2f6;
+}
+
+.page-assistant #jugadores tr.impar td:not(.habilidad) {
+	background-color: #e3ebf2;
+}
+
 .page-assistant #jugadores tr td:first-child,
 .page-selection #jugadores tr td:first-child {
 	border-left: 1px solid rgba(203, 216, 227, 0.45);
