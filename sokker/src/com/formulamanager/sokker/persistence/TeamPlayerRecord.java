@@ -189,10 +189,6 @@ public final class TeamPlayerRecord {
         return fromEntity(player, player.getTid().intValue(), false);
     }
 
-    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
-        return fromEntity(player, datasetTid, allowUnknownClubTid);
-    }
-
     /**
      * A player belongs to a dataset, not to an Asistente account. Usuario is
      * optional runtime context used by some calculations and UI operations;
