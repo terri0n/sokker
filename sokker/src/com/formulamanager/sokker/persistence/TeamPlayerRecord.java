@@ -142,6 +142,46 @@ public final class TeamPlayerRecord {
         this.snapshots = Collections.unmodifiableList(new ArrayList<Snapshot>(snapshots));
     }
 
+    /**
+     * Restores snapshots from already closed rounds using the persisted
+     * pre-update records. Incoming in-memory normalization may add missing
+     * weeks, but it must never rewrite a round that was closed before this
+     * update began.
+     */
+    static TeamPlayerRecord preserveClosedSnapshots(TeamPlayerRecord updated,
+            TeamPlayerRecord expectedCurrent, TeamPlayerRecord expectedHistorical,
+            int lastUpdatedRound) {
+        if (updated == null) return null;
+        java.util.Map<Integer, Snapshot> snapshotsByRound =
+                new java.util.TreeMap<Integer, Snapshot>(java.util.Collections.reverseOrder());
+        if (updated.snapshots != null) {
+            for (Snapshot snapshot : updated.snapshots) {
+                if (snapshot == null || snapshot.round == null)
+                    throw new IllegalArgumentException("Player snapshot without round for PID " + updated.pid);
+                snapshotsByRound.put(snapshot.round, snapshot);
+            }
+        }
+        TeamPlayerRecord[] previous = { expectedCurrent, expectedHistorical };
+        for (TeamPlayerRecord record : previous) {
+            if (record == null) continue;
+            for (Snapshot snapshot : record.snapshots) {
+                if (snapshot == null || snapshot.round == null)
+                    throw new IllegalArgumentException("Persisted snapshot without round for PID " + updated.pid);
+                if (snapshot.round.intValue() < lastUpdatedRound) {
+                    // The persisted copy wins over any normalized in-memory copy.
+                    snapshotsByRound.put(snapshot.round, snapshot);
+                }
+            }
+        }
+        List<Snapshot> merged = new ArrayList<Snapshot>(snapshotsByRound.values());
+        return new TeamPlayerRecord(updated.pid, updated.tid, updated.datasetTid, updated.junior,
+                updated.name, updated.assistantDemarcation, updated.countryId, updated.updatedAt,
+                updated.updated, updated.cards, updated.nationalTeam, updated.injury, updated.saleStatus,
+                updated.notes, updated.salary, updated.height, updated.weight, updated.bmi, updated.talent,
+                updated.highlight, updated.color, updated.formerOwnerLogin, updated.bot, updated.edition,
+                updated.fieldPlayer, merged);
+    }
+
     public static TeamPlayerRecord fromEntity(Jugador player) {
         if (player == null || player.getTid() == null) {
             throw new IllegalArgumentException("A persisted player requires a TID");
