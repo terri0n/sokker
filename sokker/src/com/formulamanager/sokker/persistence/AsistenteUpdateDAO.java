@@ -68,10 +68,10 @@ public final class AsistenteUpdateDAO {
                         safeCurrentPlayers, lastUpdatedRound);
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER_HISTORY",
                         safeHistoricalPlayers, lastUpdatedRound);
-                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE",
-                        typedCurrentJuniors, null, null, true);
-                players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE_HISTORY",
-                        typedHistoricalJuniors, null, null, true);
+                players.saveTrainingSnapshotsWithinTransaction(connection, tid, "JUVENILE",
+                        typedCurrentJuniors, lastUpdatedRound);
+                players.saveTrainingSnapshotsWithinTransaction(connection, tid, "JUVENILE_HISTORY",
+                        typedHistoricalJuniors, lastUpdatedRound);
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
                 users.saveWithinTransaction(connection, user);
                 connection.commit();
