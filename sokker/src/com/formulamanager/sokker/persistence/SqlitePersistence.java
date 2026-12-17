@@ -89,6 +89,8 @@ public final class SqlitePersistence {
                 || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
             throw new IOException("No se encuentran las bases de datos SQLite configuradas");
         }
+        // Apply additive runtime schema changes without rerunning the legacy import.
+        asistenteDatabase.ensurePlayerRecordVisibilitySchema();
         asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot, false);
         factorxRoot = factorxSourceRoot;
     }
