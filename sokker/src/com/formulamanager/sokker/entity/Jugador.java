@@ -1364,7 +1364,7 @@ public class Jugador implements Comparable<Jugador> {
 					original.setJornada(jornada - 1);
 					original.setDemarcacion_entrenamiento(j.getDemarcacion_entrenamiento());
 					
-					// Al pasar de la jornada 0 a la 15 (12) resto un año a la edad
+					// La edad del snapshot anterior es la del último entrenamiento completado.
 					original.setEdad(Integer.valueOf(getEdadEntrenamiento()));
 		
 					original.anyadir_original(j);
