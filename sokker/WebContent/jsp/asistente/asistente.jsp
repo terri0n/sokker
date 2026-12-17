@@ -78,7 +78,7 @@
 	<meta property="og:url" content="https://raqueto.com${pageContext.request.contextPath}/asistente">
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?26">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?27">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?19">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
@@ -1755,7 +1755,7 @@ request.setAttribute("j", new Jugador());
 			<table style="text-align: left; margin: auto;" class="fondo_tabla peque">
 				<tr style="background-color: transparent; text-align: center;">
 					<td colspan="2"><b><fmt:message key="skills.age" />:</b> <select id="pr_edad" onchange="proyeccion_change()"></select></td>
-					<td colspan="2"><b><fmt:message key="skills.talent" />:</b> <input type="number" id="pr_talento" onchange="proyeccion_change()" style="width:40px;" step="0.1"/></td>
+					<td colspan="2"><b><fmt:message key="skills.talent" />:</b> <input type="number" id="pr_talento" onchange="proyeccion_change()" style="width:68px; box-sizing:border-box;" step="0.1"/></td>
 				</tr>
 				<tr style="background-color: transparent; font-size: 0.1em;">
 					<td>&nbsp;</td>
