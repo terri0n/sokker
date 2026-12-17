@@ -14,6 +14,7 @@ public final class TrainingAgeBoundaryHarness {
         updateFlowKeepsCurrentPlayerAge();
         manualPlayerSaveKeepsCurrentPlayerAge();
         currentTrainingRowUsesCurrentSnapshot();
+        trainingAgeUsesCompletedWeekBoundary();
     }
 
     private static void seasonBoundaryAdjustment() throws Exception {
@@ -77,6 +78,21 @@ public final class TrainingAgeBoundaryHarness {
                 "Completed training history must continue to be calculated from original snapshots");
         require(jugador.contains("actual.jornadas.add(this);"),
                 "The partial current training row must continue to use the current player snapshot");
+    }
+
+
+    private static void trainingAgeUsesCompletedWeekBoundary() {
+        com.formulamanager.sokker.entity.Jugador player = new com.formulamanager.sokker.entity.Jugador();
+        player.setEdad(Integer.valueOf(30));
+        player.setJornada(Integer.valueOf(1002)); // jornada 12 de una temporada nueva
+        require(player.getEdadEntrenamiento() == 29,
+                "The final training week must use the age before the season birthday");
+        player.setJornada(Integer.valueOf(1003));
+        require(player.getEdadEntrenamiento() == 30,
+                "The first training week of the new season must use the new age");
+        player.setJornada(Integer.valueOf(975)); // jornada 15 del sistema antiguo
+        require(player.getEdadEntrenamiento() == 29,
+                "The legacy season boundary must keep its previous training age");
     }
 
     private static void assertCallerUsesAdjustment(String path) throws Exception {
