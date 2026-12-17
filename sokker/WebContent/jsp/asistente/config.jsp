@@ -229,6 +229,9 @@
 					<label for="mostrar_suma_habilidades" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.mostrar_suma_habilidades ? 'checked' : ''}" /> id="mostrar_suma_habilidades" name="mostrar_suma_habilidades"><fmt:message key="menu.show_sumskills" />
 					</label><br/>
+					<label for="compact_tables" class="peque">
+						<input type="checkbox" <c:out value="${sessionScope.usuario.compact_tables ? 'checked' : ''}" /> id="compact_tables" name="compact_tables"><fmt:message key="menu.compact_tables" />
+					</label><br/>
 					<label for="mostrar_banquillo" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.mostrar_banquillo ? 'checked' : ''}" /> id="mostrar_banquillo" name="mostrar_banquillo"><fmt:message key="menu.show_bench" />
 					</label><br/>
