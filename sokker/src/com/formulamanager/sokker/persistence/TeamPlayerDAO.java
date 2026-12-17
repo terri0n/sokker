@@ -375,8 +375,6 @@ public final class TeamPlayerDAO {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
                 }
-                activate.setInt(1, tid); activate.setInt(2, record.pid); activate.setString(3, recordType);
-                activate.executeUpdate();
                 core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
                 setInteger(core, 7, record.countryId);
@@ -394,6 +392,8 @@ public final class TeamPlayerDAO {
                 core.setString(22, record.formerOwnerLogin); core.setInt(23, record.bot ? 1 : 0);
                 setInteger(core, 24, record.edition); core.setInt(25, record.fieldPlayer ? 1 : 0);
                 core.setInt(26, record.tid); core.executeUpdate();
+                activate.setInt(1, tid); activate.setInt(2, record.pid); activate.setString(3, recordType);
+                activate.executeUpdate();
 
                 Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
                 int nextIndex = 0;
