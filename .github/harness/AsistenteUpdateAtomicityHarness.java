@@ -25,6 +25,25 @@ public final class AsistenteUpdateAtomicityHarness {
         Path factorx = Files.createTempDirectory("factorx-atomic-");
         try {
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
+
+            // Simulate an installation whose completed SQLite schema predates
+            // player visibility. A normal startup must restore this additive
+            // table without rerunning the legacy import or losing player data.
+            try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
+                 java.sql.Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE team_player_record_visibility");
+            }
+            SqlitePersistence.shutdown();
+            SqlitePersistence.configure(root.toFile(), factorx.toFile());
+            try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
+                 java.sql.PreparedStatement query = connection.prepareStatement(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_record_visibility'");
+                 java.sql.ResultSet result = query.executeQuery()) {
+                require(result.next(), "Startup did not repair the missing player visibility table");
+            }
+
             SqliteDatabase database = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
             TeamPlayerDAO players = new TeamPlayerDAO(database);
             UserDAO users = new UserDAO(database);
