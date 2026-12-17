@@ -62,10 +62,12 @@ public final class AsistenteUpdateDAO {
                 Map<Integer, TeamPlayerRecord> safeHistoricalPlayers =
                         preserveClosedPlayerSnapshots(typedHistoricalPlayers, expectedTypedCurrentPlayers,
                                 expectedTypedHistoricalPlayers, lastUpdatedRound);
-                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
-                        safeCurrentPlayers, transferRounds, transferSellerTids, true);
-                players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
-                        safeHistoricalPlayers, null, null, true);
+                players.saveTransferProvenanceWithinTransaction(connection, tid,
+                        transferRounds, transferSellerTids, true);
+                players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER",
+                        safeCurrentPlayers, lastUpdatedRound);
+                players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER_HISTORY",
+                        safeHistoricalPlayers, lastUpdatedRound);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE",
                         typedCurrentJuniors, null, null, true);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE_HISTORY",
