@@ -18,6 +18,12 @@ public final class TrainingAgeSeasonRepairHarness {
                 "the one-off correction must live in the JSP, not in permanent Java application code");
         require(jsp.contains("private RepairSummary repairDatabase(File databaseFile)"),
                 "the JSP must contain the repair implementation it executes manually");
+        require(jsp.contains("startOfTodayMillis()")
+                        && jsp.contains("dao.listTeamIdsUpdatedBetween(startOfToday, startOfTomorrow)"),
+                "the repair must select only teams whose current roster document was updated today");
+        require(jsp.contains("Calendar.getInstance()")
+                        && jsp.contains("today.set(Calendar.HOUR_OF_DAY, 0)"),
+                "the daily update window must use the server-local calendar day");
         require(jsp.contains("private Integer expectedAge(int latestWeek, int latestAge, int snapshotWeek)"),
                 "the JSP must derive historical age from the latest valid snapshot");
         require(jsp.contains("private int seasonIndex(int week)"),
