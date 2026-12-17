@@ -207,7 +207,7 @@
 
 <%
     if (session.getAttribute("usuario") == null) {
-        response.sendRedirect(request.getContextPath() + "/asistente");
+        response.sendRedirect(request.getContextPath() + "/asistente?mensaje=session_expired");
         return;
     }
     if (session.getAttribute("admin") == null) {
