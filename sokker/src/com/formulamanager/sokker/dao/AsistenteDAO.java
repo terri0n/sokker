@@ -502,6 +502,10 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					// En realidad los datos corresponden al momento justo después del entrenamiento, incluida la jornada
 					// Pero nosotros tenemos que asignar los datos del entrenamiento a la semana anterior y a las habilidades restarles las subidas
 					int week = requiredInteger(entrenamiento, "week") - 1;
+					// def_jornada es la última jornada que quedó guardada como semana
+					// abierta. Al cambiar de semana, esa jornada se cierra una sola vez;
+					// las anteriores ya son inmutables y no se vuelven a procesar.
+					if (week < usuario.getDef_jornada()) continue;
 					// El informe se obtiene con la sesión del destino. Descarta la semana
 					// antes de crear o enlazar snapshots para no persistir placeholders
 					// del vendedor dentro de la cuenta compradora.
@@ -513,8 +517,11 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					// Buscamos al jugador de la semana del entrenamiento
 					Jugador jug_semana = j.buscar_jornada(week);
 					if (jug_semana == null) {
-						// Si la semana es nueva, lo creamos
-						jug_semana = new Jugador(j.getPid(), j.getNombre(), j.getEdad(), valor, tid, usuario);
+						// Si falta la semana que se está cerrando, la creamos con la
+						// edad correspondiente a esa jornada, no con la edad actual.
+						Integer edadSemana = AsistenteBO.calcular_edad_jornada(j, week);
+						jug_semana = new Jugador(j.getPid(), j.getNombre(),
+								edadSemana == null ? j.getEdad() : edadSemana, valor, tid, usuario);
 						jug_semana.setJornada(week);
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
