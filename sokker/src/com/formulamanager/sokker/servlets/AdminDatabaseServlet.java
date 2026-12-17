@@ -124,8 +124,8 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     private static Object checkSql(String sql){
         List<String> statements=splitSql(sql);
         Map<String,Object> out=new LinkedHashMap<String,Object>();out.put("statementCount",statements.size());
-        boolean allSelect=!statements.isEmpty();for(String statement:statements)if(!isSelect(statement)){allSelect=false;break;}
-        out.put("allSelect",allSelect);return out;
+        boolean allReadOnly=!statements.isEmpty();for(String statement:statements)if(!isReadOnly(statement)){allReadOnly=false;break;}
+        out.put("allReadOnly",allReadOnly);return out;
     }
     private static Object runSql(SqliteDatabase db,String sql)throws SQLException{
         List<String> statements=splitSql(sql);if(statements.isEmpty())throw new IllegalArgumentException("SQL is empty");
@@ -158,6 +158,49 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
         String tail=sql.substring(start).trim();if(!tail.isEmpty()&&!onlyComments(tail))out.add(tail);return out;
     }
     private static boolean onlyComments(String sql){int i=0;while(i<sql.length()){while(i<sql.length()&&Character.isWhitespace(sql.charAt(i)))i++;if(i>=sql.length())return true;if(i+1<sql.length()&&sql.charAt(i)=='-'&&sql.charAt(i+1)=='-'){i+=2;while(i<sql.length()&&sql.charAt(i)!='\n'&&sql.charAt(i)!='\r')i++;continue;}if(i+1<sql.length()&&sql.charAt(i)=='/'&&sql.charAt(i+1)=='*'){int end=sql.indexOf("*/",i+2);if(end<0)return true;i=end+2;continue;}return false;}return true;}
+    /**
+     * Reconoce operaciones de solo lectura para decidir si la consola necesita
+     * confirmación. SELECT se analiza por separado; PRAGMA se limita a una
+     * lista explícita de consultas de metadatos/estado que no modifican la BD.
+     */
+    private static boolean isReadOnly(String sql){
+        return isSelect(sql)||isReadOnlyPragma(sql);
+    }
+    private static boolean isReadOnlyPragma(String sql){
+        String value=stripLeadingComments(sql).trim();
+        java.util.regex.Matcher matcher=java.util.regex.Pattern.compile(
+                "(?is)^PRAGMA\\s+(?:[A-Za-z_][A-Za-z0-9_]*\\s*\\.\\s*)?([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\(\\s*(?:'[^']*(?:''[^']*)*'|\\\"[^\\\"]*(?:\\\"\\\"[^\\\"]*)*\\\"|[^)]*)\\s*\\))?$"
+        ).matcher(value);
+        if(!matcher.matches())return false;
+        String name=matcher.group(1).toLowerCase(Locale.ROOT);
+        return "table_info".equals(name)||"table_xinfo".equals(name)
+                ||"index_info".equals(name)||"index_xinfo".equals(name)||"index_list".equals(name)
+                ||"foreign_key_list".equals(name)||"foreign_key_check".equals(name)
+                ||"database_list".equals(name)||"compile_options".equals(name)
+                ||"collation_list".equals(name)||"function_list".equals(name)
+                ||"module_list".equals(name)||"pragma_list".equals(name)
+                ||"integrity_check".equals(name)||"quick_check".equals(name)
+                ||"freelist_count".equals(name)||"page_count".equals(name)
+                ||"page_size".equals(name)||"schema_version".equals(name)
+                ||"user_version".equals(name)||"application_id".equals(name)
+                ||"data_version".equals(name);
+    }
+    private static String stripLeadingComments(String sql){
+        if(sql==null)return "";
+        int index=0;
+        while(index<sql.length()){
+            while(index<sql.length()&&Character.isWhitespace(sql.charAt(index)))index++;
+            if(index+1<sql.length()&&sql.charAt(index)=='-'&&sql.charAt(index+1)=='-'){
+                index+=2;while(index<sql.length()&&sql.charAt(index)!='\\n'&&sql.charAt(index)!='\\r')index++;
+                continue;
+            }
+            if(index+1<sql.length()&&sql.charAt(index)=='/'&&sql.charAt(index+1)=='*'){
+                int end=sql.indexOf("*/",index+2);if(end<0)return "";index=end+2;continue;
+            }
+            break;
+        }
+        return sql.substring(index);
+    }
     private static boolean isSelect(String sql){
         int depth=0;String lastMainKeyword=null;char quote=0;boolean lineComment=false,blockComment=false;
         for(int i=0;i<sql.length();){char ch=sql.charAt(i),next=i+1<sql.length()?sql.charAt(i+1):0;
