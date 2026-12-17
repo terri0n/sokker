@@ -319,8 +319,9 @@ public final class TeamPlayerDAO {
         validate(tid, recordType, 0);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (records == null) throw new IllegalArgumentException("Player records are required");
-        if (!"PLAYER".equals(recordType) && !"PLAYER_HISTORY".equals(recordType))
-            throw new IllegalArgumentException("Incremental training save only supports player datasets");
+        if (!"PLAYER".equals(recordType) && !"PLAYER_HISTORY".equals(recordType)
+                && !"JUVENILE".equals(recordType) && !"JUVENILE_HISTORY".equals(recordType))
+            throw new IllegalArgumentException("Unsupported incremental team dataset");
 
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
@@ -362,12 +363,12 @@ public final class TeamPlayerDAO {
             for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
                 TeamPlayerRecord record = entry.getValue();
                 if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
-                        || record.datasetTid != tid || record.junior || record.snapshots.isEmpty()) {
+                        || record.datasetTid != tid || record.junior != ("JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType)) || record.snapshots.isEmpty()) {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
                 }
                 core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
-                core.setInt(4, 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
+                core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
                 setInteger(core, 7, record.countryId);
                 if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
                 else core.setLong(8, record.updatedAt.getTime());
@@ -772,8 +773,8 @@ public final class TeamPlayerDAO {
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? " +
                      (onlyPid == null ? "" : "AND pid=? ") +
-                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
-                     "ORDER BY pid,snapshot_index")) {
+                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot.tid AND s2.pid=team_player_snapshot.pid AND s2.record_type=team_player_snapshot.record_type AND s2.snapshot_round=team_player_snapshot.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
+                     "ORDER BY pid,round_no DESC,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
             snapshotQuery.setString(2, recordType);
             snapshotQuery.setInt(3, snapshotRound);
@@ -812,9 +813,6 @@ public final class TeamPlayerDAO {
                         list = new ArrayList<TeamPlayerRecord.Snapshot>();
                         snapshots.put(Integer.valueOf(pid), list);
                     }
-                    if (index != list.size()) {
-                        throw new SQLException("Non-contiguous player snapshot index for PID " + pid);
-                    }
                     list.add(row);
                     snapshotIndex.put(pid + ":" + index, row);
                 }
@@ -824,7 +822,7 @@ public final class TeamPlayerDAO {
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=? " +
                     (onlyPid == null ? "" : "AND pid=? ") +
-                    (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index < ? ") +
+                    (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot_extension.tid AND s2.pid=team_player_snapshot_extension.pid AND s2.record_type=team_player_snapshot_extension.record_type AND s2.snapshot_round=team_player_snapshot_extension.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
                     "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
                 extensionQuery.setString(2, recordType);
