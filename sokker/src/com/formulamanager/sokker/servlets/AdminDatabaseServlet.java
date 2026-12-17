@@ -191,7 +191,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
         while(index<sql.length()){
             while(index<sql.length()&&Character.isWhitespace(sql.charAt(index)))index++;
             if(index+1<sql.length()&&sql.charAt(index)=='-'&&sql.charAt(index+1)=='-'){
-                index+=2;while(index<sql.length()&&sql.charAt(index)!='\\n'&&sql.charAt(index)!='\\r')index++;
+                index+=2;while(index<sql.length()&&sql.charAt(index)!='\n'&&sql.charAt(index)!='\r')index++;
                 continue;
             }
             if(index+1<sql.length()&&sql.charAt(index)=='/'&&sql.charAt(index+1)=='*'){
