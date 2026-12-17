@@ -26,22 +26,13 @@ public final class AsistenteUpdateAtomicityHarness {
         try {
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
 
-            // Simulate an installation whose completed SQLite schema predates
-            // player visibility. A normal startup must restore this additive
-            // table without rerunning the legacy import or losing player data.
-            try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
-                    "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
-                 java.sql.Statement statement = connection.createStatement()) {
-                statement.execute("DROP TABLE team_player_record_visibility");
-            }
-            SqlitePersistence.shutdown();
-            SqlitePersistence.configure(root.toFile(), factorx.toFile());
+            // New schemas do not create the obsolete visibility table.
             try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + SqlitePersistence.getAsistenteDatabaseFile().getAbsolutePath());
                  java.sql.PreparedStatement query = connection.prepareStatement(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_record_visibility'");
                  java.sql.ResultSet result = query.executeQuery()) {
-                require(result.next(), "Startup did not repair the missing player visibility table");
+                require(!result.next(), "New schema still creates the obsolete player visibility table");
             }
 
             SqliteDatabase database = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
@@ -189,6 +180,27 @@ public final class AsistenteUpdateAtomicityHarness {
             require(Integer.valueOf(1200).equals(
                             players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221)).getTransferRound()),
                     "A successful update removed the historical episode hidden by NONE");
+
+            // Moving a player and a junior to their historical datasets changes
+            // only record_type; snapshots remain attached to the same identities.
+            Map<Integer, TeamPlayerRecord> movedPlayerHistory = new HashMap<Integer, TeamPlayerRecord>(newHistory);
+            movedPlayerHistory.putAll(newPlayers);
+            Map<Integer, TeamPlayerRecord> movedJuniorHistory = new HashMap<Integer, TeamPlayerRecord>(newJuniorHistory);
+            movedJuniorHistory.putAll(newJuniors);
+            long versionBeforeMoves = users.load("atomic").getUpdatedAt();
+            update.saveTyped(123, latestRounds, latestSellers, latestRounds, latestSellers,
+                    newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    Collections.<Integer, TeamPlayerRecord>emptyMap(), movedPlayerHistory,
+                    Collections.<Integer, TeamPlayerRecord>emptyMap(), movedJuniorHistory,
+                    LAST_UPDATED_ROUND,
+                    new UserDAO.SaveData("atomic", "atomic,*", "typed-moves", null, training, extensions),
+                    versionBeforeMoves);
+            require(players.loadRelational(123, "PLAYER").isEmpty()
+                            && players.loadRelational(123, "PLAYER_HISTORY").equals(movedPlayerHistory),
+                    "Player record was not moved from PLAYER to PLAYER_HISTORY");
+            require(players.loadRelational(123, "JUVENILE").isEmpty()
+                            && players.loadRelational(123, "JUVENILE_HISTORY").equals(movedJuniorHistory),
+                    "Junior record was not moved from JUVENILE to JUVENILE_HISTORY");
 
             players.clearTransferLookupNone(123, 20);
             players.markTransferLookupPending(123, 20, "temporary failure");
