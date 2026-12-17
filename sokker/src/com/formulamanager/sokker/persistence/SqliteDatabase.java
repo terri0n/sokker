@@ -73,6 +73,46 @@ public final class SqliteDatabase {
         }
     }
 
+    /**
+     * Applies the additive runtime schema needed by current player reads.
+     * Older completed installations can have a valid relational database
+     * created before record visibility was introduced. Startup repairs this
+     * missing table without rerunning the legacy import or touching player data.
+     */
+    public void ensurePlayerRecordVisibilitySchema() throws SQLException {
+        if (!playerGroupsEnabled) return;
+        try (Connection connection = openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                boolean relationalTableExists;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_relational'");
+                     ResultSet result = query.executeQuery()) {
+                    relationalTableExists = result.next();
+                }
+                if (!relationalTableExists) {
+                    throw new SQLException("Cannot apply player visibility schema: "
+                            + "team_player_relational does not exist");
+                }
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("CREATE TABLE IF NOT EXISTS team_player_record_visibility (" +
+                            "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
+                            "snapshot_round INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL CHECK(active IN (0,1))," +
+                            "PRIMARY KEY(tid,pid,record_type,snapshot_round)," +
+                            "FOREIGN KEY(tid,pid,record_type,snapshot_round) " +
+                            "REFERENCES team_player_relational(tid,pid,record_type,snapshot_round) ON DELETE CASCADE)");
+                }
+                connection.commit();
+            } catch (Exception e) {
+                connection.rollback();
+                if (e instanceof SQLException) throw (SQLException) e;
+                throw new SQLException("Cannot apply player visibility schema", e);
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     public void initialize() throws SQLException, IOException {
         try (Connection connection = openConnection()) {
             try (Statement statement = connection.createStatement()) {
