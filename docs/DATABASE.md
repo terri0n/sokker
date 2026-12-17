@@ -77,6 +77,7 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 - No trasladar ni fusionar registros `JUVENILE` y `PLAYER` por PID.
 - Los cambios entre actual e histórico solo corresponden a `PLAYER ↔ PLAYER_HISTORY` o `JUVENILE ↔ JUVENILE_HISTORY`.
 - El usuario ha establecido que cada PID se asocia a un único jugador; no crear históricos duplicados para un PID.
+- La identidad persistida de un jugador depende del dataset y del PID, nunca de un usuario de Sokker Asistente. Varios usuarios pueden enlazar el mismo equipo/selección y compartir sus registros. `Jugador.usuario` es contexto de ejecución para cálculos y presentación, no una relación de propiedad ni un requisito para insertar o guardar el jugador.
 
 ### Claves de snapshots
 
