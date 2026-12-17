@@ -129,8 +129,17 @@ public final class TrainingAgeBoundaryHarness {
         String incremental = dao.substring(start, end);
         require(incremental.contains("ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE"),
                 "Player metadata must be upserted without deleting its relational row");
-        require(incremental.contains("if (!isNew && row.round.intValue() < lastUpdatedRound) continue;"),
-                "Existing snapshots before the update marker must not be written");
+        require(incremental.contains("AND round_no>=?"),
+                "The database lookup must be restricted to snapshots at or after the update marker");
+        require(incremental.contains("if (row.round.intValue() < lastUpdatedRound) continue;"),
+                "Every incoming closed snapshot must be ignored before any database lookup");
+        require(!incremental.contains("if (!isNew && row.round.intValue() < lastUpdatedRound)"),
+                "Whether a closed snapshot exists must never affect the save decision");
+        require(incremental.indexOf("if (row.round.intValue() < lastUpdatedRound) continue;")
+                        < incremental.indexOf("Integer existingIndex = indexesByRound.get(roundKey);"),
+                "Closed snapshots must be discarded before checking their persisted index");
+        require(incremental.contains("SELECT COALESCE(MAX(snapshot_index),-1)"),
+                "New mutable snapshots must receive an unused physical index without renumbering history");
         require(incremental.contains("SELECT snapshot_index,round_no FROM team_player_snapshot"),
                 "Existing snapshot indices must be reused by their effective round");
         require(incremental.contains("DELETE FROM team_player_snapshot_extension"),
