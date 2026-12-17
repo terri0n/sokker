@@ -382,12 +382,16 @@ public class UsuarioBO {
             if (tid == null || tid.intValue() <= 0) continue;
             List<String> coincidencias = logins.get(tid);
             if (coincidencias == null || coincidencias.isEmpty()) continue;
-            if (coincidencias.size() > 1) {
-                throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
-            }
-            Usuario usuario = leer_usuario(coincidencias.get(0), false);
-            if (usuario != null && usuario.getUsuario_principal() == null && tid.equals(usuario.getTid())) {
-                resultado.put(tid, usuario);
+
+            // The DAO orders matching accounts by login. Use the first valid
+            // owning account; multiple SA accounts for one Sokker club are
+            // allowed and must not abort the roster update.
+            for (String login : coincidencias) {
+                Usuario usuario = leer_usuario(login, false);
+                if (usuario != null && usuario.getUsuario_principal() == null && tid.equals(usuario.getTid())) {
+                    resultado.put(tid, usuario);
+                    break;
+                }
             }
         }
         return resultado;
