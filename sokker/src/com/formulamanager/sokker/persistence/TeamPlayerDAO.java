@@ -99,24 +99,96 @@ public final class TeamPlayerDAO {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_provenance WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p LEFT JOIN team_player_record_visibility v ON v.tid=p.tid AND v.pid=p.pid AND v.record_type=p.record_type AND v.snapshot_round=p.snapshot_round WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY') AND COALESCE(v.active,1)=1)")) {
+                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.executeUpdate();
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_pending WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p LEFT JOIN team_player_record_visibility v ON v.tid=p.tid AND v.pid=p.pid AND v.record_type=p.record_type AND v.snapshot_round=p.snapshot_round WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY') AND COALESCE(v.active,1)=1)")) {
+                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.executeUpdate();
         }
         try (PreparedStatement p = c.prepareStatement(
                 "DELETE FROM player_transfer_lookup_none WHERE destination_tid=? " +
-                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p LEFT JOIN team_player_record_visibility v ON v.tid=p.tid AND v.pid=p.pid AND v.record_type=p.record_type AND v.snapshot_round=p.snapshot_round WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY') AND COALESCE(v.active,1)=1)")) {
+                "AND pid NOT IN (SELECT p.pid FROM team_player_relational p WHERE p.tid=? AND p.snapshot_round=0 AND p.record_type IN ('PLAYER','PLAYER_HISTORY'))")) {
             p.setInt(1, tid);
             p.setInt(2, tid);
             p.executeUpdate();
+        }
+    }
+
+    /**
+     * Moves player identities between the current and historical typed datasets.
+     * All rows that carry the discriminator are updated in place; deferred FK
+     * checks allow the parent and its dependent snapshots to change their
+     * composite keys within this transaction.
+     */
+    public void reconcileRecordTypeWithinTransaction(Connection c, int tid,
+            String sourceType, String targetType,
+            Map<Integer, TeamPlayerRecord> expectedSource,
+            Map<Integer, TeamPlayerRecord> expectedTarget,
+            Map<Integer, TeamPlayerRecord> updatedSource,
+            Map<Integer, TeamPlayerRecord> updatedTarget) throws SQLException {
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (tid <= 0 || expectedSource == null || expectedTarget == null
+                || updatedSource == null || updatedTarget == null)
+            throw new IllegalArgumentException("Complete typed dataset state is required");
+        boolean juniorPair = "JUVENILE".equals(sourceType) && "JUVENILE_HISTORY".equals(targetType)
+                || "JUVENILE_HISTORY".equals(sourceType) && "JUVENILE".equals(targetType);
+        boolean playerPair = "PLAYER".equals(sourceType) && "PLAYER_HISTORY".equals(targetType)
+                || "PLAYER_HISTORY".equals(sourceType) && "PLAYER".equals(targetType);
+        if (!juniorPair && !playerPair) throw new IllegalArgumentException("Incompatible record type pair");
+
+        for (Integer pid : expectedSource.keySet()) {
+            if (expectedTarget.containsKey(pid))
+                throw new SQLException("PID " + pid + " exists in both " + sourceType + " and " + targetType
+                        + " for TID " + tid);
+        }
+        for (Integer pid : updatedSource.keySet()) {
+            if (updatedTarget.containsKey(pid))
+                throw new SQLException("Updated PID " + pid + " exists in both " + sourceType + " and " + targetType
+                        + " for TID " + tid);
+        }
+
+        try (java.sql.Statement pragma = c.createStatement()) {
+            pragma.execute("PRAGMA defer_foreign_keys=ON");
+        }
+        for (Integer pid : expectedSource.keySet()) {
+            if (updatedSource.containsKey(pid)) continue;
+            if (!updatedTarget.containsKey(pid)) {
+                throw new SQLException("PID " + pid + " disappeared from both " + sourceType + " and "
+                        + targetType + " for TID " + tid + "; refusing to discard its persisted data");
+            }
+            try (PreparedStatement collision = c.prepareStatement(
+                    "SELECT 1 FROM team_player_relational WHERE tid=? AND pid=? AND record_type=? LIMIT 1")) {
+                collision.setInt(1, tid);
+                collision.setInt(2, pid.intValue());
+                collision.setString(3, targetType);
+                try (ResultSet result = collision.executeQuery()) {
+                    if (result.next())
+                        throw new SQLException("Cannot move PID " + pid + " from " + sourceType + " to "
+                                + targetType + ": destination record already exists");
+                }
+            }
+            updateRecordType(c, "team_player_relational", tid, pid.intValue(), sourceType, targetType);
+            updateRecordType(c, "team_player_snapshot", tid, pid.intValue(), sourceType, targetType);
+            updateRecordType(c, "team_player_snapshot_extension", tid, pid.intValue(), sourceType, targetType);
+            updateRecordType(c, "team_junior_snapshot", tid, pid.intValue(), sourceType, targetType);
+        }
+    }
+
+    private static void updateRecordType(Connection c, String table, int tid, int pid,
+            String sourceType, String targetType) throws SQLException {
+        String sql = "UPDATE " + table + " SET record_type=? WHERE tid=? AND pid=? AND record_type=?";
+        try (PreparedStatement update = c.prepareStatement(sql)) {
+            update.setString(1, targetType);
+            update.setInt(2, tid);
+            update.setInt(3, pid);
+            update.setString(4, sourceType);
+            update.executeUpdate();
         }
     }
 
@@ -346,15 +418,7 @@ public final class TeamPlayerDAO {
                 "form=excluded.form,training_position=excluded.training_position,training_minutes=excluded.training_minutes," +
                 "experience=excluded.experience,tactical_discipline=excluded.tactical_discipline,teamwork=excluded.teamwork," +
                 "advanced_training=excluded.advanced_training,junior_level=excluded.junior_level,junior_weeks=excluded.junior_weeks";
-        try (PreparedStatement deactivateMissing = c.prepareStatement(
-                     "INSERT INTO team_player_record_visibility(tid,pid,record_type,snapshot_round,active) " +
-                     "SELECT tid,pid,record_type,snapshot_round,0 FROM team_player_relational " +
-                     "WHERE tid=? AND record_type=? AND snapshot_round=0 " +
-                     "ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE SET active=0");
-             PreparedStatement activate = c.prepareStatement(
-                     "INSERT INTO team_player_record_visibility(tid,pid,record_type,snapshot_round,active) " +
-                     "VALUES(?,?,?,0,1) ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE SET active=1");
-             PreparedStatement core = c.prepareStatement(coreSql);
+        try (PreparedStatement core = c.prepareStatement(coreSql);
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
@@ -368,9 +432,6 @@ public final class TeamPlayerDAO {
              PreparedStatement extension = c.prepareStatement(
                      "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
                      "VALUES(?,?,?,0,?,?,?)")) {
-            deactivateMissing.setInt(1, tid);
-            deactivateMissing.setString(2, recordType);
-            deactivateMissing.executeUpdate();
             for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
                 TeamPlayerRecord record = entry.getValue();
                 if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
@@ -395,9 +456,6 @@ public final class TeamPlayerDAO {
                 core.setString(22, record.formerOwnerLogin); core.setInt(23, record.bot ? 1 : 0);
                 setInteger(core, 24, record.edition); core.setInt(25, record.fieldPlayer ? 1 : 0);
                 core.setInt(26, record.tid); core.executeUpdate();
-                activate.setInt(1, tid); activate.setInt(2, record.pid); activate.setString(3, recordType);
-                activate.executeUpdate();
-
                 Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
                 find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
                 find.setInt(4, lastUpdatedRound);
@@ -861,21 +919,15 @@ public final class TeamPlayerDAO {
                     ? "WITH junior_team AS (SELECT ? AS tid), " +
                       "player_names AS (" +
                       " SELECT DISTINCT p0.name FROM team_player_relational p0 " +
-                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0 " +
-                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility v0 WHERE v0.tid=p0.tid " +
-                      " AND v0.pid=p0.pid AND v0.record_type=p0.record_type AND v0.snapshot_round=p0.snapshot_round AND v0.active=0)), " +
+                      " WHERE p0.tid=(SELECT tid FROM junior_team) AND p0.record_type=? AND p0.snapshot_round=0), " +
                       "junior_candidates AS (" +
                       " SELECT jr.tid,jr.name,jr.pid FROM team_player_relational jr " +
                       " JOIN player_names pn ON pn.name=jr.name " +
                       " WHERE jr.tid=(SELECT tid FROM junior_team) AND jr.record_type='JUVENILE_HISTORY' " +
                       " AND jr.snapshot_round=0 AND jr.is_junior=1 " +
-                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility vj WHERE vj.tid=jr.tid " +
-                      " AND vj.pid=jr.pid AND vj.record_type=jr.record_type AND vj.snapshot_round=jr.snapshot_round AND vj.active=0) " +
                       " AND jr.pid=(SELECT MAX(jr2.pid) FROM team_player_relational jr2 " +
                       " WHERE jr2.tid=jr.tid AND jr2.record_type='JUVENILE_HISTORY' " +
-                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name " +
-                      " AND NOT EXISTS (SELECT 1 FROM team_player_record_visibility vj2 WHERE vj2.tid=jr2.tid " +
-                      " AND vj2.pid=jr2.pid AND vj2.record_type=jr2.record_type AND vj2.snapshot_round=jr2.snapshot_round AND vj2.active=0))), " +
+                      " AND jr2.snapshot_round=0 AND jr2.is_junior=1 AND jr2.name=jr.name)), " +
                       "junior_first AS (" +
                       " SELECT s.tid,s.pid,MIN(s.round_no) AS first_round " +
                       " FROM team_player_snapshot s JOIN junior_candidates jc ON jc.tid=s.tid AND jc.pid=s.pid " +
@@ -903,11 +955,8 @@ public final class TeamPlayerDAO {
                     "p.bot,p.edition,p.field_player,p.player_tid" +
                     (includeJuniorTalent ? ",j.pid,j.first_round,j.last_round,j.talent_slope " : " ") +
                     "FROM team_player_relational p " +
-                    "LEFT JOIN team_player_record_visibility v ON v.tid=p.tid AND v.pid=p.pid " +
-                    "AND v.record_type=p.record_type AND v.snapshot_round=p.snapshot_round " +
-
                     (includeJuniorTalent ? "LEFT JOIN junior_summary j ON j.tid=p.tid AND j.name=p.name " : "") +
-                    "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? AND COALESCE(v.active,1)=1 " +
+                    "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? " +
                     (onlyPid == null ? "" : "AND p.pid=? ") + "ORDER BY p.pid";
             try (PreparedStatement coreQuery = c.prepareStatement(coreSql)) {
                 int coreParameterIndex = 1;
