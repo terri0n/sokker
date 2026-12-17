@@ -519,7 +519,9 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					if (jug_semana == null) {
 						// Si falta la semana que se está cerrando, la creamos con la
 						// edad correspondiente a esa jornada, no con la edad actual.
-						Integer edadSemana = AsistenteBO.calcular_edad_jornada(j, week);
+						Integer edadSemana = j.getJornada() != null && week == j.getJornada().intValue() - 1
+								? Integer.valueOf(j.getEdadEntrenamiento())
+								: AsistenteBO.calcular_edad_jornada(j, week);
 						jug_semana = new Jugador(j.getPid(), j.getNombre(),
 								edadSemana == null ? j.getEdad() : edadSemana, valor, tid, usuario);
 						jug_semana.setJornada(week);
