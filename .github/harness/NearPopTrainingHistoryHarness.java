@@ -1,4 +1,7 @@
 import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +52,40 @@ public final class NearPopTrainingHistoryHarness {
         assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Condicion));
         assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Pases), 1187, 1174, 1161, 1148);
         require(loaded.size() == 1, "Snapshots from another club leaked into the current team result");
+        verifyFormerClubBoundary(owner);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyFormerClubBoundary(Usuario owner) throws Exception {
+        Jugador current = snapshot(9002, 123, 1200, owner, 7, 8, 6);
+        Jugador local = snapshot(9002, 123, 1187, owner, 7, 8, 6);
+        Jugador seller = snapshot(9002, 456, 1174, owner, 7, 18, 6);
+        current.setMinutos(null);
+        local.setMinutos(null);
+        seller.setMinutos(null);
+        current.setOriginal(local);
+        local.setOriginalCompartido(seller);
+
+        Method build = Jugador.class.getDeclaredMethod("calcular_entrenamiento_cerca2_desde_cadena");
+        build.setAccessible(true);
+        build.invoke(current);
+        Field field = Jugador.class.getDeclaredField("total_entrenamientos_cerca2");
+        field.setAccessible(true);
+        HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>> groups =
+                (HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>>) field.get(current);
+        List<Jugador.Entrenamiento> speedGroups = groups.get(TIPO_ENTRENAMIENTO.Rapidez);
+        boolean localIncluded = false;
+        boolean sellerIncluded = false;
+        if (speedGroups != null) {
+            for (Jugador.Entrenamiento group : speedGroups) {
+                for (Jugador snapshot : group.jornadas) {
+                    if (Integer.valueOf(1187).equals(snapshot.getJornada())) localIncluded = true;
+                    if (Integer.valueOf(1174).equals(snapshot.getJornada())) sellerIncluded = true;
+                }
+            }
+        }
+        require(localIncluded, "The current club's last completed training snapshot was excluded");
+        require(!sellerIncluded, "Former-club training leaked through the in-memory history chain");
     }
 
     private static Jugador snapshot(int pid, int tid, int round, Usuario owner,
