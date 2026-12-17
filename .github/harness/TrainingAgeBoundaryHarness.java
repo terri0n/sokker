@@ -18,6 +18,7 @@ public final class TrainingAgeBoundaryHarness {
         completedTrainingWeeksAdvanceOnlyFromUpdateMarker();
         newlyCreatedHistoricalSnapshotUsesItsOwnAge();
         weeklyPersistenceDoesNotRewriteClosedRows();
+        weeklyPersistenceDoesNotRewriteClosedRows();
     }
 
     private static void seasonBoundaryAdjustment() throws Exception {
@@ -148,6 +149,37 @@ public final class TrainingAgeBoundaryHarness {
                 "Junior updates must use incremental persistence");
         require(update.contains("saveTrainingSnapshotsWithinTransaction(connection, tid, \"JUVENILE_HISTORY\""),
                 "Historical junior updates must use incremental persistence");
+    }
+    private static void weeklyPersistenceDoesNotRewriteClosedRows() throws Exception {
+        String dao = read("sokker/src/com/formulamanager/sokker/persistence/TeamPlayerDAO.java");
+        int start = dao.indexOf("public void saveTrainingSnapshotsWithinTransaction");
+        int end = dao.indexOf("public void saveRelationalSnapshot(", start);
+        require(start >= 0 && end > start, "Weekly updates must use a dedicated incremental persistence path");
+        String incremental = dao.substring(start, end);
+        require(incremental.contains("ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE"),
+                "Player metadata must be upserted without deleting its relational row");
+        require(incremental.contains("if (!isNew && row.round.intValue() < lastUpdatedRound) continue;"),
+                "Existing snapshots before the update marker must not be written");
+        require(incremental.contains("SELECT snapshot_index,round_no FROM team_player_snapshot"),
+                "Existing snapshot indices must be reused by their effective round");
+        require(incremental.contains("DELETE FROM team_player_snapshot_extension"),
+                "Only extensions belonging to the mutable snapshot may be replaced");
+        require(incremental.contains("team_player_record_visibility"),
+                "Roster membership must change without deleting the player and its history");
+        require(!incremental.contains("DELETE FROM team_player_relational"),
+                "Incremental persistence must never delete the player dataset");
+        require(!incremental.contains("DELETE FROM team_player_snapshot WHERE"),
+                "Incremental persistence must never delete snapshot rows");
+        require(dao.contains("ORDER BY pid,round_no DESC,snapshot_index"),
+                "Snapshots must be loaded chronologically even when missing rounds are appended");
+        require(!dao.contains("Non-contiguous player snapshot index"),
+                "The loader must not require physical renumbering after inserting a missing historical round");
+        String schema = read("sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java");
+        require(schema.contains("CREATE TABLE IF NOT EXISTS team_player_record_visibility"),
+                "The non-destructive roster visibility table must be created for existing installations");
+        String update = read("sokker/src/com/formulamanager/sokker/persistence/AsistenteUpdateDAO.java");
+        require(update.contains("saveTrainingSnapshotsWithinTransaction(connection, tid,"),
+                "All four weekly datasets must use incremental persistence");
     }
     private static void newlyCreatedHistoricalSnapshotUsesItsOwnAge() throws Exception {
         com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
