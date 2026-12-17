@@ -17,6 +17,7 @@ public final class TrainingAgeBoundaryHarness {
         trainingAgeUsesCompletedWeekBoundary();
         completedTrainingWeeksAdvanceOnlyFromUpdateMarker();
         newlyCreatedHistoricalSnapshotUsesItsOwnAge();
+        newlyCreatedHistoricalSnapshotUsesTrainingAge();
         weeklyPersistenceDoesNotRewriteClosedRows();
     }
 
@@ -161,6 +162,29 @@ public final class TrainingAgeBoundaryHarness {
         require(update.contains("saveTrainingSnapshotsWithinTransaction(connection, tid,"),
                 "All four weekly datasets must use incremental persistence");
     }
+    private static void newlyCreatedHistoricalSnapshotUsesTrainingAge() {
+        com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
+        current.setEdad(Integer.valueOf(28));
+        current.setJornada(Integer.valueOf(1222));
+
+        com.formulamanager.sokker.entity.Jugador previous = new com.formulamanager.sokker.entity.Jugador();
+        previous.setEdad(Integer.valueOf(28));
+        previous.setJornada(Integer.valueOf(1221));
+        current.anyadir_original(previous);
+
+        require(Integer.valueOf(27).equals(current.getOriginal().getEdad()),
+                "The just-completed week must inherit getEdadEntrenamiento(), not the already-incremented current age");
+
+        com.formulamanager.sokker.entity.Jugador inserted = new com.formulamanager.sokker.entity.Jugador();
+        inserted.setEdad(Integer.valueOf(28));
+        inserted.setJornada(Integer.valueOf(1222));
+        com.formulamanager.sokker.entity.Jugador first = new com.formulamanager.sokker.entity.Jugador();
+        first.setEdad(Integer.valueOf(28));
+        inserted.insertar_inicio(first);
+        require(Integer.valueOf(27).equals(inserted.getOriginal().getEdad()),
+                "An inserted first historical snapshot must use the current player's training age");
+    }
+
     private static void newlyCreatedHistoricalSnapshotUsesItsOwnAge() throws Exception {
         com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
         current.setEdad(Integer.valueOf(28));
