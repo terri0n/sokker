@@ -847,8 +847,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 			if (jugador == null || jugador.getPid() == null)
 				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional del dataset " + datasetTid);
 			try {
-				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid,
-                    allowUnknownClubTid, TeamPlayerDAO.isNtdbSelectionId(datasetTid)));
+				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
 			} catch (IllegalArgumentException e) {
 				throw new IllegalArgumentException("Jugador inválido en dataset " + datasetTid
 						+ ": PID=" + jugador.getPid() + ", TID=" + jugador.getTid()
