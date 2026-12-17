@@ -943,14 +943,7 @@ body.page-selection {
 	background-color: #edf4f9;
 }
 
-/* Separa visualmente las columnas de datos generales de las columnas de habilidades. */
-.page-assistant #jugadores tr.par td:not(.habilidad) {
-	background-color: #edf2f6;
-}
-
-.page-assistant #jugadores tr.impar td:not(.habilidad) {
-	background-color: #e3ebf2;
-}
+/* Los fondos generales conservan la paleta azul original definida en asistente-colores.css. */
 
 .page-assistant #jugadores tr td:first-child,
 .page-selection #jugadores tr td:first-child {
