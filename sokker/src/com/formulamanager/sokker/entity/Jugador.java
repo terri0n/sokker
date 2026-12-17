@@ -2136,6 +2136,20 @@ public class Jugador implements Comparable<Jugador> {
 	public Integer getEdad() {
 		return edad;
 	}
+
+	/**
+	 * Edad con la que se ha realizado el último entrenamiento.
+	 * El entrenamiento de la última jornada de temporada se completa antes
+	 * del cumpleaños, aunque la edad actual ya esté normalizada al año nuevo.
+	 */
+	public int getEdadEntrenamiento() {
+		if (edad == null || jornada == null) {
+			return edad == null ? 0 : edad.intValue();
+		}
+		int ultimaJornadaTemporada = jornada.intValue() >= AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS
+				? AsistenteBO.JORNADAS_TEMPORADA - 1 : 15;
+		return edad.intValue() - (getJornadaMod() == ultimaJornadaTemporada ? 1 : 0);
+	}
 	public void setEdad(Integer edad) {
 		this.edad = edad;
 	}
