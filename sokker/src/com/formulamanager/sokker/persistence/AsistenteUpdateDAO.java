@@ -35,7 +35,7 @@ public final class AsistenteUpdateDAO {
             Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
             Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
             Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
-            UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
+            int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
         if (expectedTransferRounds == null || expectedTransferSellerTids == null
@@ -56,10 +56,16 @@ public final class AsistenteUpdateDAO {
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
+                Map<Integer, TeamPlayerRecord> safeCurrentPlayers =
+                        preserveClosedPlayerSnapshots(typedCurrentPlayers, expectedTypedCurrentPlayers,
+                                expectedTypedHistoricalPlayers, lastUpdatedRound);
+                Map<Integer, TeamPlayerRecord> safeHistoricalPlayers =
+                        preserveClosedPlayerSnapshots(typedHistoricalPlayers, expectedTypedCurrentPlayers,
+                                expectedTypedHistoricalPlayers, lastUpdatedRound);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER",
-                        typedCurrentPlayers, transferRounds, transferSellerTids, true);
+                        safeCurrentPlayers, transferRounds, transferSellerTids, true);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "PLAYER_HISTORY",
-                        typedHistoricalPlayers, null, null, true);
+                        safeHistoricalPlayers, null, null, true);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE",
                         typedCurrentJuniors, null, null, true);
                 players.saveRelationalSnapshotWithinTransaction(connection, tid, "JUVENILE_HISTORY",
@@ -76,6 +82,20 @@ public final class AsistenteUpdateDAO {
                 connection.setAutoCommit(true);
             }
         }
+    }
+
+    private static Map<Integer, TeamPlayerRecord> preserveClosedPlayerSnapshots(
+            Map<Integer, TeamPlayerRecord> updated,
+            Map<Integer, TeamPlayerRecord> expectedCurrent,
+            Map<Integer, TeamPlayerRecord> expectedHistorical,
+            int lastUpdatedRound) {
+        Map<Integer, TeamPlayerRecord> result = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+        for (Map.Entry<Integer, TeamPlayerRecord> entry : updated.entrySet()) {
+            Integer pid = entry.getKey();
+            result.put(pid, TeamPlayerRecord.preserveClosedSnapshots(entry.getValue(),
+                    expectedCurrent.get(pid), expectedHistorical.get(pid), lastUpdatedRound));
+        }
+        return result;
     }
 
     private void assertRelationalUnchanged(Connection connection, int tid, String recordType,
