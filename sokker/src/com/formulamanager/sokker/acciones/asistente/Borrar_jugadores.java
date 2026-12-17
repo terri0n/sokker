@@ -1,7 +1,6 @@
 package com.formulamanager.sokker.acciones.asistente;
 
 import java.io.IOException;
-import java.net.MalformedURLException;
 import java.text.ParseException;
 import java.util.Collections;
 import java.util.Iterator;
@@ -14,15 +13,12 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
-import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
-import com.gargoylesoftware.htmlunit.WebClient;
 
 /**
  * Borra varios jugadores de golpe
@@ -43,7 +39,7 @@ public class Borrar_jugadores extends SERVLET_ASISTENTE {
 	 * @throws FailingHttpStatusCodeException 
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
-	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException, LoginException, FailingHttpStatusCodeException, ParseException {
+	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException, LoginException, ParseException {
 		String mensaje = "";
 		
 		if (login(request)) {
@@ -82,16 +78,14 @@ _log(request, pids);
 				}
 			}
 			
-			new Navegador(true, request) {
-				@Override
-				protected void execute(WebClient navegador)	throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-					int jornada_actual = obtener_jornada(navegador);
-					if (!historico) {
-						AsistenteBO.grabar_jugadores(jugadores, tid, jornada_actual, false);
-					}
-					AsistenteBO.grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
-				}
-			};
+			// La edición de una plantilla local no requiere consultar Sokker:
+			// la jornada no se utiliza en grabar_jugadores y la operación debe
+			// funcionar también para datasets compartidos de selecciones.
+			int jornadaActual = usuario.getDef_jornada() == null ? 0 : usuario.getDef_jornada().intValue();
+			if (!historico) {
+				AsistenteBO.grabar_jugadores(jugadores, tid, jornadaActual, false);
+			}
+			AsistenteBO.grabar_jugadores(jugadores_historico, tid, jornadaActual, true);
 
 			mensaje = "removed";
 		}
