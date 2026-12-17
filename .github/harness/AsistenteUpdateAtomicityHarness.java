@@ -196,6 +196,14 @@ public final class AsistenteUpdateAtomicityHarness {
                             players.loadFormerClubPlayerRecord(123, 20, Integer.valueOf(1221)).getTransferRound()),
                     "A pending lookup removed the historical episode");
 
+            // Older production databases may not contain the optional junior
+            // progression table. Reconciliation must still work without changing
+            // that database's schema.
+            try (java.sql.Connection connection = database.openConnection();
+                 java.sql.Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE team_junior_snapshot");
+            }
+
             // Moving a player and a junior to their historical datasets changes
             // only record_type; snapshots remain attached to the same identities.
             Map<Integer, TeamPlayerRecord> movedPlayerHistory = new HashMap<Integer, TeamPlayerRecord>(newHistory);
