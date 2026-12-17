@@ -603,11 +603,11 @@ body.page-assistant {
 }
 
 
-/* Las celdas de habilidades se oscurecen respecto a los datos generales.
-   Esta hoja se carga después de asistente.css y prevalece sobre sus fondos. */
+/* Las habilidades parten de la paleta azul original y se oscurecen ligeramente
+   respecto al resto de las celdas. Esta hoja se carga después de asistente.css. */
 .page-assistant #jugadores tr.par td.habilidad {
-  background-color: #e2ebf2;
+  background-color: #b8d3e8;
 }
 .page-assistant #jugadores tr.impar td.habilidad {
-  background-color: #d8e4ed;
+  background-color: #c8deef;
 }
