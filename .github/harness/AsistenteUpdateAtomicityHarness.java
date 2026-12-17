@@ -18,6 +18,8 @@ import com.formulamanager.sokker.persistence.UserDAO;
 
 /** Proves that all typed team datasets, provenance and user jornada state are atomic. */
 public final class AsistenteUpdateAtomicityHarness {
+    // The test's incoming update starts at round 20; earlier snapshots must remain immutable.
+    private static final int LAST_UPDATED_ROUND = 20;
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("asistente-atomic-");
         Path factorx = Files.createTempDirectory("factorx-atomic-");
@@ -54,6 +56,7 @@ public final class AsistenteUpdateAtomicityHarness {
                 update.saveTyped(123, noRounds, noSellers, newRounds, newSellers,
                         oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                         newPlayers, newHistory, newJuniors, newJuniorHistory,
+                        LAST_UPDATED_ROUND,
                         new UserDAO.SaveData("different-login", "different-login,*", "must-rollback",
                                 null, Collections.<Integer, String>emptyMap(), new Properties()), userVersion);
             } catch (SQLException expected) {
@@ -75,6 +78,7 @@ public final class AsistenteUpdateAtomicityHarness {
                 update.saveTyped(123, noRounds, noSellers, newRounds, newSellers,
                         oldPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                         newPlayers, newHistory, newJuniors, newJuniorHistory,
+                        LAST_UPDATED_ROUND,
                         new UserDAO.SaveData("atomic", "atomic,*", "stale", null,
                                 Collections.<Integer, String>emptyMap(), new Properties()), userVersion);
             } catch (SQLException expected) {
@@ -92,6 +96,7 @@ public final class AsistenteUpdateAtomicityHarness {
                 update.saveTyped(123, noRounds, noSellers, newRounds, newSellers,
                         expectedConcurrentPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                         newPlayers, newHistory, newJuniors, newJuniorHistory,
+                        LAST_UPDATED_ROUND,
                         new UserDAO.SaveData("atomic", "atomic,*", "stale user", null,
                                 Collections.<Integer, String>emptyMap(), new Properties()), staleUserVersion);
             } catch (SQLException expected) {
@@ -109,6 +114,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.saveTyped(123, noRounds, noSellers, newRounds, newSellers,
                     expectedConcurrentPlayers, oldHistory, oldJuniors, oldJuniorHistory,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    LAST_UPDATED_ROUND,
                     new UserDAO.SaveData("atomic", "atomic,*", "new-notes", null, training, extensions),
                     currentUserVersion);
             require(players.loadRelational(123, "PLAYER").equals(newPlayers)
@@ -140,6 +146,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.saveTyped(123, latestRounds, latestSellers, latestRounds, latestSellers,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    LAST_UPDATED_ROUND,
                     new UserDAO.SaveData("atomic", "atomic,*", "episodes", null, training, extensions),
                     versionAfterEpisodeSetup);
             TeamPlayerDAO.FormerClubPlayerRecord earlierEpisode =
@@ -157,6 +164,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.saveTyped(123, noCurrentRounds, noCurrentSellers, noCurrentRounds, noCurrentSellers,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    LAST_UPDATED_ROUND,
                     new UserDAO.SaveData("atomic", "atomic,*", "none-state-update", null, training, extensions),
                     versionWithNone);
             require(Integer.valueOf(1200).equals(
@@ -171,6 +179,7 @@ public final class AsistenteUpdateAtomicityHarness {
             update.saveTyped(123, pendingRounds, pendingSellers, pendingRounds, pendingSellers,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
                     newPlayers, newHistory, newJuniors, newJuniorHistory,
+                    LAST_UPDATED_ROUND,
                     new UserDAO.SaveData("atomic", "atomic,*", "pending-state-update", null, training, extensions),
                     versionWithPending);
             require(Integer.valueOf(1200).equals(
