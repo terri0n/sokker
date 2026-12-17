@@ -8,6 +8,7 @@ public final class LazyPlayerEditorHarness {
         String page = read("sokker/WebContent/jsp/asistente/asistente.jsp");
         String servlet = read("sokker/src/com/formulamanager/sokker/servlets/Servlet.java");
         String editor = read("sokker/WebContent/WEB-INF/jsp/asistente/editar_jugador.jsp");
+        String saveServlet = read("sokker/src/com/formulamanager/sokker/acciones/asistente/Grabar.java");
 
         require(!tag.contains("<div id=" + '"' + "editar" + '$' + "{j.pid}" + '"'),
                 "The main player table must not render one editor form per player");
@@ -18,10 +19,13 @@ public final class LazyPlayerEditorHarness {
                 "The endpoint must use the single-player summary read, not the training-history detail read");
         require(servlet.contains("GrupoJugadorDAO.obtenerAsignaciones"),
                 "The editor endpoint must load the current player-group assignment");
-        require(editor.contains("name=" + '"' + "pid" + '"')
-                        && editor.contains("name=" + '"' + "notas" + '"')
-                        && editor.contains("cambiar_grupo_jugador"),
-                "The lazy fragment must retain player metadata, notes and group assignment");
+        require(editor.contains("despDemarcacion_asistente(j.demarcacion")
+                        && editor.contains("cambiar_grupo_jugador")
+                        && editor.contains("name=" + '"' + "color" + '"'),
+                "The lazy fragment must keep assistant demarcation, custom group and color as separate fields");
+        require(saveServlet.contains("demarcacionParam == null")
+                        && saveServlet.contains("if (demarcacion != null) j_nuevo.setDemarcacion(demarcacion)"),
+                "Saving the editor must tolerate older forms without a demarcation parameter and preserve the stored value");
         System.out.println("LazyPlayerEditorHarness: OK");
     }
 

@@ -848,6 +848,17 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		}
 	}
 
+	public static void cambiar_color_jugadores(int tid, List<Integer> pids, String color, boolean historico)
+			throws IOException {
+		try {
+			team_player_dao().updatePlayerColors(tid, historico ? "PLAYER_HISTORY" : "PLAYER", pids, color);
+		} catch (SQLException e) {
+			throw new IOException("Error cambiando el color de los jugadores del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos inválidos al cambiar el color de los jugadores del equipo " + tid, e);
+		}
+	}
+
 	public static void grabar_jugadores_ntdb(List<Jugador> jugadores, int selectionId,
 			int jornada_actual, boolean historico) throws IOException {
 		if (!TeamPlayerDAO.isNtdbSelectionId(selectionId))

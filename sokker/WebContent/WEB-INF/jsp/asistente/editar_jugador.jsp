@@ -29,7 +29,10 @@
 										</tr>
 										<tr style="background-color: transparent;">
 											<td colspan="3">
-												<fmt:message key="common.position" />: 
+												<fmt:message key="players.assistant_position" />:
+												<c:out value="${j.despDemarcacion_asistente(j.demarcacion, sessionScope.usuario)}" escapeXml="false"/>
+												<br/>
+												<fmt:message key="players.groups.label" />:
 								<select onchange="cambiar_grupo_jugador(${j.pid}, this.value); this.blur();">
 									<c:if test="${empty asignaciones_grupos_jugadores[j.pid]}"><option value="" selected disabled>—</option></c:if>
 									<c:forEach items="${grupos_jugadores}" var="grupo">

@@ -61,6 +61,7 @@ public class ActualizarConfiguracion extends SERVLET_ASISTENTE {
 		boolean mostrar_IMC = Util.getBoolean(request, "mostrar_IMC");
 		boolean mostrar_banquillo = Util.getBoolean(request, "mostrar_banquillo");
 		boolean mostrar_suma_habilidades = Util.getBoolean(request, "mostrar_suma_habilidades");
+		boolean compact_tables = Util.getBoolean(request, "compact_tables");
 		
 		Integer sumskills_gk_rapidez = Util.getInteger(request, "sumskills_gk_rapidez");
 		Integer sumskills_def_rapidez = Util.getInteger(request, "sumskills_def_rapidez");
@@ -100,7 +101,7 @@ public class ActualizarConfiguracion extends SERVLET_ASISTENTE {
 		
 		if (login(request)) {
 
-_log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilidad+","+factor_talento+","+factor_residual+","+factor_formacion+","+factor_rapidez+","+factor_tecnica+","+factor_pases+","+factor_porteria+","+factor_defensa+","+factor_creacion+","+factor_anotacion+","+mostrar_salario+","+mostrar_experiencia+","+mostrar_disciplina_tactica+","+mostrar_trabajo_en_equipo+","+mostrar_altura+","+mostrar_peso+","+mostrar_IMC+","+mostrar_banquillo+","+mostrar_suma_habilidades+",["+scouts+"]");
+_log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilidad+","+factor_talento+","+factor_residual+","+factor_formacion+","+factor_rapidez+","+factor_tecnica+","+factor_pases+","+factor_porteria+","+factor_defensa+","+factor_creacion+","+factor_anotacion+","+mostrar_salario+","+mostrar_experiencia+","+mostrar_disciplina_tactica+","+mostrar_trabajo_en_equipo+","+mostrar_altura+","+mostrar_peso+","+mostrar_IMC+","+mostrar_banquillo+","+mostrar_suma_habilidades+","+compact_tables+",["+scouts+"]");
 			
 			Usuario usuario = getUsuario(request);
 			usuario.inicializar();
@@ -130,6 +131,7 @@ _log(request, numeros+","+factor_edad+","+factor_edad_rapidez+","+factor_habilid
 			usuario.setMostrar_IMC(mostrar_IMC);
 			usuario.setMostrar_banquillo(mostrar_banquillo);
 			usuario.setMostrar_suma_habilidades(mostrar_suma_habilidades);
+			usuario.setCompact_tables(compact_tables);
 
 			if (sumskills_gk_rapidez != null) usuario.setSumskills_gk_rapidez(sumskills_gk_rapidez);
 			if (sumskills_def_rapidez != null) usuario.setSumskills_def_rapidez(sumskills_def_rapidez);

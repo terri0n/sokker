@@ -660,3 +660,12 @@ img[src*="/img/banderas/"] {
 .logo-sa {
 	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.38));
 }
+
+/* Per-user compact mode: reduce the gaps between skill cells in the roster. */
+body.compact-tables #jugadores {
+	border-spacing: 0 !important;
+}
+body.compact-tables #jugadores td.habilidad {
+	padding-left: 1px;
+	padding-right: 1px;
+}

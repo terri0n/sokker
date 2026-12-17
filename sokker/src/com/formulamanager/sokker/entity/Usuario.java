@@ -68,6 +68,7 @@ public class Usuario {
 	private boolean mostrar_IMC;
 	private boolean mostrar_banquillo;
 	private boolean mostrar_suma_habilidades;
+	private boolean compact_tables;
 
 	private int sumskills_gk_rapidez;
 	private int sumskills_gk_tecnica;
@@ -715,6 +716,14 @@ public class Usuario {
 
 	public void setMostrar_suma_habilidades(boolean mostrar_suma_habilidades) {
 		this.mostrar_suma_habilidades = mostrar_suma_habilidades;
+	}
+
+	public boolean isCompact_tables() {
+		return compact_tables;
+	}
+
+	public void setCompact_tables(boolean compact_tables) {
+		this.compact_tables = compact_tables;
 	}
 
 	public boolean isMostrar_salario() {

@@ -203,6 +203,9 @@
 					<label for="mostrar_banquillo" class="peque">
 						<input type="checkbox" <c:out value="${sessionScope.usuario.mostrar_banquillo ? 'checked' : ''}" /> id="mostrar_banquillo" name="mostrar_banquillo"><fmt:message key="menu.show_bench" />
 					</label><br/>
+					<label for="compact_tables" class="peque">
+						<input type="checkbox" <c:out value="${sessionScope.usuario.compact_tables ? 'checked' : ''}" /> id="compact_tables" name="compact_tables"><fmt:message key="config.compact_tables" />
+					</label><br/>
 					
 					<span class="peque"><fmt:message key="skills.sumskills" />:</span><br/>
 					<table class="peque fondo_tabla tabla" style="text-align: center;" id="sumskills">

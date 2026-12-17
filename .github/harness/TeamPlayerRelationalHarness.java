@@ -68,6 +68,22 @@ public final class TeamPlayerRelationalHarness {
 
         Map<Integer, TeamPlayerRecord> players = new LinkedHashMap<Integer, TeamPlayerRecord>();
         players.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(player));
+        Jugador untouchedPlayer = new Jugador();
+        untouchedPlayer.setPid(Integer.valueOf(9003));
+        untouchedPlayer.setTid(Integer.valueOf(123));
+        untouchedPlayer.setNombre("Untouched Player");
+        untouchedPlayer.setUsuario(owner);
+        untouchedPlayer.setColor("#654321");
+        fillSnapshot(untouchedPlayer, 1100, 20, 1600);
+        players.put(Integer.valueOf(9003), TeamPlayerRecord.fromEntity(untouchedPlayer));
+        Jugador testPlayer = new Jugador();
+        testPlayer.setPid(Integer.valueOf(0));
+        testPlayer.setTid(Integer.valueOf(123));
+        testPlayer.setNombre("Test Player");
+        testPlayer.setUsuario(owner);
+        testPlayer.setColor("#010203");
+        fillSnapshot(testPlayer, 1100, 20, 100);
+        players.put(Integer.valueOf(0), TeamPlayerRecord.fromEntity(testPlayer));
         dao.saveRelational(123, "PLAYER", players);
         TeamPlayerRecord loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
         require(loaded != null && loaded.snapshots.size() == 2,
@@ -95,6 +111,21 @@ public final class TeamPlayerRelationalHarness {
                         && restored.getOriginal().getCamposExtraSerializacion()
                                 .equals(Arrays.asList("future-history-field")),
                 "Unknown snapshot fields were not preserved in the ordered extension relation");
+
+        TeamPlayerRecord beforeColorChange = loaded;
+        dao.updatePlayerColors(123, "PLAYER", Arrays.asList(Integer.valueOf(9001)), "#abcdef");
+        TeamPlayerRecord colorChanged = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9001));
+        TeamPlayerRecord colorUntouched = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(9003));
+        require(colorChanged != null && "#abcdef".equals(colorChanged.color)
+                        && colorUntouched != null && "#654321".equals(colorUntouched.color),
+                "A targeted color update changed the wrong players or failed to update the selected player");
+        require(beforeColorChange.snapshots.equals(colorChanged.snapshots),
+                "A targeted color update must not rewrite training snapshots");
+        dao.updatePlayerColors(123, "PLAYER", Arrays.asList(Integer.valueOf(9001)), "#abcdef");
+        dao.updatePlayerColors(123, "PLAYER", Arrays.asList(Integer.valueOf(0)), "#fefefe");
+        TeamPlayerRecord testPlayerColor = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(0));
+        require(testPlayerColor != null && "#fefefe".equals(testPlayerColor.color),
+                "Color updates must support the local test player PID 0 and remain idempotent");
 
         // Numbered backup rounds are independent typed datasets, not additional
         // snapshots inside the live roster's history chain.

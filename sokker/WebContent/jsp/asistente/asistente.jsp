@@ -1114,7 +1114,7 @@
 request.setAttribute("j", new Jugador());
 %>
 
-<body onload="carga()">
+<body class="${sessionScope.usuario.compact_tables ? 'compact-tables' : ''}" onload="carga()">
 	<c:if test="${not empty(param.mensaje)}">
 		<c:if test="${param.error == 2}">
 			<div class="error"><c:out value="${param.mensaje}" /></div>

@@ -29,6 +29,7 @@ import com.formulamanager.sokker.persistence.UserScoutDAO;
 public class UsuarioBO {
 	public static final String ACCOUNT_DELETION_REQUESTED_AT = "account_deletion_requested_at";
 	public static final String FORMER_CLUB_SHARING_PROPERTY = "training.former_club_sharing";
+	public static final String COMPACT_TABLES_PROPERTY = "ui.compact_tables";
 
 	private static UserDAO user_dao() throws IOException {
 		File database = SqlitePersistence.getAsistenteDatabaseFile();
@@ -152,6 +153,8 @@ public class UsuarioBO {
 			usuario.setUsuario_principal(record.getParentLogin());
 			usuario.setCompartir_entrenamiento_traspasados(Boolean.parseBoolean(
 				record.getExtensions().getProperty(FORMER_CLUB_SHARING_PROPERTY, "false")));
+			usuario.setCompact_tables(Boolean.parseBoolean(
+				record.getExtensions().getProperty(COMPACT_TABLES_PROPERTY, "false")));
 
 			for (Entry<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> e
 					: record.getTrainingRounds().entrySet()) {
@@ -244,6 +247,7 @@ public class UsuarioBO {
 		Properties extensions = previous == null ? new Properties() : previous.getExtensions();
 		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY,
 				Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
+		extensions.setProperty(COMPACT_TABLES_PROPERTY, Boolean.toString(usuario.isCompact_tables()));
 
 		Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> previousRounds =
 				previous == null ? Collections.<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>emptyMap()

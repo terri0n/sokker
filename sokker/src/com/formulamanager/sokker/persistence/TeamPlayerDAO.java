@@ -262,6 +262,59 @@ public final class TeamPlayerDAO {
         }
     }
 
+    /**
+     * Updates only the display color of selected live player records. It deliberately
+     * leaves snapshots, training history, transfer provenance and other metadata untouched.
+     */
+    public void updatePlayerColors(int tid, String recordType, List<Integer> pids, String color)
+            throws SQLException {
+        validate(tid, recordType, 0);
+        if (!"PLAYER".equals(recordType) && !"PLAYER_HISTORY".equals(recordType))
+            throw new IllegalArgumentException("Colors can only be changed for player datasets");
+        if (pids == null || pids.isEmpty())
+            throw new IllegalArgumentException("At least one player is required");
+        if (color == null || !color.matches("#[0-9a-fA-F]{6}"))
+            throw new IllegalArgumentException("Invalid player color");
+
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement update = c.prepareStatement(
+                    "UPDATE team_player_relational SET color=? " +
+                    "WHERE tid=? AND record_type=? AND snapshot_round=0 AND pid=?");
+                 PreparedStatement exists = c.prepareStatement(
+                    "SELECT 1 FROM team_player_relational " +
+                    "WHERE tid=? AND record_type=? AND snapshot_round=0 AND pid=?")) {
+                for (Integer pid : pids) {
+                    if (pid == null || pid.intValue() < 0)
+                        throw new IllegalArgumentException("Invalid player id");
+                    update.setString(1, color);
+                    update.setInt(2, tid);
+                    update.setString(3, recordType);
+                    update.setInt(4, pid.intValue());
+                    int affected = update.executeUpdate();
+                    if (affected > 1)
+                        throw new SQLException("Multiple player rows updated for PID " + pid + " in team " + tid);
+                    if (affected == 0) {
+                        exists.setInt(1, tid);
+                        exists.setString(2, recordType);
+                        exists.setInt(3, pid.intValue());
+                        try (ResultSet found = exists.executeQuery()) {
+                            if (!found.next())
+                                throw new SQLException("Player " + pid + " not found in " + recordType + " for team " + tid);
+                        }
+                    }
+                }
+                upsertTeamPlayerDocument(c, tid, recordType, 0);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     /** Saves normalized player/junior rows without producing a serialized payload. */
     public void saveRelational(int tid, String recordType, Map<Integer, TeamPlayerRecord> records)
             throws SQLException {

@@ -57,6 +57,7 @@ public final class SqliteUserRoundTripHarness {
         legacy.setProperty("account_deletion_requested_at", "1700000000000");
         legacy.setProperty("future_user_field", "keep-me");
         legacy.setProperty("training.former_club_sharing", "true");
+        legacy.setProperty("ui.compact_tables", "true");
         try (FileOutputStream out = new FileOutputStream(source)) { legacy.store(out, null); }
         byte[] originalSource = Files.readAllBytes(source.toPath());
 
@@ -195,16 +196,22 @@ public final class SqliteUserRoundTripHarness {
         saveTestRounds.put(Integer.valueOf(995), UserTrainingRoundCodec.create(0, 5,
                 new String[4], null, new Integer[8], null, null,
                 java.util.Arrays.asList("future-only")));
+        Properties saveTestExtensions = new Properties();
+        saveTestExtensions.setProperty("ui.compact_tables", "true");
         dao.save(UserDAO.SaveData.fromRelationalData("save-test", null, saveTestFields,
-                "normal save test", null, saveTestRounds, new Properties()));
+                "normal save test", null, saveTestRounds, saveTestExtensions));
         Usuario loadedForSave = UsuarioBO.leer_usuario("save-test", false);
         if (loadedForSave == null) throw new AssertionError("Could not hydrate account for normal save test");
+        if (!loadedForSave.isCompact_tables())
+            throw new AssertionError("UsuarioBO did not hydrate the compact tables preference");
         dao.save(UsuarioBO.preparar_guardado(loadedForSave));
         UserDAO.UserRecord afterNormalSave = dao.load("save-test");
         if (afterNormalSave == null || afterNormalSave.getAccountFields().size() <= 71
                 || !"future-account-field".equals(afterNormalSave.getAccountFields().get(70))
                 || !"".equals(afterNormalSave.getAccountFields().get(71)))
             throw new AssertionError("Normal UsuarioBO save discarded unknown trailing account fields");
+        if (!"true".equals(afterNormalSave.getExtensions().getProperty("ui.compact_tables")))
+            throw new AssertionError("Normal UsuarioBO save discarded the compact tables preference");
         UserTrainingRoundCodec.RoundData unknownOnlyRound =
                 afterNormalSave.getTrainingRounds().get(Integer.valueOf(995));
         if (unknownOnlyRound == null || !unknownOnlyRound.getExtensions().contains("future-only"))
@@ -216,6 +223,8 @@ public final class SqliteUserRoundTripHarness {
             throw new AssertionError("Unknown user property was lost");
         if (!"true".equals(record.getExtensions().getProperty("training.former_club_sharing")))
             throw new AssertionError("Former-club sharing preference was lost during legacy import");
+        if (!"true".equals(record.getExtensions().getProperty("ui.compact_tables")))
+            throw new AssertionError("Compact tables preference was lost during legacy import");
         if (!"true".equals(dao.loadExtensionProperty("levi", "training.former_club_sharing")))
             throw new AssertionError("Lightweight preference lookup did not read the imported value");
 
