@@ -307,6 +307,142 @@ public final class TeamPlayerDAO {
     }
 
 
+
+    /**
+     * Incremental weekly save. Existing snapshots before lastUpdatedRound are
+     * immutable: neither their rows nor their extension rows are updated,
+     * deleted, or reinserted. Missing historical rounds are appended with a
+     * stable physical index; readers order by round_no, not by that index.
+     */
+    public void saveTrainingSnapshotsWithinTransaction(Connection c, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records, int lastUpdatedRound) throws SQLException {
+        validate(tid, recordType, 0);
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (records == null) throw new IllegalArgumentException("Player records are required");
+        if (!"PLAYER".equals(recordType) && !"PLAYER_HISTORY".equals(recordType))
+            throw new IllegalArgumentException("Incremental training save only supports player datasets");
+
+        final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
+                "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
+                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE SET " +
+                "is_junior=excluded.is_junior,name=excluded.name,assistant_demarcation=excluded.assistant_demarcation," +
+                "country_id=excluded.country_id,updated_at=excluded.updated_at,updated=excluded.updated," +
+                "cards=excluded.cards,national_team=excluded.national_team,injury=excluded.injury," +
+                "sale_status=excluded.sale_status,notes=excluded.notes,salary=excluded.salary,height=excluded.height," +
+                "weight=excluded.weight,bmi=excluded.bmi,talent=excluded.talent,highlight=excluded.highlight," +
+                "color=excluded.color,former_owner_login=excluded.former_owner_login,bot=excluded.bot," +
+                "edition=excluded.edition,field_player=excluded.field_player,player_tid=excluded.player_tid";
+        final String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
+                "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
+                "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
+                "junior_level,junior_weeks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "ON CONFLICT(tid,pid,record_type,snapshot_round,snapshot_index) DO UPDATE SET " +
+                "round_no=excluded.round_no,age=excluded.age,value=excluded.value,condition_skill=excluded.condition_skill," +
+                "speed=excluded.speed,technique=excluded.technique,passing=excluded.passing,goalkeeping=excluded.goalkeeping," +
+                "defending=excluded.defending,playmaking=excluded.playmaking,scoring=excluded.scoring,injury=excluded.injury," +
+                "form=excluded.form,training_position=excluded.training_position,training_minutes=excluded.training_minutes," +
+                "experience=excluded.experience,tactical_discipline=excluded.tactical_discipline,teamwork=excluded.teamwork," +
+                "advanced_training=excluded.advanced_training,junior_level=excluded.junior_level,junior_weeks=excluded.junior_weeks";
+        try (PreparedStatement core = c.prepareStatement(coreSql);
+             PreparedStatement snapshot = c.prepareStatement(snapshotSql);
+             PreparedStatement find = c.prepareStatement(
+                     "SELECT snapshot_index,round_no FROM team_player_snapshot " +
+                     "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0");
+             PreparedStatement maxIndexQuery = c.prepareStatement(
+                     "SELECT COALESCE(MAX(snapshot_index),-1) FROM team_player_snapshot " +
+                     "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0");
+             PreparedStatement deleteExtensions = c.prepareStatement(
+                     "DELETE FROM team_player_snapshot_extension WHERE tid=? AND pid=? AND record_type=? " +
+                     "AND snapshot_round=0 AND snapshot_index=?");
+             PreparedStatement extension = c.prepareStatement(
+                     "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
+                     "VALUES(?,?,?,0,?,?,?)")) {
+            for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
+                TeamPlayerRecord record = entry.getValue();
+                if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
+                        || record.datasetTid != tid || record.junior || record.snapshots.isEmpty()) {
+                    throw new IllegalArgumentException("Invalid typed player record for TID " + tid
+                            + " and record type " + recordType);
+                }
+                core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
+                core.setInt(4, 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
+                setInteger(core, 7, record.countryId);
+                if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
+                else core.setLong(8, record.updatedAt.getTime());
+                core.setInt(9, record.updated ? 1 : 0);
+                setInteger(core, 10, record.cards); setInteger(core, 11, record.nationalTeam);
+                setInteger(core, 12, record.injury); setInteger(core, 13, record.saleStatus);
+                core.setString(14, record.notes); setInteger(core, 15, record.salary);
+                setInteger(core, 16, record.height); setInteger(core, 17, record.weight);
+                setInteger(core, 18, record.bmi);
+                if (record.talent == null) core.setNull(19, java.sql.Types.REAL);
+                else core.setDouble(19, record.talent.doubleValue());
+                core.setInt(20, record.highlight ? 1 : 0); core.setString(21, record.color);
+                core.setString(22, record.formerOwnerLogin); core.setInt(23, record.bot ? 1 : 0);
+                setInteger(core, 24, record.edition); core.setInt(25, record.fieldPlayer ? 1 : 0);
+                core.setInt(26, record.tid); core.executeUpdate();
+
+                Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
+                int nextIndex = 0;
+                find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
+                try (ResultSet rows = find.executeQuery()) {
+                    while (rows.next()) {
+                        int index = rows.getInt(1);
+                        int round = rows.getInt(2);
+                        if (rows.wasNull()) throw new SQLException("Snapshot without round for PID " + record.pid);
+                        if (indexesByRound.put(Integer.valueOf(round), Integer.valueOf(index)) != null)
+                            throw new SQLException("Duplicate snapshot round " + round + " for PID " + record.pid);
+                        nextIndex = Math.max(nextIndex, index + 1);
+                    }
+                }
+                java.util.Set<Integer> seenRounds = new java.util.HashSet<Integer>();
+                for (TeamPlayerRecord.Snapshot row : record.snapshots) {
+                    if (row == null || row.round == null)
+                        throw new SQLException("Snapshot without round for PID " + record.pid);
+                    Integer roundKey = row.round;
+                    if (!seenRounds.add(roundKey))
+                        throw new SQLException("Duplicate incoming snapshot round " + row.round + " for PID " + record.pid);
+                    Integer existingIndex = indexesByRound.get(roundKey);
+                    boolean isNew = existingIndex == null;
+                    if (!isNew && row.round.intValue() < lastUpdatedRound) continue;
+                    int index = isNew ? nextIndex++ : existingIndex.intValue();
+
+                    snapshot.setInt(1, tid); snapshot.setInt(2, record.pid); snapshot.setString(3, recordType);
+                    snapshot.setInt(4, 0); snapshot.setInt(5, index); setInteger(snapshot, 6, row.round);
+                    setInteger(snapshot, 7, row.age); setInteger(snapshot, 8, row.value);
+                    setInteger(snapshot, 9, row.condition); setInteger(snapshot, 10, row.speed);
+                    setInteger(snapshot, 11, row.technique); setInteger(snapshot, 12, row.passing);
+                    setInteger(snapshot, 13, row.goalkeeping); setInteger(snapshot, 14, row.defending);
+                    setInteger(snapshot, 15, row.playmaking); setInteger(snapshot, 16, row.scoring);
+                    setInteger(snapshot, 17, row.injury); setInteger(snapshot, 18, row.form);
+                    snapshot.setString(19, row.trainingPosition);
+                    if (row.trainingMinutes == null) snapshot.setNull(20, java.sql.Types.REAL);
+                    else snapshot.setFloat(20, row.trainingMinutes.floatValue());
+                    setInteger(snapshot, 21, row.experience); setInteger(snapshot, 22, row.tacticalDiscipline);
+                    setInteger(snapshot, 23, row.teamwork); snapshot.setInt(24, row.advancedTraining ? 1 : 0);
+                    setInteger(snapshot, 25, row.juniorLevel); setInteger(snapshot, 26, row.juniorWeeks);
+                    snapshot.executeUpdate();
+
+                    if (!isNew) {
+                        deleteExtensions.setInt(1, tid); deleteExtensions.setInt(2, record.pid);
+                        deleteExtensions.setString(3, recordType); deleteExtensions.setInt(4, index);
+                        deleteExtensions.executeUpdate();
+                    }
+                    for (int ordinal = 0; ordinal < row.extensions.size(); ordinal++) {
+                        extension.setInt(1, tid); extension.setInt(2, record.pid);
+                        extension.setString(3, recordType); extension.setInt(4, index);
+                        extension.setInt(5, ordinal); extension.setString(6, row.extensions.get(ordinal));
+                        extension.addBatch();
+                    }
+                }
+                extension.executeBatch();
+            }
+        }
+        upsertTeamPlayerDocument(c, tid, recordType, 0);
+    }
+
     /**
      * Replaces one live dataset with typed rows and updates its document
      * metadata in the same transaction. Document-level extensions are retained.
