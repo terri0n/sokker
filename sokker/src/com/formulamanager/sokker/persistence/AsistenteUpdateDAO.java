@@ -64,6 +64,18 @@ public final class AsistenteUpdateDAO {
                                 expectedTypedHistoricalPlayers, lastUpdatedRound);
                 players.saveTransferProvenanceWithinTransaction(connection, tid,
                         transferRounds, transferSellerTids, true);
+                players.reconcileRecordTypeWithinTransaction(connection, tid, "PLAYER", "PLAYER_HISTORY",
+                        expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
+                        safeCurrentPlayers, safeHistoricalPlayers);
+                players.reconcileRecordTypeWithinTransaction(connection, tid, "PLAYER_HISTORY", "PLAYER",
+                        expectedTypedHistoricalPlayers, expectedTypedCurrentPlayers,
+                        safeHistoricalPlayers, safeCurrentPlayers);
+                players.reconcileRecordTypeWithinTransaction(connection, tid, "JUVENILE", "JUVENILE_HISTORY",
+                        expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
+                        typedCurrentJuniors, typedHistoricalJuniors);
+                players.reconcileRecordTypeWithinTransaction(connection, tid, "JUVENILE_HISTORY", "JUVENILE",
+                        expectedTypedHistoricalJuniors, expectedTypedCurrentJuniors,
+                        typedHistoricalJuniors, typedCurrentJuniors);
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER",
                         safeCurrentPlayers, lastUpdatedRound);
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER_HISTORY",
