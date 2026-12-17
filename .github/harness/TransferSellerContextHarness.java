@@ -26,6 +26,10 @@ public final class TransferSellerContextHarness {
             UsuarioBO.grabar_usuario(destination);
             UsuarioBO.grabar_usuario(seller);
             UsuarioBO.grabar_usuario(otherSeller);
+            // Multiple SA accounts may point to the same Sokker club. The
+            // account selected by the stable DAO ordering must be used.
+            Usuario duplicateSeller = user(5661, "seller-context-duplicate", "Seller duplicate");
+            UsuarioBO.grabar_usuario(duplicateSeller);
 
             List<Jugador> current = new ArrayList<Jugador>();
             current.add(player(destination, 101));
@@ -52,8 +56,9 @@ public final class TransferSellerContextHarness {
             AsistenteBO.restaurar_cuentas_vendedoras(current, historical, sellerTids);
 
             require(current.get(0).getUsuario2() != null
-                    && Integer.valueOf(5661).equals(current.get(0).getUsuario2().getTid()),
-                    "Current player seller reference was not restored from stable seller TID");
+                    && Integer.valueOf(5661).equals(current.get(0).getUsuario2().getTid())
+                    && "seller-context".equals(current.get(0).getUsuario2().getLogin()),
+                    "The first matching seller account must be restored even when the club has multiple SA accounts");
             require(current.get(1).getUsuario2() != null
                     && Integer.valueOf(5661).equals(current.get(1).getUsuario2().getTid()),
                     "A stale serialized seller reference must be replaced by the persisted seller TID");
