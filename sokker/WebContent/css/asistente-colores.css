@@ -601,3 +601,14 @@ body.page-assistant {
   background: #f8fcffdd;
   color: #263746;
 }
+
+
+/* Las celdas de habilidades conservan la banda clara; los datos generales
+   quedan ligeramente más oscuros. Se define aquí porque esta hoja se carga
+   después de asistente.css y vuelve a establecer el fondo de todas las celdas. */
+.page-assistant #jugadores tr.par td.habilidad {
+  background-color: #f7fafc;
+}
+.page-assistant #jugadores tr.impar td.habilidad {
+  background-color: #edf4f9;
+}
