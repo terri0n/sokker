@@ -122,15 +122,6 @@ tfoot, .peque {
 	background-color: rgba(128,128,128,0.1);
 }
 
-/* Elimina los 2px de separación nativa entre celdas en ambos estados de la preferencia. */
-.page-assistant #jugadores {
-	border-spacing: 0;
-}
-
-/* Preferencia individual: reduce además el espacio interior de las celdas de habilidades. */
-.page-assistant.compact-tables #jugadores td.habilidad {
-	padding: 1px 2px;
-}
 
 .cabecera_jugadores {
 	background-color: transparent;
@@ -936,6 +927,12 @@ body.page-selection {
 	padding: 6px 7px;
 	border-top: 1px solid rgba(203, 216, 227, 0.35);
 	border-bottom: 1px solid rgba(203, 216, 227, 0.35);
+}
+
+/* En modo compacto se reduce el padding de TODAS las celdas de jugadores,
+   no solo las de habilidades. Se aplica después de la regla visual general. */
+.page-assistant.compact-tables #jugadores tr:not(.cabecera) td {
+	padding: 1px 2px !important;
 }
 
 .page-assistant #jugadores tr.par td,
