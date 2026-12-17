@@ -82,30 +82,35 @@ public final class TrainingAgeBoundaryHarness {
 
     private static void relationalSnapshotsPersistSeasonCorrectAges() throws Exception {
         Class<?> bo = Class.forName("com.formulamanager.sokker.bo.AsistenteBO");
-        Method normalize = bo.getMethod("normalizar_edades_historial",
-                com.formulamanager.sokker.entity.Jugador.class);
         Method expected = bo.getMethod("calcular_edad_jornada",
                 com.formulamanager.sokker.entity.Jugador.class, int.class);
         com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
         current.setJornada(Integer.valueOf(1222));
         current.setEdad(Integer.valueOf(28));
+
+        Integer firstHistoricalAge = (Integer) expected.invoke(null, current, Integer.valueOf(1221));
+        require(Integer.valueOf(27).equals(firstHistoricalAge),
+                "The first snapshot created for week 1221 must use the previous season age");
+
         com.formulamanager.sokker.entity.Jugador previous = new com.formulamanager.sokker.entity.Jugador();
         previous.setJornada(Integer.valueOf(1221));
-        previous.setEdad(Integer.valueOf(28));
+        previous.setEdad(firstHistoricalAge);
         com.formulamanager.sokker.entity.Jugador older = new com.formulamanager.sokker.entity.Jugador();
         older.setJornada(Integer.valueOf(1209));
-        older.setEdad(Integer.valueOf(28));
+        older.setEdad(Integer.valueOf(27));
         current.setOriginal(previous);
         previous.setOriginal(older);
 
-        require(Integer.valueOf(27).equals(expected.invoke(null, current, Integer.valueOf(1221))),
-                "Week 1221 must use the previous season age relative to week 1222");
-        require(((Integer) normalize.invoke(null, current)).intValue() == 2,
-                "Both locally stored historical snapshots must be normalized");
-        require(Integer.valueOf(28).equals(current.getEdad())
-                        && Integer.valueOf(27).equals(previous.getEdad())
-                        && Integer.valueOf(27).equals(older.getEdad()),
-                "Normalization must preserve current age and correct historical ages");
+        // A later update must not run any historical age-repair pass.
+        require(!read("sokker/src/com/formulamanager/sokker/bo/AsistenteBO.java")
+                        .contains("normalizar_edades_historial"),
+                "Persisting a later roster update must not normalize already stored snapshots");
+        String dao = read("sokker/src/com/formulamanager/sokker/dao/AsistenteDAO.java");
+        require(dao.contains("calcular_edad_jornada(j, week)"),
+                "The age calculation must happen when the missing training week is first created");
+        require(dao.contains("Jugador jug_semana = j.buscar_jornada(week);")
+                        && dao.contains("if (jug_semana == null)"),
+                "Existing snapshots must be reused without recalculating their age");
 
         current.setPid(Integer.valueOf(39261032));
         current.setTid(Integer.valueOf(5661));
@@ -115,15 +120,7 @@ public final class TrainingAgeBoundaryHarness {
         require(Integer.valueOf(28).equals(restored.getEdad())
                         && Integer.valueOf(27).equals(restored.getOriginal().getEdad())
                         && Integer.valueOf(27).equals(restored.getOriginal().getOriginal().getEdad()),
-                "The corrected ages must survive the relational player-record round trip");
-
-        com.formulamanager.sokker.entity.Jugador shared = new com.formulamanager.sokker.entity.Jugador();
-        shared.setJornada(Integer.valueOf(1200));
-        shared.setEdad(Integer.valueOf(23));
-        previous.setOriginalCompartido(shared);
-        normalize.invoke(null, current);
-        require(Integer.valueOf(23).equals(shared.getEdad()),
-                "Read-only former-club history must not be modified");
+                "First-created historical ages must survive the relational player-record round trip");
     }
 
     private static void assertCallerUsesAdjustment(String path) throws Exception {
