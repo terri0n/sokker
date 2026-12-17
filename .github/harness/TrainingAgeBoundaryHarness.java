@@ -14,6 +14,7 @@ public final class TrainingAgeBoundaryHarness {
         updateFlowKeepsCurrentPlayerAge();
         manualPlayerSaveKeepsCurrentPlayerAge();
         currentTrainingRowUsesCurrentSnapshot();
+        relationalSnapshotsPersistSeasonCorrectAges();
     }
 
     private static void seasonBoundaryAdjustment() throws Exception {
@@ -77,6 +78,42 @@ public final class TrainingAgeBoundaryHarness {
                 "Completed training history must continue to be calculated from original snapshots");
         require(jugador.contains("actual.jornadas.add(this);"),
                 "The partial current training row must continue to use the current player snapshot");
+    }
+
+    private static void relationalSnapshotsPersistSeasonCorrectAges() throws Exception {
+        Class<?> bo = Class.forName("com.formulamanager.sokker.bo.AsistenteBO");
+        Method normalize = bo.getMethod("normalizar_edades_historial",
+                com.formulamanager.sokker.entity.Jugador.class);
+        Method expected = bo.getMethod("calcular_edad_jornada",
+                com.formulamanager.sokker.entity.Jugador.class, int.class);
+        com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
+        current.setJornada(Integer.valueOf(1222));
+        current.setEdad(Integer.valueOf(28));
+        com.formulamanager.sokker.entity.Jugador previous = new com.formulamanager.sokker.entity.Jugador();
+        previous.setJornada(Integer.valueOf(1221));
+        previous.setEdad(Integer.valueOf(28));
+        com.formulamanager.sokker.entity.Jugador older = new com.formulamanager.sokker.entity.Jugador();
+        older.setJornada(Integer.valueOf(1209));
+        older.setEdad(Integer.valueOf(28));
+        current.setOriginal(previous);
+        previous.setOriginal(older);
+
+        require(Integer.valueOf(27).equals(expected.invoke(null, current, Integer.valueOf(1221))),
+                "Week 1221 must use the previous season age relative to week 1222");
+        require(((Integer) normalize.invoke(null, current)).intValue() == 2,
+                "Both locally stored historical snapshots must be normalized");
+        require(Integer.valueOf(28).equals(current.getEdad())
+                        && Integer.valueOf(27).equals(previous.getEdad())
+                        && Integer.valueOf(27).equals(older.getEdad()),
+                "Normalization must preserve current age and correct historical ages");
+
+        com.formulamanager.sokker.entity.Jugador shared = new com.formulamanager.sokker.entity.Jugador();
+        shared.setJornada(Integer.valueOf(1200));
+        shared.setEdad(Integer.valueOf(23));
+        previous.setOriginalCompartido(shared);
+        normalize.invoke(null, current);
+        require(Integer.valueOf(23).equals(shared.getEdad()),
+                "Read-only former-club history must not be modified");
     }
 
     private static void assertCallerUsesAdjustment(String path) throws Exception {
