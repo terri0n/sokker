@@ -792,11 +792,59 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return lista;
 	}*/
 	
+	/**
+	 * Calculates the age belonging to a training snapshot from the player's
+	 * latest snapshot. Sokker seasons have 13 weeks since week 976; week 1209
+	 * is the confirmed season boundary anchor used by the historical repair.
+	 * Returns null when the round is outside the supported modern calendar.
+	 */
+	public static Integer calcular_edad_jornada(Jugador referencia, int jornada) {
+		if (referencia == null || referencia.getJornada() == null || referencia.getEdad() == null) return null;
+		int jornadaReferencia = referencia.getJornada().intValue();
+		if (jornadaReferencia < JORNADA_NUEVO_SISTEMA_LIGAS
+				|| jornada < JORNADA_NUEVO_SISTEMA_LIGAS || jornada > jornadaReferencia) return null;
+		int temporadaReferencia = Math.floorDiv(jornadaReferencia - 1209, JORNADAS_TEMPORADA);
+		int temporadaSnapshot = Math.floorDiv(jornada - 1209, JORNADAS_TEMPORADA);
+		return Integer.valueOf(referencia.getEdad().intValue() + temporadaSnapshot - temporadaReferencia);
+	}
+
+	/**
+	 * Repairs only locally-owned player snapshots before relational persistence.
+	 * The current snapshot remains the age reference; shared former-club history
+	 * is read-only and is deliberately not traversed or modified.
+	 */
+	public static int normalizar_edades_historial(Jugador jugador) {
+		if (jugador == null || jugador.getJornada() == null || jugador.getEdad() == null
+				|| jugador.getJornada().intValue() < JORNADA_NUEVO_SISTEMA_LIGAS) return 0;
+		List<Jugador> snapshots = new ArrayList<Jugador>();
+		java.util.IdentityHashMap<Jugador, Boolean> visited = new java.util.IdentityHashMap<Jugador, Boolean>();
+		int jornadaAnterior = Integer.MAX_VALUE;
+		Jugador cursor = jugador;
+		while (cursor != null) {
+			if (visited.put(cursor, Boolean.TRUE) != null || cursor.getJornada() == null || cursor.getEdad() == null
+					|| cursor.getJornada().intValue() >= jornadaAnterior) return 0;
+			jornadaAnterior = cursor.getJornada().intValue();
+			snapshots.add(cursor);
+			if (cursor.isOriginalCompartido()) break;
+			cursor = cursor.getOriginal();
+		}
+		int modificados = 0;
+		for (Jugador snapshot : snapshots) {
+			Integer edadEsperada = calcular_edad_jornada(jugador, snapshot.getJornada().intValue());
+			if (edadEsperada != null && !edadEsperada.equals(snapshot.getEdad())) {
+				snapshot.setEdad(edadEsperada);
+				modificados++;
+			}
+		}
+		return modificados;
+	}
+
 	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(List<? extends Jugador> jugadores) {
 		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
 		for (Jugador jugador : jugadores) {
 			if (jugador == null || jugador.getPid() == null)
 				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			normalizar_edades_historial(jugador);
 			records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador));
 		}
 		return records;
@@ -808,6 +856,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		for (Jugador jugador : jugadores) {
 			if (jugador == null || jugador.getPid() == null)
 				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
+			normalizar_edades_historial(jugador);
 			records.put(jugador.getPid(),
 					TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
 		}
