@@ -17,8 +17,15 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     private static final int PAGE_SIZE = 100, SQL_MAX_ROWS = 500;
 
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        if (!admin(req)) { resp.sendError(req.getSession(false)==null?401:403); return; }
-        HttpSession session=req.getSession();
+        HttpSession session=req.getSession(false);
+        if (session == null || session.getAttribute("usuario") == null) {
+            resp.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Session expired");
+            return;
+        }
+        if (session.getAttribute("admin") == null) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
         if(session.getAttribute(CSRF)==null) {
             byte[] bytes=new byte[32]; new SecureRandom().nextBytes(bytes);
             StringBuilder token=new StringBuilder(64);
@@ -31,8 +38,16 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
 
     @Override protected void execute(HttpServletRequest req,HttpServletResponse resp) throws ServletException,IOException {
         req.setCharacterEncoding("UTF-8"); resp.setCharacterEncoding("UTF-8"); resp.setContentType("application/json;charset=UTF-8");
-        if(!admin(req)){resp.sendError(req.getSession(false)==null?401:403);return;}
-        String expected=String.valueOf(req.getSession().getAttribute(CSRF)), supplied=req.getHeader("X-CSRF-Token");
+        HttpSession session=req.getSession(false);
+        if(session==null || session.getAttribute("usuario")==null){
+            resp.sendError(HttpServletResponse.SC_UNAUTHORIZED,"Session expired");
+            return;
+        }
+        if(session.getAttribute("admin")==null){
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        String expected=String.valueOf(session.getAttribute(CSRF)), supplied=req.getHeader("X-CSRF-Token");
         if(supplied==null||!MessageDigest.isEqual(expected.getBytes("UTF-8"),supplied.getBytes("UTF-8"))){resp.sendError(403,"Invalid CSRF token");return;}
         try {
             java.io.File file=SqlitePersistence.getAsistenteDatabaseFile();
