@@ -52,6 +52,6 @@ La compilación correcta o el éxito de un harness no demuestran que una modific
 
 ## Git
 
-- Rama de trabajo acordada: `feature/sqlite-client-sync-full-migration`.
+- **Rama por defecto de trabajo: `feature/sqlite-client-sync-full-migration`.** Todas las tareas de desarrollo deben comenzar y continuar en esta rama, salvo que el usuario indique expresamente otra.
 - No trabajar en `main`, cambiar de rama ni fusionar ramas salvo orden expresa del usuario.
 - No ejecutar CI en cambios de diseño.
