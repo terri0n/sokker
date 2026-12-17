@@ -1,0 +1,138 @@
+# Modelo e inventario de la base de datos
+
+## Regla de seguridad
+
+La autorización obligatoria para cualquier cambio de BD está definida en [WORKING_RULES.md](WORKING_RULES.md). No ejecutar DDL, migraciones, escrituras ni reparaciones sobre una BD sin consultar antes al usuario y recibir autorización explícita para la operación concreta.
+
+## Archivos de referencia
+
+- `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`: definición de esquemas de inicialización.
+- `.../persistence/SqlitePersistence.java`: configuración, inicialización explícita y migración.
+- `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
+- `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
+- `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
+- `.../persistence/UserDAO.java`: usuarios, cuentas y entrenamiento.
+- `.../persistence/LegacyPropertiesImporter.java`: importación de properties antiguos.
+- `.../persistence/SqliteBackupService.java`: backups.
+
+## Inventario productivo confirmado por el usuario
+
+El usuario facilitó este inventario de tablas productivas el 17-12-2026:
+
+```text
+app_user
+app_user_account
+app_user_account_extension
+application_url
+legacy_import_manifest
+legacy_properties_entry
+legacy_properties_file
+login_ip_penalty
+migration_marker
+player_group
+player_group_assignment
+player_transfer_lookup_none
+player_transfer_lookup_pending
+player_transfer_provenance
+schema_identity
+schema_version
+team_player_document
+team_player_extension
+team_player_relational
+team_player_snapshot
+team_player_snapshot_extension
+user_property_extension
+user_scout
+user_scout_owner
+user_training_extension
+user_training_round
+```
+
+Tamaños comunicados: `team_player_relational` aproximadamente 80 MB; `team_player_snapshot` aproximadamente 878 MB.
+
+Este inventario es información aportada por el usuario, no una lectura directa de la BD productiva. Si se obtiene un inventario más reciente, actualizar este documento indicando su fecha y procedencia.
+
+## Modelo común de jugadores y juveniles
+
+No existen tablas físicas separadas para juveniles en la BD productiva confirmada. Jugadores y juveniles comparten:
+
+- `team_player_relational`: datos relacionales principales.
+- `team_player_snapshot`: snapshots por jornada.
+- `team_player_snapshot_extension`: extensiones de snapshot.
+- `team_player_extension`: extensiones del registro principal.
+- `team_player_document`: trazabilidad del documento de origen.
+
+El campo `record_type` distingue:
+- `PLAYER`
+- `PLAYER_HISTORY`
+- `JUVENILE`
+- `JUVENILE_HISTORY`
+
+Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots comunes, no en una tabla junior separada.
+
+### Identidad y promoción
+
+- Jugador y juvenil son identidades independientes.
+- Al promocionar un juvenil al primer equipo Sokker le asigna un PID nuevo.
+- No trasladar ni fusionar registros `JUVENILE` y `PLAYER` por PID.
+- Los cambios entre actual e histórico solo corresponden a `PLAYER ↔ PLAYER_HISTORY` o `JUVENILE ↔ JUVENILE_HISTORY`.
+- El usuario ha establecido que cada PID se asocia a un único jugador; no crear históricos duplicados para un PID.
+
+### Claves de snapshots
+
+En el diseño común del inicializador, la identidad del registro principal utiliza `(tid, pid, record_type, snapshot_round)`; la clave del snapshot añade el índice de snapshot. No confundir:
+- `snapshot_round`: edición/versión del conjunto de snapshots.
+- `round_no`: jornada de Sokker representada por el snapshot.
+
+Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
+
+## Tablas productivas: responsabilidades conocidas
+
+| Tabla | Responsabilidad |
+|---|---|
+| `app_user` | Datos principales de usuario. |
+| `app_user_account` | Cuentas Sokker y datos de equipo/TID. |
+| `app_user_account_extension` | Campos adicionales de cuenta. |
+| `user_training_round` | Configuración de entrenamiento por jornada. |
+| `user_training_extension` | Extensiones de entrenamiento. |
+| `user_property_extension` | Propiedades adicionales de usuario. |
+| `user_scout` | Scouts. |
+| `user_scout_owner` | Relación de propiedad de scouts. |
+| `team_player_relational` | Jugadores y juveniles tipados por `record_type`. |
+| `team_player_snapshot` | Snapshots de jugadores y juveniles. |
+| `team_player_snapshot_extension` | Extensiones de snapshots. |
+| `team_player_extension` | Extensiones de registros principales. |
+| `team_player_document` | Trazabilidad de ficheros importados. |
+| `player_transfer_provenance` | Procedencia de traspasos. |
+| `player_transfer_lookup_pending` | Consultas de procedencia pendientes. |
+| `player_transfer_lookup_none` | Consultas sin resultado aplicable. |
+| `player_group` | Grupos de jugadores. |
+| `player_group_assignment` | Asignación de jugadores a grupos. |
+| `legacy_import_manifest` | Manifiesto de importación. |
+| `legacy_properties_file` | Ficheros properties importados. |
+| `legacy_properties_entry` | Claves/valores de properties. |
+| `migration_marker` | Marcadores de migración. |
+| `schema_identity` | Identidad del esquema. |
+| `schema_version` | Versión del esquema. |
+| `application_url` | Catálogo de URLs de la aplicación. |
+| `login_ip_penalty` | Penalizaciones/contadores de login por IP. |
+
+Las responsabilidades son una guía funcional; para columnas, índices, constraints y tipos hay que inspeccionar la definición vigente y, cuando sea posible, el esquema real de la BD objetivo.
+
+## Discrepancias conocidas del código
+
+En la versión de `SqliteDatabase.java` inspeccionada en esta rama se encontró DDL para `team_junior_snapshot` y su índice. Esa tabla no está en el inventario productivo confirmado y no debe considerarse requisito funcional: la información juvenil está en las tablas comunes. No crearla para resolver errores ni añadir dependencias obligatorias contra ella.
+
+La tabla antigua `team_player_record_visibility` tampoco aparece en el inventario productivo comunicado. Puede existir compatibilidad condicional en código para instalaciones antiguas; no recrearla ni tratarla como fuente de estado funcional.
+
+Estas discrepancias se documentan para guiar la revisión. **No autorizan a cambiar el DDL ni a ejecutar operaciones de BD.**
+
+## Migración y preservación de datos
+
+Los ficheros `.properties` antiguos sirven como origen de importación/compatibilidad. Tras la migración, la persistencia de jugadores y usuarios es relacional. Al cambiar importación o persistencia:
+- preservar campos conocidos y desconocidos;
+- revisar extensiones y claves no modeladas;
+- comprobar round-trip cuando aplique;
+- revisar atomicidad y claves foráneas;
+- no alterar snapshots cerrados en actualizaciones normales;
+- no ejecutar reparaciones ni migraciones sobre producción sin autorización explícita.
