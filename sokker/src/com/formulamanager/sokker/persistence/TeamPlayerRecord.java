@@ -190,8 +190,18 @@ public final class TeamPlayerRecord {
     }
 
     public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
-        if (player == null || player.getUsuario() == null) {
-            throw new IllegalArgumentException("A persisted player requires an owner");
+        return fromEntity(player, datasetTid, allowUnknownClubTid, false);
+    }
+
+    /**
+     * NTDB selection datasets are not owned by a Sokker Asistente account.
+     * Their player rows are valid without a local Usuario; ordinary club
+     * datasets retain the owner requirement.
+     */
+    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid,
+            boolean allowUnknownClubTid, boolean allowMissingOwner) {
+        if (player == null || (!allowMissingOwner && player.getUsuario() == null)) {
+            throw new IllegalArgumentException("A persisted player requires an owner unless stored in an ownerless dataset");
         }
         if (player.getPid() == null || player.getTid() == null
                 || player.getPid().intValue() < 0 || player.getTid().intValue() < 0
