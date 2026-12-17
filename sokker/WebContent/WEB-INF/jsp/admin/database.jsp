@@ -24,23 +24,7 @@ function editor(row){editing=row?{row:row.slice(),pk:columns.filter(c=>c.pk).sor
 $('recordForm').onsubmit=async e=>{e.preventDefault();const inputs=[...$('recordFields').querySelectorAll('input')],names=inputs.map(i=>i.name),values=inputs.map(i=>i.value),nullFlag=[...$('recordFields').querySelectorAll('.null-option input')].map(i=>i.checked?'1':'0');try{if(editing){const pk=editing.pk.map(c=>c.name),old=editing.pk.map(c=>(editing.row[columns.findIndex(x=>x.name===c.name)]===null?'':String(editing.row[columns.findIndex(x=>x.name===c.name)])));await api({action:'update',table,column:names,value:values,nullFlag,pk,old});msg('Registro actualizado.');}else{await api({action:'insert',table,column:names,value:values,nullFlag});msg('Registro insertado.');}$('editorPanel').hidden=true;await loadRows();}catch(e){msg(e.message,true);}};
 $('deleteRow').onclick=async()=>{if(!editing||!confirm('¿Eliminar este registro? No se puede deshacer.'))return;const pk=editing.pk.map(c=>c.name),old=editing.pk.map(c=>String(editing.row[columns.findIndex(x=>x.name===c.name)]??''));try{await api({action:'delete',table,pk,old});$('editorPanel').hidden=true;msg('Registro eliminado.');await loadRows();}catch(e){msg(e.message,true);}};
 $('cancelEdit').onclick=()=>$('editorPanel').hidden=true;$('newRow').onclick=()=>editor(null);$('prevPage').onclick=()=>select(table,Math.max(0,page-1));$('nextPage').onclick=()=>select(table,page+1);$('refreshTables').onclick=loadTables;
-function isReadOnlySql(sql){
-let s=String(sql||'').trim();
-while(s){
-if(s.startsWith('--')){const end=s.indexOf('\\n');s=end<0?'':s.slice(end+1);continue;}
-if(s.startsWith('/*')){const end=s.indexOf('*/',2);if(end<0)return false;s=s.slice(end+2).trim();continue;}
-break;
-}
-const word=(s.match(/^([a-z]+)/i)||[])[1];
-if(!word)return false;
-const command=word.toUpperCase();
-if(command==='SELECT'||command==='VALUES'||command==='EXPLAIN')return true;
-if(command!=='PRAGMA')return false;
-const match=s.match(/^PRAGMA\\s+(?:[a-z_][a-z0-9_]*\\s*\\.\\s*)?([a-z_][a-z0-9_]*)\\s*(?:\\([^;]*\\))?\\s*;?\\s*$/i);
-if(!match)return false;
-return ['TABLE_INFO','TABLE_XINFO','INDEX_LIST','INDEX_INFO','INDEX_XINFO','FOREIGN_KEY_LIST','DATABASE_LIST','COMPILE_OPTIONS','INTEGRITY_CHECK','QUICK_CHECK','FOREIGN_KEY_CHECK','COLLATION_LIST','FUNCTION_LIST','MODULE_LIST','PRAGMA_LIST'].includes(match[1].toUpperCase());
-}
-$('runSql').onclick=async()=>{const sql=$('sqlInput').value.trim();if(!sql)return;if(!isReadOnlySql(sql)&&!confirm('Ejecutar SQL directamente sobre la base de datos del asistente. ¿Continuar?'))return;$('sqlStatus').textContent='Ejecutando…';$('sqlResult').replaceChildren();try{const d=await api({action:'sql',sql});$('sqlStatus').textContent=d.affectedRows!==undefined?'Filas afectadas: '+d.affectedRows:'Resultado: '+d.rows.length+' filas (máximo 500).';if(d.columns){const t=el('table','result-grid'),h=el('tr');d.columns.forEach(c=>h.appendChild(el('th','',c)));t.appendChild(h);d.rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.appendChild(el('td','',v===null?'NULL':String(v))));t.appendChild(tr);});$('sqlResult').appendChild(t);}msg('SQL ejecutado correctamente.');if(table)await loadRows();}catch(e){$('sqlStatus').textContent='Error';msg(e.message,true);}};
+$('runSql').onclick=async()=>{const sql=$('sqlInput').value.trim();if(!sql)return;if(!confirm('Ejecutar SQL directamente sobre la base de datos del asistente. ¿Continuar?'))return;$('sqlStatus').textContent='Ejecutando…';$('sqlResult').replaceChildren();try{const d=await api({action:'sql',sql});$('sqlStatus').textContent=d.affectedRows!==undefined?'Filas afectadas: '+d.affectedRows:'Resultado: '+d.rows.length+' filas (máximo 500).';if(d.columns){const t=el('table','result-grid'),h=el('tr');d.columns.forEach(c=>h.appendChild(el('th','',c)));t.appendChild(h);d.rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.appendChild(el('td','',v===null?'NULL':String(v))));t.appendChild(tr);});$('sqlResult').appendChild(t);}msg('SQL ejecutado correctamente.');if(table)await loadRows();}catch(e){$('sqlStatus').textContent='Error';msg(e.message,true);}};
 loadTables();
 })();
 </script></body></html>
