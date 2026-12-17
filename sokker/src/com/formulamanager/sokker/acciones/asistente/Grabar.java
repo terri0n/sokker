@@ -104,10 +104,16 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								} else {
 									// Conservamos el +1 histórico del jueves, pero nunca aplicamos el -1 al estado actual.
 									j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, ajuste_edad > 0, _usuario, navegador);
+									if (j_nuevo == null) {
+										throw new IOException("Sokker no ha devuelto el jugador " + pid);
+									}
 
-									// Entrenamiento avanzado
-									Set<Integer> avanzados = AsistenteDAO.obtener_entrenamiento_avanzado(navegador);
-									j_nuevo.setEntrenamiento_avanzado(avanzados.contains(j_nuevo.getPid()));
+									// Las selecciones no tienen entrenamiento de club ni endpoint
+									// de entrenamiento avanzado. No consultar ese recurso desde NTDB.
+									if (tid > NtdbBO.MAX_ID_SELECCION) {
+										Set<Integer> avanzados = AsistenteDAO.obtener_entrenamiento_avanzado(navegador);
+										j_nuevo.setEntrenamiento_avanzado(avanzados.contains(j_nuevo.getPid()));
+									}
 								}
 								
 								// Leo los jugadores y busco la versión anterior
