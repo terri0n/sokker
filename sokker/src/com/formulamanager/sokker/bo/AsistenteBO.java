@@ -1555,7 +1555,7 @@ if (nuevo.getLesion() > 0) {
                     expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
                     expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
                     typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
-                    userData, expectedUserUpdatedAt);
+                    jornada_anterior, userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("No se pudo confirmar la actualización completa del equipo " + tid, e);
