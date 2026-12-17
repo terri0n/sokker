@@ -426,10 +426,10 @@ public static List<Jugador> leer_jugadores (Integer tid, String equipo, boolean 
                 if (candidato.getUsuario_principal() != null || candidato.getTid() == null
                         || !tids.contains(candidato.getTid())) continue;
                 Integer tid = candidato.getTid();
-                if (resultado.containsKey(tid)) {
-                    throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + tid);
+                // Un club puede tener varias cuentas de SA; la primera encontrada es suficiente.
+                if (!resultado.containsKey(tid)) {
+                    resultado.put(tid, candidato);
                 }
-                resultado.put(tid, candidato);
             }
             return resultado;
         } catch (IllegalStateException e) {
@@ -1202,11 +1202,9 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + clave + ": " + tiempo_to
 					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
 					Usuario cuentaVendedora = null;
 					for (Usuario candidato : usuariosSA) {
-						if (candidato.getUsuario_principal() == null
+						if (cuentaVendedora == null && candidato.getUsuario_principal() == null
                                 && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
-							if (cuentaVendedora != null) {
-								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
-							}
+							// Si varias cuentas de SA pertenecen al mismo club, usamos la primera.
 							cuentaVendedora = candidato;
 						}
 					}
