@@ -1760,7 +1760,7 @@ request.setAttribute("j", new Jugador());
 			<table style="text-align: left; margin: auto;" class="fondo_tabla peque">
 				<tr style="background-color: transparent; text-align: center;">
 					<td colspan="2"><b><fmt:message key="skills.age" />:</b> <select id="pr_edad" onchange="proyeccion_change()"></select></td>
-					<td colspan="2"><b><fmt:message key="skills.talent" />:</b> <input type="number" id="pr_talento" onchange="proyeccion_change()" style="width:90px; min-width:90px; box-sizing:border-box;" step="0.01"/></td>
+					<td colspan="2"><b><fmt:message key="skills.talent" />:</b> <input type="number" id="pr_talento" onchange="proyeccion_change()" style="width:60px; min-width:60px; box-sizing:border-box;" step="0.01"/></td>
 				</tr>
 				<tr style="background-color: transparent; font-size: 0.1em;">
 					<td>&nbsp;</td>
