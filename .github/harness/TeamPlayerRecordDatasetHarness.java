@@ -38,6 +38,20 @@ public final class TeamPlayerRecordDatasetHarness {
             rejected = true;
         }
         require(rejected, "A missing TID must not be silently converted to zero");
+
+        Jugador ownerlessSelectionPlayer = new Jugador(Integer.valueOf(123459), "NTDB Player",
+                Integer.valueOf(20), Integer.valueOf(100000), Integer.valueOf(0), null);
+        record = TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 10, true, true);
+        require(record.datasetTid == 10, "An ownerless player must remain in its national selection dataset");
+        require(record.tid == 0, "An ownerless NTDB player must preserve an unknown club TID");
+
+        rejected = false;
+        try {
+            TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 144017, true);
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        require(rejected, "Ownerless players must still be rejected in ordinary club datasets");
     }
 
     private static void require(boolean condition, String message) {
