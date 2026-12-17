@@ -358,6 +358,9 @@ public final class TeamPlayerDAO {
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
+                     "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0 AND round_no>=?");
+             PreparedStatement maxIndex = c.prepareStatement(
+                     "SELECT COALESCE(MAX(snapshot_index),-1) FROM team_player_snapshot " +
                      "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0");
              PreparedStatement deleteExtensions = c.prepareStatement(
                      "DELETE FROM team_player_snapshot_extension WHERE tid=? AND pid=? AND record_type=? " +
@@ -396,8 +399,8 @@ public final class TeamPlayerDAO {
                 activate.executeUpdate();
 
                 Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
-                int nextIndex = 0;
                 find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
+                find.setInt(4, lastUpdatedRound);
                 try (ResultSet rows = find.executeQuery()) {
                     while (rows.next()) {
                         int index = rows.getInt(1);
@@ -405,19 +408,24 @@ public final class TeamPlayerDAO {
                         if (rows.wasNull()) throw new SQLException("Snapshot without round for PID " + record.pid);
                         if (indexesByRound.put(Integer.valueOf(round), Integer.valueOf(index)) != null)
                             throw new SQLException("Duplicate snapshot round " + round + " for PID " + record.pid);
-                        nextIndex = Math.max(nextIndex, index + 1);
                     }
+                }
+                maxIndex.setInt(1, tid); maxIndex.setInt(2, record.pid); maxIndex.setString(3, recordType);
+                int nextIndex;
+                try (ResultSet row = maxIndex.executeQuery()) {
+                    nextIndex = row.next() ? row.getInt(1) + 1 : 0;
                 }
                 java.util.Set<Integer> seenRounds = new java.util.HashSet<Integer>();
                 for (TeamPlayerRecord.Snapshot row : record.snapshots) {
                     if (row == null || row.round == null)
                         throw new SQLException("Snapshot without round for PID " + record.pid);
+                    // Ignore closed weeks before consulting the database or validating duplicate rounds.
+                    if (row.round.intValue() < lastUpdatedRound) continue;
                     Integer roundKey = row.round;
                     if (!seenRounds.add(roundKey))
                         throw new SQLException("Duplicate incoming snapshot round " + row.round + " for PID " + record.pid);
                     Integer existingIndex = indexesByRound.get(roundKey);
                     boolean isNew = existingIndex == null;
-                    if (!isNew && row.round.intValue() < lastUpdatedRound) continue;
                     int index = isNew ? nextIndex++ : existingIndex.intValue();
 
                     snapshot.setInt(1, tid); snapshot.setInt(2, record.pid); snapshot.setString(3, recordType);
