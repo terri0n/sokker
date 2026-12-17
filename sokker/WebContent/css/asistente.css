@@ -122,6 +122,11 @@ tfoot, .peque {
 	background-color: rgba(128,128,128,0.1);
 }
 
+/* Preferencia individual: reduce el espacio de las celdas de habilidades. */
+.page-assistant.compact-tables #jugadores td.habilidad {
+	padding: 1px 2px;
+}
+
 .cabecera_jugadores {
 	background-color: transparent;
 	text-align: left;
