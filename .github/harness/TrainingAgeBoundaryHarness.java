@@ -15,6 +15,8 @@ public final class TrainingAgeBoundaryHarness {
         manualPlayerSaveKeepsCurrentPlayerAge();
         currentTrainingRowUsesCurrentSnapshot();
         trainingAgeUsesCompletedWeekBoundary();
+        completedTrainingWeeksAdvanceOnlyFromUpdateMarker();
+        newlyCreatedHistoricalSnapshotUsesItsOwnAge();
     }
 
     private static void seasonBoundaryAdjustment() throws Exception {
@@ -93,6 +95,34 @@ public final class TrainingAgeBoundaryHarness {
         player.setJornada(Integer.valueOf(975)); // jornada 15 del sistema antiguo
         require(player.getEdadEntrenamiento() == 29,
                 "The legacy season boundary must keep its previous training age");
+    }
+
+    private static void completedTrainingWeeksAdvanceOnlyFromUpdateMarker() throws Exception {
+        String dao = read("sokker/src/com/formulamanager/sokker/dao/AsistenteDAO.java");
+        require(dao.contains("int num_jornadas = jornada_actual - usuario.getDef_jornada() + 1;"),
+                "Training report request must start at the last successfully updated round");
+        require(dao.contains("if (week < usuario.getDef_jornada()) continue;"),
+                "Training reports older than the update marker must never be applied again");
+        require(dao.contains("for (int i = 0; i < entrenamientos.size() - 1; i++)"),
+                "The unfinished current training week must not be treated as completed");
+        String bo = read("sokker/src/com/formulamanager/sokker/bo/AsistenteBO.java");
+        require(bo.contains("userData, expectedUserUpdatedAt"),
+                "The update marker must remain part of the same atomic team update");
+        String updateDao = read("sokker/src/com/formulamanager/sokker/persistence/AsistenteUpdateDAO.java");
+        require(updateDao.contains("users.saveWithinTransaction(connection, user)"),
+                "The update marker must be committed atomically with the player snapshots");
+    }
+
+    private static void newlyCreatedHistoricalSnapshotUsesItsOwnAge() throws Exception {
+        com.formulamanager.sokker.entity.Jugador current = new com.formulamanager.sokker.entity.Jugador();
+        current.setEdad(Integer.valueOf(28));
+        current.setJornada(Integer.valueOf(1222));
+        Integer previousWeekAge = com.formulamanager.sokker.bo.AsistenteBO.calcular_edad_jornada(current, 1221);
+        require(Integer.valueOf(27).equals(previousWeekAge),
+                "A newly created snapshot for the previous season must use the previous age");
+        Integer currentWeekAge = com.formulamanager.sokker.bo.AsistenteBO.calcular_edad_jornada(current, 1222);
+        require(Integer.valueOf(28).equals(currentWeekAge),
+                "The current open-week snapshot must keep the current age");
     }
 
     private static void assertCallerUsesAdjustment(String path) throws Exception {
