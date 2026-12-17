@@ -195,6 +195,10 @@ public final class TrainingAgeBoundaryHarness {
         Integer currentWeekAge = com.formulamanager.sokker.bo.AsistenteBO.calcular_edad_jornada(current, 1222);
         require(Integer.valueOf(28).equals(currentWeekAge),
                 "The current open-week snapshot must keep the current age");
+        String dao = read("sokker/src/com/formulamanager/sokker/dao/AsistenteDAO.java");
+        require(dao.contains("week == j.getJornada().intValue() - 1")
+                        && dao.contains("Integer.valueOf(j.getEdadEntrenamiento())"),
+                "The just-completed training report week must use getEdadEntrenamiento()");
     }
 
     private static void assertCallerUsesAdjustment(String path) throws Exception {
