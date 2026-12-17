@@ -39,6 +39,8 @@ Modelo crítico de cuenta, club, jornadas, configuración de entrenamiento, pref
 - `bo/JugadorBO.java`: operaciones de jugadores.
 - `bo/UsuarioBO.java`: operaciones de usuarios.
 - `bo/EquipoBO.java`: equipo y entrenamiento.
+
+En la tabla principal, los indicadores de POP cercano usan una proyección SQLite específica: por habilidad se leen únicamente jornadas completadas desde el nivel actual (o superior), excluyendo la primera jornada anterior con nivel inferior. La consulta se limita al TID del equipo actual y no incorpora históricos de clubes vendedores. El cálculo de puntos y factores permanece en `Jugador`, usando la configuración de entrenamiento del usuario sin duplicar fórmulas en SQL. La vista de entrenamiento detallada conserva su histórico completo.
 - `bo/GrupoBO.java`: agrupación de jugadores.
 - `bo/FactorxBO.java` y `FactorxJugadorBO.java`: Factor X.
 - `bo/NtdbBO.java`: NTDB.

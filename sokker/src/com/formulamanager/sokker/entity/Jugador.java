@@ -260,6 +260,7 @@ public class Jugador implements Comparable<Jugador> {
 	
 //	private HashMap<String, List<Entrenamiento>> total_entrenamientos = new HashMap<String, List<Entrenamiento>>();
 	public HashMap<TIPO_ENTRENAMIENTO, List<Entrenamiento>> total_entrenamientos2 = new HashMap<TIPO_ENTRENAMIENTO, List<Entrenamiento>>();
+	private transient HashMap<TIPO_ENTRENAMIENTO, List<Entrenamiento>> total_entrenamientos_cerca2;
 
 	
 	//-----------
@@ -831,7 +832,7 @@ public class Jugador implements Comparable<Jugador> {
 			
 			// Si el valor de la habilidad está al máximo, no puede subir más
 			if (valor != null && (habilidad == TIPO_ENTRENAMIENTO.Condicion && valor < 11 || habilidad != TIPO_ENTRENAMIENTO.Condicion && valor < 18)) {
-				List<Entrenamiento> entrenamientos = total_entrenamientos2.get(habilidad);
+				List<Entrenamiento> entrenamientos = total_entrenamientos_cerca2 == null ? null : total_entrenamientos_cerca2.get(habilidad);
 		
 				if (entrenamientos != null) {
 					// Puntos de entrenamientos efectivos - puntos de entrenamiento necesitados -> lo acumulamos en el siguiente entrenamiento
@@ -1416,6 +1417,7 @@ public class Jugador implements Comparable<Jugador> {
 			Jugador siguiente = n + 1 < fusion.size() ? fusion.get(n + 1) : null;
 			fusion.get(n).original = siguiente;
 			fusion.get(n).originalCompartido = false;
+			fusion.get(n).total_entrenamientos_cerca2 = null;
 		}
 	}
 
@@ -1506,6 +1508,69 @@ public class Jugador implements Comparable<Jugador> {
 				total_entrenamientos2.put(habilidad, entrenamientos);
 			}
 		}
+		calcular_entrenamiento_cerca2_desde_cadena();
+	}
+
+	/**
+	 * Prepares only completed snapshots that can contribute to the current skill level.
+	 * Input lists are ordered newest-first and contain no former-club snapshots.
+	 */
+	public void calcular_entrenamiento_cerca2(HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> snapshotsPorHabilidad) {
+		total_entrenamientos_cerca2 = new HashMap<TIPO_ENTRENAMIENTO, List<Entrenamiento>>();
+		if (snapshotsPorHabilidad == null) return;
+		for (TIPO_ENTRENAMIENTO habilidad : TIPO_ENTRENAMIENTO.values()) {
+			Integer valorActual = getValor_habilidad(habilidad);
+			if (valorActual == null || (habilidad == TIPO_ENTRENAMIENTO.Condicion
+					? valorActual.intValue() >= 11 : valorActual.intValue() >= 18)) continue;
+			List<Jugador> snapshots = snapshotsPorHabilidad.get(habilidad);
+			if (snapshots == null || snapshots.isEmpty()) continue;
+			List<Entrenamiento> grupos = new ArrayList<Entrenamiento>();
+			Entrenamiento actual = new Entrenamiento(valorActual.intValue());
+			for (Jugador snapshot : snapshots) {
+				if (snapshot == null) continue;
+				Integer nivel = snapshot.getValor_habilidad(habilidad);
+				if (nivel == null) continue;
+				if (nivel.intValue() < valorActual.intValue()) break;
+				float puntos = snapshot.lesion != null && snapshot.lesion.intValue() > 7
+						|| snapshot.minutos == null ? 0f : snapshot.getMinutos_entrenamiento(habilidad);
+				if (actual.valor_habilidad == nivel.intValue()) {
+					actual.jornadas.add(snapshot);
+					actual.puntos_entrenamiento.add(Float.valueOf(puntos));
+				} else {
+					actual.abierto_izq = false;
+					if (!actual.jornadas.isEmpty()) grupos.add(actual);
+					actual = new Entrenamiento(nivel.intValue());
+					actual.abierto_der = false;
+					actual.jornadas.add(snapshot);
+					actual.puntos_entrenamiento.add(Float.valueOf(puntos));
+				}
+			}
+			if (!actual.jornadas.isEmpty()) grupos.add(actual);
+			Collections.reverse(grupos);
+			if (!grupos.isEmpty()) total_entrenamientos_cerca2.put(habilidad, grupos);
+		}
+	}
+
+	private void calcular_entrenamiento_cerca2_desde_cadena() {
+		HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> snapshotsPorHabilidad =
+				new HashMap<TIPO_ENTRENAMIENTO, List<Jugador>>();
+		for (TIPO_ENTRENAMIENTO habilidad : TIPO_ENTRENAMIENTO.values()) {
+			Integer valorActual = getValor_habilidad(habilidad);
+			if (valorActual == null) continue;
+			List<Jugador> snapshots = new ArrayList<Jugador>();
+			Jugador cursor = originalCompartido ? null : original;
+			while (cursor != null) {
+				Integer nivel = cursor.getValor_habilidad(habilidad);
+				if (nivel != null) {
+					if (nivel.intValue() < valorActual.intValue()) break;
+					snapshots.add(cursor);
+				}
+				if (cursor.originalCompartido) break;
+				cursor = cursor.original;
+			}
+			snapshotsPorHabilidad.put(habilidad, snapshots);
+		}
+		calcular_entrenamiento_cerca2(snapshotsPorHabilidad);
 	}
 
 	public void calcular_talento2() {
@@ -2094,6 +2159,7 @@ public class Jugador implements Comparable<Jugador> {
 		// account across their complete snapshot chain.
 		this.original = original;
 		this.originalCompartido = false;
+		this.total_entrenamientos_cerca2 = null;
 		if (original != null && pid != null && pid.intValue() <= 0) {
 			original.setUsuario2(usuario2);
 		}
@@ -2107,6 +2173,7 @@ public class Jugador implements Comparable<Jugador> {
 	public void setOriginalCompartido(Jugador original) {
 		this.original = original;
 		this.originalCompartido = original != null;
+		this.total_entrenamientos_cerca2 = null;
 	}
 
 	public String getNombre() {

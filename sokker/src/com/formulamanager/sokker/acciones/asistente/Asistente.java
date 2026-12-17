@@ -103,8 +103,8 @@ public class Asistente extends SERVLET_ASISTENTE {
 				perfStageStart = System.nanoTime();
                 Collections.sort(lista_jugadores, Jugador.getComparator());
 				System.out.printf("[PERF][asistente] ordenar jugadores: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
-                // El histórico de entrenamiento se calcula solo al desplegar el jugador
-                // o solicitar su proyección.
+                // El histórico completo se calcula solo al desplegar el jugador o solicitar su proyección.
+                // La tabla principal carga aparte la ventana mínima para los indicadores de POP cercano.
 
 
 				request.setAttribute("jugadores", lista_jugadores);

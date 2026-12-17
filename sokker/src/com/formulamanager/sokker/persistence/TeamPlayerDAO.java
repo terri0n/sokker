@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -17,6 +18,8 @@ import java.util.Properties;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 
 /** Team-owned Asistente player and junior records. Player identity is (tid,pid). */
 public final class TeamPlayerDAO {
@@ -817,6 +820,110 @@ public final class TeamPlayerDAO {
             System.out.printf("[PERF][sqlite] loadRelationalSummary total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
             return result;
         }
+    }
+
+    /**
+     * Loads completed current-club snapshots relevant to near-POP indicators.
+     * Per skill, the window starts at the latest snapshot and stops before the
+     * nearest older snapshot whose value is below the current level. The latest
+     * row itself is the current player state, not a completed training week.
+     * This query is scoped to one TID and never reads former-club history.
+     */
+    public Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> loadNearPopSnapshots(
+            int tid, String recordType) throws SQLException {
+        validate(tid, recordType, 0);
+        if (!"PLAYER".equals(recordType) && !"PLAYER_HISTORY".equals(recordType)) {
+            throw new IllegalArgumentException("Near-POP history is only available for player records");
+        }
+        // Keep this order aligned with TIPO_ENTRENAMIENTO.values().
+        String[] skillColumns = {
+                "condition_skill", "goalkeeping", "playmaking", "passing",
+                "technique", "defending", "scoring", "speed"
+        };
+        StringBuilder sql = new StringBuilder();
+        for (int skillOrdinal = 0; skillOrdinal < skillColumns.length; skillOrdinal++) {
+            if (skillOrdinal > 0) sql.append(" UNION ALL ");
+            String skillColumn = skillColumns[skillOrdinal];
+            String currentRound = "(SELECT s0.round_no FROM team_player_snapshot s0 " +
+                    "WHERE s0.tid=s.tid AND s0.pid=s.pid AND s0.record_type=s.record_type " +
+                    "AND s0.snapshot_round=s.snapshot_round " +
+                    "ORDER BY s0.round_no DESC,s0.snapshot_index ASC LIMIT 1)";
+            String currentValue = "(SELECT s0." + skillColumn + " FROM team_player_snapshot s0 " +
+                    "WHERE s0.tid=s.tid AND s0.pid=s.pid AND s0.record_type=s.record_type " +
+                    "AND s0.snapshot_round=s.snapshot_round " +
+                    "ORDER BY s0.round_no DESC,s0.snapshot_index ASC LIMIT 1)";
+            sql.append("SELECT s.pid,").append(skillOrdinal).append(" AS skill_ordinal,")
+                    .append("s.snapshot_index,s.round_no,s.age,s.value,s.condition_skill,s.speed,s.technique,s.passing,")
+                    .append("s.goalkeeping,s.defending,s.playmaking,s.scoring,s.injury,s.form,s.training_position,")
+                    .append("s.training_minutes,s.experience,s.tactical_discipline,s.teamwork,s.advanced_training,")
+                    .append("s.junior_level,s.junior_weeks ")
+                    .append("FROM team_player_snapshot s WHERE s.tid=? AND s.record_type=? AND s.snapshot_round=0 ")
+                    .append("AND s.round_no<").append(currentRound).append(" ")
+                    .append("AND s.").append(skillColumn).append(" IS NOT NULL ")
+                    .append("AND s.").append(skillColumn).append(">=").append(currentValue).append(" ")
+                    .append("AND s.round_no>COALESCE((SELECT MAX(s2.round_no) FROM team_player_snapshot s2 ")
+                    .append("WHERE s2.tid=s.tid AND s2.pid=s.pid AND s2.record_type=s.record_type ")
+                    .append("AND s2.snapshot_round=s.snapshot_round AND s2.round_no<").append(currentRound).append(" ")
+                    .append("AND s2.").append(skillColumn).append("<").append(currentValue)
+                    .append("),-2147483648)");
+        }
+        sql.append(" ORDER BY pid,skill_ordinal,round_no DESC,snapshot_index");
+        Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> result =
+                new LinkedHashMap<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>>();
+        try (Connection c = database.openConnection();
+             PreparedStatement query = c.prepareStatement(sql.toString())) {
+            int parameter = 1;
+            for (int i = 0; i < skillColumns.length; i++) {
+                query.setInt(parameter++, tid);
+                query.setString(parameter++, recordType);
+            }
+            try (ResultSet r = query.executeQuery()) {
+                while (r.next()) {
+                    int pid = r.getInt(1);
+                    int skillOrdinal = r.getInt(2);
+                    if (skillOrdinal < 0 || skillOrdinal >= TIPO_ENTRENAMIENTO.values().length) {
+                        throw new SQLException("Invalid near-POP skill ordinal " + skillOrdinal);
+                    }
+                    TIPO_ENTRENAMIENTO skill = TIPO_ENTRENAMIENTO.values()[skillOrdinal];
+                    Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> bySkill =
+                            result.get(Integer.valueOf(pid));
+                    if (bySkill == null) {
+                        bySkill = new EnumMap<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>(TIPO_ENTRENAMIENTO.class);
+                        result.put(Integer.valueOf(pid), bySkill);
+                    }
+                    List<TeamPlayerRecord.Snapshot> snapshots = bySkill.get(skill);
+                    if (snapshots == null) {
+                        snapshots = new ArrayList<TeamPlayerRecord.Snapshot>();
+                        bySkill.put(skill, snapshots);
+                    }
+                    TeamPlayerRecord.Snapshot row = new TeamPlayerRecord.Snapshot();
+                    row.round = getInteger(r, 4);
+                    row.age = getInteger(r, 5);
+                    row.value = getInteger(r, 6);
+                    row.condition = getInteger(r, 7);
+                    row.speed = getInteger(r, 8);
+                    row.technique = getInteger(r, 9);
+                    row.passing = getInteger(r, 10);
+                    row.goalkeeping = getInteger(r, 11);
+                    row.defending = getInteger(r, 12);
+                    row.playmaking = getInteger(r, 13);
+                    row.scoring = getInteger(r, 14);
+                    row.injury = getInteger(r, 15);
+                    row.form = getInteger(r, 16);
+                    row.trainingPosition = r.getString(17);
+                    float minutes = r.getFloat(18);
+                    row.trainingMinutes = r.wasNull() ? null : Float.valueOf(minutes);
+                    row.experience = getInteger(r, 19);
+                    row.tacticalDiscipline = getInteger(r, 20);
+                    row.teamwork = getInteger(r, 21);
+                    row.advancedTraining = r.getInt(22) != 0;
+                    row.juniorLevel = getInteger(r, 23);
+                    row.juniorWeeks = getInteger(r, 24);
+                    snapshots.add(row);
+                }
+            }
+        }
+        return result;
     }
 
     /** Reads the current roster using the caller's active update transaction. */

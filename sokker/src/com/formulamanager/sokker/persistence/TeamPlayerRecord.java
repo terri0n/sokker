@@ -262,6 +262,13 @@ public final class TeamPlayerRecord {
         return root;
     }
 
+    /** Builds a lightweight current-club training snapshot for near-POP calculations. */
+    public Jugador toTrainingSnapshotEntity(Snapshot snapshot, Usuario owner) {
+        if (snapshot == null) throw new IllegalArgumentException("A training snapshot is required");
+        if (junior) throw new IllegalStateException("Junior records do not have player near-POP training");
+        return newSnapshotEntity(snapshot, owner, null);
+    }
+
     private Jugador newSnapshotEntity(Snapshot snapshot, Usuario owner, Usuario formerOwner) {
         Jugador entity = junior ? new Juvenil(pid) : new Jugador();
         entity.setPid(Integer.valueOf(pid));

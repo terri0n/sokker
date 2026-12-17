@@ -205,9 +205,9 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
     }
 
     /**
-     * Main-table read: current player data plus at most one previous snapshot
-     * for the comparison indicators. Older training history is loaded only
-     * by the per-player expansion endpoint.
+     * Main-table read: current player data, one previous comparison snapshot,
+     * and a narrow per-skill window for near-POP indicators. Full training
+     * history remains lazy and is loaded by the per-player expansion endpoint.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
         long perfTotal = System.nanoTime();
@@ -224,12 +224,35 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
                     tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
             System.out.printf("[PERF][jugadores] DAO relacional (%d registros): %.1f ms%n", relational.size(), (System.nanoTime() - perfStage) / 1_000_000.0);
+            Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> nearPopSnapshots =
+                    Collections.emptyMap();
+            if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
+                perfStage = System.nanoTime();
+                nearPopSnapshots = dao.loadNearPopSnapshots(tid.intValue(), tipo);
+                System.out.printf("[PERF][jugadores] SQL POP cercano (%d jugadores): %.1f ms%n",
+                        nearPopSnapshots.size(), (System.nanoTime() - perfStage) / 1_000_000.0);
+            }
             perfStage = System.nanoTime();
             for (TeamPlayerRecord record : relational.values()) {
                 // The table does not need former-club accounts or transfer
                 // provenance. They are resolved lazily by leer_jugador when
                 // the user expands this player's training history.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
+                Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> snapshotsPorHabilidad =
+                        nearPopSnapshots.get(Integer.valueOf(record.pid));
+                if (snapshotsPorHabilidad != null) {
+                    HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> snapshotsCerca =
+                            new HashMap<TIPO_ENTRENAMIENTO, List<Jugador>>();
+                    for (Map.Entry<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> entry
+                            : snapshotsPorHabilidad.entrySet()) {
+                        List<Jugador> snapshots = new ArrayList<Jugador>();
+                        for (TeamPlayerRecord.Snapshot snapshot : entry.getValue()) {
+                            snapshots.add(record.toTrainingSnapshotEntity(snapshot, usuario));
+                        }
+                        snapshotsCerca.put(entry.getKey(), snapshots);
+                    }
+                    jugador.calcular_entrenamiento_cerca2(snapshotsCerca);
+                }
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
                 }
