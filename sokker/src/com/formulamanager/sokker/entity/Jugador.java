@@ -1365,13 +1365,13 @@ public class Jugador implements Comparable<Jugador> {
 					original.setDemarcacion_entrenamiento(j.getDemarcacion_entrenamiento());
 					
 					// Al pasar de la jornada 0 a la 15 (12) resto un año a la edad
-					original.setEdad(edad - (original.jornada < AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 16 == 15) || original.jornada >= AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 13 == 12) ? 1 : 0));
+					original.setEdad(Integer.valueOf(getEdadEntrenamiento()));
 		
 					original.anyadir_original(j);
 				}
 			} else {
 				original = j;
-				original.setEdad(edad - (original.jornada < AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 16 == 0) || original.jornada >= AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (original.jornada % 13 == 0) ? 1 : 0));
+				original.setEdad(Integer.valueOf(getEdadEntrenamiento()));
 			}
 		}
 	}
@@ -1882,7 +1882,7 @@ public class Jugador implements Comparable<Jugador> {
 			original = j;
 			j.setJornada(jornada - 1);
 			// Si comparo con la jornada 15, a la semana 0 se le resta un a�o. �Por qu�? Pues no lo s� pero as� funciona bien
-			j.setEdad(edad - (j.getJornada() < AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && j.getJornada() % 16 == 14 || j.getJornada() >= AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS && (j.getJornada() - AsistenteBO.JORNADA_NUEVO_SISTEMA_LIGAS) % AsistenteBO.JORNADAS_TEMPORADA == 11 ? 1 : 0));
+			j.setEdad(Integer.valueOf(getEdadEntrenamiento()));
 			j.setValor(valor);
 			j.setCondicion(condicion);
 			j.setRapidez(rapidez);
