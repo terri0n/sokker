@@ -1,0 +1,97 @@
+# Arquitectura y mapa del código
+
+## Estructura principal
+
+| Área | Ruta |
+|---|---|
+| Entidades | `sokker/src/com/formulamanager/sokker/entity/` |
+| Lógica de negocio | `sokker/src/com/formulamanager/sokker/bo/` |
+| DAOs tradicionales | `sokker/src/com/formulamanager/sokker/dao/` |
+| Persistencia SQLite | `sokker/src/com/formulamanager/sokker/persistence/` |
+| Integración y utilidades Sokker | `sokker/src/com/formulamanager/sokker/auxiliares/` |
+| Acciones web | `sokker/src/com/formulamanager/sokker/acciones/` |
+| Servlets | `sokker/src/com/formulamanager/sokker/servlets/` |
+| JSP | `sokker/WebContent/jsp/` |
+| Idiomas | `sokker/src/com/formulamanager/sokker/idiomas/` |
+| Harnesses | `.github/harness/` |
+| Android | `android/SokkerAsistente/` |
+
+## Entidades críticas
+
+### Jugador
+Archivo: `sokker/src/com/formulamanager/sokker/entity/Jugador.java`.
+
+Modelo del jugador y su evolución. Antes de cambiarlo, revisar conversiones en `TeamPlayerRecord` y `TeamPlayerDAO`, y los usos en `AsistenteDAO` y `AsistenteBO`.
+
+- `demarcacion`: etiqueta de agrupación/clasificación del Asistente.
+- `demarcacion_entrenamiento`: posición de entrenamiento de Sokker. No son intercambiables.
+- `getEdad()`: edad del estado del jugador.
+- `getEdadEntrenamiento()`: edad correspondiente al entrenamiento realizado; relevante al crear el snapshot de la semana recién terminada.
+
+### Usuario
+Archivo: `sokker/src/com/formulamanager/sokker/entity/Usuario.java`.
+
+Modelo crítico de cuenta, club, jornadas, configuración de entrenamiento, preferencias y compartición. Preservar todos los datos al modificar persistencia y verificar round-trip.
+
+## Lógica de negocio
+
+- `bo/AsistenteBO.java`: coordinación de carga y actualización del equipo, entrenamiento y jornadas.
+- `bo/JugadorBO.java`: operaciones de jugadores.
+- `bo/UsuarioBO.java`: operaciones de usuarios.
+- `bo/EquipoBO.java`: equipo y entrenamiento.
+- `bo/GrupoBO.java`: agrupación de jugadores.
+- `bo/FactorxBO.java` y `FactorxJugadorBO.java`: Factor X.
+- `bo/NtdbBO.java`: NTDB.
+
+Los DAOs tradicionales y los DAOs SQLite no son intercambiables sin revisar el flujo de lectura/escritura y la fase de migración.
+
+## Persistencia
+
+Ver [DATABASE.md](DATABASE.md) para inventario y modelo de datos.
+
+Puntos de entrada:
+- `SqlitePersistence.configure()`: configura y activa bases existentes.
+- `SqlitePersistence.initialize()`: inicialización explícita de esquemas.
+- `SqlitePersistence.migrateLegacy()`: migración explícita desde properties.
+- `AsistenteUpdateDAO.saveTyped()`: guardado atómico de los conjuntos del equipo.
+- `TeamPlayerDAO`: persistencia tipada de jugadores/juveniles e históricos.
+- `UserDAO`: usuarios, cuentas y configuración.
+
+La regla de autorización previa para cualquier cambio de BD está en [WORKING_RULES.md](WORKING_RULES.md).
+
+## Integración con Sokker
+
+- Transporte HTTP/API: `sokker/src/com/formulamanager/sokker/auxiliares/SokkerApiHttp.java`.
+- Navegación, sesión y compatibilidad heredada: `.../auxiliares/Navegador.java`.
+- Adaptadores XML heredados: clases `Sokker*Xml*` y `SokkerXmlCompat.java`.
+- Documentación oficial actual: https://sokker.org/api/doc.
+
+Preferir los endpoints JSON actuales. Comprobar estructura, nombres, tipos, nulls, campos opcionales y listas vacías. La jornada actual se obtiene mediante el endpoint moderno correspondiente (`/api/current`). No asumir equivalencia exacta entre JSON y XML.
+
+## Web
+
+- Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
+- Migración SQLite: `.../servlets/MigracionSqliteServlet.java`.
+- Administración BD: `.../servlets/AdminDatabaseServlet.java`.
+- Acciones del asistente: `sokker/src/com/formulamanager/sokker/acciones/asistente/`.
+- JSP principal: `sokker/WebContent/jsp/asistente/`.
+- Juveniles: `sokker/WebContent/jsp/juniors/`.
+- Factor X: `sokker/WebContent/jsp/factorx/`.
+
+## Internacionalización
+
+Recursos: `sokker/src/com/formulamanager/sokker/idiomas/ApplicationResources_*.properties`.
+
+Al modificar traducciones, revisar Java, JSP y todos los idiomas disponibles, mantener las mismas claves y comprobar codificación/caracteres especiales. Para eslovaco, revisar también `ntdb_menu.jsp` cuando la funcionalidad lo implique.
+
+## Pruebas y harnesses
+
+Los harnesses están en `.github/harness/`. Localizar por dominio; entre los más relevantes:
+- Persistencia/round-trip: `PersistenceRoundTrip.java`, `JugadorPersistenceContractHarness.java`, `SqliteUserRoundTripHarness.java`.
+- Jugadores y grupos: `TeamPlayerRelationalHarness.java`, `TeamPlayerRecordDatasetHarness.java`, `SqlitePlayerGroupHarness.java`.
+- Actualización/traspasos: `AsistenteUpdateAtomicityHarness.java`, `AsistenteTransferProvenanceHarness.java`, `FormerClubHistoryPersistenceHarness.java`.
+- Edad/entrenamiento: `TrainingAgeBoundaryHarness.java`, `TrainingAgeSeasonRepairHarness.java`.
+- API: `CurrentApiHarness.java`, `ApiTransportHarness.java`.
+- Idiomas: `I18nParityHarness.java`.
+
+Ejecutar harnesses con bases temporales. Nunca apuntarlos a la BD productiva.
