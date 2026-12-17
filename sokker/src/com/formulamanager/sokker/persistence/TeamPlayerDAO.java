@@ -346,7 +346,15 @@ public final class TeamPlayerDAO {
                 "form=excluded.form,training_position=excluded.training_position,training_minutes=excluded.training_minutes," +
                 "experience=excluded.experience,tactical_discipline=excluded.tactical_discipline,teamwork=excluded.teamwork," +
                 "advanced_training=excluded.advanced_training,junior_level=excluded.junior_level,junior_weeks=excluded.junior_weeks";
-        try (PreparedStatement core = c.prepareStatement(coreSql);
+        try (PreparedStatement deactivateMissing = c.prepareStatement(
+                     "INSERT INTO team_player_record_visibility(tid,pid,record_type,snapshot_round,active) " +
+                     "SELECT tid,pid,record_type,snapshot_round,0 FROM team_player_relational " +
+                     "WHERE tid=? AND record_type=? AND snapshot_round=0 " +
+                     "ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE SET active=0");
+             PreparedStatement activate = c.prepareStatement(
+                     "INSERT INTO team_player_record_visibility(tid,pid,record_type,snapshot_round,active) " +
+                     "VALUES(?,?,?,0,1) ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE SET active=1");
+             PreparedStatement core = c.prepareStatement(coreSql);
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
@@ -357,6 +365,9 @@ public final class TeamPlayerDAO {
              PreparedStatement extension = c.prepareStatement(
                      "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
                      "VALUES(?,?,?,0,?,?,?)")) {
+            deactivateMissing.setInt(1, tid);
+            deactivateMissing.setString(2, recordType);
+            deactivateMissing.executeUpdate();
             for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
                 TeamPlayerRecord record = entry.getValue();
                 if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
@@ -364,6 +375,8 @@ public final class TeamPlayerDAO {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
                 }
+                activate.setInt(1, tid); activate.setInt(2, record.pid); activate.setString(3, recordType);
+                activate.executeUpdate();
                 core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
                 setInteger(core, 7, record.countryId);
@@ -876,8 +889,11 @@ public final class TeamPlayerDAO {
                     "p.bot,p.edition,p.field_player,p.player_tid" +
                     (includeJuniorTalent ? ",j.pid,j.first_round,j.last_round,j.talent_slope " : " ") +
                     "FROM team_player_relational p " +
+                    "LEFT JOIN team_player_record_visibility v ON v.tid=p.tid AND v.pid=p.pid " +
+                    "AND v.record_type=p.record_type AND v.snapshot_round=p.snapshot_round " +
+
                     (includeJuniorTalent ? "LEFT JOIN junior_summary j ON j.tid=p.tid AND j.name=p.name " : "") +
-                    "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? " +
+                    "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? AND COALESCE(v.active,1)=1 " +
                     (onlyPid == null ? "" : "AND p.pid=? ") + "ORDER BY p.pid";
             try (PreparedStatement coreQuery = c.prepareStatement(coreSql)) {
                 int coreParameterIndex = 1;
