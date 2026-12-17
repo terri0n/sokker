@@ -153,6 +153,12 @@ public final class TeamPlayerDAO {
                         + " for TID " + tid);
         }
 
+        boolean legacyVisibilityTable;
+        try (PreparedStatement table = c.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_record_visibility'");
+             ResultSet result = table.executeQuery()) {
+            legacyVisibilityTable = result.next();
+        }
         try (java.sql.Statement pragma = c.createStatement()) {
             pragma.execute("PRAGMA defer_foreign_keys=ON");
         }
@@ -177,6 +183,11 @@ public final class TeamPlayerDAO {
             updateRecordType(c, "team_player_snapshot", tid, pid.intValue(), sourceType, targetType);
             updateRecordType(c, "team_player_snapshot_extension", tid, pid.intValue(), sourceType, targetType);
             updateRecordType(c, "team_junior_snapshot", tid, pid.intValue(), sourceType, targetType);
+            // Existing installations may still have the retired visibility table.
+            // It is no longer read or written as application state, but its FK
+            // must follow the parent key until that legacy table is retired separately.
+            if (legacyVisibilityTable)
+                updateRecordType(c, "team_player_record_visibility", tid, pid.intValue(), sourceType, targetType);
         }
     }
 
