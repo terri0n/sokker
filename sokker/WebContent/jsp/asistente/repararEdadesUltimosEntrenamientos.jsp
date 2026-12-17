@@ -1,6 +1,7 @@
 <%@ page import="java.io.File" %>
 <%@ page import="java.io.IOException" %>
 <%@ page import="java.util.ArrayList" %>
+<%@ page import="java.util.Calendar" %>
 <%@ page import="java.util.LinkedHashMap" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.Map" %>
@@ -37,15 +38,29 @@
         return Integer.valueOf(latestAge + seasonIndex(snapshotWeek) - seasonIndex(latestWeek));
     }
 
+    private long startOfTodayMillis() {
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        return today.getTimeInMillis();
+    }
+
     private RepairSummary repairDatabase(File databaseFile) throws IOException {
         if (databaseFile == null || !databaseFile.isFile())
             throw new IOException("No existe la base de datos SQLite de Asistente");
         TeamPlayerDAO dao = new TeamPlayerDAO(new SqliteDatabase(databaseFile, true));
         List<Integer> tids;
+        long startOfToday = startOfTodayMillis();
+        long startOfTomorrow = startOfToday + 24L * 60L * 60L * 1000L;
         try {
-            tids = dao.listTeamIds();
+            // team_player_document.updated_at is written when the current PLAYER
+            // dataset is saved. Use the server's local day and exclude older
+            // teams, backups, and national-team datasets.
+            tids = dao.listTeamIdsUpdatedBetween(startOfToday, startOfTomorrow);
         } catch (java.sql.SQLException e) {
-            throw new IOException("No se pueden listar los equipos de SQLite", e);
+            throw new IOException("No se pueden listar los equipos actualizados hoy en SQLite", e);
         }
 
         RepairSummary summary = new RepairSummary();
@@ -269,6 +284,7 @@
 
 <h2>Reparar edades históricas de entrenamientos</h2>
 <p>Herramienta puntual de administración. Está pensada para ejecutarse manualmente y retirarse después.</p>
+<p>Solo procesa clubes cuya plantilla actual se haya guardado hoy, según la zona horaria local del servidor. Los equipos actualizados en otros días quedan intactos.</p>
 <p>Para cada jugador toma como edad válida la de su última semana guardada, siempre que sea 1210, 1209 o 1208.</p>
 <p>La semana de referencia conserva su edad en toda su temporada. A partir de ahí reconstruye hacia atrás todos los snapshots existentes hasta la semana 976, restando un año únicamente al cruzar cada límite de temporada de 13 semanas.</p>
 <p>No modifica la semana 975 ni ninguna anterior, no inventa snapshots ausentes y no toca otros campos.</p>
