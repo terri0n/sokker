@@ -309,7 +309,7 @@ public final class TeamPlayerDAO {
 
 
     /**
-     * Incremental weekly save. Existing snapshots before lastUpdatedRound are
+     * Incremental team save. Existing snapshots before lastUpdatedRound are
      * immutable: neither their rows nor their extension rows are updated,
      * deleted, or reinserted. Missing historical rounds are appended with a
      * stable physical index; readers order by round_no, not by that index.
@@ -350,9 +350,6 @@ public final class TeamPlayerDAO {
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
-                     "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0");
-             PreparedStatement maxIndexQuery = c.prepareStatement(
-                     "SELECT COALESCE(MAX(snapshot_index),-1) FROM team_player_snapshot " +
                      "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0");
              PreparedStatement deleteExtensions = c.prepareStatement(
                      "DELETE FROM team_player_snapshot_extension WHERE tid=? AND pid=? AND record_type=? " +
