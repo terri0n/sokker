@@ -111,6 +111,13 @@ public final class TrainingAgeBoundaryHarness {
         String updateDao = read("sokker/src/com/formulamanager/sokker/persistence/AsistenteUpdateDAO.java");
         require(updateDao.contains("users.saveWithinTransaction(connection, user)"),
                 "The update marker must be committed atomically with the player snapshots");
+        require(updateDao.contains("lastUpdatedRound"),
+                "The previous update marker must define the first mutable training round");
+        require(updateDao.contains("preserveClosedPlayerSnapshots"),
+                "Closed player snapshots must be restored from the persisted pre-update state");
+        String records = read("sokker/src/com/formulamanager/sokker/persistence/TeamPlayerRecord.java");
+        require(records.contains("snapshot.round.intValue() < lastUpdatedRound"),
+                "Persisted snapshots before the update marker must remain unchanged");
     }
 
     private static void newlyCreatedHistoricalSnapshotUsesItsOwnAge() throws Exception {
