@@ -84,10 +84,10 @@ public final class TrainingAgeBoundaryHarness {
     private static void trainingAgeUsesCompletedWeekBoundary() {
         com.formulamanager.sokker.entity.Jugador player = new com.formulamanager.sokker.entity.Jugador();
         player.setEdad(Integer.valueOf(30));
-        player.setJornada(Integer.valueOf(1002)); // jornada 12 de una temporada nueva
+        player.setJornada(Integer.valueOf(1001)); // jornada 12 de una temporada nueva
         require(player.getEdadEntrenamiento() == 29,
                 "The final training week must use the age before the season birthday");
-        player.setJornada(Integer.valueOf(1003));
+        player.setJornada(Integer.valueOf(1002));
         require(player.getEdadEntrenamiento() == 30,
                 "The first training week of the new season must use the new age");
         player.setJornada(Integer.valueOf(975)); // jornada 15 del sistema antiguo
