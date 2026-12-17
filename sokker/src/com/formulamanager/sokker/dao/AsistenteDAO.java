@@ -507,7 +507,8 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 					Jugador jug_semana = j.buscar_jornada(week);
 					if (jug_semana == null) {
 						// Si la semana es nueva, lo creamos
-						jug_semana = new Jugador(j.getPid(), j.getNombre(), j.getEdad(), valor, tid, usuario);
+						Integer edadSemana = AsistenteBO.calcular_edad_jornada(j, week);
+						jug_semana = new Jugador(j.getPid(), j.getNombre(), edadSemana == null ? j.getEdad() : edadSemana, valor, tid, usuario);
 						jug_semana.setJornada(week);
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
