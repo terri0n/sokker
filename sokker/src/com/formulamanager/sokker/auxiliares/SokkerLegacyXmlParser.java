@@ -35,8 +35,9 @@ public final class SokkerLegacyXmlParser {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(false);
-            // Sokker incluye DOCTYPE en algunos XML legacy. Se permite la declaración,
-            // pero nunca se resuelven DTD ni entidades externas.
+            // Sokker incluye DOCTYPE en algunos XML legacy. La declaración no aporta
+            // datos usados por SA: se elimina antes del parseo para tolerar DOCTYPE
+            // malformados del servidor y evitar cualquier resolución de DTD externa.
             factory.setFeature("http://javax.xml.XMLConstants/feature/secure-processing", true);
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
@@ -52,7 +53,7 @@ public final class SokkerLegacyXmlParser {
 
             javax.xml.parsers.DocumentBuilder builder = factory.newDocumentBuilder();
             builder.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
-            NodeList nodes = builder.parse(new InputSource(new StringReader(xml)))
+            NodeList nodes = builder.parse(new InputSource(new StringReader(withoutDoctype(xml))))
                     .getElementsByTagName(elementName);
 
             List<Map<String, String>> result = new ArrayList<Map<String, String>>(nodes.getLength());
@@ -72,6 +73,42 @@ public final class SokkerLegacyXmlParser {
         } catch (ParserConfigurationException | SAXException e) {
             throw new IOException("Invalid Sokker XML", e);
         }
+    }
+
+    /**
+     * Removes the complete DOCTYPE declaration without interpreting its
+     * PUBLIC/SYSTEM identifiers or internal subset. Quotes and internal-subset
+     * brackets are tracked so a '>' inside either cannot end the declaration.
+     */
+    private static String withoutDoctype(String xml) throws IOException {
+        int start = -1;
+        for (int i = 0; i <= xml.length() - 9; i++) {
+            if (xml.regionMatches(true, i, "<!DOCTYPE", 0, 9)) {
+                start = i;
+                break;
+            }
+        }
+        if (start < 0) return xml;
+
+        char quote = 0;
+        int subsetDepth = 0;
+        for (int i = start + 9; i < xml.length(); i++) {
+            char c = xml.charAt(i);
+            if (quote != 0) {
+                if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '\'' || c == '"') {
+                quote = c;
+            } else if (c == '[') {
+                subsetDepth++;
+            } else if (c == ']') {
+                if (subsetDepth > 0) subsetDepth--;
+            } else if (c == '>' && subsetDepth == 0) {
+                return xml.substring(0, start) + xml.substring(i + 1);
+            }
+        }
+        throw new IOException("Unterminated Sokker DOCTYPE declaration");
     }
 
     private static void setAttributeIfSupported(DocumentBuilderFactory factory, String name, Object value) {
