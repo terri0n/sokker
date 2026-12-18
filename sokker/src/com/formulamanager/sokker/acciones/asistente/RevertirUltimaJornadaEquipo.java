@@ -44,10 +44,13 @@ public class RevertirUltimaJornadaEquipo extends SERVLET_ASISTENTE {
             java.io.File databaseFile = SqlitePersistence.getAsistenteDatabaseFile();
             if (databaseFile == null) throw new IOException("SQLite Asistente no está configurado.");
             TeamRoundRepairDAO repair = new TeamRoundRepairDAO(new SqliteDatabase(databaseFile, true));
-            Integer expectedRound = usuario.getDef_jornada();
-            if (expectedRound == null || expectedRound.intValue() <= 0)
-                throw new IOException("La cuenta actual no tiene una jornada válida para confirmar la reparación.");
-            TeamRoundRepairDAO.Result result = repair.revertLatestRound(tid, expectedRound.intValue());
+            int expectedRound;
+            try {
+                expectedRound = Integer.parseInt(request.getParameter("expected_round"));
+            } catch (Exception invalidRound) {
+                throw new IOException("La confirmación no contiene una jornada válida.", invalidRound);
+            }
+            TeamRoundRepairDAO.Result result = repair.revertLatestRound(tid, expectedRound);
 
             // Keep the current in-memory session aligned with the persisted account.
             usuario.setDef_jornada(Math.min(usuario.getDef_jornada(), result.getNewRound()));
