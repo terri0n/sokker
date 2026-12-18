@@ -2,11 +2,8 @@ package com.formulamanager.sokker.auxiliares;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
-import com.gargoylesoftware.htmlunit.StringWebResponse;
 import com.gargoylesoftware.htmlunit.WebClient;
 import com.gargoylesoftware.htmlunit.xml.XmlPage;
 
@@ -319,39 +315,4 @@ public final class SokkerXmlCompat {
 	}
 
 
-	private static List<Object> allPlayers(Object lineup) {
-		List<Object> result = new ArrayList<Object>();
-		result.addAll(cast(list(lineup, "homePlayers", "home.players", "lineup.homePlayers")));
-		result.addAll(cast(list(lineup, "awayPlayers", "away.players", "lineup.awayPlayers")));
-		return result;
-	}
-
-	private static List<Object> cast(List<?> values) {
-		List<Object> result = new ArrayList<Object>();
-		result.addAll(values);
-		return result;
-	}
-
-	private static Object findPlayer(Object root, Integer id) {
-		if (root instanceof Map<?, ?>) {
-			Integer candidate = integer(root, "id", "player.id", "playerID");
-			if (id.equals(candidate)) {
-				return root;
-			}
-			for (Object child : ((Map<?, ?>) root).values()) {
-				Object found = findPlayer(child, id);
-				if (found != null) {
-					return found;
-				}
-			}
-		} else if (root instanceof List<?>) {
-			for (Object child : (List<?>) root) {
-				Object found = findPlayer(child, id);
-				if (found != null) {
-					return found;
-				}
-			}
-		}
-		return null;
-	}
 }
