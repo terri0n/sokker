@@ -45,7 +45,7 @@ public final class UserScoutHarness {
         scouts.deleteReferences("scout");
         require(scouts.loadOwners("scout").isEmpty(),
                 "Deleting a scout account must remove incoming relationships");
-        require("".equals(scouts.loadOutgoing("scout2")),
+        require("".equals(scouts.loadOutgoing("owner")),
                 "Removing an incoming edge must not delete the owner's configured list");
         users.delete("owner");
         require(scouts.loadOutgoing("owner") == null,
