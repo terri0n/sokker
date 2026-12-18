@@ -128,6 +128,20 @@ La tabla antigua `team_player_record_visibility` tampoco aparece en el inventari
 
 Estas discrepancias se documentan para guiar la revisión. **No autorizan a cambiar el DDL ni a ejecutar operaciones de BD.**
 
+## Reparación administrativa de la última jornada
+
+La acción `/asistente/revertir_ultima_jornada_equipo` está reservada a administradores y toma el conjunto de datos activo desde `Usuario.def_tid`. Esto permite distinguir el equipo personal de la selección nacional.
+
+La reparación:
+- crea y verifica un backup SQLite antes de abrir la transacción;
+- identifica cuentas reales cuyo `app_user_account.default_tid` coincide con el `def_tid` seleccionado;
+- elimina únicamente los snapshots de la jornada global máxima en `team_player_snapshot` con `snapshot_round=0`, junto con sus extensiones y, si existe, la tabla auxiliar juvenil;
+- elimina la configuración y extensiones de entrenamiento de esa jornada para las cuentas que seleccionan ese conjunto;
+- retrocede el marcador de jornada de cada cuenta sin adelantar cuentas que ya estuvieran retrasadas;
+- ejecuta las escrituras dentro de una transacción y revierte todo ante cualquier inconsistencia.
+
+No elimina registros principales de jugadores/juveniles, históricos anteriores, snapshots de otras generaciones ni datos de otro `tid`. Las cuentas de prueba no participan. La acción requiere confirmación POST y comprobación de permisos de administrador en servidor.
+
 ## Migración y preservación de datos
 
 Los ficheros `.properties` antiguos sirven como origen de importación/compatibilidad. Tras la migración, la persistencia de jugadores y usuarios es relacional. Al cambiar importación o persistencia:
