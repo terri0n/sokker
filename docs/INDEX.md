@@ -52,7 +52,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 1. Leer [WORKING_RULES.md](WORKING_RULES.md) antes de cualquier cambio con impacto en persistencia.
 2. **No modificar ninguna BD sin consultar primero al usuario y recibir autorización explícita.**
 3. La rama acordada es `feature/sqlite-client-sync-full-migration`; no trabajar en `main` ni fusionar sin orden expresa.
-4. Jugadores y juveniles comparten tablas relacionales y snapshots; se diferencian mediante `record_type`. No asumir tablas junior independientes.
+4. Jugadores y juveniles comparten tablas relacionales y snapshots; `record_type` solo clasifica el registro y no forma parte de su clave de identidad. No asumir tablas junior independientes.
 5. No reescribir snapshots de jornadas cerradas durante actualizaciones ordinarias.
 6. Mantener compatibilidad e integridad de `Jugador`, `Usuario` y propiedades desconocidas.
 
