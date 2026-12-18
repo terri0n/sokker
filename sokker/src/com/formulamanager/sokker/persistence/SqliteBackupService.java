@@ -234,7 +234,7 @@ public final class SqliteBackupService {
                 }
             }
 
-            statement.execute("BEGIN");
+            connection.setAutoCommit(false);
             boolean committed = false;
             try {
                 try (ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
@@ -251,12 +251,13 @@ public final class SqliteBackupService {
                     output.closeEntry();
                 }
                 verifyCompressedSnapshot(compressed, entryName);
-                statement.execute("COMMIT");
+                connection.commit();
                 committed = true;
             } finally {
                 if (!committed) {
-                    try { statement.execute("ROLLBACK"); } catch (SQLException ignored) {}
+                    try { connection.rollback(); } catch (SQLException ignored) {}
                 }
+                connection.setAutoCommit(true);
             }
         }
     }
