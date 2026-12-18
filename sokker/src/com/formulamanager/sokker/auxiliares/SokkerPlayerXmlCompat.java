@@ -22,8 +22,11 @@ public final class SokkerPlayerXmlCompat {
     public static XmlPage getXmlPage(WebClient navegador, String url)
             throws FailingHttpStatusCodeException, MalformedURLException, IOException {
         String prefix = AsistenteBO.SOKKER_URL + "/xml/player-";
-        if (!url.startsWith(prefix) || !url.endsWith(".xml")) {
+        if (!url.startsWith(prefix)) {
             return null;
+        }
+        if (!url.endsWith(".xml")) {
+            throw new IOException("Invalid player compatibility URL: " + url);
         }
 
         Integer pid;
