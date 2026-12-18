@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
+import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
@@ -262,6 +263,12 @@ public final class TeamPlayerRecord {
         Jugador parent = root;
         for (int i = 1; i < snapshots.size(); i++) {
             Jugador previous = newSnapshotEntity(snapshots.get(i), owner, formerOwner);
+            if (!junior) {
+                // Stored ages are source data. Rebuild the effective training age in
+                // memory from the latest snapshot, without rewriting the persisted age.
+                Integer trainingAge = AsistenteBO.calcular_edad_jornada(root, previous.getJornada().intValue());
+                if (trainingAge != null) previous.setEdadCalculada(trainingAge);
+            }
             parent.setOriginal(previous);
             parent = previous;
         }
@@ -361,7 +368,7 @@ public final class TeamPlayerRecord {
     private static Snapshot fromEntitySnapshot(Jugador entity) {
         Snapshot data = new Snapshot();
         data.round = entity.getJornada();
-        data.age = entity.getEdad();
+        data.age = entity.getEdadPersistida();
         data.value = entity.getValor();
         data.condition = entity.getCondicion();
         data.speed = entity.getRapidez();
