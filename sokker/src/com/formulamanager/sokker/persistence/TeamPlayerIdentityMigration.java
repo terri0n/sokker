@@ -191,16 +191,22 @@ final class TeamPlayerIdentityMigration {
     }
 
     private static boolean hasIdentityProtection(Connection c) throws SQLException {
+        boolean tidInPrimaryKey = false;
+        boolean pidInPrimaryKey = false;
+        boolean roundInPrimaryKey = false;
         boolean recordTypeInPrimaryKey = false;
         try (Statement s = c.createStatement();
              ResultSet r = s.executeQuery("PRAGMA table_info(team_player_relational)")) {
             while (r.next()) {
-                if ("record_type".equalsIgnoreCase(r.getString("name")) && r.getInt("pk") > 0) {
-                    recordTypeInPrimaryKey = true;
-                    break;
-                }
+                if (r.getInt("pk") <= 0) continue;
+                String name = r.getString("name");
+                if ("tid".equalsIgnoreCase(name)) tidInPrimaryKey = true;
+                if ("pid".equalsIgnoreCase(name)) pidInPrimaryKey = true;
+                if ("snapshot_round".equalsIgnoreCase(name)) roundInPrimaryKey = true;
+                if ("record_type".equalsIgnoreCase(name)) recordTypeInPrimaryKey = true;
             }
         }
+        if (!tidInPrimaryKey || !pidInPrimaryKey || !roundInPrimaryKey) return false;
         if (!recordTypeInPrimaryKey) return true;
         try (Statement s = c.createStatement();
              ResultSet r = s.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' " +
