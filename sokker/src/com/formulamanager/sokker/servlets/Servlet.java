@@ -290,8 +290,18 @@ public class Servlet extends SERVLET_ASISTENTE {
 	 * Solo conf�o en el env�o si la diferencia de timestamp es menor que 5000
 	 */
 	public void ip(HttpServletRequest request, HttpServletResponse response, Usuario nul) {
-		if (new Date().getTime() - (Long)request.getSession().getAttribute("timestamp") < 5000) {
-			request.getSession().setAttribute("ip", request.getParameter("ip"));
+		Object timestampValue = request.getSession().getAttribute("timestamp");
+		if (!(timestampValue instanceof Long)) return;
+
+		long elapsed = new Date().getTime() - ((Long) timestampValue).longValue();
+		if (elapsed < 0 || elapsed >= 5000) return;
+
+		String ip = request.getParameter("ip");
+		if (ip != null) {
+			ip = ip.trim();
+			if (ip.length() > 0 && !"unknown".equalsIgnoreCase(ip) && ip.indexOf(',') < 0) {
+				request.getSession().setAttribute("ip", ip);
+			}
 		}
 	}
 
