@@ -157,6 +157,11 @@ public abstract class Navegador {
 					return (P) paginaJson;
 				}
 
+				paginaJson = SokkerXmlCompat.getXmlPage(this, url);
+				if (paginaJson != null) {
+					return (P) paginaJson;
+				}
+
 				if ((AsistenteBO.SOKKER_URL + "/xml/juniors.xml").equals(url)) {
 					if (paginaJuniors != null) {
 						return (P) paginaJuniors;
