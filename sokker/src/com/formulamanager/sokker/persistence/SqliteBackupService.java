@@ -25,9 +25,9 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Consistent SQLite online backup and bounded-size email attachments.
- * The database is streamed directly into a compressed temporary ZIP while an
- * SQLite read transaction prevents concurrent commits. Only numbered,
- * compressed backup parts are placed beside the database.
+ * The database is streamed directly into ZIP-compressed, email-sized fragments
+ * while an SQLite read transaction prevents concurrent commits. No intermediate
+ * uncompressed database or complete ZIP file is created.
  */
 public final class SqliteBackupService {
     public static final long MAX_EMAIL_PART_BYTES = 20L * 1024L * 1024L;
