@@ -121,15 +121,15 @@ public final class TeamPlayerIdentityMigrationHarness {
             statement.execute("INSERT INTO team_player_relational VALUES(1,100,'PLAYER_HISTORY',0)");
             statement.execute("INSERT INTO team_player_relational VALUES(1,101,'PLAYER_HISTORY',0)");
             statement.execute("INSERT INTO team_player_relational VALUES(1,100,'PLAYER',1)");
-            statement.execute("INSERT INTO team_player_relational VALUES(1,102,'PLAYER',0)");
+            statement.execute("INSERT INTO team_player_relational VALUES(1,102,'PLAYER',1)");
             statement.execute("INSERT INTO team_player_relational VALUES(1,103,'PLAYER',0)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,100,'PLAYER',0,0,1220,20)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,100,'PLAYER',0,1,1221,21)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,100,'PLAYER_HISTORY',0,0,1220,19)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,101,'PLAYER_HISTORY',0,0,1220,18)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,100,'PLAYER',1,0,1220,20)");
-            statement.execute("INSERT INTO team_player_snapshot VALUES(1,102,'PLAYER',0,0,1220,20)");
-            statement.execute("INSERT INTO team_player_snapshot VALUES(1,102,'PLAYER',0,1,1221,21)");
+            statement.execute("INSERT INTO team_player_snapshot VALUES(1,102,'PLAYER',1,0,1220,20)");
+            statement.execute("INSERT INTO team_player_snapshot VALUES(1,102,'PLAYER',1,1,1221,21)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,103,'PLAYER',0,0,1220,19)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,103,'PLAYER',0,1,1220,20)");
             statement.execute("INSERT INTO team_player_snapshot VALUES(1,103,'PLAYER',0,2,1221,21)");
