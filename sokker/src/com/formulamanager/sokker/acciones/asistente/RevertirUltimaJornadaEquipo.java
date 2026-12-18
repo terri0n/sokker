@@ -53,12 +53,15 @@ public class RevertirUltimaJornadaEquipo extends SERVLET_ASISTENTE {
             TeamRoundRepairDAO.Result result = repair.revertLatestRound(tid, expectedRound);
 
             // Keep the current in-memory session aligned with the persisted account.
-            usuario.setDef_jornada(Math.min(usuario.getDef_jornada(), result.getNewRound()));
+            Integer sessionRound = usuario.getDef_jornada();
+            if (sessionRound != null)
+                usuario.setDef_jornada(Math.min(sessionRound.intValue(), result.getNewRound()));
             FlashMessage.successText(request, destination,
                     "Equipo " + tid + ": eliminada la jornada global " + result.getRemovedRound()
                     + " (" + result.getRemovedSnapshots() + " snapshots); "
-                    + result.getAffectedAccounts() + " cuentas retrocedidas a "
-                    + result.getNewRound() + ". Backup creado antes de la operación.");
+                    + result.getAffectedAccounts() + " cuentas del contexto procesadas. "
+                    + "El marcador de actualización no se ha adelantado en cuentas que ya iban retrasadas. "
+                    + "Backup creado antes de la operación.");
             try {
                 _log(request, "Revertida jornada " + result.getRemovedRound() + " del tid " + tid
                         + "; cuentas=" + result.getAffectedAccounts()
