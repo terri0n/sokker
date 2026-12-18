@@ -439,6 +439,8 @@ public final class TeamPlayerDAO {
                 "advanced_training=excluded.advanced_training,junior_level=excluded.junior_level,junior_weeks=excluded.junior_weeks";
         try (PreparedStatement core = c.prepareStatement(coreSql);
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
+             PreparedStatement existingType = c.prepareStatement(
+                     "SELECT record_type FROM team_player_relational WHERE tid=? AND pid=? AND snapshot_round=0");
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
                      "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0 AND round_no>=?");
@@ -695,6 +697,15 @@ public final class TeamPlayerDAO {
                         || record.junior != juniorRecordType) {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
+                }
+                existingType.setInt(1, tid);
+                existingType.setInt(2, record.pid);
+                try (ResultSet existing = existingType.executeQuery()) {
+                    if (existing.next() && !recordType.equals(existing.getString(1))) {
+                        throw new SQLException("PID " + record.pid + " already exists in "
+                                + existing.getString(1) + " for TID " + tid
+                                + "; reconcile the record type before saving " + recordType);
+                    }
                 }
                 core.setInt(1, tid);
                 core.setInt(2, record.pid);
