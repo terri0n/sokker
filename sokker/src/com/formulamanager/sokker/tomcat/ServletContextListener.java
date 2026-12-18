@@ -85,12 +85,15 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
             public void run() {
                 long started = System.currentTimeMillis();
                 try {
-                    SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
-                    System.out.println("Persistencia SQLite inicializada en "
-                            + (System.currentTimeMillis() - started) + " ms: "
-                            + SqlitePersistence.getAsistenteDatabaseFile() + " / "
-                            + SqlitePersistence.getFactorxDatabaseFile());
                     synchronized (lifecycleLock) {
+                        // Serialize startup with contextDestroyed so a delayed worker
+                        // cannot configure SQLite after the web application has stopped.
+                        if (stopping) return;
+                        SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
+                        System.out.println("Persistencia SQLite inicializada en "
+                                + (System.currentTimeMillis() - started) + " ms: "
+                                + SqlitePersistence.getAsistenteDatabaseFile() + " / "
+                                + SqlitePersistence.getFactorxDatabaseFile());
                         if (!stopping) startScheduledWorker();
                     }
                 } catch (Exception e) {
