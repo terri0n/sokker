@@ -2284,10 +2284,11 @@ System.out.println("Limpiando selección " + tid);
 	}
 
 	/**
-	 * Calcula la edad de un snapshot de entrenamiento a partir del jugador
-	 * actual. Solo se aplica al calendario moderno de temporadas de 13 semanas.
-	 * Las jornadas ya cerradas no se recalculan: este método se usa al crear
-	 * snapshots que todavía no existen en memoria.
+	 * Calcula la edad efectiva de un snapshot de entrenamiento a partir del
+	 * jugador de referencia. Solo se aplica al calendario moderno de temporadas
+	 * de 13 semanas. Puede usarse para construir snapshots nuevos o para obtener
+	 * la edad efectiva en memoria; nunca debe persistir una corrección de jornadas
+	 * cerradas por este cálculo.
 	 */
 	public static Integer calcular_edad_jornada(Jugador referencia, int jornada) {
 		if (referencia == null || referencia.getJornada() == null || referencia.getEdad() == null) return null;
