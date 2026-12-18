@@ -422,7 +422,7 @@ public final class TeamPlayerDAO {
                 "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
                 "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
-                "ON CONFLICT(tid,pid,snapshot_round) DO UPDATE SET " +
+                "ON CONFLICT DO UPDATE SET " +
                 "is_junior=excluded.is_junior,name=excluded.name,assistant_demarcation=excluded.assistant_demarcation," +
                 "country_id=excluded.country_id,updated_at=excluded.updated_at,updated=excluded.updated," +
                 "cards=excluded.cards,national_team=excluded.national_team,injury=excluded.injury," +
@@ -434,7 +434,7 @@ public final class TeamPlayerDAO {
                 "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
                 "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
                 "junior_level,junior_weeks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
-                "ON CONFLICT(tid,pid,snapshot_round,snapshot_index) DO UPDATE SET " +
+                "ON CONFLICT DO UPDATE SET " +
                 "round_no=excluded.round_no,age=excluded.age,value=excluded.value,condition_skill=excluded.condition_skill," +
                 "speed=excluded.speed,technique=excluded.technique,passing=excluded.passing,goalkeeping=excluded.goalkeeping," +
                 "defending=excluded.defending,playmaking=excluded.playmaking,scoring=excluded.scoring,injury=excluded.injury," +
