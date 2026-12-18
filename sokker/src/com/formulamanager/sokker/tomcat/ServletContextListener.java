@@ -39,94 +39,105 @@ import com.gargoylesoftware.htmlunit.WebClient;
  */
 @WebListener
 public class ServletContextListener implements javax.servlet.ServletContextListener {
+    private static final String STARTUP_ERROR_ATTRIBUTE =
+            ServletContextListener.class.getName() + ".startupError";
+    private final Object lifecycleLock = new Object();
+    private volatile Thread startupWorker;
     private volatile Thread scheduledWorker;
+    private volatile boolean stopping;
 
-	/**
-     * Default constructor. 
-     */
     public ServletContextListener() {
-
     }
 
-	/**
-     * @see ServletContextListener#contextDestroyed(ServletContextEvent)
-     */
-    public void contextDestroyed(ServletContextEvent arg0)  {
-        Thread worker = scheduledWorker;
-        scheduledWorker = null;
-        if (worker == null) {
-            SqlitePersistence.shutdown();
-            return;
+    public void contextDestroyed(ServletContextEvent event) {
+        Thread startup;
+        Thread scheduled;
+        synchronized (lifecycleLock) {
+            stopping = true;
+            startup = startupWorker;
+            scheduled = scheduledWorker;
         }
+        stopWorker(startup);
+        stopWorker(scheduled);
+        // configure() is synchronized; shutdown waits for an in-flight migration
+        // to leave that critical section before clearing the persistence state.
+        SqlitePersistence.shutdown();
+    }
 
+    private void stopWorker(Thread worker) {
+        if (worker == null) return;
         worker.interrupt();
         try {
             worker.join(5000L);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        SqlitePersistence.shutdown();
     }
 
-	/**
-     * @see ServletContextListener#contextInitialized(ServletContextEvent)
-     */
-    public void contextInitialized(ServletContextEvent event)  { 
-		System.out.println("Iniciando ServletContextListener...");
-		
-		SystemUtil.saveRealPath(event.getServletContext());
-		try {
-			File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
-			File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
-			SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
-			System.out.println("Persistencia SQLite inicializada: "
-					+ SqlitePersistence.getAsistenteDatabaseFile() + " / "
-					+ SqlitePersistence.getFactorxDatabaseFile());
-		} catch (Exception e) {
-			throw new IllegalStateException("No se pudo inicializar la persistencia SQLite", e);
-		}
-		
-    	scheduledWorker = new Thread() {
-    		@Override
-    		public synchronized void run() {
-    			boolean seguir = true;
-    			
-    			do {
-	    			Calendar c = Calendar.getInstance();
-	    			long milis = c.getTimeInMillis();
-	    			c.set(Calendar.HOUR_OF_DAY, 8);
-	    			c.set(Calendar.MINUTE, 0);
-	    			c.set(Calendar.SECOND, 0);
-	    			if (c.getTime().before(new Date())) {
-	    				c.add(Calendar.DAY_OF_MONTH, 1);
-	    			}
-	    			milis = c.getTimeInMillis() - milis;
-	
-	    			try {
-	    				Thread.sleep(milis);
-	    				
-	    				try {
-	    					tareas_miercoles();
-	    					borrar_backups_y_logs_antiguos();
-	    					actualizar_seleccionadores();
-	    					actualizar_factor_x();
-	    				} catch (RuntimeException e) {
-	    					// Una excepción no debe matar el trabajador: volverá a intentarlo en la siguiente ejecución.
-	    					e.printStackTrace();
-	    					try {
-	    						SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en tareas programadas: " + e);
-	    					} catch (IOException logError) {
-	    						logError.printStackTrace();
-	    					}
-	    				}
-	    			} catch (InterruptedException e) {
-	    				seguir = false;
-	    			}
-    			} while (seguir);
+    public void contextInitialized(final ServletContextEvent event) {
+        System.out.println("Iniciando ServletContextListener...");
+        SystemUtil.saveRealPath(event.getServletContext());
+        final File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
+        final File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
 
-    	    	System.out.println("Finalizando ServletContextListener...");
-    		}
-    	};
+        startupWorker = new Thread("sokker-sqlite-startup") {
+            @Override
+            public void run() {
+                long started = System.currentTimeMillis();
+                try {
+                    SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
+                    System.out.println("Persistencia SQLite inicializada en "
+                            + (System.currentTimeMillis() - started) + " ms: "
+                            + SqlitePersistence.getAsistenteDatabaseFile() + " / "
+                            + SqlitePersistence.getFactorxDatabaseFile());
+                    synchronized (lifecycleLock) {
+                        if (!stopping) startScheduledWorker();
+                    }
+                } catch (Exception e) {
+                    event.getServletContext().setAttribute(STARTUP_ERROR_ATTRIBUTE, Boolean.TRUE);
+                    event.getServletContext().log("No se pudo inicializar la persistencia SQLite", e);
+                    e.printStackTrace();
+                }
+            }
+        };
+        startupWorker.start();
+    }
+
+    private void startScheduledWorker() {
+        scheduledWorker = new Thread("sokker-scheduled-worker") {
+            @Override
+            public synchronized void run() {
+                boolean seguir = true;
+                do {
+                    Calendar c = Calendar.getInstance();
+                    long milis = c.getTimeInMillis();
+                    c.set(Calendar.HOUR_OF_DAY, 8);
+                    c.set(Calendar.MINUTE, 0);
+                    c.set(Calendar.SECOND, 0);
+                    if (c.getTime().before(new Date())) c.add(Calendar.DAY_OF_MONTH, 1);
+                    milis = c.getTimeInMillis() - milis;
+                    try {
+                        Thread.sleep(milis);
+                        try {
+                            tareas_miercoles();
+                            borrar_backups_y_logs_antiguos();
+                            actualizar_seleccionadores();
+                            actualizar_factor_x();
+                        } catch (RuntimeException e) {
+                            e.printStackTrace();
+                            try {
+                                SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en tareas programadas: " + e);
+                            } catch (IOException logError) {
+                                logError.printStackTrace();
+                            }
+                        }
+                    } catch (InterruptedException e) {
+                        seguir = false;
+                    }
+                } while (seguir);
+                System.out.println("Finalizando ServletContextListener...");
+            }
+        };
         scheduledWorker.start();
     }
 
