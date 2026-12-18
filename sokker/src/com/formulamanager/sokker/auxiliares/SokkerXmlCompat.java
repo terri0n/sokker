@@ -3,8 +3,6 @@ package com.formulamanager.sokker.auxiliares;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -96,7 +94,7 @@ public final class SokkerXmlCompat {
 			agregarPartidos(pagina, partidos, ids);
 		}
 
-		String xml = buildMatchesXml(actual, partidos);
+		String xml = buildMatchesXml(partidos);
 		if (xml == null) {
 			throw new IOException("Invalid /api/team/{id}/match data: a match is missing its date, week, day or played status");
 		}
@@ -109,7 +107,7 @@ public final class SokkerXmlCompat {
 			throw new IOException("Invalid /api/team/{id}/match response: 'matches' must be an array");
 		}
 		for (Object partido : (List<?>) matchesValue) {
-			Integer mid = integer(partido, "id", "matchID");
+			Integer mid = integer(partido, "id");
 			if (mid == null) {
 				throw new IOException("Invalid /api/team/{id}/match response: a match is missing its id");
 			}
@@ -165,55 +163,31 @@ public final class SokkerXmlCompat {
 	}
 
 	private static void guardarLiga(Object pagina) {
-		Integer leagueID = integer(pagina,
-				"league.id", "leagueID", "info.league.id", "info.leagueID", "match.league.id");
+		Integer leagueID = integer(pagina, "league.id");
 		Object league = value(pagina, "league");
-		if (league == null) {
-			league = value(pagina, "match.league");
-		}
 		if (leagueID != null && league != null) {
 			ligasJson.put(leagueID, league);
 		}
 	}
 
-	public static String buildMatchesXml(Object current, List<?> matches) {
-		Integer currentWeek = integer(current, "today.week");
-		Integer currentDay = integer(current, "today.day");
-		LocalDate currentDate = date(current, "today.date.value", "today.date");
-
+	public static String buildMatchesXml(List<?> matches) {
+		if (matches == null) {
+			return null;
+		}
 		StringBuilder xml = new StringBuilder("<matches>");
-		if (matches != null) {
-			for (Object match : matches) {
-				Integer id = integer(match, "id", "matchID");
-				if (id == null) {
-					return null;
-				}
-
-				Integer week = integer(match, "time.gameDay.week", "week", "time.week");
-				Integer day = integer(match, "time.gameDay.day", "day", "time.day");
-				if ((week == null || day == null) && currentWeek != null && currentDay != null && currentDate != null) {
-					LocalDate matchDate = date(match,
-							"time.gameDay.date.value", "time.gameDay.date", "time.time.dateTime", "time.dateTime", "time.time.date.value", "date.value", "date");
-					if (matchDate != null) {
-						long delta = ChronoUnit.DAYS.between(currentDate, matchDate);
-						long serial = (long) currentWeek * 7L + currentDay + delta;
-						week = (int) Math.floorDiv(serial, 7L);
-						day = (int) Math.floorMod(serial, 7L);
-					}
-				}
-				if (week == null || day == null) {
-					return null;
-				}
-
-				Boolean finished = bool(match, "time.wasPlayed", "wasPlayed", "isFinished");
-				if (finished == null) {
-					return null;
-				}
-				xml.append("<match><matchID>").append(id).append("</matchID>")
-					.append("<week>").append(week).append("</week>")
-					.append("<day>").append(day).append("</day>")
-					.append("<isFinished>").append(Boolean.TRUE.equals(finished) ? 1 : 0).append("</isFinished></match>");
+		for (Object match : matches) {
+			Integer id = integer(match, "id");
+			Integer week = integer(match, "time.gameDay.week");
+			Integer day = integer(match, "time.gameDay.day");
+			Boolean finished = bool(match, "time.wasPlayed");
+			if (id == null || week == null || day == null || finished == null) {
+				return null;
 			}
+			xml.append("<match><matchID>").append(id).append("</matchID>")
+				.append("<week>").append(week).append("</week>")
+				.append("<day>").append(day).append("</day>")
+				.append("<isFinished>").append(Boolean.TRUE.equals(finished) ? 1 : 0)
+				.append("</isFinished></match>");
 		}
 		return xml.append("</matches>").toString();
 	}
@@ -272,8 +246,8 @@ public final class SokkerXmlCompat {
 	}
 
 	public static String buildLeagueXml(Object league) {
-		Integer type = integer(league, "type.code", "type", "info.type.code", "info.type");
-		Boolean official = bool(league, "isOfficial", "official", "info.isOfficial", "info.official");
+		Integer type = integer(league, "type.code");
+		Boolean official = bool(league, "official");
 		if (type == null || official == null) {
 			return null;
 		}
@@ -344,21 +318,6 @@ public final class SokkerXmlCompat {
 		return null;
 	}
 
-	private static LocalDate date(Object root, String... paths) {
-		for (String path : paths) {
-			Object value = value(root, path);
-			if (value instanceof String) {
-				String text = (String) value;
-				if (text.length() >= 10) {
-					try {
-						return LocalDate.parse(text.substring(0, 10));
-					} catch (RuntimeException ignored) {
-					}
-				}
-			}
-		}
-		return null;
-	}
 
 	private static List<Object> allPlayers(Object lineup) {
 		List<Object> result = new ArrayList<Object>();
