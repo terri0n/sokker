@@ -242,7 +242,7 @@
 							var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 							tbody.attr('data-loaded', 'false').empty()
 								.append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
-								.text('El servidor no devolvió filas de entrenamiento para el jugador (PID ' + pid + ').')))
+								.text('The server returned no training rows for player (PID ' + pid + ').')))
 								.show();
 							if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
 							restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
@@ -263,11 +263,11 @@
 						var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
 						if (status == 'timeout') {
-							mensaje = 'La carga del entrenamiento ha superado los 30 segundos. Puedes volver a intentarlo.';
+							mensaje = 'Training failed to load after 30 seconds. You can try again.';
 						} else if (!mensaje || mensaje.length > 1000 || /<\/?html[ >]/i.test(mensaje)) {
-							mensaje = 'No se pudo cargar el entrenamiento (HTTP ' + (xhr.status || 'sin respuesta') + ').';
+							mensaje = 'Could not load training (HTTP ' + (xhr.status || 'no response') + ').';
 						} else {
-							mensaje = 'No se pudo cargar el entrenamiento: ' + mensaje;
+							mensaje = 'Could not load training: ' + mensaje;
 						}
 						tbody.attr('data-loaded', 'false').empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
 						if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
