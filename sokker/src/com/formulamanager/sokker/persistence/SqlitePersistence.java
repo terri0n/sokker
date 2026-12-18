@@ -8,25 +8,25 @@ import java.util.Properties;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Startup configures database locations and applies versioned
- * schema upgrades and narrowly scoped, versioned data repairs. Legacy import is no longer part of the runtime.
+ * Startup configures database locations and applies versioned schema upgrades
+ * and narrowly scoped data repairs. Legacy import is no longer part of the runtime.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
-    private static volatile File asistenteMigrationRoot;
+    private static volatile File asistenteRoot;
     private static volatile SqliteDatabase asistenteDatabase;
     private static volatile SqliteDatabase factorxDatabase;
     private static volatile File asistenteDatabaseFile;
     private static volatile File factorxDatabaseFile;
     private static volatile File factorxRoot;
-    private static volatile File factorxSourceRoot;
+    private static volatile File factorxDataRoot;
 
     private SqlitePersistence() {}
 
     /**
      * Configures the two persistence roots. Existing Asistente databases receive
-     * supported, versioned schema upgrades and approved data repairs before they are exposed to the app;
-     * initial schema creation and legacy import remain explicit operations.
+     * supported schema upgrades and approved data repairs before they are exposed to the app.
+     * Initial schema creation is separate; no legacy files are imported.
      */
     public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
