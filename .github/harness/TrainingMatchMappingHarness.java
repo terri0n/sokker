@@ -271,7 +271,7 @@ public class TrainingMatchMappingHarness {
         match.put("time", time);
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
-        String xml = SokkerXmlCompat.buildMatchesXml(new LinkedHashMap<String, Object>(), matches);
+        String xml = SokkerXmlCompat.buildMatchesXml(matches);
         if (xml == null || !xml.contains("<week>1200</week>") || !xml.contains("<day>5</day>")) {
             throw new AssertionError("Match mapping must read time.gameDay.week/day from the documented Sokker API schema");
         }
