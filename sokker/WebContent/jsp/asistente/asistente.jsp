@@ -219,6 +219,8 @@
 		}
 
 		function desplegar_click(pid, recalcular) {
+			var posicionScrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+			var posicionScrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 			var span = $('#span' + pid);
 			var desplegar = span.html() == '▶';
 			span.html(desplegar ? '▼' : '▶');
@@ -289,6 +291,7 @@
 				$('#menu').hide();
 				$('#desplegar_menu').show();
 			}
+			restaurar_scroll_entrenamiento(posicionScrollTop, posicionScrollLeft);
 		}
 
 		function desplegar_menu_click() {
