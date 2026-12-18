@@ -12,7 +12,7 @@ import com.gargoylesoftware.htmlunit.xml.XmlPage;
 
 /**
  * Adapts /api/junior to the minimal XML still consumed by
- * AsistenteBO.obtener_juveniles(). Junior position is intentionally ignored.
+ * AsistenteBO.obtener_juveniles(). Maps Sokker's formation to the legacy boolean.
  */
 public final class SokkerJuniorsXmlCompat {
     private SokkerJuniorsXmlCompat() {}
@@ -44,9 +44,10 @@ public final class SokkerJuniorsXmlCompat {
     }
 
     /**
-     * The legacy consumer still requires a formation element to construct
-     * Juvenil, but junior position has no business meaning in Sokker Asistente.
-     * Emit a fixed compatibility value and never derive it from Sokker data.
+     * Maps Sokker's formation ("field" or "gk") to the legacy
+     * jugador_campo boolean. Sokker may return null when junior skills are
+     * hidden; in that case the legacy boolean cannot represent "unknown",
+     * so it defaults to false.
      */
     public static String buildJuniorsXml(List<?> juniors) {
         StringBuilder xml = new StringBuilder("<juniors>");
@@ -57,6 +58,8 @@ public final class SokkerJuniorsXmlCompat {
             Integer age = integer(junior, "age");
             Integer skill = integer(junior, "skill");
             Integer weeks = integer(junior, "weeksLeft");
+            String formation = string(junior, "formation");
+            boolean outfield = "field".equals(formation);
             if (id == null || name == null || surname == null || age == null
                     || skill == null || weeks == null) {
                 throw new IllegalStateException("Incomplete junior data: " + id);
@@ -68,7 +71,8 @@ public final class SokkerJuniorsXmlCompat {
                .append("<age>").append(age).append("</age>")
                .append("<skill>").append(skill).append("</skill>")
                .append("<weeks>").append(weeks).append("</weeks>")
-               .append("<formation>true</formation></junior>");
+               .append("<formation>").append(outfield)
+               .append("</formation></junior>");
         }
         return xml.append("</juniors>").toString();
     }
