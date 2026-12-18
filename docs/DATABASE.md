@@ -149,6 +149,8 @@ La migración v3 → v4 ejecuta `TeamPlayerAgeRepair` una sola vez. Solo examina
 
 La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 se realizan en una única transacción. Si falla la reparación, se revierte también el cambio de versión y el siguiente arranque puede reintentarla. Una vez alcanzada v4, los arranques posteriores no vuelven a ejecutar el UPDATE.
 
+Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus snapshots históricos modernos se calculan en memoria a partir de la jornada y edad del snapshot más reciente (`AsistenteBO.calcular_edad_jornada`). El valor de edad leído de SQLite se conserva por separado y `fromEntity` vuelve a guardar ese valor original. Así, el cálculo del entrenamiento reproduce la edad con la que se completó cada semana sin modificar snapshots cerrados ni perder información en un round-trip.
+
 ## Migración y preservación de datos
 
 Las importaciones iniciales desde `.properties` se han retirado. Los ficheros antiguos ya no se recorren ni se importan al arrancar. `legacy_properties_file` y `legacy_properties_entry` mantienen únicamente documentos genéricos que la aplicación sigue leyendo/escribiendo dentro de SQLite. La persistencia de usuarios, jugadores y entrenamiento es relacional. Al cambiar persistencia:
