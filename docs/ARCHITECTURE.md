@@ -98,3 +98,5 @@ Los harnesses están en `.github/harness/`. Localizar por dominio; entre los má
 Ejecutar harnesses con bases temporales. Nunca apuntarlos a la BD productiva.
 
 La detección de seleccionadores nacionales usa `GET /api/teams` con `filter[type]=1` (senior) y `filter[type]=2` (U21), solicitando `fields=user`. No debe volver a depender de `/xml/team-<tid>.xml`; de este mapeo dependen `Usuario.tid_nt`, el cambio a la selección propia y el acceso de scouts a selecciones U21.
+
+La resolución de seleccionadores por `/api/teams` habilita el mapeo interno de `tid_nt` para entrenadores y scouts. No reactiva la publicación hacia servicios NTDB externos: `NtdbBO.enviar_jugadores` sigue sin implementación y el endpoint antiguo de envío responde 410. Son flujos distintos.
