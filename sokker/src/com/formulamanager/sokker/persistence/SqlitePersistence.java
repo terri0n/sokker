@@ -94,8 +94,8 @@ public final class SqlitePersistence {
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
-        factorxSourceRoot = factorxDataRoot;
-        asistenteMigrationRoot = asistenteRoot;
+        SqlitePersistence.factorxDataRoot = factorxDataRoot;
+        SqlitePersistence.asistenteRoot = asistenteRoot;
     }
 
     private static void validateIndependentRoots(File asistenteRoot, File factorxDataRoot) throws IOException {
@@ -120,8 +120,8 @@ public final class SqlitePersistence {
                 || !asistenteDatabaseFile.isFile() || !factorxDatabaseFile.isFile()) {
             throw new IOException("No se encuentran las bases de datos SQLite configuradas");
         }
-        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteMigrationRoot, false);
-        factorxRoot = factorxSourceRoot;
+        asistente = new SqlitePropertiesStore(asistenteDatabase, asistenteRoot, false);
+        factorxRoot = factorxDataRoot;
     }
 
     public static SqlitePropertiesStore forFile(File file) throws IOException {
@@ -240,12 +240,12 @@ public final class SqlitePersistence {
 
     public static synchronized void shutdown() {
         asistente = null;
-        asistenteMigrationRoot = null;
+        asistenteRoot = null;
         asistenteDatabase = null;
         factorxDatabase = null;
         asistenteDatabaseFile = null;
         factorxDatabaseFile = null;
         factorxRoot = null;
-        factorxSourceRoot = null;
+        factorxDataRoot = null;
     }
 }
