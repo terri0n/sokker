@@ -9,7 +9,6 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
-import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
@@ -48,15 +47,19 @@ public class RevertirUltimaJornadaEquipo extends SERVLET_ASISTENTE {
             TeamRoundRepairDAO.Result result = repair.revertLatestRound(tid);
 
             // Keep the current in-memory session aligned with the persisted account.
-            usuario.setDef_jornada(result.getNewRound());
+            usuario.setDef_jornada(Math.min(usuario.getDef_jornada(), result.getNewRound()));
             FlashMessage.successText(request, destination,
                     "Equipo " + tid + ": eliminada la jornada global " + result.getRemovedRound()
                     + " (" + result.getRemovedSnapshots() + " snapshots); "
                     + result.getAffectedAccounts() + " cuentas retrocedidas a "
                     + result.getNewRound() + ". Backup creado antes de la operación.");
-            _log(request, "Revertida jornada " + result.getRemovedRound() + " del tid " + tid
-                    + "; cuentas=" + result.getAffectedAccounts()
-                    + "; snapshots=" + result.getRemovedSnapshots());
+            try {
+                _log(request, "Revertida jornada " + result.getRemovedRound() + " del tid " + tid
+                        + "; cuentas=" + result.getAffectedAccounts()
+                        + "; snapshots=" + result.getRemovedSnapshots());
+            } catch (IOException logError) {
+                logError.printStackTrace();
+            }
         } catch (Exception e) {
             e.printStackTrace();
             FlashMessage.error(request, destination, "No se pudo revertir la última jornada del equipo "
