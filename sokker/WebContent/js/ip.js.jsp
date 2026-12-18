@@ -11,7 +11,10 @@ response.setHeader("Pragma", "no-cache");
 window.SOKKER_ASSISTANT_REMEMBER_PASSWORD_LABEL = '<fmt:message key="login.remember_password" />';
 
 <c:if test="${empty sessionScope.usuario}">
-	<% request.getSession().setAttribute("timestamp", new Date().getTime()); %>
+	<% 
+		request.getSession().setAttribute("timestamp", new Date().getTime());
+		request.getSession().removeAttribute("ip");
+	%>
 	$.get('https://www.cloudflare.com/cdn-cgi/trace', function(data) {
 		$.ajax({
 			url: "${pageContext.request.contextPath}/servlet/ip?" + data.split('\n')[2]
