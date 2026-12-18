@@ -581,9 +581,18 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		Object document = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/current");
 		LinkedHashMap<String, Object> datos = JsonPath.read(document, "$");
 
-		Integer tid_nt = JSONUtil.getInteger(datos, "nationalTeamId");
-		usuario.setTid_nt(tid_nt == null || tid_nt.intValue() == 0 ? null : tid_nt);
-		usuario.setEquipo_nt(JSONUtil.getString(datos, "nationalTeam.name"));
+		// nationalTeam is the canonical field in /api/current. nationalTeamId
+		// is deprecated and must not be used to establish selector ownership.
+		Integer tid_nt = JSONUtil.getInteger(datos, "nationalTeam.id");
+		String equipo_nt = JSONUtil.getString(datos, "nationalTeam.name");
+		if (tid_nt != null && tid_nt.intValue() <= 0) {
+			throw new IOException("Invalid nationalTeam.id in /api/current: " + tid_nt);
+		}
+		if (tid_nt == null && equipo_nt != null) {
+			throw new IOException("Incomplete nationalTeam in /api/current: missing id");
+		}
+		usuario.setTid_nt(tid_nt);
+		usuario.setEquipo_nt(equipo_nt);
 	}
 
 	public static void obtener_juvenil(Juvenil juvenil, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
