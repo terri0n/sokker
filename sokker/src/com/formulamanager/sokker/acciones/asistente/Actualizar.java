@@ -90,8 +90,8 @@ public class Actualizar extends SERVLET_ASISTENTE {
 
 							mensaje[0] = passwordActualizada ? "updated_credentials" : "updated";
 						} catch (Exception e) {
-							String error = "Error connecting to Sokker: " + e.toString();
-							FlashMessage.error(request, "/asistente", error);
+							FlashMessage.error(request, "/asistente",
+									Util.getTexto(request.getLocale().getLanguage(), "messages.update_error"));
 							mensaje[0] = "";
 							e.printStackTrace();
 
@@ -102,13 +102,8 @@ public class Actualizar extends SERVLET_ASISTENTE {
 						}
 					};
 				} catch (FailingHttpStatusCodeException e) {
-						String detalle = e.getResponse() == null ? null : e.getResponse().getContentAsString();
-						String error = "Error connecting to Sokker: HTTP " + e.getStatusCode()
-								+ (e.getResponse() == null ? "" : " " + e.getResponse().getStatusMessage());
-						if (detalle != null && !detalle.trim().isEmpty()) {
-							error += ": " + detalle.trim();
-						}
-						FlashMessage.error(request, "/asistente", error);
+						FlashMessage.error(request, "/asistente",
+								Util.getTexto(request.getLocale().getLanguage(), "messages.update_error"));
 						mensaje[0] = "";
 						e.printStackTrace();
 					}
