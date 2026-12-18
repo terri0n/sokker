@@ -72,7 +72,13 @@ El listener de Tomcat no ejecuta las migraciones ni las reparaciones de datos en
 - Adaptadores XML heredados: clases `Sokker*Xml*` y `SokkerXmlCompat.java`.
 - Documentación oficial actual: https://sokker.org/api/doc.
 
-Preferir los endpoints JSON actuales cuando exista una API moderna para la operación. Comprobar estructura, nombres, tipos, nulls, campos opcionales y listas vacías. La jornada actual se obtiene mediante el endpoint moderno correspondiente (`/api/current`). No asumir equivalencia exacta entre JSON y XML. **Cuando una operación ya utiliza JSON, una respuesta no reconocida o incoherente debe provocar un error explícito: nunca se debe reintentar esa misma operación contra un endpoint XML obsoleto.** En particular, los entrenadores se obtienen de `/api/trainer`; su adaptador interno no realiza peticiones a `/xml/trainers.xml`.
+Preferir los endpoints JSON actuales cuando exista una API moderna para la operación. Comprobar estructura, nombres, tipos, nulls, campos opcionales y listas vacías. La jornada actual se obtiene mediante el endpoint moderno correspondiente (`/api/current`). No asumir equivalencia exacta entre JSON y XML. **Cuando una operación ya utiliza JSON, una respuesta no reconocida o incoherente debe provocar un error explícito: nunca se debe reintentar esa misma operación contra un endpoint XML obsoleto.** En particular:
+- Entrenadores: `/api/trainer`.
+- Juveniles: `/api/current`, `/api/junior` y `/api/news` cuando haga falta recuperar su posición.
+- Partidos: `/api/team/{teamId}/match` y `/api/match/{matchId}/report`; el informe aporta la demarcación y los minutos exactos de cada jugador.
+- Ligas por ID: `/api/league/{leagueId}`.
+
+Los adaptadores pueden construir internamente el XML mínimo que aún consumen los algoritmos históricos, pero no solicitan XML a Sokker. Si no pueden reconstruirlo con datos JSON válidos, deben lanzar una excepción. No deben usar el XML antiguo como mecanismo de recuperación.
 
 ## Web
 
