@@ -3,6 +3,12 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.DriverManager;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +17,8 @@ import java.io.File;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
 
 import javax.servlet.ServletContext;
 import javax.servlet.ServletContextEvent;
@@ -76,7 +84,38 @@ public class ServletContextLifecycleHarness {
                 throw new AssertionError("ServletContextListener must start a background worker");
             }
 
+            final CountDownLatch taskStarted = new CountDownLatch(1);
+            final AtomicBoolean taskInterrupted = new AtomicBoolean(false);
+            require(ApplicationTaskManager.submit(new Runnable() {
+                @Override
+                public void run() {
+                    taskStarted.countDown();
+                    try {
+                        new CountDownLatch(1).await();
+                    } catch (InterruptedException e) {
+                        taskInterrupted.set(true);
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }), "The application task manager must accept work while the context is active");
+            require(taskStarted.await(5L, TimeUnit.SECONDS), "Managed background task did not start");
+
             listener.contextDestroyed(event);
+            require(taskInterrupted.get(), "Context shutdown must interrupt active background tasks");
+            require(!ApplicationTaskManager.submit(new Runnable() {
+                @Override
+                public void run() {
+                }
+            }), "The application task manager must reject work after context shutdown");
+            assertSqliteDriverRegistered(false);
+
+            // Driver deregistration must not prevent a later startup in the same classloader.
+            try (Connection ignored = new SqliteDatabase(data.resolve("driver-reload.db").toFile()).openConnection()) {
+                // Opening the disposable database forces idempotent driver registration.
+            }
+            assertSqliteDriverRegistered(true);
+            SqliteDatabase.deregisterDriver();
+
             for (Thread thread : Thread.getAllStackTraces().keySet()) {
                 if (!before.contains(thread) && thread.isAlive() && !thread.isDaemon()) {
                     thread.join(1000L);
@@ -87,6 +126,20 @@ public class ServletContextLifecycleHarness {
             }
         } finally {
             stopNewNonDaemonThreads(before);
+        }
+    }
+
+    private static void assertSqliteDriverRegistered(boolean expected) throws Exception {
+        boolean registered = false;
+        java.util.Enumeration<Driver> drivers = DriverManager.getDrivers();
+        while (drivers.hasMoreElements()) {
+            if ("org.sqlite.JDBC".equals(drivers.nextElement().getClass().getName())) {
+                registered = true;
+                break;
+            }
+        }
+        if (registered != expected) {
+            throw new AssertionError("Unexpected SQLite JDBC driver registration state: " + registered);
         }
     }
 
