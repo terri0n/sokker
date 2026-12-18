@@ -9,7 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/** Exercises the v2 in-place identity migration, duplicate cleanup and round-1221 age repair. */
+/** Exercises independent v2->v3 identity and v3->v4 age-repair migrations. */
 public final class TeamPlayerIdentityMigrationHarness {
     public static void main(String[] args) throws Exception {
         File root = Files.createTempDirectory("team-player-identity-v2-").toFile();
@@ -22,10 +22,12 @@ public final class TeamPlayerIdentityMigrationHarness {
 
         try (Connection connection = database.openConnection()) {
             require(scalar(connection, "SELECT version FROM schema_version") == 3,
-                    "Schema version was not upgraded to v3");
+                    "Identity migration must stop at schema v3");
             require("sokker-native-relational-import-ntdb-aware-player-identity".equals(
                     string(connection, "SELECT schema_id FROM schema_identity")),
-                    "Schema identity was not upgraded");
+                    "Identity migration schema identity was not upgraded");
+            require(scalar(connection, "SELECT age FROM team_player_snapshot WHERE pid=100 AND round_no=1221") == 21,
+                    "The v2->v3 identity migration must not run the age repair");
             require(scalar(connection, "SELECT COUNT(*) FROM team_player_relational WHERE pid=100 AND snapshot_round=0") == 1,
                     "Duplicate historical parent was not removed");
             require("PLAYER".equals(string(connection,
@@ -42,9 +44,17 @@ public final class TeamPlayerIdentityMigrationHarness {
                     "In-place identity triggers are missing");
         }
 
-        int corrected = TeamPlayerAgeRepair.repairPrematureAgeIncrease(database);
+        int corrected = TeamPlayerAgeRepairMigration.migrateIfRequired(database);
         require(corrected == 1, "Expected exactly one premature round-1221 age correction, got " + corrected);
+        require(TeamPlayerAgeRepairMigration.migrateIfRequired(database) == -1,
+                "The v3->v4 age repair must not run again after migration");
+        TeamPlayerIdentityMigration.migrateIfRequired(database);
         try (Connection connection = database.openConnection()) {
+            require(scalar(connection, "SELECT version FROM schema_version") == 4,
+                    "Age repair migration did not upgrade schema to v4");
+            require("sokker-native-relational-import-ntdb-aware-player-identity-age-repair".equals(
+                    string(connection, "SELECT schema_id FROM schema_identity")),
+                    "Age repair migration schema identity was not upgraded");
             require(scalar(connection, "SELECT age FROM team_player_snapshot WHERE pid=100 AND round_no=1221") == 20,
                     "Round 1221 age was not restored to the round 1220 age");
             require(scalar(connection, "SELECT age FROM team_player_snapshot WHERE pid=102 AND round_no=1221") == 21,
