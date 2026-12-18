@@ -65,6 +65,7 @@ final class TeamPlayerIdentityMigration {
         try (Connection c = database.openConnection()) {
             try (Statement s = c.createStatement()) {
                 s.execute("PRAGMA foreign_keys=OFF");
+                s.execute("PRAGMA temp_store=MEMORY");
             }
             c.setAutoCommit(false);
             try {
