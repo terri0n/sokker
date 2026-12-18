@@ -226,7 +226,7 @@
 					}).done(function(html) {
 						// HTTP 200 with an empty body (or an HTML error page) is not a
 						// successful expansion. Do not cache it as loaded: allow retry.
-						if (typeof html !== 'string' || !/<tr(?:\\s|>)/i.test(html)) {
+						if (typeof html !== 'string' || !/<tr(?:\s|>)/i.test(html)) {
 							tbody.attr('data-loaded', 'false').empty()
 								.append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
 								.text('El servidor no devolvió filas de entrenamiento para el jugador (PID ' + pid + ').')))
