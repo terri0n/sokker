@@ -130,9 +130,11 @@ public final class TeamRoundRepairDAO {
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) {
                     int clubTid = r.getInt(2);
+                    boolean hasClubTid = !r.wasNull();
                     int ntTid = r.getInt(3);
-                    boolean isClub = !r.wasNull() && clubTid == tid;
-                    boolean isNt = ntTid == tid;
+                    boolean hasNtTid = !r.wasNull();
+                    boolean isClub = hasClubTid && clubTid == tid;
+                    boolean isNt = hasNtTid && ntTid == tid;
                     if (isClub == isNt) {
                         throw new SQLException("Account " + r.getLong(1)
                                 + " has an ambiguous default_tid mapping for tid " + tid);
