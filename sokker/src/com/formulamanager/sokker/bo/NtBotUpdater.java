@@ -12,7 +12,7 @@ import java.util.Map;
 import javax.security.auth.login.LoginException;
 
 import com.formulamanager.sokker.auxiliares.JSONUtil;
-import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
+import com.formulamanager.sokker.auxiliares.ApplicationTaskManager;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SokkerApiHttp;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
