@@ -1372,13 +1372,17 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
 					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
 					Usuario cuentaVendedora = null;
+					long ultimaActualizacion = Long.MIN_VALUE;
 					for (Usuario candidato : usuariosSA) {
 						if (candidato.getUsuario_principal() == null
                                 && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
-							if (cuentaVendedora != null) {
-								throw new IOException("Hay varias cuentas de Sokker Asistente para el club vendedor " + sellerTid);
+							long actualizacion = UsuarioBO.obtener_ultima_actualizacion(candidato.getLogin());
+							if (cuentaVendedora == null || actualizacion > ultimaActualizacion
+									|| (actualizacion == ultimaActualizacion
+										&& candidato.getLogin().compareToIgnoreCase(cuentaVendedora.getLogin()) < 0)) {
+								cuentaVendedora = candidato;
+								ultimaActualizacion = actualizacion;
 							}
-							cuentaVendedora = candidato;
 						}
 					}
 					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
@@ -1532,11 +1536,15 @@ if (nuevo.getLesion() > 0) {
 			} else {
 	*/			for (Juvenil nuevo : juveniles_nuevos) {
 					Juvenil anyadir = nuevo;
-					if (juveniles != null) {
-						if (juveniles.contains(nuevo)) {
-							Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
-							anyadir = combinar_juveniles(nuevo, j);
-						}
+					if (juveniles.contains(nuevo)) {
+						Juvenil j = juveniles.get(juveniles.indexOf(nuevo));
+						anyadir = combinar_juveniles(nuevo, j);
+					} else if (juveniles_historico.contains(nuevo)) {
+						// A returned junior becomes current again. Reattach its archived
+						// progression before removing it from the historical dataset.
+						Juvenil historico = juveniles_historico.get(juveniles_historico.indexOf(nuevo));
+						anyadir = combinar_juveniles(nuevo, historico);
+						juveniles_historico.remove(historico);
 					}
 					
 					// Obtenemos semanas previas
