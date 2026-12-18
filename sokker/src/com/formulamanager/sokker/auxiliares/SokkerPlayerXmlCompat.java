@@ -30,7 +30,7 @@ public final class SokkerPlayerXmlCompat {
         try {
             pid = Integer.valueOf(url.substring(prefix.length(), url.length() - 4));
         } catch (NumberFormatException e) {
-            return null;
+            throw new IOException("Invalid player XML compatibility URL: " + url, e);
         }
 
         final Object response;
@@ -43,14 +43,15 @@ public final class SokkerPlayerXmlCompat {
             throw e;
         }
         if (!(response instanceof LinkedHashMap<?, ?>)) {
-            return null;
+            throw new IOException("Invalid /api/player/" + pid + " response: expected an object");
         }
 
         LinkedHashMap<String, Object> player = (LinkedHashMap<String, Object>) response;
         String name = JSONUtil.getString(player, "info.name.full");
         Integer teamId = JSONUtil.getInteger(player, "info.team.id");
         if (name == null || teamId == null) {
-            return null;
+            throw new IOException("Incomplete /api/player/" + pid
+                    + " response: missing info.name.full or info.team.id");
         }
 
         String xml = "<player><name>" + escape(name) + "</name><teamID>"
