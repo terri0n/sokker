@@ -172,7 +172,7 @@ public final class UserDAO {
             if (i > 0) sql.append(',');
             sql.append('?');
         }
-        sql.append(") ORDER BY CAST(a.club_tid AS INTEGER),u.login");
+        sql.append(") ORDER BY CAST(a.club_tid AS INTEGER),u.updated_at DESC,u.login");
 
         try (Connection c = database.openConnection();
              PreparedStatement q = c.prepareStatement(sql.toString())) {
