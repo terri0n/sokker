@@ -22,10 +22,20 @@ public final class TrainerMappingHarness {
         require(assistant != null && assistant.contains("<job>2</job>"),
                 "Known assistant mapping failed");
 
-        require(SokkerTrainerMapping.buildXml(response("junior", 50)) == null,
-                "Undemonstrated junior assignment must force XML fallback");
+        String junior = SokkerTrainerMapping.buildXml(response("junior", 50));
+        require(junior != null && junior.contains("<job>3</job>"),
+                "Known junior-coach mapping failed");
+
+        String jobless = SokkerTrainerMapping.buildXml(response("jobless", 50));
+        require(jobless != null && jobless.contains("<job>4</job>"),
+                "Known jobless-coach mapping failed");
+
+        String noAssignment = SokkerTrainerMapping.buildXml(response(null, 50));
+        require(noAssignment != null && noAssignment.contains("<job>4</job>"),
+                "Nullable trainer assignment must map to the ignored legacy role");
+
         require(SokkerTrainerMapping.buildXml(response("unassigned", 50)) == null,
-                "Undemonstrated unassigned role must force XML fallback");
+                "Unknown assignment must still force XML fallback");
         require(SokkerTrainerMapping.buildXml(response("first", 60)) == null,
                 "Incoherent averagePercent must force XML fallback");
     }
@@ -44,8 +54,12 @@ public final class TrainerMappingHarness {
         Map<String, Object> assignmentMap = new LinkedHashMap<String, Object>();
         Map<String, Object> skills = new LinkedHashMap<String, Object>();
 
-        assignmentMap.put("name", assignment);
-        info.put("assignment", assignmentMap);
+        if (assignment != null) {
+            assignmentMap.put("name", assignment);
+            info.put("assignment", assignmentMap);
+        } else {
+            info.put("assignment", null);
+        }
 
         for (String skill : SKILLS) {
             Map<String, Object> value = new LinkedHashMap<String, Object>();
