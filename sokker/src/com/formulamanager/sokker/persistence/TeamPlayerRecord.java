@@ -266,7 +266,9 @@ public final class TeamPlayerRecord {
             if (!junior) {
                 // Stored ages are source data. Rebuild the effective training age in
                 // memory from the latest snapshot, without rewriting the persisted age.
-                Integer trainingAge = AsistenteBO.calcular_edad_jornada(root, previous.getJornada().intValue());
+                Integer previousRound = previous.getJornada();
+                Integer trainingAge = previousRound == null ? null
+                        : AsistenteBO.calcular_edad_jornada(root, previousRound.intValue());
                 if (trainingAge != null) previous.setEdadCalculada(trainingAge);
             }
             parent.setOriginal(previous);
