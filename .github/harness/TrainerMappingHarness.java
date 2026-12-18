@@ -13,7 +13,7 @@ public final class TrainerMappingHarness {
 
     private TrainerMappingHarness() {}
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         String first = SokkerTrainerMapping.buildXml(response("first", 50));
         require(first != null && first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
                 "Known first-coach mapping failed");
@@ -34,10 +34,23 @@ public final class TrainerMappingHarness {
         require(noAssignment != null && noAssignment.contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        require(SokkerTrainerMapping.buildXml(response("unassigned", 50)) == null,
-                "Unknown assignment must still force XML fallback");
-        require(SokkerTrainerMapping.buildXml(response("first", 60)) == null,
-                "Incoherent averagePercent must force XML fallback");
+        expectMappingFailure(response("unassigned", 50), "Unknown assignment must fail without XML fallback");
+        expectMappingFailure(response("first", 60), "Incoherent averagePercent must fail without XML fallback");
+
+        Map<String, Object> empty = new LinkedHashMap<String, Object>();
+        empty.put("trainers", new ArrayList<Object>());
+        require("<trainers></trainers>".equals(SokkerTrainerMapping.buildXml(empty)),
+                "An explicitly empty trainers array must be interpreted as an empty list");
+    }
+
+    private static void expectMappingFailure(Object response, String message) throws Exception {
+        try {
+            SokkerTrainerMapping.buildXml(response);
+            throw new AssertionError(message);
+        } catch (java.io.IOException expected) {
+            require(expected.getMessage() != null && expected.getMessage().contains("/api/trainer"),
+                    "Mapping failure must identify the JSON endpoint and cause");
+        }
     }
 
     private static Map<String, Object> response(String assignment, int averagePercent) {
