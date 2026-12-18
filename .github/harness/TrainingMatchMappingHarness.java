@@ -31,11 +31,8 @@ public class TrainingMatchMappingHarness {
     }
 
     private static void rejectsMissingTiming() {
-        Map<String, Object> player = playerWithId();
-        player.put("bench", Boolean.FALSE);
-        Map<String, Object> formation = new LinkedHashMap<String, Object>();
-        formation.put("code", Integer.valueOf(1));
-        player.put("formation", formation);
+        Map<String, Object> player = completePlayer();
+        player.remove("minuteIn");
 
         String xml = SokkerXmlCompat.buildMatchReportXml(report(player));
         if (xml != null) {
@@ -44,25 +41,20 @@ public class TrainingMatchMappingHarness {
     }
 
     private static void rejectsMissingFormation() {
-        Map<String, Object> player = playerWithId();
-        player.put("bench", Boolean.FALSE);
-        player.put("minutes", Integer.valueOf(90));
+        Map<String, Object> player = completePlayer();
+        player.remove("formation");
 
-        String xml = SokkerXmlCompat.buildMatchXml(detail(), lineup(player), null);
+        String xml = SokkerXmlCompat.buildMatchReportXml(report(player));
         if (xml != null) {
             throw new AssertionError("Missing player formation must reject the JSON compatibility mapping instead of silently omitting the player");
         }
     }
 
     private static void rejectsMissingPlayerId() {
-        Map<String, Object> player = new LinkedHashMap<String, Object>();
-        player.put("bench", Boolean.FALSE);
-        player.put("minutes", Integer.valueOf(90));
-        Map<String, Object> formation = new LinkedHashMap<String, Object>();
-        formation.put("code", Integer.valueOf(1));
-        player.put("formation", formation);
+        Map<String, Object> player = completePlayer();
+        player.remove("playerId");
 
-        String xml = SokkerXmlCompat.buildMatchXml(detail(), lineup(player), null);
+        String xml = SokkerXmlCompat.buildMatchReportXml(report(player));
         if (xml != null) {
             throw new AssertionError("Missing player id must reject the JSON compatibility mapping instead of silently omitting the player");
         }
@@ -84,7 +76,6 @@ public class TrainingMatchMappingHarness {
         gameDay.put("day", Integer.valueOf(3));
         Map<String, Object> time = new LinkedHashMap<String, Object>();
         time.put("gameDay", gameDay);
-        time.put("wasPlayed", Boolean.TRUE);
         match.put("time", time);
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
