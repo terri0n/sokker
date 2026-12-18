@@ -3,7 +3,10 @@ package com.formulamanager.sokker.persistence;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Collections;
-import java.util.Properties;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 
 /** Verifies normalized scout relationships without legacy-file import. */
 public final class UserScoutHarness {
@@ -13,15 +16,10 @@ public final class UserScoutHarness {
         database.initialize();
         UserDAO users = new UserDAO(database);
         UserScoutDAO scouts = new UserScoutDAO(database);
-        Properties extensions = new Properties();
-        users.save(new UserDAO.SaveData("owner", null, "owner", "", null,
-                Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("scout", null, "scout", "", null,
-                Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("scout2", null, "scout2", "", null,
-                Collections.<Integer, String>emptyMap(), extensions));
-        users.save(new UserDAO.SaveData("never", null, "never", "", null,
-                Collections.<Integer, String>emptyMap(), extensions));
+        createAccount(database, "owner");
+        createAccount(database, "scout");
+        createAccount(database, "scout2");
+        createAccount(database, "never");
 
         require(scouts.loadOutgoing("never") == null,
                 "An account without a configured scout list must remain distinguishable");
@@ -51,6 +49,29 @@ public final class UserScoutHarness {
         require(scouts.loadOutgoing("owner") == null,
                 "Deleting an owner account must remove its configured-list marker");
         System.out.println("User scout harness passed");
+    }
+
+    private static void createAccount(SqliteDatabase database, String login) throws Exception {
+        try (Connection connection = database.openConnection()) {
+            try (PreparedStatement user = connection.prepareStatement(
+                    "INSERT INTO app_user(login,user_type) VALUES(?,'ACCOUNT')")) {
+                user.setString(1, login);
+                user.executeUpdate();
+            }
+            long userId;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT last_insert_rowid()")) {
+                if (!result.next()) throw new AssertionError("Could not create account " + login);
+                userId = result.getLong(1);
+            }
+            try (PreparedStatement account = connection.prepareStatement(
+                    "INSERT INTO app_user_account(user_id,field_count,sentinel_present) VALUES(?,?,?)")) {
+                account.setLong(1, userId);
+                account.setInt(2, 0);
+                account.setInt(3, 0);
+                account.executeUpdate();
+            }
+        }
     }
 
     private static void require(boolean condition, String message) {
