@@ -32,8 +32,8 @@ public final class SokkerXmlCompat {
 
 	/**
 	 * Sustituye únicamente los XML de partidos y ligas que todavía usa el cálculo
-	 * de entrenamiento. Para cualquier otra URL devuelve null y el llamador puede
-	 * continuar con el comportamiento XML legado.
+	 * de entrenamiento. Para cualquier otra URL devuelve null; una operación
+	 * reconocida nunca cae al endpoint XML legado si falla su reconstrucción.
 	 */
 	public static XmlPage getXmlPage(WebClient navegador, String url) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		String matchesPrefix = AsistenteBO.SOKKER_URL + "/xml/matches-team-";
@@ -41,19 +41,22 @@ public final class SokkerXmlCompat {
 		String leaguePrefix = AsistenteBO.SOKKER_URL + "/xml/league-";
 		String xml;
 
-		if (url.startsWith(matchesPrefix) && url.endsWith(".xml")) {
+		if (url.startsWith(matchesPrefix)) {
+			if (!url.endsWith(".xml")) throw new IOException("Invalid matches compatibility URL: " + url);
 			Integer tid = extraerId(url, matchesPrefix);
 			if (tid == null || tid.intValue() <= 0) {
 				throw new IOException("Invalid team id in matches URL: " + url);
 			}
 			xml = obtenerPartidosXml(navegador, tid);
-		} else if (url.startsWith(matchPrefix) && url.endsWith(".xml")) {
+		} else if (url.startsWith(matchPrefix)) {
+			if (!url.endsWith(".xml")) throw new IOException("Invalid match compatibility URL: " + url);
 			Integer mid = extraerId(url, matchPrefix);
 			if (mid == null || mid.intValue() <= 0) {
 				throw new IOException("Invalid match id in URL: " + url);
 			}
 			xml = obtenerPartidoXml(navegador, mid);
-		} else if (url.startsWith(leaguePrefix) && url.endsWith(".xml")) {
+		} else if (url.startsWith(leaguePrefix)) {
+			if (!url.endsWith(".xml")) throw new IOException("Invalid league compatibility URL: " + url);
 			Integer leagueID = extraerId(url, leaguePrefix);
 			if (leagueID == null || leagueID.intValue() <= 0) {
 				throw new IOException("Invalid league id in URL: " + url);
@@ -121,9 +124,7 @@ public final class SokkerXmlCompat {
 		Object alineacion = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/lineup");
 		Object estadisticas = null;
 		if (needsStats(alineacion)) {
-			try {
-				estadisticas = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/stats");
-			}
+			estadisticas = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/stats");
 		}
 
 		String xml = buildMatchXml(detalle, alineacion, estadisticas);
@@ -244,15 +245,19 @@ public final class SokkerXmlCompat {
 	public static String buildMatchXml(Object detail, Object lineup, Object stats) {
 		Integer leagueId = integer(detail,
 				"league.id", "leagueID", "info.league.id", "info.leagueID", "match.league.id");
-		if (leagueId == null) {
+		Object homeValue = value(lineup, "homePlayers");
+		if (!(homeValue instanceof List<?>)) homeValue = value(lineup, "home.players");
+		Object awayValue = value(lineup, "awayPlayers");
+		if (!(awayValue instanceof List<?>)) awayValue = value(lineup, "away.players");
+		if (leagueId == null || !(homeValue instanceof List<?>) || !(awayValue instanceof List<?>)) {
 			return null;
 		}
 		StringBuilder xml = new StringBuilder("<match><info><leagueID>")
 				.append(leagueId)
 				.append("</leagueID></info><playerStatsList>");
 
-		if (!appendPlayers(xml, list(lineup, "homePlayers", "home.players", "lineup.homePlayers"), stats)
-				|| !appendPlayers(xml, list(lineup, "awayPlayers", "away.players", "lineup.awayPlayers"), stats)) {
+		if (!appendPlayers(xml, (List<?>) homeValue, stats)
+				|| !appendPlayers(xml, (List<?>) awayValue, stats)) {
 			return null;
 		}
 		return xml.append("</playerStatsList></match>").toString();
