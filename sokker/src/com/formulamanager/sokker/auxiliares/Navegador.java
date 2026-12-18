@@ -162,17 +162,11 @@ public abstract class Navegador {
 						return (P) paginaJuniors;
 					}
 
-					paginaJson = SokkerJuniorsXmlCompat.getXmlPage(this, url);
-					if (paginaJson != null) {
-						paginaJuniors = paginaJson;
-						return (P) paginaJuniors;
+					paginaJuniors = SokkerJuniorsXmlCompat.getXmlPage(this, url);
+					if (paginaJuniors == null) {
+						throw new IOException("Junior data must be loaded from /api/junior");
 					}
-
-					P pagina = super.getPage(url);
-					if (pagina instanceof XmlPage) {
-						paginaJuniors = (XmlPage) pagina;
-					}
-					return pagina;
+					return (P) paginaJuniors;
 				}
 
 				if ((AsistenteBO.SOKKER_URL + "/xml/trainers.xml").equals(url)) {
