@@ -12,8 +12,8 @@ import java.util.Properties;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Startup configures database locations and applies versioned, backed-up
- * schema upgrades. Initial database creation and legacy import remain explicit
+ * Startup configures database locations and applies versioned
+ * schema upgrades and narrowly scoped data repairs. Initial database creation and legacy import remain explicit
  * administrator operations.
  */
 public final class SqlitePersistence {
@@ -31,7 +31,7 @@ public final class SqlitePersistence {
 
     /**
      * Configures the two persistence roots. Existing Asistente databases receive
-     * supported, versioned schema upgrades before they are exposed to the app;
+     * supported, versioned schema upgrades and approved data repairs before they are exposed to the app;
      * initial schema creation and legacy import remain explicit operations.
      */
     public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
@@ -53,6 +53,7 @@ public final class SqlitePersistence {
                 throw new IllegalStateException("SQLite persistence is already configured for different directories");
             }
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+            repairKnownPlayerData(asistenteDatabase);
             activateConfiguredDatabases();
             return;
         }
@@ -66,10 +67,11 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // Upgrade the team-player identity key before exposing the existing
-        // database to application code. The migration is version-gated and
-        // retains a verified backup before deleting duplicate historical rows.
+        // Upgrade the team-player identity key and repair the specifically
+        // identified round-1221 age error before exposing the database.
+        // Neither operation creates a database copy or backup.
         TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+        repairKnownPlayerData(asistenteDatabase);
         activateConfiguredDatabases();
     }
 
@@ -85,6 +87,14 @@ public final class SqlitePersistence {
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
         activateIfComplete();
+    }
+
+    private static void repairKnownPlayerData(SqliteDatabase database) throws SQLException {
+        int corrected = TeamPlayerAgeRepair.repairPrematureAgeIncrease(database);
+        if (corrected > 0) {
+            System.out.println("[SQLite] Corregida la edad prematura en jornada 1221: "
+                    + corrected + " snapshots (comparación con jornada 1220).");
+        }
     }
 
     private static void activateConfiguredDatabases() throws IOException, SQLException {
