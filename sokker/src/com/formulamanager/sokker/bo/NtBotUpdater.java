@@ -12,6 +12,7 @@ import java.util.Map;
 import javax.security.auth.login.LoginException;
 
 import com.formulamanager.sokker.auxiliares.JSONUtil;
+import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SokkerApiHttp;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
@@ -36,7 +37,7 @@ public final class NtBotUpdater {
             return;
         }
 
-        Thread hilo = new Thread(new Runnable() {
+        boolean submitted = ApplicationTaskManager.submit(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -59,8 +60,10 @@ public final class NtBotUpdater {
                     }
                 }
             }
-        }, "nt-bot-refresh-" + tid);
-        hilo.start();
+        });
+        if (!submitted) {
+            System.err.println("Background task executor is not running; NT bot refresh was skipped for team " + tid);
+        }
     }
 
     static void actualizar(Integer tid, int jornada_actual, WebClient navegador)
