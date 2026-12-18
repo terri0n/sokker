@@ -386,9 +386,9 @@ public class UsuarioBO {
             List<String> coincidencias = logins.get(tid);
             if (coincidencias == null || coincidencias.isEmpty()) continue;
 
-            // The DAO orders matching accounts by login. Use the first valid
-            // owning account; multiple SA accounts for one Sokker club are
-            // allowed and must not abort the roster update.
+            // The DAO orders matching accounts by latest activity (login is
+            // the deterministic tie-breaker). Multiple SA accounts for one
+            // Sokker club are allowed; use the most recently updated owner.
             for (String login : coincidencias) {
                 Usuario usuario = leer_usuario(login, false);
                 if (usuario != null && usuario.getUsuario_principal() == null && tid.equals(usuario.getTid())) {
