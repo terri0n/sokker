@@ -33,6 +33,8 @@ import javax.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.jayway.jsonpath.JsonPath;
+
 import com.formulamanager.sokker.auxiliares.EmailSenderService;
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.FileUtil;
@@ -2605,18 +2607,20 @@ System.out.println("OK");
 			String url = SOKKER_URL + "/api/teams?filter[type]=" + tipo
 					+ "&filter[limit]=" + limit + "&filter[offset]=" + offset + "&fields=user";
 			Object response = JSONUtil.getJson(navegador, url);
-			if (!(response instanceof LinkedHashMap)) {
-				throw new IOException("Respuesta JSON inválida al consultar seleccionadores: " + url);
+			Object totalValue;
+			Object rawItems;
+			try {
+				totalValue = JsonPath.read(response, "$.total");
+				rawItems = JsonPath.read(response, "$.items");
+			} catch (RuntimeException e) {
+				throw new IOException("Respuesta JSON incompleta al consultar seleccionadores: " + url, e);
 			}
-			@SuppressWarnings("unchecked")
-			LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) response;
-			Integer declaredTotal = JSONUtil.getInteger(root, "total");
-			Object rawItems = JSONUtil.getJSON(root, "items");
-			if (declaredTotal == null || !(rawItems instanceof List)) {
+			if (!(totalValue instanceof Number) || !(rawItems instanceof List)) {
 				throw new IOException("Respuesta JSON incompleta al consultar seleccionadores: " + url);
 			}
+			int declaredTotal = ((Number) totalValue).intValue();
 			List<?> items = (List<?>) rawItems;
-			if (items.isEmpty() && offset < declaredTotal.intValue()) {
+			if (items.isEmpty() && offset < declaredTotal) {
 				throw new IOException("La API devolvió una página vacía antes del final: " + url);
 			}
 			for (Object item : items) {
@@ -2638,7 +2642,7 @@ System.out.println("OK");
 				}
 			}
 			offset += items.size();
-			total = declaredTotal.intValue();
+			total = declaredTotal;
 		}
 	}
 
