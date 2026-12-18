@@ -1357,7 +1357,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 					}
 				}
 			}
-			List<Usuario> usuariosSA = null;
 			Map<Integer, Usuario> cuentasVendedoras = new HashMap<Integer, Usuario>();
 			Set<Integer> vendedoresResueltos = new HashSet<Integer>();
 			for (Jugador nuevo : jugadores_nuevos) {
@@ -1370,21 +1369,11 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 				nuevo.setJornada_traspaso(Integer.valueOf(transferRound));
 
 				if (vendedoresResueltos.add(Integer.valueOf(sellerTid))) {
-					if (usuariosSA == null) usuariosSA = UsuarioBO.leer_usuarios();
-					Usuario cuentaVendedora = null;
-					long ultimaActualizacion = Long.MIN_VALUE;
-					for (Usuario candidato : usuariosSA) {
-						if (candidato.getUsuario_principal() == null
-                                && Integer.valueOf(sellerTid).equals(candidato.getTid())) {
-							long actualizacion = UsuarioBO.obtener_ultima_actualizacion(candidato.getLogin());
-							if (cuentaVendedora == null || actualizacion > ultimaActualizacion
-									|| (actualizacion == ultimaActualizacion
-										&& candidato.getLogin().compareToIgnoreCase(cuentaVendedora.getLogin()) < 0)) {
-								cuentaVendedora = candidato;
-								ultimaActualizacion = actualizacion;
-							}
-						}
-					}
+					// The DAO orders real owner accounts by updated_at DESC and login,
+					// so multiple SA accounts for the same Sokker club are deterministic.
+					Map<Integer, Usuario> cuentaEncontrada = UsuarioBO.leer_usuarios_por_tid(
+							Collections.singleton(Integer.valueOf(sellerTid)));
+					Usuario cuentaVendedora = cuentaEncontrada.get(Integer.valueOf(sellerTid));
 					if (cuentaVendedora != null) cuentasVendedoras.put(Integer.valueOf(sellerTid), cuentaVendedora);
 				}
 				Usuario cuentaVendedora = cuentasVendedoras.get(Integer.valueOf(sellerTid));
