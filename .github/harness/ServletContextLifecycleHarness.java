@@ -18,7 +18,7 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
-import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
+import com.formulamanager.sokker.auxiliares.ApplicationTaskManager;
 
 import javax.servlet.ServletContext;
 import javax.servlet.ServletContextEvent;
