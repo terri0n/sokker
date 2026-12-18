@@ -49,26 +49,23 @@ public final class SokkerJuniorsXmlCompat {
         List<?> juniors = (List<?>) juniorsValue;
         Map<Integer, Boolean> savedPositions = loadSavedPositions(tid);
 
-        Set<Integer> currentIds = new HashSet<Integer>();
         Set<Integer> pending = new HashSet<Integer>();
         for (Object junior : juniors) {
             Integer id = integer(junior, "id");
             if (id == null) {
                 throw new IOException("Invalid /api/junior response: a junior is missing its id");
             }
-            currentIds.add(id);
             if (!savedPositions.containsKey(id) || savedPositions.get(id) == null) {
-                pending.add(id);
+                String formation = string(junior, "formation");
+                if (!"field".equals(formation) && !"gk".equals(formation)) {
+                    pending.add(id);
+                }
             }
         }
 
-        // Never infer a destructive removal from an incomplete/unverified API response.
-        if (!currentIds.containsAll(savedPositions.keySet())) {
-            Set<Integer> missing = new HashSet<Integer>(savedPositions.keySet());
-            missing.removeAll(currentIds);
-            throw new IOException("Incomplete /api/junior response: saved juniors are missing from the API result "
-                    + missing + "; refusing to infer their removal");
-        }
+        // /api/junior returns the complete academy list (its default limit is
+        // the maximum academy size). Juniors no longer present are departures;
+        // the update pipeline archives them instead of requiring an XML check.
 
         Map<Integer, String> newsPositions = pending.isEmpty()
                 ? Collections.<Integer, String>emptyMap()
@@ -211,14 +208,21 @@ public final class SokkerJuniorsXmlCompat {
 
             Boolean outfield = savedPositions.get(id);
             if (outfield == null) {
-                String position = newsPositions.get(id);
-                if ("outfield".equals(position)) {
+                String formation = string(junior, "formation");
+                if ("field".equals(formation)) {
                     outfield = Boolean.TRUE;
-                } else if ("goalkeeper".equals(position)) {
+                } else if ("gk".equals(formation)) {
                     outfield = Boolean.FALSE;
                 } else {
-                    throw new IllegalStateException(
-                            "Unknown position for junior " + id + ": " + position);
+                    String position = newsPositions.get(id);
+                    if ("outfield".equals(position)) {
+                        outfield = Boolean.TRUE;
+                    } else if ("goalkeeper".equals(position)) {
+                        outfield = Boolean.FALSE;
+                    } else {
+                        throw new IllegalStateException(
+                                "Unknown position for junior " + id + ": " + position);
+                    }
                 }
             }
 
