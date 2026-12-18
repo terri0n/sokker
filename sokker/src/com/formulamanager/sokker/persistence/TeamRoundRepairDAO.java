@@ -220,17 +220,21 @@ public final class TeamRoundRepairDAO {
                 if (updateUser.executeUpdate() != 1)
                     throw new SQLException("Cannot update account revision for user_id " + account.userId);
             }
-            try (PreparedStatement trainingExtensions = c.prepareStatement(
-                    "DELETE FROM user_training_extension WHERE user_id=? AND round_no=?")) {
-                trainingExtensions.setLong(1, account.userId);
-                trainingExtensions.setInt(2, round);
-                trainingExtensions.executeUpdate();
-            }
-            try (PreparedStatement training = c.prepareStatement(
-                    "DELETE FROM user_training_round WHERE user_id=? AND round_no=?")) {
-                training.setLong(1, account.userId);
-                training.setInt(2, round);
-                training.executeUpdate();
+            // Training configuration belongs to the personal club, not to an
+            // NT dataset. Never discard a user's club training when repairing NT data.
+            if (!account.nationalTeam) {
+                try (PreparedStatement trainingExtensions = c.prepareStatement(
+                        "DELETE FROM user_training_extension WHERE user_id=? AND round_no=?")) {
+                    trainingExtensions.setLong(1, account.userId);
+                    trainingExtensions.setInt(2, round);
+                    trainingExtensions.executeUpdate();
+                }
+                try (PreparedStatement training = c.prepareStatement(
+                        "DELETE FROM user_training_round WHERE user_id=? AND round_no=?")) {
+                    training.setLong(1, account.userId);
+                    training.setInt(2, round);
+                    training.executeUpdate();
+                }
             }
         }
     }
