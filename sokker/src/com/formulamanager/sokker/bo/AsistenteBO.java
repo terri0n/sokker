@@ -35,6 +35,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.jayway.jsonpath.JsonPath;
 
+import com.formulamanager.sokker.auxiliares.ApplicationTaskManager;
 import com.formulamanager.sokker.auxiliares.EmailSenderService;
 import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.FileUtil;
