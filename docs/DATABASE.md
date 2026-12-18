@@ -7,14 +7,13 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 ## Archivos de referencia
 
 - `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`: definición de esquemas de inicialización.
-- `.../persistence/SqlitePersistence.java`: configuración, inicialización explícita y migración.
+- `.../persistence/SqlitePersistence.java`: configuración, inicialización de esquemas nuevos y activación SQLite; no importa ficheros.
 - `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 in-place de la identidad de jugadores y limpieza current-over-history, sin copia de la BD.
 - `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
 - `.../persistence/UserDAO.java`: usuarios, cuentas y entrenamiento.
-- `.../persistence/LegacyPropertiesImporter.java`: importación de properties antiguos.
-- `.../persistence/SqliteBackupService.java`: backups.
+- `.../persistence/SqliteBackupService.java`: backups comprimidos en streaming, sin snapshot SQLite temporal sin comprimir.
 
 ## Inventario productivo confirmado por el usuario
 
@@ -104,16 +103,16 @@ La migración v2 → v3 no crea copias, no reconstruye las tablas grandes ni añ
 | `team_player_snapshot` | Snapshots de jugadores y juveniles. |
 | `team_player_snapshot_extension` | Extensiones de snapshots. |
 | `team_player_extension` | Extensiones de registros principales. |
-| `team_player_document` | Trazabilidad de ficheros importados. |
+| `team_player_document` | Metadatos del documento asociado a cada conjunto de jugadores/juveniles. |
 | `player_transfer_provenance` | Procedencia de traspasos. |
 | `player_transfer_lookup_pending` | Consultas de procedencia pendientes. |
 | `player_transfer_lookup_none` | Consultas sin resultado aplicable. |
 | `player_group` | Grupos de jugadores. |
 | `player_group_assignment` | Asignación de jugadores a grupos. |
-| `legacy_import_manifest` | Manifiesto de importación. |
-| `legacy_properties_file` | Ficheros properties importados. |
-| `legacy_properties_entry` | Claves/valores de properties. |
-| `migration_marker` | Marcadores de migración. |
+| `legacy_import_manifest` | Metadatos residuales de la importación inicial; no se usa en runtime. |
+| `legacy_properties_file` | Documentos genéricos de propiedades almacenados en SQLite y usados por el runtime. |
+| `legacy_properties_entry` | Claves/valores de esos documentos genéricos. |
+| `migration_marker` | Marcadores residuales de la importación inicial; no se usa en runtime. |
 | `schema_identity` | Identidad del esquema. |
 | `schema_version` | Versión del esquema. |
 | `application_url` | Catálogo de URLs de la aplicación. |
@@ -134,7 +133,7 @@ Estas discrepancias se documentan para guiar la revisión. **No autorizan a camb
 La acción `/asistente/revertir_ultima_jornada_equipo` está reservada a administradores y toma el conjunto de datos activo desde `Usuario.def_tid`. Esto permite distinguir el equipo personal de la selección nacional.
 
 La reparación:
-- crea y verifica un backup SQLite antes de abrir la transacción;
+- crea y verifica un backup comprimido antes de abrir la transacción; los fragmentos se conservan hasta que el envío del backup se confirma correctamente;
 - identifica cuentas reales cuyo `app_user_account.default_tid` coincide con el `def_tid` seleccionado;
 - elimina únicamente los snapshots de la jornada global máxima en `team_player_snapshot` con `snapshot_round=0`, junto con sus extensiones y, si existe, la tabla auxiliar juvenil;
 - si el `def_tid` es el equipo personal, elimina la configuración y extensiones de entrenamiento de esa jornada para las cuentas afectadas; al reparar una selección nacional conserva intacta la configuración de entrenamiento del club;
@@ -145,7 +144,7 @@ No elimina registros principales de jugadores/juveniles, históricos anteriores,
 
 ## Migración y preservación de datos
 
-Los ficheros `.properties` antiguos sirven como origen de importación/compatibilidad. Tras la migración, la persistencia de jugadores y usuarios es relacional. Al cambiar importación o persistencia:
+Las importaciones iniciales desde `.properties` se han retirado. Los ficheros antiguos ya no se recorren ni se importan al arrancar. `legacy_properties_file` y `legacy_properties_entry` mantienen únicamente documentos genéricos que la aplicación sigue leyendo/escribiendo dentro de SQLite. La persistencia de usuarios, jugadores y entrenamiento es relacional. Al cambiar persistencia:
 - preservar campos conocidos y desconocidos;
 - revisar extensiones y claves no modeladas;
 - comprobar round-trip cuando aplique;
