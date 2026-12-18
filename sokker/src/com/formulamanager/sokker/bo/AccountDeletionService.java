@@ -127,6 +127,8 @@ public final class AccountDeletionService {
     }
 
     public static DeletionManifest buildManifest(String login) throws IOException {
+        // SqlitePersistence.configure()/initialize() use the same class monitor,
+        // so startup migrations and account deletion cannot overlap.
         synchronized (SqlitePersistence.class) {
             return buildManifestLocked(login);
         }
