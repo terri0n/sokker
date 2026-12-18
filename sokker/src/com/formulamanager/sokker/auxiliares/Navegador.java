@@ -180,17 +180,11 @@ public abstract class Navegador {
 						return (P) paginaEntrenadores;
 					}
 
-					paginaJson = SokkerTrainerXmlCompat.getXmlPage(this, url);
-					if (paginaJson != null) {
-						paginaEntrenadores = paginaJson;
-						return (P) paginaEntrenadores;
+					paginaEntrenadores = SokkerTrainerXmlCompat.getXmlPage(this, url);
+					if (paginaEntrenadores == null) {
+						throw new IOException("Trainer data must be loaded from /api/trainer");
 					}
-
-					P pagina = super.getPage(url);
-					if (pagina instanceof XmlPage) {
-						paginaEntrenadores = (XmlPage) pagina;
-					}
-					return pagina;
+					return (P) paginaEntrenadores;
 				}
 				return super.getPage(url);
 			}
