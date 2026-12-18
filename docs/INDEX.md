@@ -12,14 +12,15 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 
 ### Persistencia y BD
 - DDL e inicialización: `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`.
-- Configuración/migración: `.../persistence/SqlitePersistence.java`.
-- Clave única de jugadores y limpieza de duplicados: `.../persistence/TeamPlayerIdentityMigration.java`.
+- Configuración y activación SQLite: `.../persistence/SqlitePersistence.java` (sin importaciones iniciales).
+- Identidad de jugadores y limpieza de duplicados: `.../persistence/TeamPlayerIdentityMigration.java` (migración in-place, sin copia).
+- Corrección de edades prematuras en jornada 1221: `.../persistence/TeamPlayerAgeRepair.java`.
+- Backups SQLite comprimidos: `.../persistence/SqliteBackupService.java`.
 - Jugadores, juveniles e históricos: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
 - Actualización atómica del equipo: `.../persistence/AsistenteUpdateDAO.java`.
 - Usuarios/cuentas: `.../persistence/UserDAO.java`, `UserAccountCodec.java`.
 - Entrenamiento: `.../persistence/UserTrainingRoundCodec.java`.
 - Scouts: `.../persistence/UserScoutDAO.java`.
-- Importación properties: `.../persistence/LegacyPropertiesImporter.java`.
 - Backups: `.../persistence/SqliteBackupService.java`.
 - Factor X: `.../persistence/FactorxDAO.java`.
 
@@ -38,7 +39,6 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 
 ### Web
 - Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
-- Migración SQLite: `.../servlets/MigracionSqliteServlet.java`.
 - Administración BD: `.../servlets/AdminDatabaseServlet.java`.
 - Acciones: `sokker/src/com/formulamanager/sokker/acciones/`.
 - JSP: `sokker/WebContent/jsp/`.
