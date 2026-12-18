@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.DriverManager;
+import java.sql.Driver;
+import java.util.Enumeration;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -45,14 +47,47 @@ public final class SqliteDatabase {
         return playerGroupsEnabled;
     }
 
-    public Connection openConnection() throws SQLException {
-        // Register explicitly: Tomcat's web-app classloader may not expose
-        // JDBC service providers to DriverManager's automatic discovery.
+    private static synchronized void ensureDriverRegistered() throws SQLException {
+        final Class<?> driverClass;
         try {
-            Class.forName("org.sqlite.JDBC");
+            driverClass = Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException e) {
             throw new SQLException("SQLite JDBC driver is not available", e);
         }
+
+        Enumeration<Driver> drivers = DriverManager.getDrivers();
+        while (drivers.hasMoreElements()) {
+            Driver driver = drivers.nextElement();
+            if (driverClass.isInstance(driver)
+                    && driver.getClass().getClassLoader() == SqliteDatabase.class.getClassLoader()) {
+                return;
+            }
+        }
+
+        try {
+            DriverManager.registerDriver((Driver) driverClass.getDeclaredConstructor().newInstance());
+        } catch (ReflectiveOperationException e) {
+            throw new SQLException("SQLite JDBC driver could not be registered", e);
+        }
+    }
+
+    /**
+     * Releases the driver registered by this web application classloader.
+     * A later initialization in the same classloader can register it again.
+     */
+    public static synchronized void deregisterDriver() throws SQLException {
+        Enumeration<Driver> drivers = DriverManager.getDrivers();
+        while (drivers.hasMoreElements()) {
+            Driver driver = drivers.nextElement();
+            if ("org.sqlite.JDBC".equals(driver.getClass().getName())
+                    && driver.getClass().getClassLoader() == SqliteDatabase.class.getClassLoader()) {
+                DriverManager.deregisterDriver(driver);
+            }
+        }
+    }
+
+    public Connection openConnection() throws SQLException {
+        ensureDriverRegistered();
 
         File parent = databaseFile.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
