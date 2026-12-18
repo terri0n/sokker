@@ -44,6 +44,27 @@ public final class TeamPlayerIdentityMigrationHarness {
                     "In-place identity triggers are missing");
         }
 
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER reject_v4_marker BEFORE UPDATE ON schema_identity " +
+                    "BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+        }
+        boolean failedAtomically = false;
+        try {
+            TeamPlayerAgeRepairMigration.migrateIfRequired(database);
+        } catch (SQLException expected) {
+            failedAtomically = true;
+        }
+        require(failedAtomically, "The test trigger did not abort the v3->v4 migration");
+        try (Connection connection = database.openConnection();
+             Statement statement = connection.createStatement()) {
+            require(scalar(connection, "SELECT version FROM schema_version") == 3,
+                    "A failed age repair must leave the schema at v3");
+            require(scalar(connection, "SELECT age FROM team_player_snapshot WHERE pid=100 AND round_no=1221") == 21,
+                    "A failed age repair must roll back its data changes");
+            statement.execute("DROP TRIGGER reject_v4_marker");
+        }
+
         int corrected = TeamPlayerAgeRepairMigration.migrateIfRequired(database);
         require(corrected == 1, "Expected exactly one premature round-1221 age correction, got " + corrected);
         require(TeamPlayerAgeRepairMigration.migrateIfRequired(database) == -1,
