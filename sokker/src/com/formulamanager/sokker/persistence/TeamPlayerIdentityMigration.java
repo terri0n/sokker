@@ -65,6 +65,9 @@ final class TeamPlayerIdentityMigration {
             }
             c.setAutoCommit(false);
             try {
+                if (tableExists(c, "team_player_record_visibility")) {
+                    throw new SQLException("Legacy team_player_record_visibility table requires a separately reviewed migration");
+                }
                 createDuplicateHistorySet(c);
                 removeDuplicateHistoryDependents(c);
                 removeDuplicateHistoryParents(c);
