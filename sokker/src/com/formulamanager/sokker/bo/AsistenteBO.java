@@ -213,29 +213,18 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
      * history remains lazy and is loaded by the per-player expansion endpoint.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
-        long perfTotal = System.nanoTime();
-        long perfStage = perfTotal;
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
-        System.out.printf("[PERF][jugadores] refrescar preferencia: %.1f ms%n", (System.nanoTime() - perfStage) / 1_000_000.0);
         List<Jugador> jugadores = new ArrayList<Jugador>();
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
-            perfStage = System.nanoTime();
             TeamPlayerDAO dao = team_player_dao();
-            System.out.printf("[PERF][jugadores] crear DAO: %.1f ms%n", (System.nanoTime() - perfStage) / 1_000_000.0);
-            perfStage = System.nanoTime();
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
                     tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
-            System.out.printf("[PERF][jugadores] DAO relacional (%d registros): %.1f ms%n", relational.size(), (System.nanoTime() - perfStage) / 1_000_000.0);
             Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> nearPopSnapshots =
                     Collections.emptyMap();
             if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
-                perfStage = System.nanoTime();
                 nearPopSnapshots = dao.loadNearPopSnapshots(tid.intValue(), tipo);
-                System.out.printf("[PERF][jugadores] SQL POP cercano (%d jugadores): %.1f ms%n",
-                        nearPopSnapshots.size(), (System.nanoTime() - perfStage) / 1_000_000.0);
             }
-            perfStage = System.nanoTime();
             for (TeamPlayerRecord record : relational.values()) {
                 // The table does not need former-club accounts or transfer
                 // provenance. They are resolved lazily by leer_jugador when
@@ -262,8 +251,6 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
                 if (equipo != null) jugador.setEquipo(equipo);
                 jugadores.add(jugador);
             }
-            System.out.printf("[PERF][jugadores] convertir registros: %.1f ms%n", (System.nanoTime() - perfStage) / 1_000_000.0);
-            System.out.printf("[PERF][jugadores] total leer_jugadores_resumen: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
             return jugadores;
         } catch (SQLException e) {
             throw new IllegalStateException("Error leyendo el resumen de jugadores del equipo " + tid, e);
