@@ -83,17 +83,14 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
         startupWorker = new Thread("sokker-sqlite-startup") {
             @Override
             public void run() {
-                long started = System.currentTimeMillis();
+                System.out.println("[Arranque] Iniciando la preparación de SQLite...");
                 try {
                     synchronized (lifecycleLock) {
                         // Serialize startup with contextDestroyed so a delayed worker
                         // cannot configure SQLite after the web application has stopped.
                         if (stopping) return;
                         SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
-                        System.out.println("Persistencia SQLite inicializada en "
-                                + (System.currentTimeMillis() - started) + " ms: "
-                                + SqlitePersistence.getAsistenteDatabaseFile() + " / "
-                                + SqlitePersistence.getFactorxDatabaseFile());
+                        System.out.println("[Arranque] Persistencia SQLite disponible.");
                         if (!stopping) startScheduledWorker();
                     }
                 } catch (Exception e) {
