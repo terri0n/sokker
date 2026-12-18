@@ -1,5 +1,8 @@
 # Migración inicial desde .properties: contrato definitivo
 
+> **Documento histórico — importación inicial retirada.** Este documento conserva el diseño y las decisiones de la migración inicial desde ficheros `.properties`, pero ya no describe el runtime actual. Se han eliminado el servlet de migración, el coordinador de importación, los importadores y sus utilidades/harnesses. No se importan ficheros al arrancar. La persistencia operativa es SQLite; `SqlitePropertiesStore` sigue siendo el almacén de documentos genéricos que la aplicación ya utiliza. Para el esquema y el comportamiento vigentes consulta [DATABASE.md](DATABASE.md). La actualización de identidad v2→v3 es in-place, sin copia ni reconstrucción de tablas grandes; la reparación de edad 1221 se ejecuta al arrancar. Los backups se generan directamente comprimidos y sus fragmentos se borran solo después de confirmar el envío.
+
+
 Este apartado es la especificación vigente y prevalece sobre las notas históricas de desarrollo que aparecen más abajo.
 
 ## Objetivo y límites
