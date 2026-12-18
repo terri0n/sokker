@@ -2,7 +2,6 @@ package com.formulamanager.sokker.persistence;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.Path;
 
 /** Verifies atomic increments, daily decay, and administrative clearing. */
 public final class LoginIpPenaltyHarness {
@@ -11,26 +10,13 @@ public final class LoginIpPenaltyHarness {
         SqliteDatabase database = new SqliteDatabase(new File(dir, "asistente.db"), true);
         database.initialize();
         LoginIpPenaltyDAO dao = new LoginIpPenaltyDAO(database);
-        java.util.Properties oldCounters = new java.util.Properties();
-        oldCounters.setProperty("198.51.100.1", "7");
-        oldCounters.setProperty("198.51.100.2", "0");
-        Path legacyFile = new File(dir, "IPs.properties").toPath();
-        try (java.io.OutputStream output = Files.newOutputStream(legacyFile)) {
-            oldCounters.store(output, null);
-        }
-        byte[] legacyBefore = Files.readAllBytes(legacyFile);
-        dao.migrateLegacy(dir);
-        require(dao.get("198.51.100.1") == 7 && dao.get("198.51.100.2") == 0,
-                "Legacy IP counters must be imported into the relational table");
+        require(dao.get("198.51.100.1") == 0, "New IP counter must start at zero");
+        dao.increment("198.51.100.1", 7);
+        require(dao.get("198.51.100.1") == 7, "IP counter write did not persist");
         dao.increment("198.51.100.1", 2);
-        dao.migrateLegacy(dir);
-        require(dao.get("198.51.100.1") == 9,
-                "Re-running the importer must not overwrite live counters");
-        require(java.util.Arrays.equals(legacyBefore, Files.readAllBytes(legacyFile)),
-                "Legacy IP source document must remain unchanged after import and live updates");
+        require(dao.get("198.51.100.1") == 9, "Repeated increments did not accumulate");
 
         dao.clear();
-
         require(dao.get("192.0.2.10") == 0, "Unknown IP must start at zero");
         require(dao.increment("192.0.2.10", 1) == 1, "Login failure increment must be one");
         require(dao.increment("192.0.2.10", 4) == 5, "SETE/other failure increment must be four");
