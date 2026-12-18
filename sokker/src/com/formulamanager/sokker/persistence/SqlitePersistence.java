@@ -41,16 +41,26 @@ public final class SqlitePersistence {
             throw new IOException("Asistente and FactorX data directories must be independent");
         }
 
+        System.out.println("[SQLite] Preparando las bases de datos...");
         configureDatabaseObjects(asistenteRoot, factorxDataRoot);
 
         // Upgrade the team-player identity key and repair the specifically
         // identified round-1221 age error before exposing the database.
         // Neither operation creates a database copy or backup.
         if (asistenteDatabaseFile.isFile()) {
+            System.out.println("[SQLite] Comprobando la migración de identidad de jugadores...");
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+            System.out.println("[SQLite] Migración de identidad comprobada.");
+            System.out.println("[SQLite] Comprobando la reparación de edades...");
             repairKnownPlayerData(asistenteDatabase);
+            System.out.println("[SQLite] Reparación de edades comprobada.");
+        } else {
+            System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
         }
+
+        System.out.println("[SQLite] Activando persistencia...");
         activateConfiguredDatabases();
+        System.out.println("[SQLite] Persistencia lista.");
     }
 
     /**
