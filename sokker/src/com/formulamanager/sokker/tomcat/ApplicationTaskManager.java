@@ -1,8 +1,10 @@
 package com.formulamanager.sokker.tomcat;
 
 import java.util.Calendar;
+import java.util.Date;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -27,7 +29,9 @@ public final class ApplicationTaskManager {
             if (!stopping || workers != null || scheduler != null) {
                 throw new IllegalStateException("Application task manager is already started");
             }
-            workers = Executors.newFixedThreadPool(2, namedThreadFactory("sokker-background-"));
+            workers = new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS,
+                    new LinkedBlockingQueue<Runnable>(100), namedThreadFactory("sokker-background-"),
+                    new ThreadPoolExecutor.AbortPolicy());
             scheduler = Executors.newSingleThreadScheduledExecutor(namedThreadFactory("sokker-scheduler-"));
             stopping = false;
         }
@@ -76,7 +80,7 @@ public final class ApplicationTaskManager {
         next.set(Calendar.MINUTE, 0);
         next.set(Calendar.SECOND, 0);
         next.set(Calendar.MILLISECOND, 0);
-        if (!next.getTime().after(new java.util.Date())) {
+        if (!next.getTime().after(new Date())) {
             next.add(Calendar.DAY_OF_MONTH, 1);
         }
         long delay = Math.max(0L, next.getTimeInMillis() - System.currentTimeMillis());
@@ -126,8 +130,10 @@ public final class ApplicationTaskManager {
             currentWorkers.shutdownNow();
         }
 
-        boolean terminated = awaitTermination(currentScheduler)
-                & awaitTermination(currentWorkers);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
+        boolean schedulerStopped = awaitTermination(currentScheduler, deadline);
+        boolean workersStopped = awaitTermination(currentWorkers, deadline);
+        boolean terminated = schedulerStopped && workersStopped;
         synchronized (LOCK) {
             if (terminated) {
                 workers = null;
@@ -141,12 +147,16 @@ public final class ApplicationTaskManager {
         return terminated;
     }
 
-    private static boolean awaitTermination(java.util.concurrent.ExecutorService executor) {
+    private static boolean awaitTermination(java.util.concurrent.ExecutorService executor, long deadline) {
         if (executor == null) {
             return true;
         }
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0L) {
+            return executor.isTerminated();
+        }
         try {
-            return executor.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return executor.awaitTermination(remaining, TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
