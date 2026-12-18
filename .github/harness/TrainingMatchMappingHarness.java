@@ -21,6 +21,7 @@ public class TrainingMatchMappingHarness {
         rejectsMissingFinishedState();
         rejectsPageMatchMissingId();
         rejectsUnresolvableWeekDay();
+        mapsDocumentedSokkerMatchDateStructure();
         recognizesInternationalCupAsOfficialTraining();
         mapsUnknownOfficialCompetitionToLegacyOfficialLeague();
         promotedJuniorTalentUsesHistoricalLookup();
@@ -36,7 +37,7 @@ public class TrainingMatchMappingHarness {
         formation.put("code", Integer.valueOf(1));
         player.put("formation", formation);
 
-        String xml = SokkerXmlCompat.buildMatchXml(detail(), lineup(player), null);
+        String xml = SokkerXmlCompat.buildMatchReportXml(report(player));
         if (xml != null) {
             throw new AssertionError("Incomplete player timing must reject the JSON compatibility mapping instead of silently omitting the player");
         }
@@ -69,7 +70,7 @@ public class TrainingMatchMappingHarness {
 
     private static void rejectsMissingLeagueId() {
         Map<String, Object> player = completePlayer();
-        String xml = SokkerXmlCompat.buildMatchXml(new LinkedHashMap<String, Object>(), lineup(player), null);
+        String xml = SokkerXmlCompat.buildMatchReportXml(reportWithoutCompetition(player));
         if (xml != null) {
             throw new AssertionError("Missing league id must reject the JSON compatibility mapping instead of inventing leagueID=0");
         }
@@ -78,8 +79,13 @@ public class TrainingMatchMappingHarness {
     private static void rejectsMissingFinishedState() {
         Map<String, Object> match = new LinkedHashMap<String, Object>();
         match.put("id", Integer.valueOf(987));
-        match.put("week", Integer.valueOf(12));
-        match.put("day", Integer.valueOf(3));
+        Map<String, Object> gameDay = new LinkedHashMap<String, Object>();
+        gameDay.put("week", Integer.valueOf(12));
+        gameDay.put("day", Integer.valueOf(3));
+        Map<String, Object> time = new LinkedHashMap<String, Object>();
+        time.put("gameDay", gameDay);
+        time.put("wasPlayed", Boolean.TRUE);
+        match.put("time", time);
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
 
@@ -104,18 +110,20 @@ public class TrainingMatchMappingHarness {
         Set<Integer> ids = new HashSet<Integer>();
         Method agregarPartidos = SokkerXmlCompat.class.getDeclaredMethod("agregarPartidos", Object.class, List.class, Set.class);
         agregarPartidos.setAccessible(true);
-        agregarPartidos.invoke(null, page, collected, ids);
-
-        String xml = SokkerXmlCompat.buildMatchesXml(new LinkedHashMap<String, Object>(), collected);
-        if (xml != null) {
-            throw new AssertionError("A page match without id must reject the JSON compatibility mapping instead of disappearing from the match list");
+        try {
+            agregarPartidos.invoke(null, page, collected, ids);
+            throw new AssertionError("A page match without id must fail immediately");
+        } catch (java.lang.reflect.InvocationTargetException expected) {
+            if (!(expected.getCause() instanceof java.io.IOException)) throw expected;
         }
     }
 
     private static void rejectsUnresolvableWeekDay() {
         Map<String, Object> match = new LinkedHashMap<String, Object>();
         match.put("id", Integer.valueOf(988));
-        match.put("wasPlayed", Boolean.TRUE);
+        Map<String, Object> time = new LinkedHashMap<String, Object>();
+        time.put("wasPlayed", Boolean.TRUE);
+        match.put("time", time);
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
 
@@ -214,8 +222,10 @@ public class TrainingMatchMappingHarness {
 
     private static Map<String, Object> completePlayer() {
         Map<String, Object> player = playerWithId();
-        player.put("bench", Boolean.FALSE);
-        player.put("minutes", Integer.valueOf(90));
+        player.put("number", Integer.valueOf(8));
+        player.put("minuteIn", Integer.valueOf(0));
+        player.put("minuteOut", Integer.valueOf(90));
+        player.put("rating", Integer.valueOf(65));
         Map<String, Object> formation = new LinkedHashMap<String, Object>();
         formation.put("code", Integer.valueOf(1));
         player.put("formation", formation);
@@ -224,24 +234,46 @@ public class TrainingMatchMappingHarness {
 
     private static Map<String, Object> playerWithId() {
         Map<String, Object> player = new LinkedHashMap<String, Object>();
-        player.put("id", Integer.valueOf(456));
+        player.put("playerId", Integer.valueOf(456));
         return player;
     }
 
-    private static Map<String, Object> detail() {
-        Map<String, Object> detail = new LinkedHashMap<String, Object>();
-        Map<String, Object> league = new LinkedHashMap<String, Object>();
-        league.put("id", Integer.valueOf(123));
-        detail.put("league", league);
-        return detail;
+    private static Map<String, Object> report(Map<String, Object> player) {
+        Map<String, Object> report = reportWithoutCompetition(player);
+        Map<String, Object> competition = new LinkedHashMap<String, Object>();
+        competition.put("leagueId", Integer.valueOf(123));
+        report.put("competition", competition);
+        return report;
     }
 
-    private static Map<String, Object> lineup(Map<String, Object> player) {
+    private static Map<String, Object> reportWithoutCompetition(Map<String, Object> player) {
+        Map<String, Object> home = new LinkedHashMap<String, Object>();
         List<Object> homePlayers = new ArrayList<Object>();
         homePlayers.add(player);
-        Map<String, Object> lineup = new LinkedHashMap<String, Object>();
-        lineup.put("homePlayers", homePlayers);
-        lineup.put("awayPlayers", new ArrayList<Object>());
-        return lineup;
+        home.put("players", homePlayers);
+        Map<String, Object> away = new LinkedHashMap<String, Object>();
+        away.put("players", new ArrayList<Object>());
+        Map<String, Object> report = new LinkedHashMap<String, Object>();
+        report.put("home", home);
+        report.put("away", away);
+        return report;
+    }
+
+    private static void mapsDocumentedSokkerMatchDateStructure() {
+        Map<String, Object> gameDay = new LinkedHashMap<String, Object>();
+        gameDay.put("week", Integer.valueOf(1200));
+        gameDay.put("day", Integer.valueOf(5));
+        Map<String, Object> time = new LinkedHashMap<String, Object>();
+        time.put("gameDay", gameDay);
+        time.put("wasPlayed", Boolean.TRUE);
+        Map<String, Object> match = new LinkedHashMap<String, Object>();
+        match.put("id", Integer.valueOf(987654));
+        match.put("time", time);
+        List<Object> matches = new ArrayList<Object>();
+        matches.add(match);
+        String xml = SokkerXmlCompat.buildMatchesXml(new LinkedHashMap<String, Object>(), matches);
+        if (xml == null || !xml.contains("<week>1200</week>") || !xml.contains("<day>5</day>")) {
+            throw new AssertionError("Match mapping must read time.gameDay.week/day from the documented Sokker API schema");
+        }
     }
 }
