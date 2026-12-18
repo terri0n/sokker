@@ -2636,7 +2636,12 @@ System.out.println("OK");
 					throw new IOException("Selección sin ID o nombre en respuesta JSON: " + url);
 				}
 				nombreSeleccion.put(teamId, teamName);
-				String login = JSONUtil.getString(team, "user.login");
+				String login = null;
+				Object userData = team.get("user");
+				if (userData instanceof Map) {
+					Object loginValue = ((Map<?, ?>) userData).get("login");
+					if (loginValue instanceof String) login = (String) loginValue;
+				}
 				if (login != null && !login.trim().isEmpty()) {
 					seleccionUsuario.put(login.toLowerCase(Locale.ROOT), teamId);
 				}
