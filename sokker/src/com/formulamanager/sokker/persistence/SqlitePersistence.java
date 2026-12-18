@@ -50,6 +50,7 @@ public final class SqlitePersistence {
                     || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
                 throw new IllegalStateException("SQLite persistence is already configured for different directories");
             }
+            TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
             activateConfiguredDatabases();
             return;
         }
@@ -63,9 +64,10 @@ public final class SqlitePersistence {
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
 
-        // The one-time migration has already been completed. Startup only
-        // opens the configured databases; it must not re-import, verify or
-        // clean up legacy files on every restart.
+        // Upgrade the team-player identity key before exposing the existing
+        // database to application code. The migration is version-gated and
+        // retains a verified backup before deleting duplicate historical rows.
+        TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
         activateConfiguredDatabases();
     }
 
