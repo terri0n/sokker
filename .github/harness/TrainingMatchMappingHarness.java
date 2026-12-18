@@ -22,6 +22,7 @@ public class TrainingMatchMappingHarness {
         rejectsPageMatchMissingId();
         rejectsUnresolvableWeekDay();
         mapsDocumentedSokkerMatchDateStructure();
+        mapsDocumentedMatchReportPlayerFields();
         recognizesInternationalCupAsOfficialTraining();
         mapsUnknownOfficialCompetitionToLegacyOfficialLeague();
         rejectsIncompleteLeagueJson();
@@ -122,6 +123,20 @@ public class TrainingMatchMappingHarness {
         String xml = SokkerXmlCompat.buildMatchesXml(matches);
         if (xml != null) {
             throw new AssertionError("A match without resolvable week/day must reject the JSON compatibility mapping instead of disappearing from the match list");
+        }
+    }
+
+    private static void mapsDocumentedMatchReportPlayerFields() {
+        String xml = SokkerXmlCompat.buildMatchReportXml(report(completePlayer()));
+        if (xml == null
+                || !xml.contains("<leagueID>123</leagueID>")
+                || !xml.contains("<playerID>456</playerID>")
+                || !xml.contains("<number>8</number>")
+                || !xml.contains("<timeIn>0</timeIn>")
+                || !xml.contains("<timeOut>90</timeOut>")
+                || !xml.contains("<formation>1</formation>")
+                || !xml.contains("<rating>65</rating>")) {
+            throw new AssertionError("Match report mapping must preserve the documented player slot, minutes, formation and rating");
         }
     }
 
