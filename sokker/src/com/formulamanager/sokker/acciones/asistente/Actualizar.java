@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.MalformedURLException;
-import java.net.URLEncoder;
 import java.text.ParseException;
 
 import javax.security.auth.login.LoginException;
