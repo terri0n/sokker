@@ -1,6 +1,11 @@
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.formulamanager.sokker.auxiliares.SokkerJuniorsXmlCompat;
 
 
 public final class XmlCompatRegressionHarness {
@@ -12,6 +17,8 @@ public final class XmlCompatRegressionHarness {
         malformedPublicDoctypeIsIgnoredSafely();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
+        juniorJsonFormationIsMappedWithoutLegacyNewsFallback();
+        incompleteJuniorJsonIsRejected();
     }
 
     @SuppressWarnings("unchecked")
@@ -95,6 +102,42 @@ public final class XmlCompatRegressionHarness {
                 "Player formation must be preserved");
     }
 
+
+    private static void juniorJsonFormationIsMappedWithoutLegacyNewsFallback() {
+        Map<String, Object> fullName = new LinkedHashMap<String, Object>();
+        fullName.put("name", "Jan");
+        fullName.put("surname", "Kowalski");
+        Map<String, Object> junior = new LinkedHashMap<String, Object>();
+        junior.put("id", Integer.valueOf(123));
+        junior.put("fullName", fullName);
+        junior.put("age", Integer.valueOf(16));
+        junior.put("skill", Integer.valueOf(7));
+        junior.put("weeksLeft", Integer.valueOf(10));
+        junior.put("formation", "field");
+        List<Object> juniors = new ArrayList<Object>();
+        juniors.add(junior);
+
+        String xml = SokkerJuniorsXmlCompat.buildJuniorsXml(
+                juniors, new HashMap<Integer, Boolean>(), new HashMap<Integer, String>());
+        require(xml.contains("<ID>123</ID>"), "Junior API ID must be preserved");
+        require(xml.contains("<formation>true</formation>"),
+                "The documented /api/junior formation=field value must map to an outfield junior without requesting XML");
+    }
+
+    private static void incompleteJuniorJsonIsRejected() {
+        Map<String, Object> junior = new LinkedHashMap<String, Object>();
+        junior.put("id", Integer.valueOf(124));
+        List<Object> juniors = new ArrayList<Object>();
+        juniors.add(junior);
+        try {
+            SokkerJuniorsXmlCompat.buildJuniorsXml(
+                    juniors, new HashMap<Integer, Boolean>(), new HashMap<Integer, String>());
+            throw new AssertionError("Incomplete junior JSON must be rejected instead of using the legacy XML endpoint");
+        } catch (IllegalStateException expected) {
+            require(expected.getMessage().contains("Incomplete junior data"),
+                    "Junior mapping failure must expose the missing API data");
+        }
+    }
 
     private static void require(boolean condition, String message) {
         if (!condition) {
