@@ -60,6 +60,11 @@ Puntos de entrada:
 
 La regla de autorización previa para cualquier cambio de BD está en [WORKING_RULES.md](WORKING_RULES.md).
 
+
+### Arranque de SQLite
+
+El listener de Tomcat no ejecuta las migraciones ni las reparaciones de datos en el hilo de despliegue. Lanza un trabajador de inicialización que ejecuta `SqlitePersistence.configure()` y, solo cuando termina correctamente, inicia las tareas programadas. `SqliteStartupFilter` devuelve HTTP 503 mientras SQLite no esté activado; durante la inicialización muestra una página que se actualiza automáticamente. Si la inicialización falla, las peticiones permanecen bloqueadas y el error queda registrado en el log de Tomcat. Al descargar el contexto se detienen los trabajadores y el cierre de persistencia espera a que termine cualquier configuración sincronizada en curso.
+
 ## Integración con Sokker
 
 - Transporte HTTP/API: `sokker/src/com/formulamanager/sokker/auxiliares/SokkerApiHttp.java`.
