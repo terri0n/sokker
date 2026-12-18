@@ -1,10 +1,7 @@
 package com.formulamanager.sokker.persistence;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,7 +11,8 @@ import java.sql.Statement;
  * Upgrades the team-player identity key from (tid,pid,type,round) to
  * (tid,pid,round). The record type remains a mutable classification attribute.
  *
- * A verified online backup is retained beside the database before any write.
+ * No database copy is created. The schema rebuild and duplicate cleanup run
+ * in one SQLite transaction, so failures roll back without requiring extra disk.
  * Duplicate historical rows are discarded only when the corresponding current
  * row exists; unrelated or cross-dataset collisions stop the migration.
  */
@@ -26,7 +24,7 @@ final class TeamPlayerIdentityMigration {
 
     private TeamPlayerIdentityMigration() {}
 
-    static void migrateIfRequired(SqliteDatabase database) throws SQLException, IOException {
+    static void migrateIfRequired(SqliteDatabase database) throws SQLException {
         File file = database.getDatabaseFile();
         if (!file.isFile()) return;
 
@@ -57,29 +55,7 @@ final class TeamPlayerIdentityMigration {
         if (!OLD_ID.equals(identity))
             throw new SQLException("Refusing to migrate an unknown SQLite schema identity: " + identity);
 
-        createVerifiedBackup(file);
         migrateVersionTwo(database);
-    }
-
-    private static void createVerifiedBackup(File database) throws SQLException, IOException {
-        File parent = database.getAbsoluteFile().getParentFile();
-        File backup = new File(parent, database.getName() + ".pre-player-identity-v3-" + System.currentTimeMillis() + ".bak");
-        String target = backup.getAbsolutePath().replace("'", "''");
-        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + database.getAbsolutePath());
-             Statement s = c.createStatement()) {
-            s.execute("PRAGMA busy_timeout=30000");
-            s.execute("VACUUM INTO '" + target + "'");
-        }
-        boolean valid = false;
-        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + backup.getAbsolutePath());
-             Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("PRAGMA integrity_check")) {
-            valid = r.next() && "ok".equalsIgnoreCase(r.getString(1)) && !r.next();
-        }
-        if (!valid) {
-            Files.deleteIfExists(backup.toPath());
-            throw new SQLException("Pre-migration SQLite backup failed integrity_check");
-        }
     }
 
     private static void migrateVersionTwo(SqliteDatabase database) throws SQLException {
