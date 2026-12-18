@@ -25,7 +25,6 @@ import com.gargoylesoftware.htmlunit.xml.XmlPage;
  * algunos algoritmos históricos de Sokker Asistente.
  */
 public final class SokkerXmlCompat {
-	private static final Map<Integer, Object> partidosJson = new ConcurrentHashMap<Integer, Object>();
 	private static final Map<Integer, Object> ligasJson = new ConcurrentHashMap<Integer, Object>();
 
 	private SokkerXmlCompat() {}
@@ -109,7 +108,6 @@ public final class SokkerXmlCompat {
 			}
 			if (ids.add(mid)) {
 				partidos.add(partido);
-				partidosJson.put(mid, partido);
 				guardarLiga(partido);
 			}
 		}
@@ -124,29 +122,6 @@ public final class SokkerXmlCompat {
 		return xml;
 	}
 
-	private static Object completarLiga(Object detalle, Object resumen) {
-		if (integer(detalle, "league.id", "leagueID", "info.league.id", "info.leagueID", "match.league.id") != null
-				|| !(detalle instanceof Map<?, ?>) || !(resumen instanceof Map<?, ?>)) {
-			return detalle;
-		}
-
-		Object league = value(resumen, "league");
-		if (league == null) {
-			league = value(resumen, "match.league");
-		}
-		if (league == null) {
-			return detalle;
-		}
-
-		Map<String, Object> combinado = new LinkedHashMap<String, Object>();
-		for (Map.Entry<?, ?> entry : ((Map<?, ?>) detalle).entrySet()) {
-			if (entry.getKey() instanceof String) {
-				combinado.put((String) entry.getKey(), entry.getValue());
-			}
-		}
-		combinado.put("league", league);
-		return combinado;
-	}
 
 	private static String obtenerLigaXml(WebClient navegador, int leagueID) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		Object league = ligasJson.get(leagueID);
@@ -166,7 +141,12 @@ public final class SokkerXmlCompat {
 		if (league == null) {
 			throw new IOException("Missing league data for /api/league/" + leagueID);
 		}
-		return buildLeagueXml(league);
+		String xml = buildLeagueXml(league);
+		if (xml == null) {
+			throw new IOException("Invalid /api/league/" + leagueID
+					+ " response: missing type.code or official");
+		}
+		return xml;
 	}
 
 	private static Integer extraerId(String url, String prefix) throws IOException {
@@ -287,10 +267,11 @@ public final class SokkerXmlCompat {
 	public static String buildLeagueXml(Object league) {
 		Integer type = integer(league, "type.code", "type", "info.type.code", "info.type");
 		Boolean official = bool(league, "isOfficial", "official", "info.isOfficial", "info.official");
+		if (type == null || official == null) {
+			return null;
+		}
 		StringBuilder xml = new StringBuilder("<league><info>");
-		// El código legado trata una liga sin type como oficial. Si la API no da
-		// ambos campos, preservamos exactamente ese fallback en vez de inventar datos.
-		if (type != null && official != null) {
+		{
 			// La API moderna puede introducir nuevos códigos de competición. El
 			// consumidor legado solo conoce unos pocos; si Sokker marca explícitamente
 			// una competición nueva como oficial, la representamos como liga oficial
@@ -311,25 +292,6 @@ public final class SokkerXmlCompat {
 		return xml.append("</info></league>").toString();
 	}
 
-	public static boolean needsStats(Object lineup) {
-		for (Object player : allPlayers(lineup)) {
-			if (integer(player, "timeIn", "time.in", "minuteIn", "substitution.in") == null
-					&& integer(player, "minutes", "timePlaying", "timePlayed", "stats.minutes") == null) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public static List<?> list(Object root, String... paths) {
-		for (String path : paths) {
-			Object value = value(root, path);
-			if (value instanceof List<?>) {
-				return (List<?>) value;
-			}
-		}
-		return Collections.emptyList();
-	}
 
 	public static Integer integer(Object root, String... paths) {
 		for (String path : paths) {
