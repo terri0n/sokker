@@ -8,6 +8,7 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 
 - `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`: definición de esquemas de inicialización.
 - `.../persistence/SqlitePersistence.java`: configuración, inicialización explícita y migración.
+- `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 de la identidad de jugadores y limpieza current-over-history con backup verificado.
 - `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
