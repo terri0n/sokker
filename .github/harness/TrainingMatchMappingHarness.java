@@ -24,6 +24,7 @@ public class TrainingMatchMappingHarness {
         mapsDocumentedSokkerMatchDateStructure();
         recognizesInternationalCupAsOfficialTraining();
         mapsUnknownOfficialCompetitionToLegacyOfficialLeague();
+        rejectsIncompleteLeagueJson();
         promotedJuniorTalentUsesHistoricalLookup();
         trainingPointsPopupUsesWholePercentage();
         advancedTrainingUsesNinetyThreeInternalPoints();
@@ -138,11 +139,19 @@ public class TrainingMatchMappingHarness {
         type.put("code", Integer.valueOf(99));
         Map<String, Object> league = new LinkedHashMap<String, Object>();
         league.put("type", type);
-        league.put("isOfficial", Boolean.TRUE);
+        league.put("official", Boolean.TRUE);
 
         String xml = SokkerXmlCompat.buildLeagueXml(league);
         if (!xml.contains("<type>0</type><isOfficial>1</isOfficial>")) {
             throw new AssertionError("Unknown official Sokker competition types must map to the legacy official-league representation instead of breaking training calculation: " + xml);
+        }
+    }
+
+    private static void rejectsIncompleteLeagueJson() {
+        Map<String, Object> league = new LinkedHashMap<String, Object>();
+        league.put("official", Boolean.TRUE);
+        if (SokkerXmlCompat.buildLeagueXml(league) != null) {
+            throw new AssertionError("A league without type.code must fail instead of silently inheriting the legacy default");
         }
     }
 
