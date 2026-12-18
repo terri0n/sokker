@@ -82,11 +82,11 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 
 ### Claves de snapshots
 
-Desde el esquema v3, la identidad del registro principal utiliza `(tid, pid, snapshot_round)`: `record_type` es una clasificación mutable y no forma parte de la clave. Las claves de snapshots tampoco incluyen `record_type`; sus claves foráneas apuntan a la identidad del registro. No confundir:
+En instalaciones nuevas, el DDL v3 usa `(tid, pid, snapshot_round)` como clave del registro principal y no incluye `record_type` en las claves de snapshots. `record_type` es una clasificación mutable, no una dimensión de identidad. En instalaciones v2 actualizadas, las claves físicas anteriores se conservan para evitar reconstruir tablas grandes y sus claves foráneas; los triggers garantizan la misma unicidad lógica sin espacio adicional para índices. No confundir:
 - `snapshot_round`: edición/versión del conjunto de snapshots.
 - `round_no`: jornada de Sokker representada por el snapshot.
 
-La migración v2 → v3 no crea copias ni reconstruye las tablas grandes: elimina únicamente la fila histórica cuando coexiste con la fila actual del mismo PID y añade triggers que impiden duplicar una identidad entre tipos. Las claves físicas antiguas se conservan para no reconstruir las tablas ni romper sus claves foráneas; la identidad lógica queda protegida por los triggers. La actualización de versión se hace dentro de la misma transacción. Si quedan colisiones entre datasets distintos o aparece la tabla legacy `team_player_record_visibility`, aborta sin completar la migración. Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
+La migración v2 → v3 no crea copias, no reconstruye las tablas grandes ni añade índices: elimina únicamente la fila histórica cuando coexiste con la fila actual del mismo PID y añade triggers que impiden duplicar una identidad entre tipos. Las claves físicas antiguas se conservan para no reconstruir las tablas ni romper sus claves foráneas; la identidad lógica queda protegida por los triggers. La actualización de versión se hace dentro de la misma transacción. Si quedan colisiones entre datasets distintos, aborta sin completar la migración. Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
 
 ## Tablas productivas: responsabilidades conocidas
 
