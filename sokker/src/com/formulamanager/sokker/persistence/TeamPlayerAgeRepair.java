@@ -2,7 +2,9 @@ package com.formulamanager.sokker.persistence;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * One-off data correction for the premature age increment in Sokker round 1221.
@@ -42,6 +44,11 @@ final class TeamPlayerAgeRepair {
                 " AND previous.snapshot_round=0 AND previous.round_no=? " +
                 " AND previous.age=team_player_snapshot.age-1)";
         try (Connection connection = database.openConnection()) {
+            try (PreparedStatement exists = connection.prepareStatement(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_snapshot'");
+                 ResultSet result = exists.executeQuery()) {
+                if (!result.next()) return 0;
+            }
             connection.setAutoCommit(false);
             try (PreparedStatement update = connection.prepareStatement(sql)) {
                 update.setInt(1, PREVIOUS_ROUND);
