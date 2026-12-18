@@ -10,10 +10,8 @@ import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 
 import javax.security.auth.login.LoginException;
 import javax.servlet.ServletContextEvent;
@@ -23,13 +21,11 @@ import com.formulamanager.sokker.acciones.factorx.SERVLET_FACTORX.TIPO_FACTORX;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
-import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
-import com.formulamanager.sokker.bo.JugadorBO;
-import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -94,7 +90,7 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
         }
     }
 
-        private void ejecutar_tareas_programadas() {
+    private void ejecutar_tareas_programadas() {
         try {
             tareas_miercoles();
             borrar_backups_y_logs_antiguos();
@@ -109,43 +105,6 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
             }
         }
     }
-
-                            borrar_backups_y_logs_antiguos();
-                            actualizar_seleccionadores();
-                            actualizar_factor_x();
-                        } catch (RuntimeException e) {
-                            e.printStackTrace();
-                            try {
-                                SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en tareas programadas: " + e);
-                            } catch (IOException logError) {
-                                logError.printStackTrace();
-                            }
-                        }
-                    } catch (InterruptedException e) {
-                        seguir = false;
-                    }
-                } while (seguir);
-                System.out.println("Finalizando ServletContextListener...");
-            }
-        };
-        scheduledWorker.start();
-    }
-
-//	private String[] obtener_archivos(String carpeta) {
-//		File f = new File(AsistenteBO.PATH_BASE + carpeta);
-//		Calendar c = Calendar.getInstance();
-//		c.add(Calendar.DAY_OF_MONTH, -30);
-//
-//		String[] archivos = f.list(new FilenameFilter() {
-//			@Override
-//			public boolean accept(File dir, String name) {
-//				File f = new File(AsistenteBO.PATH_BASE + carpeta + "/" + name);
-//				return f.isFile() && c.getTime().after(new Date(f.lastModified()));
-//			}
-//		});
-//		
-//		return archivos;
-//	}
 
 	private void borrar_backups_y_logs_antiguos() {
 System.out.print("Borrando backups...");
