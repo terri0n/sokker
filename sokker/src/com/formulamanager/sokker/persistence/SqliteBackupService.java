@@ -280,6 +280,17 @@ public final class SqliteBackupService {
         }
     }
 
+    private static void verifyIntegrity(File databaseFile) throws SQLException {
+        try (Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + databaseFile.getAbsolutePath());
+             Statement statement = connection.createStatement();
+             ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
+            if (!integrity.next() || !"ok".equalsIgnoreCase(integrity.getString(1)) || integrity.next()) {
+                throw new SQLException("SQLite integrity_check failed for restored database: " + databaseFile);
+            }
+        }
+    }
+
     private static void moveAtomically(File source, File destination) throws IOException {
         try {
             Files.move(source.toPath(), destination.toPath(),
