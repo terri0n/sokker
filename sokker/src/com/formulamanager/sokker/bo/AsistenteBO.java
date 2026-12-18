@@ -44,7 +44,6 @@ import com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
-import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
 import com.formulamanager.sokker.auxiliares.Zip;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.dao.AsistenteDAO;
