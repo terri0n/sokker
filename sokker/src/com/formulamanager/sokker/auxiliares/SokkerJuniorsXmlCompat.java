@@ -96,7 +96,7 @@ public final class SokkerJuniorsXmlCompat {
                     .loadRelational(tid, "JUVENILE", 0);
             return readSavedPositions(juniors);
         } catch (java.sql.SQLException e) {
-            throw new IOException("Error leyendo posiciones guardadas de juveniles del equipo " + tid, e);
+            throw new IOException("Error loading saved junior positions for team " + tid, e);
         }
     }
 
@@ -206,7 +206,7 @@ public final class SokkerJuniorsXmlCompat {
             Integer weeks = integer(junior, "weeksLeft");
             if (id == null || name == null || surname == null || age == null
                     || skill == null || weeks == null) {
-                throw new IllegalStateException("Datos incompletos del juvenil: " + id);
+                throw new IllegalStateException("Incomplete junior data: " + id);
             }
 
             Boolean outfield = savedPositions.get(id);
@@ -218,7 +218,7 @@ public final class SokkerJuniorsXmlCompat {
                     outfield = Boolean.FALSE;
                 } else {
                     throw new IllegalStateException(
-                            "Posición desconocida del juvenil " + id + ": " + position);
+                            "Unknown position for junior " + id + ": " + position);
                 }
             }
 
