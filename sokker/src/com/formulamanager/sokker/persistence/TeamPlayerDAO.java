@@ -686,7 +686,9 @@ public final class TeamPlayerDAO {
                 "junior_level,junior_weeks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String extensionSql = "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
                 "VALUES(?,?,?,?,?,?,?)";
-        try (PreparedStatement core = c.prepareStatement(coreSql);
+        try (PreparedStatement existingType = c.prepareStatement(
+                    "SELECT record_type FROM team_player_relational WHERE tid=? AND pid=? LIMIT 1");
+             PreparedStatement core = c.prepareStatement(coreSql);
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
              PreparedStatement extension = c.prepareStatement(extensionSql)) {
             for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
