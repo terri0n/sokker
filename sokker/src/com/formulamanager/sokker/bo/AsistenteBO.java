@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
@@ -33,6 +34,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 
 import com.formulamanager.sokker.auxiliares.EmailSenderService;
+import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.FileUtil;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser;
@@ -47,7 +49,6 @@ import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
 import com.formulamanager.sokker.entity.Jugador.Entrenamiento;
 import com.formulamanager.sokker.entity.Juvenil;
-import com.formulamanager.sokker.entity.Pais;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteBackupService;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
@@ -2557,49 +2558,33 @@ System.out.println("OK");
 	
 	
 	public static void actualizar_seleccionadores(WebClient navegador) throws IOException {
-		List<Pais> paises = Pais.obtener_paises(navegador);
-		
 		Map<String, Integer> seleccion_usuario = new HashMap<String, Integer>();
 		Map<Integer, String> nombre_seleccion = new HashMap<Integer, String>();
 
-		// 1. Buscamos los usuarios de cada selección
-		
-		// Hacemos dos pasadas, para U21 y NT
-		for (int i = 0; i <= 400; i += 400) {
-			for (Pais pais : paises) {
-				int teamID = pais.getId() + i;
-				
-				try {
-					XmlPage pagina = navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/team-" + teamID + ".xml");
-					String nombre = ((DomText) pagina.getFirstByXPath("//teamdata/team/name/text()")).asText();
-					String login = ((DomText) pagina.getFirstByXPath("//teamdata/user/login/text()")).asText();
-					seleccion_usuario.put(login.toLowerCase(), teamID);
-					nombre_seleccion.put(teamID, nombre);
-	
-					//System.out.println(login + " -> " + nombre + " (" + teamID + ")");
-				} catch (Exception e) {
-					System.out.println("Error al acceder a " + AsistenteBO.SOKKER_URL + "/xml/team-" + teamID + ".xml");
-					e.printStackTrace();
-				}
-			}
-		}
-		
-		// 2. Actualizamos la selección de cada usuario
-		
+		// Sokker exposes the current national-team coaches through the JSON
+		// teams catalogue. type=1 is senior and type=2 is U21.
+		cargar_seleccionadores_tipo(navegador, 1, seleccion_usuario, nombre_seleccion);
+		cargar_seleccionadores_tipo(navegador, 2, seleccion_usuario, nombre_seleccion);
+
 		String[] archivos = UsuarioBO.obtener_usuarios();
-		for (String login : archivos) {
-			Usuario usuario = UsuarioBO.leer_usuario(login.split(".properties")[0].substring(1), false);
+		for (String archivo : archivos) {
+			String login = archivo.substring(1, archivo.length() - ".properties".length());
+			Usuario usuario = UsuarioBO.leer_usuario(login, false);
 			if (usuario != null) {
-				Integer seleccion = seleccion_usuario.get(usuario.getLogin_sokker().toLowerCase());
+				String sokkerLogin = usuario.getLogin_sokker();
+				Integer seleccion = sokkerLogin == null ? null
+						: seleccion_usuario.get(sokkerLogin.toLowerCase(Locale.ROOT));
 
 				// Si este usuario no es el seleccionador actual, conservamos su
 				// tid_nt y actualizamos los datos del mismo equipo. Puede haber
 				// varios usuarios del asistente apuntando a la misma selección.
-				if (seleccion == null && usuario.getTid_nt() != null && nombre_seleccion.containsKey(usuario.getTid_nt())) {
+				if (seleccion == null && usuario.getTid_nt() != null
+						&& nombre_seleccion.containsKey(usuario.getTid_nt())) {
 					seleccion = usuario.getTid_nt();
 				}
 
-				if (usuario.getTid_nt() == null && seleccion != null || usuario.getTid_nt() != null && !usuario.getTid_nt().equals(seleccion)) {
+				if (usuario.getTid_nt() == null && seleccion != null
+						|| usuario.getTid_nt() != null && !usuario.getTid_nt().equals(seleccion)) {
 					usuario.setTid_nt(seleccion);
 					usuario.setEquipo_nt(seleccion == null ? null : nombre_seleccion.get(seleccion));
 					usuario.setDef_tid(usuario.getTid());
@@ -2611,6 +2596,51 @@ System.out.println("OK");
 		}
 	}
 
+	private static void cargar_seleccionadores_tipo(WebClient navegador, int tipo,
+			Map<String, Integer> seleccionUsuario, Map<Integer, String> nombreSeleccion) throws IOException {
+		final int limit = 200;
+		int offset = 0;
+		int total = Integer.MAX_VALUE;
+		while (offset < total) {
+			String url = SOKKER_URL + "/api/teams?filter[type]=" + tipo
+					+ "&filter[limit]=" + limit + "&filter[offset]=" + offset + "&fields=user";
+			Object response = JSONUtil.getJson(navegador, url);
+			if (!(response instanceof LinkedHashMap)) {
+				throw new IOException("Respuesta JSON inválida al consultar seleccionadores: " + url);
+			}
+			@SuppressWarnings("unchecked")
+			LinkedHashMap<String, Object> root = (LinkedHashMap<String, Object>) response;
+			Integer declaredTotal = JSONUtil.getInteger(root, "total");
+			Object rawItems = JSONUtil.getJSON(root, "items");
+			if (declaredTotal == null || !(rawItems instanceof List)) {
+				throw new IOException("Respuesta JSON incompleta al consultar seleccionadores: " + url);
+			}
+			List<?> items = (List<?>) rawItems;
+			if (items.isEmpty() && offset < declaredTotal.intValue()) {
+				throw new IOException("La API devolvió una página vacía antes del final: " + url);
+			}
+			for (Object item : items) {
+				if (!(item instanceof Map)) {
+					throw new IOException("Elemento de selección inválido en respuesta JSON: " + url);
+				}
+				@SuppressWarnings("unchecked")
+				Map<String, Object> values = (Map<String, Object>) item;
+				LinkedHashMap<String, Object> team = new LinkedHashMap<String, Object>(values);
+				Integer teamId = JSONUtil.getInteger(team, "id");
+				String teamName = JSONUtil.getString(team, "name");
+				if (teamId == null || teamName == null) {
+					throw new IOException("Selección sin ID o nombre en respuesta JSON: " + url);
+				}
+				nombreSeleccion.put(teamId, teamName);
+				String login = JSONUtil.getString(team, "user.login");
+				if (login != null && !login.trim().isEmpty()) {
+					seleccionUsuario.put(login.toLowerCase(Locale.ROOT), teamId);
+				}
+			}
+			offset += items.size();
+			total = declaredTotal.intValue();
+		}
+	}
 
 	
 	
