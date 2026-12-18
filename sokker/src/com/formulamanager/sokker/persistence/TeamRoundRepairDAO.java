@@ -59,13 +59,24 @@ public final class TeamRoundRepairDAO {
      * Backs up the database, then atomically removes the newest round from the
      * selected dataset and rewinds every real account currently selecting it.
      */
-    public Result revertLatestRound(int tid) throws IOException, SQLException {
+    public Result revertLatestRound(int tid, int expectedRound) throws IOException, SQLException {
         if (tid <= 0) throw new IllegalArgumentException("Invalid selected team id");
+        if (expectedRound <= 0) throw new IllegalArgumentException("Invalid expected round");
 
         File databaseFile = database.getDatabaseFile();
         File backupDirectory = databaseFile == null ? null : databaseFile.getParentFile();
         if (databaseFile == null || backupDirectory == null || !backupDirectory.isDirectory())
             throw new IOException("Cannot locate the Asistente database backup directory");
+
+        // Reject stale/double submissions before creating another backup. The
+        // same value is checked again inside the write transaction.
+        try (Connection check = database.openConnection()) {
+            int currentRound = latestRound(check, tid);
+            if (currentRound != expectedRound) {
+                throw new SQLException("The selected dataset has changed: expected round " + expectedRound
+                        + ", current latest round is " + currentRound + ". Reload the page before retrying.");
+            }
+        }
 
         // A verified, consistent backup is a precondition for this destructive repair.
         SqliteBackupService.createParts(databaseFile, backupDirectory, "asistente-round-repair-" + tid);
@@ -76,6 +87,9 @@ public final class TeamRoundRepairDAO {
                 int latestRound = latestRound(c, tid);
                 if (latestRound <= 0)
                     throw new SQLException("No current player/junior snapshots exist for selected tid " + tid);
+                if (latestRound != expectedRound)
+                    throw new SQLException("The selected dataset changed while the backup was being created. "
+                            + "No data was changed; reload the page.");
 
                 List<Account> accounts = loadAccounts(c, tid);
                 if (accounts.isEmpty())
