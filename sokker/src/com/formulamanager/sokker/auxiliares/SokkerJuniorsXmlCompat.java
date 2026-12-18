@@ -116,7 +116,8 @@ public final class SokkerJuniorsXmlCompat {
 
         while (!remaining.isEmpty() && (total == null || offset < total.intValue())) {
             Object response = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
-                    + "/api/news?filter[limit]=200&filter[offset]=" + offset);
+                    + "/api/news?filter[kind]=youth_school&filter[type]=2&filter[limit]=200"
+                    + "&filter[offset]=" + offset + "&filter[save]=false");
             Integer pageTotal = integer(response, "total");
             Object newsValue = value(response, "news");
             if (pageTotal == null || pageTotal.intValue() < 0 || !(newsValue instanceof List<?>)) {
