@@ -226,19 +226,20 @@
 						if ($('#span' + pid).html() == '▼') {
 							tbody.show();
 						}
-					}).fail(function(error) {
-						if (error.status == 401) {
+					}).fail(function(xhr) {
+						if (xhr.status == 401) {
 							location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
 							return;
 						}
+						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
+						if (!mensaje || mensaje.length > 1000 || /<\\/?html[ >]/i.test(mensaje)) {
+							mensaje = 'No se pudo cargar el entrenamiento (HTTP ' + (xhr.status || 'sin respuesta') + ').';
+						} else {
+							mensaje = 'No se pudo cargar el entrenamiento: ' + mensaje;
+						}
+					tbody.empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento">').text(mensaje))).show();
 						if ($('#span' + pid).html() == '▼') {
 							$('#span' + pid).html('▶');
-						}
-						// No abandonar el modo entrenamiento si hay otro jugador desplegado o cargándose.
-						if ($('tbody[id^=tbody]:visible').length == 0 && $('span[id^=span]').filter(function() {
-							return $(this).html() == '▼';
-						}).length == 0) {
-							desplegar_menu_click();
 						}
 					}).always(function() {
 						tbody.removeData('loading');
