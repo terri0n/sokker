@@ -82,9 +82,9 @@ public final class TeamRoundRepairDAO {
                     throw new SQLException("No real accounts currently select tid " + tid);
 
                 for (Account account : accounts) {
-                    if (account.round != latestRound) {
-                        throw new SQLException("Round mismatch for one of the accounts selecting tid " + tid
-                                + ": expected " + latestRound + ", found " + account.round
+                    if (account.round > latestRound) {
+                        throw new SQLException("An account selecting tid " + tid + " points beyond the latest "
+                                + "stored team round: " + account.round + " > " + latestRound
                                 + ". No data was changed.");
                     }
                 }
@@ -192,7 +192,7 @@ public final class TeamRoundRepairDAO {
             String sql = "UPDATE app_user_account SET " + column + "=? WHERE user_id=? " +
                     "AND CAST(default_tid AS INTEGER)=?";
             try (PreparedStatement update = c.prepareStatement(sql)) {
-                update.setString(1, String.valueOf(round - 1));
+                update.setString(1, String.valueOf(Math.min(account.round, round - 1)));
                 update.setLong(2, account.userId);
                 update.setInt(3, tid);
                 if (update.executeUpdate() != 1)
@@ -205,6 +205,12 @@ public final class TeamRoundRepairDAO {
                 updateUser.setLong(3, account.userId);
                 if (updateUser.executeUpdate() != 1)
                     throw new SQLException("Cannot update account revision for user_id " + account.userId);
+            }
+            try (PreparedStatement trainingExtensions = c.prepareStatement(
+                    "DELETE FROM user_training_extension WHERE user_id=? AND round_no=?")) {
+                trainingExtensions.setLong(1, account.userId);
+                trainingExtensions.setInt(2, round);
+                trainingExtensions.executeUpdate();
             }
             try (PreparedStatement training = c.prepareStatement(
                     "DELETE FROM user_training_round WHERE user_id=? AND round_no=?")) {
