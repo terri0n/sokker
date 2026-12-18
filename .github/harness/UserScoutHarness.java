@@ -2,7 +2,6 @@ package com.formulamanager.sokker.persistence;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.Collections;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -67,7 +66,7 @@ public final class UserScoutHarness {
             try (PreparedStatement account = connection.prepareStatement(
                     "INSERT INTO app_user_account(user_id,field_count,sentinel_present) VALUES(?,?,?)")) {
                 account.setLong(1, userId);
-                account.setInt(2, 0);
+                account.setInt(2, 1);
                 account.setInt(3, 0);
                 account.executeUpdate();
             }
