@@ -378,6 +378,42 @@ public final class SqliteBackupService {
         }
     }
 
+    /**
+     * Extracts the single database entry from a compressed SQLite snapshot.
+     * Entry names are deliberately restricted to a plain .db filename: restore
+     * never extracts arbitrary ZIP paths or accepts an archive with extra files.
+     */
+    private static void restoreZipSnapshot(File archive, File destination) throws IOException {
+        if (archive == null || !archive.isFile() || destination == null) {
+            throw new IOException("SQLite snapshot archive and destination are required");
+        }
+        try (ZipInputStream input = new ZipInputStream(new FileInputStream(archive))) {
+            ZipEntry entry = input.getNextEntry();
+            if (entry == null || entry.isDirectory()) {
+                throw new IOException("SQLite snapshot archive has no database entry");
+            }
+            String entryName = entry.getName();
+            if (entryName == null || !entryName.matches("[a-zA-Z0-9_-]+\\.db")) {
+                throw new IOException("SQLite snapshot archive contains an invalid database entry");
+            }
+            try (OutputStream output = new FileOutputStream(destination, false)) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                }
+                output.flush();
+            }
+            input.closeEntry();
+            if (input.getNextEntry() != null) {
+                throw new IOException("SQLite snapshot archive contains unexpected additional entries");
+            }
+        }
+        if (!destination.isFile() || destination.length() == 0L) {
+            throw new IOException("SQLite snapshot archive contains an empty database");
+        }
+    }
+
     private static void verifyIntegrity(File databaseFile) throws SQLException {
         try (Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + databaseFile.getAbsolutePath());
