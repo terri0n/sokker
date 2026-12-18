@@ -124,10 +124,9 @@ public final class TeamPlayerDAO {
     }
 
     /**
-     * Moves player identities between the current and historical typed datasets.
-     * All rows that carry the discriminator are updated in place; deferred FK
-     * checks allow the parent and its dependent snapshots to change their
-     * composite keys within this transaction.
+     * Moves player identities between current and historical classifications.
+     * The discriminator is updated in place on the parent and dependent snapshots;
+     * it is no longer part of any identity key.
      */
     public void reconcileRecordTypeWithinTransaction(Connection c, int tid,
             String sourceType, String targetType,
