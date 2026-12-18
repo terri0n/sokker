@@ -2657,7 +2657,7 @@ System.out.println("OK");
 				for (Map<String, String> entrenador : entrenadores) {
 					int job = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "job").trim());
 					if (job < 1 || job > TIPO_ENTRENADOR.values().length) {
-						throw new IOException("Tipo de entrenador desconocido: " + job);
+						throw new IOException("Unknown trainer assignment code: " + job);
 					}
 					TIPO_ENTRENADOR tipo = TIPO_ENTRENADOR.values()[job - 1];
 					int condicion = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillStamina").trim());
@@ -2697,7 +2697,7 @@ System.out.println("OK");
 					}
 				}
 			} catch (Exception e) {
-				throw new RuntimeException("Error al leer entrenadores", e);
+				throw new RuntimeException("Error reading trainers", e);
 			}
 		}
 	}
