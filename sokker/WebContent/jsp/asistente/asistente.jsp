@@ -209,6 +209,15 @@
 			}
 		}
 
+		// Restaura la posición de la ventana después de insertar el entrenamiento.
+		// La altura de las tablas cambia al llegar el HTML y no debe desplazar
+		// visualmente al usuario lejos del jugador que acaba de desplegar.
+		function restaurar_scroll_entrenamiento(scrollTop, scrollLeft) {
+			window.requestAnimationFrame(function() {
+				window.scrollTo(scrollLeft, scrollTop);
+			});
+		}
+
 		function desplegar_click(pid, recalcular) {
 			var span = $('#span' + pid);
 			var desplegar = span.html() == '▶';
@@ -227,21 +236,29 @@
 						// HTTP 200 with an empty body (or an HTML error page) is not a
 						// successful expansion. Do not cache it as loaded: allow retry.
 						if (typeof html !== 'string' || !/<tr(?:\s|>)/i.test(html)) {
+							var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+							var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 							tbody.attr('data-loaded', 'false').empty()
 								.append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
 								.text('El servidor no devolvió filas de entrenamiento para el jugador (PID ' + pid + ').')))
 								.show();
 							if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
+							restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 							console.error('Empty training response for PID ' + pid);
 							return;
 						}
+						var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+						var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 						tbody.html(html).attr('data-loaded', 'true');
 						if ($('#span' + pid).html() == '▼') tbody.show();
+						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 					}).fail(function(xhr, status) {
 						if (xhr.status == 401) {
 							location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
 							return;
 						}
+						var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+						var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
 						if (status == 'timeout') {
 							mensaje = 'La carga del entrenamiento ha superado los 30 segundos. Puedes volver a intentarlo.';
@@ -252,6 +269,7 @@
 						}
 						tbody.attr('data-loaded', 'false').empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
 						if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
+						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 						console.error('Training expansion failed for PID ' + pid, xhr.status, status, xhr.responseText);
 					}).always(function() {
 						tbody.removeData('loading');
