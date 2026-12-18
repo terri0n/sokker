@@ -7,6 +7,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,7 +33,7 @@ public final class ApplicationTaskManager {
             workers = new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS,
                     new LinkedBlockingQueue<Runnable>(100), namedThreadFactory("sokker-background-"),
                     new ThreadPoolExecutor.AbortPolicy());
-            scheduler = Executors.newSingleThreadScheduledExecutor(namedThreadFactory("sokker-scheduler-"));
+            scheduler = new ScheduledThreadPoolExecutor(1, namedThreadFactory("sokker-scheduler-"));
             stopping = false;
         }
     }
