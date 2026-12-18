@@ -2,8 +2,6 @@ package com.formulamanager.sokker.auxiliares;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -73,11 +71,6 @@ public final class SokkerJuniorsXmlCompat {
                .append("<formation>true</formation></junior>");
         }
         return xml.append("</juniors>").toString();
-    }
-
-    private static List<?> list(Object root, String path) {
-        Object value = value(root, path);
-        return value instanceof List<?> ? (List<?>) value : Collections.emptyList();
     }
 
     private static Object value(Object root, String path) {
