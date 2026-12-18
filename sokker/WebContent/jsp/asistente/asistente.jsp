@@ -237,7 +237,7 @@
 						} else {
 							mensaje = 'No se pudo cargar el entrenamiento: ' + mensaje;
 						}
-					tbody.empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento">').text(mensaje))).show();
+					tbody.empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
 						if ($('#span' + pid).html() == '▼') {
 							$('#span' + pid).html('▶');
 						}
