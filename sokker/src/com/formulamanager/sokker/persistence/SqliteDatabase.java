@@ -3,13 +3,13 @@ package com.formulamanager.sokker.persistence;
 import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.DriverManager;
-import java.sql.Driver;
-import java.util.Enumeration;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Enumeration;
 
 /**
  * SQLite bootstrap for the two independent persistence domains.
