@@ -197,11 +197,6 @@ public final class SqliteBackupService {
     }
 
     /**
-     * Creates the ZIP directly from the live database file. A shared
-     * rollback-journal read transaction keeps the file stable while it is streamed,
-     * avoiding a second uncompressed database file on disk.
-     */
-    /**
      * Streams the live database directly into compressed ZIP fragments. The
      * shared rollback-journal read transaction keeps the database file stable
      * while it is streamed, without creating an intermediate database or ZIP.
