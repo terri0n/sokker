@@ -1,12 +1,13 @@
 package com.formulamanager.sokker.auxiliares;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Traduce el contrato JSON moderno de entrenadores al subconjunto de datos
- * que consumia el XML historico. Si la escala o el rol no pueden demostrarse,
- * devuelve null para forzar el fallback legado.
+ * Valida y traduce el contrato JSON moderno de entrenadores al formato interno
+ * consumido por la lógica histórica. Cualquier dato no reconocido o incoherente
+ * provoca un error; nunca se consulta el endpoint XML antiguo.
  */
 public final class SokkerTrainerMapping {
     private static final String[] SKILLS = {
@@ -21,33 +22,25 @@ public final class SokkerTrainerMapping {
 
     private SokkerTrainerMapping() {}
 
-    public static String buildXml(Object response) {
+    public static String buildXml(Object response) throws IOException {
         Object trainersValue = value(response, "trainers");
         if (!(trainersValue instanceof List<?>)) {
-            return null;
+            throw new IOException("Invalid /api/trainer response: 'trainers' must be an array");
         }
 
         List<?> trainers = (List<?>) trainersValue;
-        if (trainers.isEmpty()) {
-            return null;
-        }
-
         StringBuilder xml = new StringBuilder("<trainers>");
-        for (Object trainer : trainers) {
-            Integer job = job(string(trainer, "info.assignment.name"));
-            if (job == null) {
-                // Solo activamos JSON para roles cuyo nombre actual esta demostrado.
-                // Un entrenador de juveniles o sin asignar desconocido fuerza XML.
-                return null;
-            }
-
+        for (int trainerIndex = 0; trainerIndex < trainers.size(); trainerIndex++) {
+            Object trainer = trainers.get(trainerIndex);
+            Integer job = job(string(trainer, "info.assignment.name"), trainerIndex);
             int[] values = new int[SKILLS.length];
             int percentSum = 0;
             for (int i = 0; i < SKILLS.length; i++) {
                 Integer skillValue = integer(trainer, "info.skills." + SKILLS[i] + ".value");
                 Integer percent = integer(trainer, "info.skills." + SKILLS[i] + ".percent");
                 if (!validSkill(skillValue, percent)) {
-                    return null;
+                    throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                            + " has invalid skill '" + SKILLS[i] + "'");
                 }
                 values[i] = skillValue.intValue();
                 percentSum += percent.intValue();
@@ -55,22 +48,24 @@ public final class SokkerTrainerMapping {
 
             Integer averagePercent = integer(trainer, "info.skills.averagePercent");
             if (averagePercent == null || averagePercent < 0 || averagePercent > 100) {
-                return null;
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has invalid skills.averagePercent");
             }
 
             double calculatedAverage = percentSum / 8.0d;
             if (Math.abs(averagePercent.doubleValue() - calculatedAverage) > 1.0d) {
-                return null;
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has inconsistent averagePercent");
             }
 
             int generalFromApi = visibleLevel(averagePercent.doubleValue());
             int generalFromSkills = visibleLevel(calculatedAverage);
             if (generalFromApi != generalFromSkills) {
-                // Evitamos decidir un nivel en una frontera afectada por redondeos.
-                return null;
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has an ambiguous coach level at a rounding boundary");
             }
 
-            xml.append("<trainer><job>").append(job).append("</job>");
+            xml.append("<trainer><job>").append(job.intValue()).append("</job>");
             for (int i = 0; i < SKILLS.length; i++) {
                 xml.append('<').append(XML_SKILLS[i]).append('>')
                    .append(values[i])
@@ -100,20 +95,21 @@ public final class SokkerTrainerMapping {
                 && percent.doubleValue() < max + 1e-9d;
     }
 
-    private static Integer job(String assignment) {
+    private static Integer job(String assignment, int trainerIndex) throws IOException {
         if ("first".equals(assignment)) {
-            return 1;
+            return Integer.valueOf(1);
         }
         if ("assistant".equals(assignment)) {
-            return 2;
+            return Integer.valueOf(2);
         }
         if ("junior".equals(assignment)) {
-            return 3;
+            return Integer.valueOf(3);
         }
         if (assignment == null || "jobless".equals(assignment)) {
-            return 4;
+            return Integer.valueOf(4);
         }
-        return null;
+        throw new IOException("Invalid /api/trainer response: unknown assignment '"
+                + assignment + "' for trainer " + trainerIndex);
     }
 
     private static Object value(Object root, String path) {
