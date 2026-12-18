@@ -89,7 +89,7 @@ Al modificar traducciones, revisar Java, JSP y todos los idiomas disponibles, ma
 Los harnesses están en `.github/harness/`. Localizar por dominio; entre los más relevantes:
 - Persistencia/round-trip: `JugadorPersistenceContractHarness.java`.
 - POP cercano: `NearPopTrainingHistoryHarness.java`.
-- Jugadores: `TeamPlayerRelationalHarness.java`, `TeamPlayerRecordDatasetHarness.java`.
+- Jugadores e identidad SQLite: `TeamPlayerRelationalHarness.java`, `TeamPlayerIdentityMigrationHarness.java`, `TeamPlayerRecordDatasetHarness.java`.
 - Actualización/traspasos: `AsistenteUpdateAtomicityHarness.java`, `AsistenteTransferProvenanceHarness.java`, `FormerClubHistoryPersistenceHarness.java`.
 - Edad/entrenamiento: `TrainingAgeBoundaryHarness.java`, `TrainingAgeSeasonRepairHarness.java`.
 - API: `CurrentApiHarness.java`, `ApiTransportHarness.java`.
