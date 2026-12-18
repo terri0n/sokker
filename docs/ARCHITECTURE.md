@@ -74,7 +74,7 @@ El listener de Tomcat no ejecuta las migraciones ni las reparaciones de datos en
 
 Preferir los endpoints JSON actuales cuando exista una API moderna para la operación. Comprobar estructura, nombres, tipos, nulls, campos opcionales y listas vacías. La jornada actual se obtiene mediante el endpoint moderno correspondiente (`/api/current`). No asumir equivalencia exacta entre JSON y XML. **Cuando una operación ya utiliza JSON, una respuesta no reconocida o incoherente debe provocar un error explícito: nunca se debe reintentar esa misma operación contra un endpoint XML obsoleto.** En particular:
 - Entrenadores: `/api/trainer`.
-- Juveniles: `/api/current`, `/api/junior` y `/api/news` cuando haga falta recuperar su posición. `/api/junior` devuelve la lista completa de la escuela con su límite predeterminado; las bajas se archivan desde esa lista, sin una segunda consulta XML.
+- Juveniles: únicamente `/api/junior`. La posición no forma parte de los datos funcionales del juvenil y nunca se consulta `/api/news`. La lista completa permite detectar las bajas, que se archivan sin una segunda consulta XML.
 - Partidos: `/api/team/{teamId}/match` y `/api/match/{matchId}/report`; el informe aporta la demarcación, el dorsal de alineación y los minutos exactos de cada jugador. Las colecciones de partidos y noticias deben recorrer `total` mediante `filter[limit]` y `filter[offset]`; nunca asumir que la primera página contiene todo el resultado.
 - Ligas por ID: `/api/league/{leagueId}`.
 
