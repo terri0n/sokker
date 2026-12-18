@@ -24,9 +24,9 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
+import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
-import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
 
@@ -92,9 +92,13 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
 
     private void ejecutar_tareas_programadas() {
         try {
+            if (Thread.currentThread().isInterrupted()) return;
             tareas_miercoles();
+            if (Thread.currentThread().isInterrupted()) return;
             borrar_backups_y_logs_antiguos();
+            if (Thread.currentThread().isInterrupted()) return;
             actualizar_seleccionadores();
+            if (Thread.currentThread().isInterrupted()) return;
             actualizar_factor_x();
         } catch (RuntimeException e) {
             e.printStackTrace();
