@@ -140,7 +140,7 @@ La reparación:
 - retrocede el marcador de jornada de cada cuenta sin adelantar cuentas que ya estuvieran retrasadas;
 - ejecuta las escrituras dentro de una transacción y revierte todo ante cualquier inconsistencia.
 
-No elimina registros principales de jugadores/juveniles, históricos anteriores, snapshots de otras generaciones ni datos de otro `tid`. Las cuentas de prueba no participan. La acción requiere confirmación POST y comprobación de permisos de administrador en servidor.
+No elimina registros principales de jugadores/juveniles, históricos anteriores, snapshots de otras generaciones ni datos de otro `tid`. Las cuentas de prueba no participan. La acción requiere confirmación POST, comprobación de permisos de administrador en servidor y una jornada esperada enviada desde la pantalla. Esa jornada se compara con la última jornada real antes y dentro de la transacción, por lo que un doble envío o una pantalla desactualizada no puede borrar una segunda jornada.
 
 ## Migración y preservación de datos
 
