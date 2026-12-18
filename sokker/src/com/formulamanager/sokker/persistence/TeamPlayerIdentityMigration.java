@@ -195,10 +195,12 @@ final class TeamPlayerIdentityMigration {
         boolean pidInPrimaryKey = false;
         boolean roundInPrimaryKey = false;
         boolean recordTypeInPrimaryKey = false;
+        int primaryKeyColumns = 0;
         try (Statement s = c.createStatement();
              ResultSet r = s.executeQuery("PRAGMA table_info(team_player_relational)")) {
             while (r.next()) {
                 if (r.getInt("pk") <= 0) continue;
+                primaryKeyColumns++;
                 String name = r.getString("name");
                 if ("tid".equalsIgnoreCase(name)) tidInPrimaryKey = true;
                 if ("pid".equalsIgnoreCase(name)) pidInPrimaryKey = true;
@@ -207,7 +209,8 @@ final class TeamPlayerIdentityMigration {
             }
         }
         if (!tidInPrimaryKey || !pidInPrimaryKey || !roundInPrimaryKey) return false;
-        if (!recordTypeInPrimaryKey) return true;
+        if (!recordTypeInPrimaryKey) return primaryKeyColumns == 3;
+        if (primaryKeyColumns != 4) return false;
         try (Statement s = c.createStatement();
              ResultSet r = s.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' " +
                      "AND name IN ('trg_team_player_identity_insert','trg_team_player_identity_update')")) {
