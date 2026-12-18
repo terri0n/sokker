@@ -17,7 +17,7 @@ public final class XmlCompatRegressionHarness {
         malformedPublicDoctypeIsIgnoredSafely();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
-        juniorJsonFormationIsMappedWithoutLegacyNewsFallback();
+        juniorPositionIsIgnored();
         incompleteJuniorJsonIsRejected();
     }
 
@@ -103,7 +103,7 @@ public final class XmlCompatRegressionHarness {
     }
 
 
-    private static void juniorJsonFormationIsMappedWithoutLegacyNewsFallback() {
+    private static void juniorPositionIsIgnored() {
         Map<String, Object> fullName = new LinkedHashMap<String, Object>();
         fullName.put("name", "Jan");
         fullName.put("surname", "Kowalski");
@@ -113,15 +113,14 @@ public final class XmlCompatRegressionHarness {
         junior.put("age", Integer.valueOf(16));
         junior.put("skill", Integer.valueOf(7));
         junior.put("weeksLeft", Integer.valueOf(10));
-        junior.put("formation", "field");
+        junior.put("formation", null);
         List<Object> juniors = new ArrayList<Object>();
         juniors.add(junior);
 
-        String xml = SokkerJuniorsXmlCompat.buildJuniorsXml(
-                juniors, new HashMap<Integer, Boolean>(), new HashMap<Integer, String>());
+        String xml = SokkerJuniorsXmlCompat.buildJuniorsXml(juniors);
         require(xml.contains("<ID>123</ID>"), "Junior API ID must be preserved");
         require(xml.contains("<formation>true</formation>"),
-                "The documented /api/junior formation=field value must map to an outfield junior without requesting XML");
+                "Missing junior position must not block importing the junior");
     }
 
     private static void incompleteJuniorJsonIsRejected() {
@@ -130,8 +129,7 @@ public final class XmlCompatRegressionHarness {
         List<Object> juniors = new ArrayList<Object>();
         juniors.add(junior);
         try {
-            SokkerJuniorsXmlCompat.buildJuniorsXml(
-                    juniors, new HashMap<Integer, Boolean>(), new HashMap<Integer, String>());
+            SokkerJuniorsXmlCompat.buildJuniorsXml(juniors);
             throw new AssertionError("Incomplete junior JSON must be rejected instead of using the legacy XML endpoint");
         } catch (IllegalStateException expected) {
             require(expected.getMessage().contains("Incomplete junior data"),
