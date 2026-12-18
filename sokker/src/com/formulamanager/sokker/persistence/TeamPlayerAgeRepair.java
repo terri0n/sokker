@@ -9,8 +9,8 @@ import java.sql.SQLException;
  * One-off data correction for the premature age increment in Sokker round 1221.
  *
  * Only active snapshots are considered. A row is corrected when the same team and
- * player has an unambiguous age, regardless of its current/historical classification in round 1220 and the 1221 age
- * is exactly one year greater. Backup snapshot generations are never touched.
+ * player has one unambiguous age in round 1220, regardless of current/historical
+ * classification, and the 1221 age is exactly one year greater. Backup snapshot generations are never touched.
  */
 final class TeamPlayerAgeRepair {
     private static final int PREVIOUS_ROUND = 1220;
@@ -32,13 +32,11 @@ final class TeamPlayerAgeRepair {
                 "AND (SELECT COUNT(DISTINCT previous.age) FROM team_player_snapshot previous " +
                 " WHERE previous.tid=team_player_snapshot.tid " +
                 " AND previous.pid=team_player_snapshot.pid " +
-                " AND previous.record_type=team_player_snapshot.record_type " +
                 " AND previous.snapshot_round=0 AND previous.round_no=? " +
                 " AND previous.age IS NOT NULL)=1 " +
                 "AND EXISTS (SELECT 1 FROM team_player_snapshot previous " +
                 " WHERE previous.tid=team_player_snapshot.tid " +
                 " AND previous.pid=team_player_snapshot.pid " +
-                " AND previous.record_type=team_player_snapshot.record_type " +
                 " AND previous.snapshot_round=0 AND previous.round_no=? " +
                 " AND previous.age=team_player_snapshot.age-1)";
         try (Connection connection = database.openConnection()) {
