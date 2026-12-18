@@ -24,7 +24,7 @@ public final class TeamPlayerRelationalHarness {
         Jugador current = player(9201, 12345, "Current NTDB player", 20, 1500, user(12345, "club"));
         dao.saveRelational(14, "PLAYER", singleton(TeamPlayerRecord.fromEntity(current, 14, false)));
         Jugador history = player(9202, 0, "Historical NTDB player", 19, 900, user(0, "unknown"));
-        dao.saveRelational(14, "PLAYER_HISTORY", singleton(TeamPlayerRecord.fromEntity(history, 14, false)));
+        dao.saveRelational(14, "PLAYER_HISTORY", singleton(TeamPlayerRecord.fromEntity(history, 14, true)));
 
         TeamPlayerRecord loaded = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9201));
         require(loaded != null && loaded.datasetTid == 14 && loaded.tid == 12345
