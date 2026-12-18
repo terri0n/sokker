@@ -41,46 +41,69 @@ public final class SqlitePersistence {
             throw new IOException("Asistente and FactorX data directories must be independent");
         }
 
-        if (asistenteDatabase != null) {
-            if (!asistenteDatabaseFile.equals(new File(asistenteRoot, "asistente.db").getCanonicalFile())
-                    || !factorxDatabaseFile.equals(new File(factorxDataRoot, "factorx.db").getCanonicalFile())) {
-                throw new IllegalStateException("SQLite persistence is already configured for different directories");
-            }
+        configureDatabaseObjects(asistenteRoot, factorxDataRoot);
+
+        // Upgrade the team-player identity key and repair the specifically
+        // identified round-1221 age error before exposing the database.
+        // Neither operation creates a database copy or backup.
+        if (asistenteDatabaseFile.isFile()) {
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
             repairKnownPlayerData(asistenteDatabase);
-            activateConfiguredDatabases();
+        }
+        activateConfiguredDatabases();
+    }
+
+    /**
+     * Explicitly creates the SQLite files and schemas for a new installation.
+     * Existing databases are upgraded before initialize() validates their DDL.
+     */
+    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
+            throws IOException, SQLException {
+        if (asistenteDirectory == null || factorxDirectory == null) {
+            throw new IllegalArgumentException("Both data directories are required");
+        }
+        File asistenteRoot = asistenteDirectory.getCanonicalFile();
+        File factorxDataRoot = factorxDirectory.getCanonicalFile();
+        validateIndependentRoots(asistenteRoot, factorxDataRoot);
+        ensureDirectory(asistenteRoot);
+        ensureDirectory(factorxDataRoot);
+        configureDatabaseObjects(asistenteRoot, factorxDataRoot);
+
+        if (asistenteDatabaseFile.isFile()) {
+            TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+        }
+        asistenteDatabase.initialize();
+        factorxDatabase.initialize();
+        repairKnownPlayerData(asistenteDatabase);
+        activateConfiguredDatabases();
+    }
+
+    private static void configureDatabaseObjects(File asistenteRoot, File factorxDataRoot)
+            throws IOException {
+        File expectedAsistente = new File(asistenteRoot, "asistente.db").getCanonicalFile();
+        File expectedFactorx = new File(factorxDataRoot, "factorx.db").getCanonicalFile();
+        if (asistenteDatabase != null) {
+            if (!asistenteDatabaseFile.equals(expectedAsistente) || !factorxDatabaseFile.equals(expectedFactorx)) {
+                throw new IllegalStateException("SQLite persistence is already configured for different directories");
+            }
             return;
         }
-
-        SqliteDatabase newAsistenteDatabase = new SqliteDatabase(new File(asistenteRoot, "asistente.db"));
-        SqliteDatabase newFactorxDatabase = new SqliteDatabase(new File(factorxDataRoot, "factorx.db"), false);
+        SqliteDatabase newAsistenteDatabase = new SqliteDatabase(expectedAsistente);
+        SqliteDatabase newFactorxDatabase = new SqliteDatabase(expectedFactorx, false);
         asistenteDatabase = newAsistenteDatabase;
         factorxDatabase = newFactorxDatabase;
         asistenteDatabaseFile = newAsistenteDatabase.getDatabaseFile();
         factorxDatabaseFile = newFactorxDatabase.getDatabaseFile();
         factorxSourceRoot = factorxDataRoot;
         asistenteMigrationRoot = asistenteRoot;
-
-        // Upgrade the team-player identity key and repair the specifically
-        // identified round-1221 age error before exposing the database.
-        // Neither operation creates a database copy or backup.
-        TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
-        repairKnownPlayerData(asistenteDatabase);
-        activateConfiguredDatabases();
     }
 
-    /**
-     * Explicitly creates the definitive SQLite files and schemas. Normal
-     * application startup must call configure() instead.
-     */
-    public static synchronized void initialize(File asistenteDirectory, File factorxDirectory)
-            throws IOException, SQLException {
-        configure(asistenteDirectory, factorxDirectory);
-        ensureDirectory(asistenteMigrationRoot);
-        ensureDirectory(factorxSourceRoot);
-        asistenteDatabase.initialize();
-        factorxDatabase.initialize();
-        activateConfiguredDatabases();
+    private static void validateIndependentRoots(File asistenteRoot, File factorxDataRoot) throws IOException {
+        if (asistenteRoot.equals(factorxDataRoot)
+                || asistenteRoot.toPath().startsWith(factorxDataRoot.toPath())
+                || factorxDataRoot.toPath().startsWith(asistenteRoot.toPath())) {
+            throw new IOException("Asistente and FactorX data directories must be independent");
+        }
     }
 
     private static void repairKnownPlayerData(SqliteDatabase database) throws SQLException {
