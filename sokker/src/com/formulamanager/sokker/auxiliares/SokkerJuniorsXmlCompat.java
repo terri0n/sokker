@@ -151,6 +151,9 @@ public final class SokkerJuniorsXmlCompat {
             }
 
             offset += news.size();
+            if (offset > total.intValue()) {
+                throw new IOException("Invalid /api/news pagination: received more items than total");
+            }
         }
         return result;
     }
