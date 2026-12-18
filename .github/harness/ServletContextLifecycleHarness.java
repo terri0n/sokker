@@ -10,6 +10,7 @@ import java.io.File;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.JugadorBO;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
 
 import javax.servlet.ServletContext;
 import javax.servlet.ServletContextEvent;
@@ -35,6 +36,11 @@ public class ServletContextLifecycleHarness {
         JugadorBO.PATH_BASE = home.toAbsolutePath().toString() + File.separator;
         com.formulamanager.sokker.bo.FactorxJugadorBO.PATH_BASE = home.toAbsolutePath().toString() + File.separator;
 
+        // Prepare only disposable databases so the listener can complete its
+        // asynchronous configure path without touching any user or production data.
+        SqlitePersistence.initialize(data.toFile(), home.resolve("factorx").toFile());
+        SqlitePersistence.shutdown();
+
         Set<Thread> before = new HashSet<Thread>(Thread.getAllStackTraces().keySet());
         ServletContext context = (ServletContext) Proxy.newProxyInstance(
                 ServletContextLifecycleHarness.class.getClassLoader(),
@@ -58,15 +64,26 @@ public class ServletContextLifecycleHarness {
         Thread worker = null;
         try {
             listener.contextInitialized(event);
+            long deadline = System.currentTimeMillis() + 10000L;
+            while (!SqlitePersistence.isInitialized() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(25L);
+            }
+            if (!SqlitePersistence.isInitialized()) {
+                throw new AssertionError("SQLite startup worker must initialize the disposable databases");
+            }
             worker = findNewNonDaemonThread(before);
             if (worker == null) {
-                throw new AssertionError("ServletContextListener must start its scheduled worker thread");
+                throw new AssertionError("ServletContextListener must start a background worker");
             }
 
             listener.contextDestroyed(event);
-            worker.join(1000L);
-            if (worker.isAlive()) {
-                throw new AssertionError("ServletContextListener worker must stop when the web context is destroyed");
+            for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                if (!before.contains(thread) && thread.isAlive() && !thread.isDaemon()) {
+                    thread.join(1000L);
+                    if (thread.isAlive()) {
+                        throw new AssertionError("ServletContextListener workers must stop when the web context is destroyed");
+                    }
+                }
             }
         } finally {
             stopNewNonDaemonThreads(before);
