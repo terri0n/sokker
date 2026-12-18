@@ -45,7 +45,7 @@ En la tabla principal, los indicadores de POP cercano usan una proyección SQLit
 - `bo/FactorxBO.java` y `FactorxJugadorBO.java`: Factor X.
 - `bo/NtdbBO.java`: NTDB.
 
-Los DAOs tradicionales y los DAOs SQLite no son intercambiables sin revisar el flujo de lectura/escritura y la fase de migración.
+Los DAOs tradicionales y los DAOs SQLite no son intercambiables sin revisar el flujo de lectura/escritura. La importación inicial desde ficheros se ha retirado: el runtime trabaja sobre las bases SQLite existentes.
 
 ## Persistencia
 
@@ -54,7 +54,6 @@ Ver [DATABASE.md](DATABASE.md) para inventario y modelo de datos.
 Puntos de entrada:
 - `SqlitePersistence.configure()`: configura y activa bases existentes.
 - `SqlitePersistence.initialize()`: inicialización explícita de esquemas.
-- `SqlitePersistence.migrateLegacy()`: migración explícita desde properties.
 - `AsistenteUpdateDAO.saveTyped()`: guardado atómico de los conjuntos del equipo.
 - `TeamPlayerDAO`: persistencia tipada de jugadores/juveniles e históricos.
 - `UserDAO`: usuarios, cuentas y configuración.
@@ -73,7 +72,6 @@ Preferir los endpoints JSON actuales. Comprobar estructura, nombres, tipos, null
 ## Web
 
 - Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
-- Migración SQLite: `.../servlets/MigracionSqliteServlet.java`.
 - Administración BD: `.../servlets/AdminDatabaseServlet.java`.
 - Acciones del asistente: `sokker/src/com/formulamanager/sokker/acciones/asistente/`.
 - JSP principal: `sokker/WebContent/jsp/asistente/`.
