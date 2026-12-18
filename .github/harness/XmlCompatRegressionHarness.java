@@ -10,6 +10,7 @@ public final class XmlCompatRegressionHarness {
     public static void main(String[] args) throws Exception {
         legacyTrainerXmlIsParsedWithoutHtmlUnitXPath();
         trainerXmlWithDoctypeIsParsedWithoutExternalResolution();
+        malformedPublicDoctypeIsIgnoredSafely();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
         unassignedTrainerJobIsMappedToIgnoredLegacyRole();
@@ -42,6 +43,19 @@ public final class XmlCompatRegressionHarness {
         require(trainers.size() == 1, "Sokker trainer XML with DOCTYPE must be accepted");
         require("10666010".equals(trainers.get(0).get("ID")),
                 "DOCTYPE must not prevent trainer fields from being parsed");
+    }
+
+
+    @SuppressWarnings("unchecked")
+    private static void malformedPublicDoctypeIsIgnoredSafely() throws Exception {
+        Class<?> parser = Class.forName("com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser");
+        Method parse = parser.getMethod("parseElements", String.class, String.class);
+        // Sokker's broken declaration omits the separator between PUBLIC and SYSTEM identifiers.
+        String xml = "<!DOCTYPE trainers PUBLIC \"-//Sokker//DTD Trainers//EN\"\"https://sokker.org/trainers.dtd\">"
+                + "<trainers><trainer><ID>10666010</ID><job>1</job></trainer></trainers>";
+        List<Map<String, String>> trainers = (List<Map<String, String>>) parse.invoke(null, xml, "trainer");
+        require(trainers.size() == 1, "Malformed PUBLIC DOCTYPE must not block valid trainer data");
+        require("1".equals(trainers.get(0).get("job")), "Trainer data after malformed DOCTYPE must be preserved");
     }
 
     @SuppressWarnings("unchecked")
