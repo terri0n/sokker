@@ -48,11 +48,13 @@ public class Login extends SERVLET_ASISTENTE {
         response.addCookie(expiredLegacyPasswordCookie(request.getContextPath()));
 
         String ip = getIP(request);
-        int ipPenalty;
-        try {
-            ipPenalty = LoginIpPenaltyDAO.forApplication().get(ip);
-        } catch (java.sql.SQLException e) {
-            throw new IOException("No se pudo consultar el contador de bloqueos IP", e);
+        int ipPenalty = 0;
+        if (ip != null) {
+            try {
+                ipPenalty = LoginIpPenaltyDAO.forApplication().get(ip);
+            } catch (java.sql.SQLException e) {
+                throw new IOException("No se pudo consultar el contador de bloqueos IP", e);
+            }
         }
         if (ipPenalty >= 8) {
             _log(request, "Acceso denegado: " + ip);
