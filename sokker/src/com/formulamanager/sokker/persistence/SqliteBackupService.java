@@ -27,7 +27,7 @@ import java.util.zip.ZipOutputStream;
 /**
  * Consistent SQLite online backup and bounded-size email attachments.
  * The database is streamed directly into a compressed temporary ZIP while an
- * exclusive SQLite transaction prevents concurrent writes. Only numbered,
+ * SQLite read transaction prevents concurrent commits. Only numbered,
  * compressed backup parts are placed beside the database.
  */
 public final class SqliteBackupService {
@@ -218,8 +218,8 @@ public final class SqliteBackupService {
     }
 
     /**
-     * Creates the ZIP directly from the live database file. The exclusive
-     * rollback-journal transaction keeps the file stable while it is streamed,
+     * Creates the ZIP directly from the live database file. A shared
+     * rollback-journal read transaction keeps the file stable while it is streamed,
      * avoiding a second uncompressed database file on disk.
      */
     private static void createCompressedSnapshot(File databaseFile, File compressed, String entryName)
@@ -235,7 +235,7 @@ public final class SqliteBackupService {
                 }
             }
 
-            statement.execute("BEGIN EXCLUSIVE");
+            statement.execute("BEGIN");
             boolean committed = false;
             try {
                 try (ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
