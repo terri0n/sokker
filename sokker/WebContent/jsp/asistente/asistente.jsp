@@ -232,7 +232,7 @@
 							return;
 						}
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
-						if (!mensaje || mensaje.length > 1000 || /<\\/?html[ >]/i.test(mensaje)) {
+						if (!mensaje || mensaje.length > 1000 || /<\/?html[ >]/i.test(mensaje)) {
 							mensaje = 'No se pudo cargar el entrenamiento (HTTP ' + (xhr.status || 'sin respuesta') + ').';
 						} else {
 							mensaje = 'No se pudo cargar el entrenamiento: ' + mensaje;
