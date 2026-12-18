@@ -8,7 +8,7 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 
 - `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`: definición de esquemas de inicialización.
 - `.../persistence/SqlitePersistence.java`: configuración, inicialización explícita y migración.
-- `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 de la identidad de jugadores y limpieza current-over-history con backup verificado.
+- `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 in-place de la identidad de jugadores y limpieza current-over-history, sin copia de la BD.
 - `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
@@ -86,7 +86,7 @@ Desde el esquema v3, la identidad del registro principal utiliza `(tid, pid, sna
 - `snapshot_round`: edición/versión del conjunto de snapshots.
 - `round_no`: jornada de Sokker representada por el snapshot.
 
-La migración v2 → v3 crea un backup SQLite verificado, elimina únicamente la fila histórica cuando coexiste con la fila actual del mismo PID y reconstruye las claves de snapshots y extensiones. Si quedan colisiones entre datasets distintos o aparece la tabla legacy `team_player_record_visibility`, aborta sin completar la migración. Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
+La migración v2 → v3 no crea copias ni reconstruye las tablas grandes: elimina únicamente la fila histórica cuando coexiste con la fila actual del mismo PID y añade triggers que impiden duplicar una identidad entre tipos. Las claves físicas antiguas se conservan para no reconstruir las tablas ni romper sus claves foráneas; la identidad lógica queda protegida por los triggers. La actualización de versión se hace dentro de la misma transacción. Si quedan colisiones entre datasets distintos o aparece la tabla legacy `team_player_record_visibility`, aborta sin completar la migración. Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
 
 ## Tablas productivas: responsabilidades conocidas
 
