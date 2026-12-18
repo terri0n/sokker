@@ -43,6 +43,7 @@ import com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
+import com.formulamanager.sokker.tomcat.ApplicationTaskManager;
 import com.formulamanager.sokker.auxiliares.Zip;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.dao.AsistenteDAO;
@@ -1575,20 +1576,6 @@ if (nuevo.getLesion() > 0) {
 			}
 		}
 		
-		// Envío jugadores a las NTDB
-		if (tid > NtdbBO.MAX_ID_SELECCION && _usuario.isNtdb()) {
-			new Thread() {
-				@Override
-				public void run() {
-					try {
-						// No importa qué navegador pasar, es para conectar con la BD externa
-						NtdbBO.enviar_jugadores(navegador, _usuario, jugadores_nuevos, jornada_actual);
-					} catch (IOException e) {
-						throw new RuntimeException(e);
-					}
-				}
-			}.start();
-		}
 		
 		return jugadores_actualizados;
 	}
@@ -1736,7 +1723,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 			}
 
 			jornada_actual_refresh_in_progress = true;
-			Thread refresh = new Thread(new Runnable() {
+			boolean submitted = ApplicationTaskManager.submit(new Runnable() {
 				@Override
 				public void run() {
 					try {
@@ -1771,9 +1758,11 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 						}
 					}
 				}
-			}, "sokker-current-round-refresh");
-			refresh.setDaemon(true);
-			refresh.start();
+			});
+			if (!submitted) {
+				jornada_actual_refresh_in_progress = false;
+				jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
+			}
 		}
 		return jornada;
 	}
