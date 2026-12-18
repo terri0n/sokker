@@ -68,7 +68,7 @@ public final class TeamRoundRepairDAO {
             throw new IOException("Cannot locate the Asistente database backup directory");
 
         // A verified, consistent backup is a precondition for this destructive repair.
-        SqliteBackupService.createParts(databaseFile, backupDirectory, "asistente-round-repair");
+        SqliteBackupService.createParts(databaseFile, backupDirectory, "asistente-round-repair-" + tid);
 
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
