@@ -142,6 +142,10 @@ La reparación:
 
 No elimina registros principales de jugadores/juveniles, históricos anteriores, snapshots de otras generaciones ni datos de otro `tid`. Las cuentas de prueba no participan. La acción requiere confirmación POST, comprobación de permisos de administrador en servidor y una jornada esperada enviada desde la pantalla. Esa jornada se compara con la última jornada real antes y dentro de la transacción, por lo que un doble envío o una pantalla desactualizada no puede borrar una segunda jornada.
 
+## Reparación de edad en jornada 1221
+
+`TeamPlayerAgeRepair` se ejecuta durante la configuración de SQLite. Solo examina snapshots activos (`snapshot_round=0`) de la jornada 1221. Para cada equipo/PID busca una edad única en la jornada 1220, sin depender de `record_type`; si la edad de 1221 es exactamente una unidad mayor, la restaura a la de 1220. No modifica otras jornadas ni generaciones de backup. Si no existe comparación o hay edades distintas en 1220, no cambia ese jugador.
+
 ## Migración y preservación de datos
 
 Las importaciones iniciales desde `.properties` se han retirado. Los ficheros antiguos ya no se recorren ni se importan al arrancar. `legacy_properties_file` y `legacy_properties_entry` mantienen únicamente documentos genéricos que la aplicación sigue leyendo/escribiendo dentro de SQLite. La persistencia de usuarios, jugadores y entrenamiento es relacional. Al cambiar persistencia:
