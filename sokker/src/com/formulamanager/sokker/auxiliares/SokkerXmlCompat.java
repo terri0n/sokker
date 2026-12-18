@@ -56,6 +56,13 @@ public final class SokkerXmlCompat {
 			xml = obtenerPartidoXml(navegador, mid);
 		} else if (url.startsWith(leaguePrefix)) {
 			if (!url.endsWith(".xml")) throw new IOException("Invalid league compatibility URL: " + url);
+			String leagueKey = url.substring(leaguePrefix.length(), url.length() - 4);
+			if (leagueKey.matches("[0-9]+-[0-9]+-[0-9]+")) {
+				// LigaBO still uses Sokker's country-division-league lookup URL.
+				// It has no JSON adapter in this change and must not be mistaken
+				// for the numeric /api/league/{id} compatibility route.
+				return null;
+			}
 			Integer leagueID = extraerId(url, leaguePrefix);
 			if (leagueID == null || leagueID.intValue() <= 0) {
 				throw new IOException("Invalid league id in URL: " + url);
