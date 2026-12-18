@@ -59,7 +59,7 @@ public class Asistente extends SERVLET_ASISTENTE {
 			// La relación de scouts se carga bajo demanda, pero el menú principal la necesita
 			// para mostrar los enlaces de cambio a las selecciones que el usuario asesora.
 			if (usuario.getDef_tid() > NtdbBO.MAX_ID_SELECCION) {
-				UsuarioBO.cargar_scouts(usuario);
+				UsuarioBO.recargar_scouts(usuario);
 			}
 			System.out.printf("[PERF][asistente] cargar_scouts: %.1f ms%n", (System.nanoTime() - perfStageStart) / 1_000_000.0);
 			Integer tid = usuario.getDef_tid();
