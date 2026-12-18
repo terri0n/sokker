@@ -8,11 +8,11 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * Upgrades the team-player identity key from (tid,pid,type,round) to
+ * Upgrades team-player identity semantics from (tid,pid,type,round) to
  * (tid,pid,round). The record type remains a mutable classification attribute.
  *
- * No database copy is created. The schema rebuild and duplicate cleanup run
- * in one SQLite transaction, so failures roll back without requiring extra disk.
+ * No database copy or large-table rebuild is created. Duplicate cleanup, identity
+ * triggers and the small schema-version update run in one SQLite transaction.
  * Duplicate historical rows are discarded only when the corresponding current
  * row exists; unrelated or cross-dataset collisions stop the migration.
  */
@@ -43,6 +43,9 @@ final class TeamPlayerIdentityMigration {
                     identity = r.next() ? r.getString(1) : null;
                 }
                 if (!NEW_ID.equals(identity)) throw new SQLException("Incompatible SQLite schema identity: " + identity);
+                if (!hasIdentityProtection(c)) {
+                    throw new SQLException("SQLite v3 schema is missing the team-player identity constraint");
+                }
                 return;
             }
             if (version != OLD_VERSION)
@@ -73,7 +76,7 @@ final class TeamPlayerIdentityMigration {
                 removeDuplicateHistoryParents(c);
                 assertNoRemainingIdentityCollisions(c);
                 createIdentityTriggers(c);
-                rebuildSchemaVersion(c);
+                updateSchemaVersion(c);
                 try (Statement s = c.createStatement();
                      ResultSet r = s.executeQuery("PRAGMA foreign_key_check")) {
                     if (r.next()) throw new SQLException("Foreign-key violation after player identity migration: table="
@@ -174,7 +177,7 @@ final class TeamPlayerIdentityMigration {
         }
     }
 
-    private static void rebuildSchemaVersion(Connection c) throws SQLException {
+    private static void updateSchemaVersion(Connection c) throws SQLException {
         try (Statement s = c.createStatement()) {
             s.execute("CREATE TABLE schema_version_v3 (version INTEGER NOT NULL CHECK(version=3))");
             s.execute("INSERT INTO schema_version_v3(version) VALUES(3)");
@@ -184,6 +187,25 @@ final class TeamPlayerIdentityMigration {
         try (PreparedStatement p = c.prepareStatement("UPDATE schema_identity SET schema_id=?")) {
             p.setString(1, NEW_ID);
             p.executeUpdate();
+        }
+    }
+
+    private static boolean hasIdentityProtection(Connection c) throws SQLException {
+        boolean recordTypeInPrimaryKey = false;
+        try (Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("PRAGMA table_info(team_player_relational)")) {
+            while (r.next()) {
+                if ("record_type".equalsIgnoreCase(r.getString("name")) && r.getInt("pk") > 0) {
+                    recordTypeInPrimaryKey = true;
+                    break;
+                }
+            }
+        }
+        if (!recordTypeInPrimaryKey) return true;
+        try (Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' " +
+                     "AND name IN ('trg_team_player_identity_insert','trg_team_player_identity_update')")) {
+            return r.next() && r.getInt(1) == 2;
         }
     }
 
