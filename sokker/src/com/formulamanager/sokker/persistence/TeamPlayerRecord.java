@@ -6,7 +6,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
-import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
@@ -268,7 +267,7 @@ public final class TeamPlayerRecord {
                 // memory from the latest snapshot, without rewriting the persisted age.
                 Integer previousRound = previous.getJornada();
                 Integer trainingAge = previousRound == null ? null
-                        : AsistenteBO.calcular_edad_jornada(root, previousRound.intValue());
+                        : root.getEdadEnJornada(previousRound.intValue());
                 if (trainingAge != null) previous.setEdadCalculada(trainingAge);
             }
             parent.setOriginal(previous);
