@@ -143,6 +143,12 @@ public class ServletContextLifecycleHarness {
         }
     }
 
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
     private static Thread findNewNonDaemonThread(Set<Thread> before) throws InterruptedException {
         for (int attempt = 0; attempt < 20; attempt++) {
             for (Thread thread : Thread.getAllStackTraces().keySet()) {
