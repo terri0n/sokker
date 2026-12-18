@@ -62,7 +62,7 @@ public final class NtBotUpdater {
             }
         });
         if (!submitted) {
-            System.err.println("Background task executor is not running; NT bot refresh was skipped for team " + tid);
+            System.err.println("Background task executor rejected the NT bot refresh for team " + tid);
         }
     }
 
