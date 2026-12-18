@@ -206,14 +206,25 @@ public class UsuarioBO {
 	 * de sus datos básicos para poder diferir este trabajo hasta que sea necesario.
 	 */
 	public static void cargar_scouts(Usuario usuario) throws IOException {
-		if (usuario == null || usuario.isScouts_cargados()) {
+		cargar_scouts(usuario, false);
+	}
+
+	/**
+	 * Refresca las relaciones en los puntos de entrada de la interfaz. Las
+	 * relaciones y el tid_nt del seleccionador pueden cambiar mientras la
+	 * sesión del scout sigue abierta.
+	 */
+	public static void recargar_scouts(Usuario usuario) throws IOException {
+		cargar_scouts(usuario, true);
+	}
+
+	private static void cargar_scouts(Usuario usuario, boolean refresh) throws IOException {
+		if (usuario == null || (!refresh && usuario.isScouts_cargados())) {
 			return;
 		}
 
-		// Evita lecturas duplicadas de NTDB y publicar relaciones parciales
-		// cuando una sesión recibe peticiones concurrentes.
 		synchronized (usuario) {
-			if (usuario.isScouts_cargados()) {
+			if (!refresh && usuario.isScouts_cargados()) {
 				return;
 			}
 
