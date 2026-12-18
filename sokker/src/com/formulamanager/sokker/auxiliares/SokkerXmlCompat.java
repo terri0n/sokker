@@ -85,9 +85,29 @@ public final class SokkerXmlCompat {
 		// En la primera jornada de temporada puede hacer falta el partido de la
 		// semana anterior, que pertenece todavía a la temporada previa.
 		for (int season = Math.max(0, temporada.intValue() - 1); season <= temporada.intValue(); season++) {
-			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
-					+ "/api/team/" + tid + "/match?filter[season]=" + season + "&filter[limit]=200");
-			agregarPartidos(pagina, partidos, ids);
+			int offset = 0;
+			Integer total = null;
+			do {
+				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
+						+ "/api/team/" + tid + "/match?filter[season]=" + season
+						+ "&filter[limit]=200&filter[offset]=" + offset);
+				Integer pageTotal = integer(pagina, "total");
+				if (pageTotal == null || pageTotal.intValue() < 0) {
+					throw new IOException("Invalid /api/team/" + tid + "/match response: missing total");
+				}
+				if (total != null && !total.equals(pageTotal)) {
+					throw new IOException("Inconsistent /api/team/" + tid + "/match pagination total");
+				}
+				total = pageTotal;
+				int pageSize = agregarPartidos(pagina, partidos, ids);
+				if (pageSize == 0 && offset < total.intValue()) {
+					throw new IOException("Incomplete /api/team/" + tid + "/match pagination at offset " + offset);
+				}
+				offset += pageSize;
+				if (offset > total.intValue()) {
+					throw new IOException("Invalid /api/team/" + tid + "/match pagination: received more items than total");
+				}
+			} while (total != null && offset < total.intValue());
 		}
 
 		String xml = buildMatchesXml(partidos);
@@ -97,7 +117,7 @@ public final class SokkerXmlCompat {
 		return xml;
 	}
 
-	private static void agregarPartidos(Object pagina, List<Object> partidos, Set<Integer> ids) throws IOException {
+	private static int agregarPartidos(Object pagina, List<Object> partidos, Set<Integer> ids) throws IOException {
 		Object matchesValue = value(pagina, "matches");
 		if (!(matchesValue instanceof List<?>)) {
 			throw new IOException("Invalid /api/team/{id}/match response: 'matches' must be an array");
@@ -112,6 +132,7 @@ public final class SokkerXmlCompat {
 				guardarLiga(partido);
 			}
 		}
+		return ((List<?>) matchesValue).size();
 	}
 
 	private static String obtenerPartidoXml(WebClient navegador, int mid) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
