@@ -2220,6 +2220,11 @@ public class Jugador implements Comparable<Jugador> {
 				? AsistenteBO.JORNADAS_TEMPORADA - 1 : 15;
 		return edad.intValue() - (getJornadaMod() == ultimaJornadaTemporada ? 1 : 0);
 	}
+	/** Returns the effective age for a historical training round in the modern calendar. */
+	public Integer getEdadEnJornada(int jornada) {
+		return AsistenteBO.calcular_edad_jornada(this, jornada);
+	}
+
 	public void setEdad(Integer edad) {
 		this.edad = edad;
 		this.edadPersistida = edad;
