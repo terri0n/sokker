@@ -119,7 +119,7 @@ public class TrainingMatchMappingHarness {
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
 
-        String xml = SokkerXmlCompat.buildMatchesXml(new LinkedHashMap<String, Object>(), matches);
+        String xml = SokkerXmlCompat.buildMatchesXml(matches);
         if (xml != null) {
             throw new AssertionError("A match without resolvable week/day must reject the JSON compatibility mapping instead of disappearing from the match list");
         }
