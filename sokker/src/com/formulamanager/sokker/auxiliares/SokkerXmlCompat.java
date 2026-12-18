@@ -149,9 +149,7 @@ public final class SokkerXmlCompat {
 		Object league = ligasJson.get(leagueID);
 		if (league == null) {
 			try {
-				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/league/" + leagueID);
-				Object nested = value(pagina, "league");
-				league = nested == null ? pagina : nested;
+				league = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/league/" + leagueID);
 				if (league != null) {
 					ligasJson.put(leagueID, league);
 				}
