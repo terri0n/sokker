@@ -43,20 +43,20 @@ public final class SokkerXmlCompat {
 
 		if (url.startsWith(matchesPrefix) && url.endsWith(".xml")) {
 			Integer tid = extraerId(url, matchesPrefix);
-			if (tid == null) {
-				return null;
+			if (tid == null || tid.intValue() <= 0) {
+				throw new IOException("Invalid team id in matches URL: " + url);
 			}
 			xml = obtenerPartidosXml(navegador, tid);
 		} else if (url.startsWith(matchPrefix) && url.endsWith(".xml")) {
 			Integer mid = extraerId(url, matchPrefix);
-			if (mid == null) {
-				return null;
+			if (mid == null || mid.intValue() <= 0) {
+				throw new IOException("Invalid match id in URL: " + url);
 			}
 			xml = obtenerPartidoXml(navegador, mid);
 		} else if (url.startsWith(leaguePrefix) && url.endsWith(".xml")) {
 			Integer leagueID = extraerId(url, leaguePrefix);
-			if (leagueID == null) {
-				return null;
+			if (leagueID == null || leagueID.intValue() <= 0) {
+				throw new IOException("Invalid league id in URL: " + url);
 			}
 			xml = obtenerLigaXml(navegador, leagueID);
 		} else {
@@ -64,7 +64,7 @@ public final class SokkerXmlCompat {
 		}
 
 		if (xml == null) {
-			return null;
+			throw new IOException("Unable to reconstruct JSON data for legacy compatibility URL: " + url);
 		}
 
 		return SokkerXmlPageFactory.create(navegador, xml, url);
@@ -73,33 +73,36 @@ public final class SokkerXmlCompat {
 	private static String obtenerPartidosXml(WebClient navegador, int tid) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		Object actual = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/current");
 		Integer temporada = integer(actual, "today.season");
+		if (temporada == null || temporada.intValue() < 0) {
+			throw new IOException("Invalid /api/current response: missing today.season");
+		}
 		List<Object> partidos = new ArrayList<Object>();
 		Set<Integer> ids = new HashSet<Integer>();
 
-		if (temporada != null) {
-			// En la primera jornada de temporada puede hacer falta el partido de la
-			// semana anterior, que pertenece todavía a la temporada previa.
-			for (int season = Math.max(0, temporada - 1); season <= temporada; season++) {
-				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
-						+ "/api/team/" + tid + "/match?filter[season]=" + season + "&filter[limit]=200");
-				agregarPartidos(pagina, partidos, ids);
-			}
-		} else {
-			// Compatibilidad defensiva por si /api/current no incluye season.
+		// En la primera jornada de temporada puede hacer falta el partido de la
+		// semana anterior, que pertenece todavía a la temporada previa.
+		for (int season = Math.max(0, temporada.intValue() - 1); season <= temporada.intValue(); season++) {
 			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
-					+ "/api/team/" + tid + "/match?filter[limit]=200");
+					+ "/api/team/" + tid + "/match?filter[season]=" + season + "&filter[limit]=200");
 			agregarPartidos(pagina, partidos, ids);
 		}
 
-		return buildMatchesXml(actual, partidos);
+		String xml = buildMatchesXml(actual, partidos);
+		if (xml == null) {
+			throw new IOException("Invalid /api/team/{id}/match data: a match is missing its date, week, day or played status");
+		}
+		return xml;
 	}
 
-	private static void agregarPartidos(Object pagina, List<Object> partidos, Set<Integer> ids) {
-		for (Object partido : list(pagina, "matches")) {
+	private static void agregarPartidos(Object pagina, List<Object> partidos, Set<Integer> ids) throws IOException {
+		Object matchesValue = value(pagina, "matches");
+		if (!(matchesValue instanceof List<?>)) {
+			throw new IOException("Invalid /api/team/{id}/match response: 'matches' must be an array");
+		}
+		for (Object partido : (List<?>) matchesValue) {
 			Integer mid = integer(partido, "id", "matchID");
 			if (mid == null) {
-				partidos.add(partido);
-				continue;
+				throw new IOException("Invalid /api/team/{id}/match response: a match is missing its id");
 			}
 			if (ids.add(mid)) {
 				partidos.add(partido);
@@ -120,16 +123,15 @@ public final class SokkerXmlCompat {
 		if (needsStats(alineacion)) {
 			try {
 				estadisticas = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/stats");
-			} catch (FailingHttpStatusCodeException e) {
-				// stats es complementario. La alineación sigue siendo suficiente si
-				// Sokker no publica este endpoint para el partido o el usuario.
-				if (e.getStatusCode() != 403 && e.getStatusCode() != 404) {
-					throw e;
-				}
 			}
 		}
 
-		return buildMatchXml(detalle, alineacion, estadisticas);
+		String xml = buildMatchXml(detalle, alineacion, estadisticas);
+		if (xml == null) {
+			throw new IOException("Incomplete /api/match/" + mid
+					+ " data: league, lineup, player formation or playing time could not be reconstructed");
+		}
+		return xml;
 	}
 
 	private static Object completarLiga(Object detalle, Object resumen) {
@@ -167,19 +169,21 @@ public final class SokkerXmlCompat {
 					ligasJson.put(leagueID, league);
 				}
 			} catch (FailingHttpStatusCodeException e) {
-				if (e.getStatusCode() != 403 && e.getStatusCode() != 404) {
-					throw e;
-				}
+				throw new IOException("Unable to read /api/league/" + leagueID
+						+ " (HTTP " + e.getStatusCode() + ")", e);
 			}
+		}
+		if (league == null) {
+			throw new IOException("Missing league data for /api/league/" + leagueID);
 		}
 		return buildLeagueXml(league);
 	}
 
-	private static Integer extraerId(String url, String prefix) {
+	private static Integer extraerId(String url, String prefix) throws IOException {
 		try {
 			return Integer.valueOf(url.substring(prefix.length(), url.length() - 4));
 		} catch (RuntimeException e) {
-			return null;
+			throw new IOException("Invalid numeric identifier in URL: " + url, e);
 		}
 	}
 
