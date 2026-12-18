@@ -1,9 +1,9 @@
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.persistence.ApplicationUrlDAO;
@@ -11,62 +11,61 @@ import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePropertiesStore;
 
-/** Verifies URLs.properties is imported and used through its typed DAO. */
+/** Verifies typed URL persistence and generic properties storage without imports. */
 public final class ApplicationUrlPersistenceHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("asistente-urls-");
         Path factorx = Files.createTempDirectory("factorx-urls-");
         try {
-            Path source = root.resolve("URLs.properties");
-            String original = "player=https://sokker.org/player/\nnews=https://sokker.org/news/\n";
-            Files.write(source, original.getBytes(StandardCharsets.ISO_8859_1));
-            Path settings = root.resolve("settings.properties");
-            byte[] settingsBytes = "theme=dark\n".getBytes(StandardCharsets.ISO_8859_1);
-            Files.write(settings, settingsBytes);
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
-            SqlitePersistence.migrateLegacy();
             ApplicationUrlDAO dao = new ApplicationUrlDAO(
-                    new com.formulamanager.sokker.persistence.SqliteDatabase(
-                            SqlitePersistence.getAsistenteDatabaseFile(), true));
-            Map<String, String> imported = dao.loadAll();
-            require("https://sokker.org/player/".equals(imported.get("player"))
-                            && "https://sokker.org/news/".equals(imported.get("news")),
-                    "URLs.properties was not imported into application_url");
-            require(Util.leer_hashmap("URLs").equals(imported),
+                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
+            Map<String, String> initial = new HashMap<String, String>();
+            initial.put("player", "https://sokker.org/player/");
+            initial.put("news", "https://sokker.org/news/");
+            dao.replaceAll(initial);
+            Map<String, String> stored = dao.loadAll();
+            require(initial.equals(stored), "URL catalogue was not persisted in application_url");
+            require(Util.leer_hashmap("URLs").equals(stored),
                     "The application URL consumer is not reading the typed DAO");
-            requireTypedDaoOwnership(root.resolve("URLs.properties").toFile(),
+
+            requireTypedDaoOwnership(new File(root.toFile(), "URLs.properties"),
                     "URL catalogue must not be accessible through the generic properties store");
-            requireTypedDaoOwnership(root.resolve("IPs.properties").toFile(),
+            requireTypedDaoOwnership(new File(root.toFile(), "IPs.properties"),
                     "IP catalogue must not be accessible through the generic properties store");
-            requireTypedDaoOwnership(root.resolve("NTDB.properties").toFile(),
+            requireTypedDaoOwnership(new File(root.toFile(), "NTDB.properties"),
                     "Scout catalogue must not be accessible through the generic properties store");
-            requireTypedDaoOwnership(root.resolve("_destination.properties").toFile(),
+            requireTypedDaoOwnership(new File(root.toFile(), "_destination.properties"),
                     "Account documents must not be accessible through the generic properties store");
+
             SqlitePropertiesStore genericStore = new SqlitePropertiesStore(
                     new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true), root.toFile());
             for (String typedPath : new String[] {"URLs.properties", "IPs.properties", "NTDB.properties",
                     "_destination.properties", "123.properties"}) {
                 requireGenericStoreRejects(genericStore, typedPath);
             }
+            Properties settings = new Properties();
+            settings.setProperty("theme", "dark");
+            genericStore.save("settings.properties", settings);
 
-            HashMap<String, String> updated = new HashMap<String, String>(imported);
+            HashMap<String, String> updated = new HashMap<String, String>(stored);
             updated.put("training", "https://sokker.org/training/");
             Util.guardar_hashmap(updated, "URLs");
             require("https://sokker.org/training/".equals(dao.loadAll().get("training")),
                     "URL catalogue writes did not reach the relational table");
-            require(!Files.exists(source) && !Files.exists(settings),
-                    "Imported legacy source files were not retired after successful cutover");
             require("dark".equals(genericStore.load("settings.properties").getProperty("theme")),
-                    "Generic properties data was not retained in SQLite after source cleanup");
+                    "Generic properties data was not retained in SQLite");
 
             SqlitePersistence.shutdown();
             SqlitePersistence.initialize(root.toFile(), factorx.toFile());
-            require(SqlitePersistence.isMigrationCompleted(),
-                    "A clean restart must activate without legacy source files or manifests");
-            require("https://sokker.org/training/".equals(dao.loadAll().get("training")),
+            ApplicationUrlDAO restarted = new ApplicationUrlDAO(
+                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true));
+            require("https://sokker.org/training/".equals(restarted.loadAll().get("training")),
                     "Restart lost the updated typed URL catalogue");
-            require(!Files.exists(source) && !Files.exists(settings),
-                    "Restart must not recreate or retain imported legacy source files");
+            require("dark".equals(new SqlitePropertiesStore(
+                    new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true), root.toFile())
+                    .load("settings.properties").getProperty("theme")),
+                    "Restart lost generic properties data");
         } finally {
             SqlitePersistence.shutdown();
             delete(root.toFile());
@@ -77,42 +76,22 @@ public final class ApplicationUrlPersistenceHarness {
 
     private static void requireGenericStoreRejects(SqlitePropertiesStore store, String path) throws Exception {
         boolean loadRejected = false;
-        try {
-            store.load(path);
-        } catch (IllegalStateException expected) {
-            loadRejected = true;
-        }
+        try { store.load(path); } catch (IllegalStateException expected) { loadRejected = true; }
         require(loadRejected, "Generic store must not load typed document " + path);
         boolean existsRejected = false;
-        try {
-            store.exists(path);
-        } catch (IllegalStateException expected) {
-            existsRejected = true;
-        }
+        try { store.exists(path); } catch (IllegalStateException expected) { existsRejected = true; }
         require(existsRejected, "Generic store must not inspect typed document " + path);
         boolean saveRejected = false;
-        try {
-            store.save(path, new java.util.Properties());
-        } catch (IllegalStateException expected) {
-            saveRejected = true;
-        }
+        try { store.save(path, new Properties()); } catch (IllegalStateException expected) { saveRejected = true; }
         require(saveRejected, "Generic store must not save typed document " + path);
         boolean deleteRejected = false;
-        try {
-            store.delete(path);
-        } catch (IllegalStateException expected) {
-            deleteRejected = true;
-        }
+        try { store.delete(path); } catch (IllegalStateException expected) { deleteRejected = true; }
         require(deleteRejected, "Generic store must not delete typed document " + path);
     }
 
     private static void requireTypedDaoOwnership(File file, String message) throws Exception {
         boolean rejected = false;
-        try {
-            SqlitePersistence.forFile(file);
-        } catch (IllegalStateException expected) {
-            rejected = true;
-        }
+        try { SqlitePersistence.forFile(file); } catch (IllegalStateException expected) { rejected = true; }
         require(rejected, message);
     }
 
