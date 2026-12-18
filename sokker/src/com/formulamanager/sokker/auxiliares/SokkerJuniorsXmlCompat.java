@@ -38,13 +38,13 @@ public final class SokkerJuniorsXmlCompat {
         Object current = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/current");
         Integer tid = integer(current, "team.id");
         if (tid == null) {
-            return null;
+            throw new IOException("Invalid /api/current response: missing team.id while loading juniors");
         }
 
         Object response = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/junior");
         Object juniorsValue = value(response, "juniors");
         if (!(juniorsValue instanceof List<?>)) {
-            return null;
+            throw new IOException("Invalid /api/junior response: 'juniors' must be an array");
         }
         List<?> juniors = (List<?>) juniorsValue;
         Map<Integer, Boolean> savedPositions = loadSavedPositions(tid);
@@ -53,35 +53,37 @@ public final class SokkerJuniorsXmlCompat {
         Set<Integer> pending = new HashSet<Integer>();
         for (Object junior : juniors) {
             Integer id = integer(junior, "id");
-            if (id != null) {
-                currentIds.add(id);
-                if (!savedPositions.containsKey(id) || savedPositions.get(id) == null) {
-                    pending.add(id);
-                }
+            if (id == null) {
+                throw new IOException("Invalid /api/junior response: a junior is missing its id");
+            }
+            currentIds.add(id);
+            if (!savedPositions.containsKey(id) || savedPositions.get(id) == null) {
+                pending.add(id);
             }
         }
 
-        // Una baja real en la escuela es destructiva para el fichero actual.
-        // Si el JSON omite un PID guardado, confirmamos la desaparición usando
-        // el XML legado en vez de asumir que la respuesta JSON es completa.
+        // Never infer a destructive removal from an incomplete/unverified API response.
         if (!currentIds.containsAll(savedPositions.keySet())) {
-            return null;
+            Set<Integer> missing = new HashSet<Integer>(savedPositions.keySet());
+            missing.removeAll(currentIds);
+            throw new IOException("Incomplete /api/junior response: saved juniors are missing from the API result "
+                    + missing + "; refusing to infer their removal");
         }
 
         Map<Integer, String> newsPositions = pending.isEmpty()
                 ? Collections.<Integer, String>emptyMap()
                 : loadNewsPositions(navegador, pending);
         if (!newsPositions.keySet().containsAll(pending)) {
-            return null;
+            Set<Integer> unresolved = new HashSet<Integer>(pending);
+            unresolved.removeAll(newsPositions.keySet());
+            throw new IOException("Unable to resolve positions for new juniors from /api/news: " + unresolved);
         }
 
         final String xml;
         try {
             xml = buildJuniorsXml(juniors, savedPositions, newsPositions);
         } catch (IllegalStateException e) {
-            // No fabricamos datos de juveniles. Si el JSON no permite reconstruir
-            // exactamente el formato antiguo, el llamador debe usar el XML legado.
-            return null;
+            throw new IOException("Invalid /api/junior data: " + e.getMessage(), e);
         }
         return SokkerXmlPageFactory.create(navegador, xml, url);
     }
@@ -115,7 +117,11 @@ public final class SokkerJuniorsXmlCompat {
         Object response = JSONUtil.getJson(navegador,
                 AsistenteBO.SOKKER_URL + "/api/news?filter[limit]=200");
 
-        for (Object item : list(response, "news")) {
+        Object newsValue = value(response, "news");
+        if (!(newsValue instanceof List<?>)) {
+            throw new IOException("Invalid /api/news response: 'news' must be an array");
+        }
+        for (Object item : (List<?>) newsValue) {
             if (remaining.isEmpty()) {
                 break;
             }
@@ -134,9 +140,8 @@ public final class SokkerJuniorsXmlCompat {
                         AsistenteBO.SOKKER_URL + "/api/news/" + newsId);
                 addNewsPositions(detail, remaining, result);
             } catch (FailingHttpStatusCodeException e) {
-                if (e.getStatusCode() != 403 && e.getStatusCode() != 404) {
-                    throw e;
-                }
+                throw new IOException("Unable to read /api/news/" + newsId
+                        + " while resolving junior position (HTTP " + e.getStatusCode() + ")", e);
             }
         }
         return result;
