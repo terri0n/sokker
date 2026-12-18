@@ -86,6 +86,7 @@ public final class SqlitePersistence {
 
         if (asistenteDatabaseFile.isFile()) {
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+            TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
         }
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
