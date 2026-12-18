@@ -243,7 +243,7 @@
 							return;
 						}
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
-					if (status == 'timeout') {
+						if (status == 'timeout') {
 							mensaje = 'La carga del entrenamiento ha superado los 30 segundos. Puedes volver a intentarlo.';
 						} else if (!mensaje || mensaje.length > 1000 || /<\/?html[ >]/i.test(mensaje)) {
 							mensaje = 'No se pudo cargar el entrenamiento (HTTP ' + (xhr.status || 'sin respuesta') + ').';
