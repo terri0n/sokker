@@ -136,7 +136,7 @@ La reparación:
 - crea y verifica un backup SQLite antes de abrir la transacción;
 - identifica cuentas reales cuyo `app_user_account.default_tid` coincide con el `def_tid` seleccionado;
 - elimina únicamente los snapshots de la jornada global máxima en `team_player_snapshot` con `snapshot_round=0`, junto con sus extensiones y, si existe, la tabla auxiliar juvenil;
-- elimina la configuración y extensiones de entrenamiento de esa jornada para las cuentas que seleccionan ese conjunto;
+- si el `def_tid` es el equipo personal, elimina la configuración y extensiones de entrenamiento de esa jornada para las cuentas afectadas; al reparar una selección nacional conserva intacta la configuración de entrenamiento del club;
 - retrocede el marcador de jornada de cada cuenta sin adelantar cuentas que ya estuvieran retrasadas;
 - ejecuta las escrituras dentro de una transacción y revierte todo ante cualquier inconsistencia.
 
