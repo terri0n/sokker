@@ -2575,7 +2575,7 @@ System.out.println("OK");
 			if (usuario != null) {
 				String sokkerLogin = usuario.getLogin_sokker();
 				Integer seleccion = sokkerLogin == null ? null
-						: seleccion_usuario.get(sokkerLogin.toLowerCase(Locale.ROOT));
+						: seleccion_usuario.get(sokkerLogin.trim().toLowerCase(Locale.ROOT));
 
 				// Si este usuario no es el seleccionador actual, conservamos su
 				// tid_nt y actualizamos los datos del mismo equipo. Puede haber
@@ -2620,6 +2620,9 @@ System.out.println("OK");
 			}
 			int declaredTotal = ((Number) totalValue).intValue();
 			List<?> items = (List<?>) rawItems;
+			if (declaredTotal < 0 || offset + items.size() > declaredTotal) {
+				throw new IOException("La API devolvió un total/paginación incoherente: " + url);
+			}
 			if (items.isEmpty() && offset < declaredTotal) {
 				throw new IOException("La API devolvió una página vacía antes del final: " + url);
 			}
@@ -2632,7 +2635,8 @@ System.out.println("OK");
 				LinkedHashMap<String, Object> team = new LinkedHashMap<String, Object>(values);
 				Integer teamId = JSONUtil.getInteger(team, "id");
 				String teamName = JSONUtil.getString(team, "name");
-				if (teamId == null || teamName == null) {
+				if (teamId == null || teamId.intValue() <= 0 || teamId.intValue() > NtdbBO.MAX_ID_SELECCION
+						|| teamName == null) {
 					throw new IOException("Selección sin ID o nombre en respuesta JSON: " + url);
 				}
 				nombreSeleccion.put(teamId, teamName);
@@ -2643,7 +2647,7 @@ System.out.println("OK");
 					if (loginValue instanceof String) login = (String) loginValue;
 				}
 				if (login != null && !login.trim().isEmpty()) {
-					seleccionUsuario.put(login.toLowerCase(Locale.ROOT), teamId);
+					seleccionUsuario.put(login.trim().toLowerCase(Locale.ROOT), teamId);
 				}
 			}
 			offset += items.size();
