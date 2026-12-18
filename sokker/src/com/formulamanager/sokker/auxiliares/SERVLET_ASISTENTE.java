@@ -44,45 +44,23 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		request.getSession().setAttribute("admin", true);
 	}
 
-	protected String getIP(HttpServletRequest request) {      
-/*		String ip = request.getRemoteAddr();
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	    	ip = request.getHeader("X-Forwarded-For");
-	    }
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("Proxy-Client-IP");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("WL-Proxy-Client-IP");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_X_FORWARDED_FOR");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_X_FORWARDED");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_X_CLUSTER_CLIENT_IP");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_CLIENT_IP");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_FORWARDED_FOR");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_FORWARDED");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("HTTP_VIA");  
-	    }  
-	    if (ip == null || ip.length() == 0 || ip.equalsIgnoreCase("unknown") || ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1")) {  
-	        ip = request.getHeader("REMOTE_ADDR");  
-	    }  
-	    return ip;*/
-		return (String) request.getSession().getAttribute("ip");
-	}   
-	
+	protected String getIP(HttpServletRequest request) {
+		// The browser normally supplies the public IP asynchronously via /servlet/ip.
+		// Login must not fail when that lookup is blocked, delayed or unavailable.
+		Object sessionIp = request.getSession().getAttribute("ip");
+		if (sessionIp instanceof String) {
+			String ip = ((String) sessionIp).trim();
+			if (ip.length() > 0 && !"unknown".equalsIgnoreCase(ip)) return ip;
+		}
+
+		// This is the address observed by Tomcat (possibly a trusted reverse proxy).
+		// Do not trust arbitrary X-Forwarded-For headers here.
+		String remoteIp = request.getRemoteAddr();
+		if (remoteIp == null) return null;
+		remoteIp = remoteIp.trim();
+		return remoteIp.length() == 0 || "unknown".equalsIgnoreCase(remoteIp) ? null : remoteIp;
+	}
+
 	protected void _log(HttpServletRequest request, String linea) throws IOException {
 		File file = new File(SystemUtil.getLogsPath().replaceAll("[/\\\\]+$", ""));
 		if (!file.exists()) {
@@ -147,7 +125,12 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				synchronized (request.getSession().getServletContext()) {
 					String ip = getIP(request);
 					int penalizacion = this instanceof Login ? 1 : 4;
-					int penalizacionActual = LoginIpPenaltyDAO.incrementApplication(ip, penalizacion);
+					int penalizacionActual = 0;
+					if (ip != null) {
+						penalizacionActual = LoginIpPenaltyDAO.incrementApplication(ip, penalizacion);
+					} else {
+						_log_linea("_BLOQUEO", "No se pudo determinar la IP para aplicar penalización");
+					}
 
 					LoginExceptionExt ex = (LoginExceptionExt)e;
 					// Registramos el error si se ha escrito un usuario, sin conservar la contraseña enviada.
