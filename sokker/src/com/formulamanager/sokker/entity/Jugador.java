@@ -200,6 +200,8 @@ public class Jugador implements Comparable<Jugador> {
 	private String equipo;
 	private Integer tid;
 	private Integer edad;
+	// Original value loaded from persistence; effective historical ages may differ in memory.
+	private Integer edadPersistida;
 	private Integer valor;
 	private Integer jornada;
 	
@@ -319,6 +321,7 @@ public class Jugador implements Comparable<Jugador> {
 		tid = j.tid;
 		fecha = j.fecha;
 		edad = j.edad;
+		edadPersistida = j.edadPersistida;
 		pais = j.pais;
 		actualizado = j.actualizado;	// Si las habilidades originales eran fiables, las de la copia tb
 		
@@ -2219,6 +2222,19 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	public void setEdad(Integer edad) {
 		this.edad = edad;
+		this.edadPersistida = edad;
+	}
+
+	/**
+	 * Changes only the in-memory age used by training calculations. The persisted
+	 * source age is retained so a read/modify/write cycle cannot rewrite history.
+	 */
+	public void setEdadCalculada(Integer edad) {
+		this.edad = edad;
+	}
+
+	public Integer getEdadPersistida() {
+		return edadPersistida == null ? edad : edadPersistida;
 	}
 	public DEMARCACION_ASISTENTE getDemarcacion() {
 		return demarcacion;
