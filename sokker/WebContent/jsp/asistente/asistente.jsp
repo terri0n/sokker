@@ -1476,6 +1476,7 @@ request.setAttribute("j", new Jugador());
 					<form method="post" action="${pageContext.request.contextPath}/asistente/revertir_ultima_jornada_equipo"
 						onsubmit="return confirm('ATENCIÓN: se eliminará la última jornada del equipo/selección ${sessionScope.usuario.def_tid}, se borrará su configuración de entrenamiento y se retrocederán todas las cuentas que lo tienen seleccionado. Se creará un backup previo. ¿Continuar?');">
 						<input type="hidden" name="confirmar" value="1" />
+						<input type="hidden" name="expected_round" value="${sessionScope.usuario.getDef_jornada()}" />
 						<button type="submit" style="color:#a00;">Revertir última jornada del equipo seleccionado (def_tid)</button>
 					</form>
 					<br/>
