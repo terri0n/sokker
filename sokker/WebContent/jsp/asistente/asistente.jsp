@@ -218,29 +218,41 @@
 			if (desplegar && tbody.attr('data-loaded') != 'true') {
 				if (!tbody.data('loading')) {
 					tbody.data('loading', true);
+					tbody.empty().append($('<tr>').append($('<td colspan="100" style="padding: 8px; color: #666;">').text('Cargando entrenamiento…'))).show();
 					$.ajax({
 						url: "${pageContext.request.contextPath}/servlet/entrenamiento?pid=" + encodeURIComponent(pid),
-						dataType: "html"
+						dataType: "html",
+						timeout: 30000
 					}).done(function(html) {
-						tbody.html(html).attr('data-loaded', 'true');
-						if ($('#span' + pid).html() == '▼') {
-							tbody.show();
+						// HTTP 200 with an empty body (or an HTML error page) is not a
+						// successful expansion. Do not cache it as loaded: allow retry.
+						if (typeof html !== 'string' || !/<tr(?:\\s|>)/i.test(html)) {
+							tbody.attr('data-loaded', 'false').empty()
+								.append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
+								.text('El servidor no devolvió filas de entrenamiento para el jugador (PID ' + pid + ').')))
+								.show();
+							if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
+							console.error('Empty training response for PID ' + pid);
+							return;
 						}
-					}).fail(function(xhr) {
+						tbody.html(html).attr('data-loaded', 'true');
+						if ($('#span' + pid).html() == '▼') tbody.show();
+					}).fail(function(xhr, status) {
 						if (xhr.status == 401) {
 							location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
 							return;
 						}
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
-						if (!mensaje || mensaje.length > 1000 || /<\/?html[ >]/i.test(mensaje)) {
+					if (status == 'timeout') {
+							mensaje = 'La carga del entrenamiento ha superado los 30 segundos. Puedes volver a intentarlo.';
+						} else if (!mensaje || mensaje.length > 1000 || /<\/?html[ >]/i.test(mensaje)) {
 							mensaje = 'No se pudo cargar el entrenamiento (HTTP ' + (xhr.status || 'sin respuesta') + ').';
 						} else {
 							mensaje = 'No se pudo cargar el entrenamiento: ' + mensaje;
 						}
-					tbody.empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
-						if ($('#span' + pid).html() == '▼') {
-							$('#span' + pid).html('▶');
-						}
+						tbody.attr('data-loaded', 'false').empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
+						if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
+						console.error('Training expansion failed for PID ' + pid, xhr.status, status, xhr.responseText);
 					}).always(function() {
 						tbody.removeData('loading');
 					});
