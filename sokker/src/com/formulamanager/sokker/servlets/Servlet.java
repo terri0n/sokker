@@ -51,7 +51,18 @@ public class Servlet extends SERVLET_ASISTENTE {
 					response.getWriter().write(salida);
 				}
 			} catch (IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
-				e.printStackTrace();
+				Throwable cause = e instanceof InvocationTargetException && ((InvocationTargetException)e).getCause() != null
+						? ((InvocationTargetException)e).getCause() : e;
+				cause.printStackTrace();
+				if (!response.isCommitted()) {
+					response.resetBuffer();
+					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.setContentType("text/plain;charset=UTF-8");
+					String message = cause.getMessage();
+					response.getWriter().write(message == null || message.trim().isEmpty()
+							? "Error interno al procesar la petición (" + cause.getClass().getSimpleName() + ")."
+							: message);
+				}
 			}
 		} else {
 			response.sendError(401, "Session expired");
@@ -241,7 +252,13 @@ public class Servlet extends SERVLET_ASISTENTE {
 			e.printStackTrace();
 			try {
 				if (!response.isCommitted()) {
-					response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.resetBuffer();
+					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.setContentType("text/plain;charset=UTF-8");
+					String message = e.getMessage();
+					response.getWriter().write(message == null || message.trim().isEmpty()
+							? "Error interno al cargar el entrenamiento (" + e.getClass().getSimpleName() + ")."
+							: message);
 				}
 			} catch (IOException ignorado) {}
 		}
