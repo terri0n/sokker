@@ -20,6 +20,11 @@ public final class NtBotIsolationHarness {
                 "The selection id must be captured before the background work is scheduled");
         require(source.contains("NtBotUpdater.programar(tid_actualizacion, jornada_actual);"),
                 "The bot refresh is not scheduled with the captured selection id");
+        String updaterSource = read("sokker/src/com/formulamanager/sokker/bo/NtBotUpdater.java");
+        require(updaterSource.contains("ApplicationTaskManager.submit("),
+                "NT bot refreshes must use the web-context-owned executor");
+        require(!updaterSource.contains("new Thread"),
+                "NT bot refreshes must not create unmanaged threads");
 
         Class<?> updater = Class.forName("com.formulamanager.sokker.bo.NtBotUpdater");
         Method schedule = updater.getDeclaredMethod("programar", Integer.class, int.class);
