@@ -945,6 +945,13 @@ body.page-selection {
 	background-color: #edf4f9;
 }
 
+/* El resaltado de habilidades próximas a subir debe prevalecer sobre
+ * el fondo alterno de las filas (par/impar). */
+.page-assistant #jugadores td.habilidad.cerca,
+.page-selection #jugadores td.habilidad.cerca {
+	background-color: PowderBlue;
+}
+
 /* Los fondos generales conservan la paleta azul original definida en asistente-colores.css. */
 
 .page-assistant #jugadores tr td:first-child,
