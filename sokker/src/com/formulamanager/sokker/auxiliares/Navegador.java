@@ -141,6 +141,8 @@ public abstract class Navegador {
 		navegador.getOptions().setJavaScriptEnabled(false);
 		navegador.getOptions().setCssEnabled(false);
 		navegador.getOptions().setUseInsecureSSL(true);
+		// Bound in-flight Sokker requests so context shutdown can interrupt background work.
+		navegador.getOptions().setTimeout(20000);
 	}
 
 	private WebClient crear_navegador() {
