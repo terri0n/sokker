@@ -137,12 +137,6 @@ public final class SqliteDatabase {
                         }
                     }
                 }
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE TABLE IF NOT EXISTS legacy_import_manifest (" +
-                            "path TEXT NOT NULL,domain TEXT NOT NULL,sha256 TEXT NOT NULL," +
-                            "source_modified_at INTEGER NOT NULL,imported_at INTEGER NOT NULL," +
-                            "PRIMARY KEY(path,domain))");
-                }
                 if (playerGroupsEnabled) {
                     try (Statement statement = connection.createStatement()) {
                         statement.execute("CREATE TABLE IF NOT EXISTS legacy_properties_file (" +
@@ -171,7 +165,6 @@ public final class SqliteDatabase {
 
     private static void createFactorxSchema(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE IF NOT EXISTS factorx_migration (name TEXT PRIMARY KEY NOT NULL, completed_at INTEGER NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS factorx_formation (scope TEXT PRIMARY KEY NOT NULL, formation TEXT NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS factorx_property_extension (path TEXT NOT NULL, property_key TEXT NOT NULL, property_value TEXT NOT NULL, PRIMARY KEY(path,property_key))");
             statement.execute("CREATE TABLE IF NOT EXISTS factorx_player (" +
@@ -191,12 +184,7 @@ public final class SqliteDatabase {
 
     private static void createPlayerGroupSchema(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE IF NOT EXISTS migration_marker (" +
-                    "name TEXT PRIMARY KEY NOT NULL," +
-                    "completed_at INTEGER NOT NULL)");
             // Canonical typed player/junior rows are the only runtime store.
-            // Legacy CSV exists only in the untouched source .properties files
-            // and is parsed once by TeamPlayerDAO's one-way importer.
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_relational (" +
                     "tid INTEGER NOT NULL CHECK(tid>0), pid INTEGER NOT NULL CHECK(pid>=0)," +
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
