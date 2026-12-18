@@ -9,6 +9,7 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 - `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`: definición de esquemas de inicialización.
 - `.../persistence/SqlitePersistence.java`: configuración, inicialización de esquemas nuevos y activación SQLite; no importa ficheros.
 - `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 in-place de la identidad de jugadores y limpieza current-over-history, sin copia de la BD.
+- `.../persistence/TeamPlayerAgeRepairMigration.java`: migración v3 → v4 que corrige una sola vez las edades de la jornada 1221 y avanza el marcador en la misma transacción.
 - `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
@@ -81,7 +82,7 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 
 ### Claves de snapshots
 
-En instalaciones nuevas, el DDL v3 usa `(tid, pid, snapshot_round)` como clave del registro principal y no incluye `record_type` en las claves de snapshots. `record_type` es una clasificación mutable, no una dimensión de identidad. En instalaciones v2 actualizadas, las claves físicas anteriores se conservan para evitar reconstruir tablas grandes y sus claves foráneas; los triggers garantizan la misma unicidad lógica sin espacio adicional para índices. No confundir:
+En instalaciones nuevas, el DDL v4 usa `(tid, pid, snapshot_round)` como clave del registro principal y no incluye `record_type` en las claves de snapshots. `record_type` es una clasificación mutable, no una dimensión de identidad. En instalaciones v2 actualizadas, las claves físicas anteriores se conservan para evitar reconstruir tablas grandes y sus claves foráneas; los triggers garantizan la misma unicidad lógica sin espacio adicional para índices. No confundir:
 - `snapshot_round`: edición/versión del conjunto de snapshots.
 - `round_no`: jornada de Sokker representada por el snapshot.
 
@@ -144,7 +145,9 @@ No elimina registros principales de jugadores/juveniles, históricos anteriores,
 
 ## Reparación de edad en jornada 1221
 
-`TeamPlayerAgeRepair` se ejecuta durante la configuración de SQLite. Solo examina snapshots activos (`snapshot_round=0`) de la jornada 1221. Para cada equipo/PID busca una edad única en la jornada 1220, sin depender de `record_type`; si la edad de 1221 es exactamente una unidad mayor, la restaura a la de 1220. No modifica otras jornadas ni generaciones de backup. Si no existe comparación o hay edades distintas en 1220, no cambia ese jugador.
+La migración v3 → v4 ejecuta `TeamPlayerAgeRepair` una sola vez. Solo examina snapshots activos (`snapshot_round=0`) de la jornada 1221. Para cada equipo/PID busca una edad única en la jornada 1220, sin depender de `record_type`; si la edad de 1221 es exactamente una unidad mayor, la restaura a la de 1220. No modifica otras jornadas ni generaciones de backup. Si no existe comparación o hay edades distintas en 1220, no cambia ese jugador.
+
+La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 se realizan en una única transacción. Si falla la reparación, se revierte también el cambio de versión y el siguiente arranque puede reintentarla. Una vez alcanzada v4, los arranques posteriores no vuelven a ejecutar el UPDATE.
 
 ## Migración y preservación de datos
 
