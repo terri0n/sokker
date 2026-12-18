@@ -81,11 +81,11 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 
 ### Claves de snapshots
 
-En el diseño común del inicializador, la identidad del registro principal utiliza `(tid, pid, record_type, snapshot_round)`; la clave del snapshot añade el índice de snapshot. No confundir:
+Desde el esquema v3, la identidad del registro principal utiliza `(tid, pid, snapshot_round)`: `record_type` es una clasificación mutable y no forma parte de la clave. Las claves de snapshots tampoco incluyen `record_type`; sus claves foráneas apuntan a la identidad del registro. No confundir:
 - `snapshot_round`: edición/versión del conjunto de snapshots.
 - `round_no`: jornada de Sokker representada por el snapshot.
 
-Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
+La migración v2 → v3 crea un backup SQLite verificado, elimina únicamente la fila histórica cuando coexiste con la fila actual del mismo PID y reconstruye las claves de snapshots y extensiones. Si quedan colisiones entre datasets distintos o aparece la tabla legacy `team_player_record_visibility`, aborta sin completar la migración. Verificar siempre el DDL y las consultas actuales antes de tocar claves o relaciones.
 
 ## Tablas productivas: responsabilidades conocidas
 
@@ -122,7 +122,7 @@ Las responsabilidades son una guía funcional; para columnas, índices, constrai
 
 ## Discrepancias conocidas del código
 
-En la versión de `SqliteDatabase.java` inspeccionada en esta rama se encontró DDL para `team_junior_snapshot` y su índice. Esa tabla no está en el inventario productivo confirmado y no debe considerarse requisito funcional: la información juvenil está en las tablas comunes. No crearla para resolver errores ni añadir dependencias obligatorias contra ella.
+En el inicializador puede existir DDL para `team_junior_snapshot` y su índice. Esa tabla no está en el inventario productivo confirmado y no debe considerarse requisito funcional: la información juvenil está en las tablas comunes. No crearla para resolver errores ni añadir dependencias obligatorias contra ella.
 
 La tabla antigua `team_player_record_visibility` tampoco aparece en el inventario productivo comunicado. Puede existir compatibilidad condicional en código para instalaciones antiguas; no recrearla ni tratarla como fuente de estado funcional.
 
