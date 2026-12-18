@@ -29,6 +29,7 @@ import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
 import com.formulamanager.sokker.bo.JugadorBO;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
+import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.gargoylesoftware.htmlunit.FailingHttpStatusCodeException;
 import com.gargoylesoftware.htmlunit.WebClient;
@@ -41,36 +42,20 @@ import com.gargoylesoftware.htmlunit.WebClient;
 public class ServletContextListener implements javax.servlet.ServletContextListener {
     private static final String STARTUP_ERROR_ATTRIBUTE =
             ServletContextListener.class.getName() + ".startupError";
-    private final Object lifecycleLock = new Object();
-    private volatile Thread startupWorker;
-    private volatile Thread scheduledWorker;
-    private volatile boolean stopping;
 
     public ServletContextListener() {
     }
 
     public void contextDestroyed(ServletContextEvent event) {
-        Thread startup;
-        Thread scheduled;
-        synchronized (lifecycleLock) {
-            stopping = true;
-            startup = startupWorker;
-            scheduled = scheduledWorker;
+        if (!ApplicationTaskManager.shutdown()) {
+            event.getServletContext().log("Application background tasks did not terminate cleanly");
+            return;
         }
-        stopWorker(startup);
-        stopWorker(scheduled);
-        // configure() is synchronized; shutdown waits for an in-flight migration
-        // to leave that critical section before clearing the persistence state.
         SqlitePersistence.shutdown();
-    }
-
-    private void stopWorker(Thread worker) {
-        if (worker == null) return;
-        worker.interrupt();
         try {
-            worker.join(5000L);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            SqliteDatabase.deregisterDriver();
+        } catch (java.sql.SQLException e) {
+            event.getServletContext().log("Could not deregister SQLite JDBC driver", e);
         }
     }
 
@@ -80,46 +65,51 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
         final File asistenteDirectory = new File(SystemUtil.getVar(SystemUtil.PATH));
         final File factorxDirectory = new File(FactorxJugadorBO.PATH_BASE, "factorx");
 
-        startupWorker = new Thread("sokker-sqlite-startup") {
+        ApplicationTaskManager.start();
+        boolean submitted = ApplicationTaskManager.submit(new Runnable() {
             @Override
             public void run() {
                 System.out.println("[Arranque] Iniciando la preparación de SQLite...");
                 try {
-                    synchronized (lifecycleLock) {
-                        // Serialize startup with contextDestroyed so a delayed worker
-                        // cannot configure SQLite after the web application has stopped.
-                        if (stopping) return;
-                        SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
-                        System.out.println("[Arranque] Persistencia SQLite disponible.");
-                        if (!stopping) startScheduledWorker();
+                    SqlitePersistence.configure(asistenteDirectory, factorxDirectory);
+                    System.out.println("[Arranque] Persistencia SQLite disponible.");
+                    if (!ApplicationTaskManager.scheduleDailyAtEight(new Runnable() {
+                        @Override
+                        public void run() {
+                            ejecutar_tareas_programadas();
+                        }
+                    })) {
+                        throw new IllegalStateException("Could not schedule daily application tasks");
                     }
                 } catch (Exception e) {
                     event.getServletContext().setAttribute(STARTUP_ERROR_ATTRIBUTE, Boolean.TRUE);
-                    event.getServletContext().log("No se pudo inicializar la persistencia SQLite", e);
+                    event.getServletContext().log("SQLite persistence initialization failed", e);
                     e.printStackTrace();
                 }
             }
-        };
-        startupWorker.start();
+        });
+        if (!submitted) {
+            event.getServletContext().setAttribute(STARTUP_ERROR_ATTRIBUTE, Boolean.TRUE);
+            event.getServletContext().log("Could not submit SQLite persistence initialization");
+        }
     }
 
-    private void startScheduledWorker() {
-        scheduledWorker = new Thread("sokker-scheduled-worker") {
-            @Override
-            public synchronized void run() {
-                boolean seguir = true;
-                do {
-                    Calendar c = Calendar.getInstance();
-                    long milis = c.getTimeInMillis();
-                    c.set(Calendar.HOUR_OF_DAY, 8);
-                    c.set(Calendar.MINUTE, 0);
-                    c.set(Calendar.SECOND, 0);
-                    if (c.getTime().before(new Date())) c.add(Calendar.DAY_OF_MONTH, 1);
-                    milis = c.getTimeInMillis() - milis;
-                    try {
-                        Thread.sleep(milis);
-                        try {
-                            tareas_miercoles();
+        private void ejecutar_tareas_programadas() {
+        try {
+            tareas_miercoles();
+            borrar_backups_y_logs_antiguos();
+            actualizar_seleccionadores();
+            actualizar_factor_x();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            try {
+                SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en tareas programadas: " + e);
+            } catch (IOException logError) {
+                logError.printStackTrace();
+            }
+        }
+    }
+
                             borrar_backups_y_logs_antiguos();
                             actualizar_seleccionadores();
                             actualizar_factor_x();
