@@ -47,55 +47,34 @@ public final class SqliteBackupService {
             throw new IllegalArgumentException("Invalid backup prefix");
         }
 
-        File compressed = Files.createTempFile("sokker-sqlite-", ".zip").toFile();
+        List<File> staging = new ArrayList<File>();
         List<File> created = new ArrayList<File>();
         boolean completed = false;
         String generation = databasePrefix + "-" + timestamp();
         try {
-            createCompressedSnapshot(databaseFile, compressed, databasePrefix + ".db");
-            long snapshotLength = compressed.length();
-            int totalParts = (int)((snapshotLength + MAX_EMAIL_PART_BYTES - 1L) / MAX_EMAIL_PART_BYTES);
+            SegmentedOutputStream segmented = new SegmentedOutputStream(
+                    destinationDirectory, MAX_EMAIL_PART_BYTES, staging);
+            createCompressedSnapshot(databaseFile, segmented, databasePrefix + ".db");
+            int totalParts = staging.size();
             if (totalParts < 1 || totalParts > 9999) {
                 throw new IOException("SQLite backup requires an unsupported number of email fragments: " + totalParts);
             }
+            verifyCompressedParts(staging, databasePrefix + ".db");
 
-            byte[] buffer = new byte[BUFFER_SIZE];
-            try (InputStream input = new FileInputStream(compressed)) {
-                int partNumber = 1;
-                while (true) {
-                    File staging = Files.createTempFile("sokker-part-", ".tmp").toFile();
-                    long written = 0L;
-                    try {
-                        try (OutputStream output = new FileOutputStream(staging)) {
-                            while (written < MAX_EMAIL_PART_BYTES) {
-                                int requested = (int)Math.min(buffer.length, MAX_EMAIL_PART_BYTES - written);
-                                int count = input.read(buffer, 0, requested);
-                                if (count < 0) break;
-                                output.write(buffer, 0, count);
-                                written += count;
-                            }
-                        }
-                        if (written == 0L) break;
-
-                        File part = new File(destinationDirectory,
-                                generation + ".part" + String.format(Locale.ROOT, "%04dof%04d", partNumber++, totalParts));
-                        moveAtomically(staging, part);
-                        if (part.length() > MAX_EMAIL_PART_BYTES) {
-                            Files.deleteIfExists(part.toPath());
-                            throw new IOException("Backup part exceeds email size limit: " + part);
-                        }
-                        created.add(part);
-                        if (written < MAX_EMAIL_PART_BYTES) break;
-                    } finally {
-                        Files.deleteIfExists(staging.toPath());
-                    }
+            for (int i = 0; i < totalParts; i++) {
+                File part = new File(destinationDirectory,
+                        generation + ".part" + String.format(Locale.ROOT, "%04dof%04d", i + 1, totalParts));
+                moveAtomically(staging.get(i), part);
+                if (part.length() > MAX_EMAIL_PART_BYTES) {
+                    Files.deleteIfExists(part.toPath());
+                    throw new IOException("Backup part exceeds email size limit: " + part);
                 }
+                created.add(part);
             }
-            if (created.isEmpty()) throw new IOException("SQLite backup produced no data");
             completed = true;
             return Collections.unmodifiableList(created);
         } finally {
-            Files.deleteIfExists(compressed.toPath());
+            for (File part : staging) Files.deleteIfExists(part.toPath());
             if (!completed) {
                 for (File part : created) Files.deleteIfExists(part.toPath());
             }
@@ -221,8 +200,13 @@ public final class SqliteBackupService {
      * rollback-journal read transaction keeps the file stable while it is streamed,
      * avoiding a second uncompressed database file on disk.
      */
-    private static void createCompressedSnapshot(File databaseFile, File compressed, String entryName)
-            throws IOException, SQLException {
+    /**
+     * Streams the live database directly into compressed ZIP fragments. The
+     * shared rollback-journal read transaction keeps the database file stable
+     * while it is streamed, without creating an intermediate database or ZIP.
+     */
+    private static void createCompressedSnapshot(File databaseFile, OutputStream compressedOutput,
+            String entryName) throws IOException, SQLException {
         try (Connection connection = java.sql.DriverManager.getConnection(
                     "jdbc:sqlite:" + databaseFile.getAbsolutePath());
              Statement statement = connection.createStatement()) {
@@ -242,15 +226,15 @@ public final class SqliteBackupService {
                         throw new SQLException("SQLite integrity_check failed before backup: " + databaseFile);
                     }
                 }
-                try (InputStream input = new FileInputStream(databaseFile);
-                     ZipOutputStream output = new ZipOutputStream(new FileOutputStream(compressed))) {
+                try (ZipOutputStream output = new ZipOutputStream(compressedOutput)) {
                     output.putNextEntry(new ZipEntry(entryName));
-                    byte[] buffer = new byte[BUFFER_SIZE];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    try (InputStream input = new FileInputStream(databaseFile)) {
+                        byte[] buffer = new byte[BUFFER_SIZE];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
                     output.closeEntry();
                 }
-                verifyCompressedSnapshot(compressed, entryName);
                 connection.commit();
                 committed = true;
             } finally {
@@ -262,10 +246,9 @@ public final class SqliteBackupService {
         }
     }
 
-    /** Reads the complete ZIP entry so its CRC and archive structure are checked. */
-    private static void verifyCompressedSnapshot(File compressed, String expectedEntry)
-            throws IOException {
-        try (ZipInputStream input = new ZipInputStream(new FileInputStream(compressed))) {
+    /** Verifies the ZIP entry CRC while reading the concatenated compressed fragments. */
+    private static void verifyCompressedParts(List<File> parts, String expectedEntry) throws IOException {
+        try (ZipInputStream input = new ZipInputStream(new ConcatenatedFileInputStream(parts))) {
             ZipEntry entry = input.getNextEntry();
             if (entry == null || entry.isDirectory() || !expectedEntry.equals(entry.getName())) {
                 throw new IOException("Compressed SQLite backup has an unexpected database entry");
@@ -278,6 +261,124 @@ public final class SqliteBackupService {
             if (input.getNextEntry() != null) {
                 throw new IOException("Compressed SQLite backup contains unexpected additional entries");
             }
+        }
+    }
+
+    private static final class SegmentedOutputStream extends OutputStream {
+        private final File directory;
+        private final long maximumPartBytes;
+        private final List<File> parts;
+        private OutputStream current;
+        private long currentBytes;
+        private boolean closed;
+
+        private SegmentedOutputStream(File directory, long maximumPartBytes, List<File> parts) {
+            this.directory = directory;
+            this.maximumPartBytes = maximumPartBytes;
+            this.parts = parts;
+        }
+
+        private void ensurePart() throws IOException {
+            if (closed) throw new IOException("Compressed backup stream is closed");
+            if (current != null && currentBytes < maximumPartBytes) return;
+            closeCurrent();
+            File part = Files.createTempFile(directory.toPath(), "sokker-part-", ".tmp").toFile();
+            parts.add(part);
+            current = new FileOutputStream(part);
+            currentBytes = 0L;
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            ensurePart();
+            current.write(value);
+            currentBytes++;
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) throws IOException {
+            if (buffer == null) throw new NullPointerException("buffer");
+            if (offset < 0 || length < 0 || length > buffer.length - offset) {
+                throw new IndexOutOfBoundsException();
+            }
+            while (length > 0) {
+                ensurePart();
+                int count = (int)Math.min((long)length, maximumPartBytes - currentBytes);
+                current.write(buffer, offset, count);
+                currentBytes += count;
+                offset += count;
+                length -= count;
+            }
+        }
+
+        @Override
+        public void flush() throws IOException {
+            if (current != null) current.flush();
+        }
+
+        private void closeCurrent() throws IOException {
+            if (current != null) {
+                try { current.close(); } finally { current = null; }
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (closed) return;
+            try { closeCurrent(); } finally { closed = true; }
+        }
+    }
+
+    private static final class ConcatenatedFileInputStream extends InputStream {
+        private final List<File> files;
+        private int nextFile;
+        private InputStream current;
+        private boolean closed;
+
+        private ConcatenatedFileInputStream(List<File> files) {
+            this.files = files;
+        }
+
+        private boolean ensureInput() throws IOException {
+            if (closed) throw new IOException("Compressed backup input is closed");
+            while (current == null && nextFile < files.size()) {
+                current = new FileInputStream(files.get(nextFile++));
+            }
+            return current != null;
+        }
+
+        @Override
+        public int read() throws IOException {
+            while (ensureInput()) {
+                int value = current.read();
+                if (value >= 0) return value;
+                current.close();
+                current = null;
+            }
+            return -1;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (buffer == null) throw new NullPointerException("buffer");
+            if (offset < 0 || length < 0 || length > buffer.length - offset) {
+                throw new IndexOutOfBoundsException();
+            }
+            if (length == 0) return 0;
+            while (ensureInput()) {
+                int count = current.read(buffer, offset, length);
+                if (count >= 0) return count;
+                current.close();
+                current = null;
+            }
+            return -1;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (closed) return;
+            closed = true;
+            if (current != null) current.close();
         }
     }
 
