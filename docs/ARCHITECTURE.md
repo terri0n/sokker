@@ -78,7 +78,7 @@ Preferir los endpoints JSON actuales cuando exista una API moderna para la opera
 - Partidos: `/api/team/{teamId}/match` y `/api/match/{matchId}/report`; el informe aporta la demarcación, el dorsal de alineación y los minutos exactos de cada jugador. Las colecciones de partidos y noticias deben recorrer `total` mediante `filter[limit]` y `filter[offset]`; nunca asumir que la primera página contiene todo el resultado.
 - Ligas por ID: `/api/league/{leagueId}`.
 
-Los adaptadores pueden construir internamente el XML mínimo que aún consumen los algoritmos históricos, pero no solicitan XML a Sokker. Si no pueden reconstruirlo con datos JSON válidos, deben lanzar una excepción. No deben usar el XML antiguo como mecanismo de recuperación.
+Los adaptadores pueden construir internamente el XML mínimo que aún consumen los algoritmos históricos, pero no solicitan XML a Sokker. Si no pueden reconstruirlo con datos JSON válidos, deben lanzar una excepción. No deben usar el XML antiguo como mecanismo de recuperación. La búsqueda de liga por país/división/número de `LigaBO.obtener_equipos_liga` (`/xml/league-{country}-{division}-{number}.xml`) sigue siendo una operación XML directa independiente, no una recuperación de una consulta JSON; aún requiere una migración específica antes de poder retirarla.
 
 ## Web
 
