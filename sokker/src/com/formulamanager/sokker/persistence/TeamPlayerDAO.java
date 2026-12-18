@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 
-/** Team-owned Asistente player and junior records. Player identity is (tid,pid). */
+/** Team-owned Asistente player and junior records. Identity is (tid,pid,snapshot_round); record_type is classification only. */
 public final class TeamPlayerDAO {
     private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
     private static final Pattern PID = Pattern.compile("[0-9]+");
