@@ -53,12 +53,10 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			if (ip.length() > 0 && !"unknown".equalsIgnoreCase(ip)) return ip;
 		}
 
-		// This is the address observed by Tomcat (possibly a trusted reverse proxy).
-		// Do not trust arbitrary X-Forwarded-For headers here.
-		String remoteIp = request.getRemoteAddr();
-		if (remoteIp == null) return null;
-		remoteIp = remoteIp.trim();
-		return remoteIp.length() == 0 || "unknown".equalsIgnoreCase(remoteIp) ? null : remoteIp;
+		// Do not fall back to getRemoteAddr(): in production Tomcat may see only
+		// Cloudflare's shared proxy address, which would penalize unrelated users.
+		// If the browser lookup is unavailable, skip IP-based penalties for this request.
+		return null;
 	}
 
 	protected void _log(HttpServletRequest request, String linea) throws IOException {
