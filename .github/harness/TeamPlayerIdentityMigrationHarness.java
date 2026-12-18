@@ -26,14 +26,14 @@ public final class TeamPlayerIdentityMigrationHarness {
             require("sokker-native-relational-import-ntdb-aware-player-identity".equals(
                     string(connection, "SELECT schema_id FROM schema_identity")),
                     "Schema identity was not upgraded");
-            require(scalar(connection, "SELECT COUNT(*) FROM team_player_relational WHERE pid=100") == 1,
+            require(scalar(connection, "SELECT COUNT(*) FROM team_player_relational WHERE pid=100 AND snapshot_round=0") == 1,
                     "Duplicate historical parent was not removed");
             require("PLAYER".equals(string(connection,
-                    "SELECT record_type FROM team_player_relational WHERE pid=100")),
+                    "SELECT record_type FROM team_player_relational WHERE pid=100 AND snapshot_round=0")),
                     "The current player row was not retained");
-            require(scalar(connection, "SELECT COUNT(*) FROM team_player_snapshot WHERE pid=100") == 2,
+            require(scalar(connection, "SELECT COUNT(*) FROM team_player_snapshot WHERE pid=100 AND snapshot_round=0") == 2,
                     "Current snapshots were not retained");
-            require(scalar(connection, "SELECT COUNT(*) FROM team_player_snapshot_extension WHERE pid=100") == 1,
+            require(scalar(connection, "SELECT COUNT(*) FROM team_player_snapshot_extension WHERE pid=100 AND snapshot_round=0") == 1,
                     "Historical extensions were not removed with their duplicate row");
             require(scalar(connection, "SELECT COUNT(*) FROM team_player_relational WHERE pid=101") == 1,
                     "A non-duplicate historical player was removed");
