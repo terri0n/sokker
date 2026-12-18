@@ -81,7 +81,7 @@ public class TrainingMatchMappingHarness {
         List<Object> matches = new ArrayList<Object>();
         matches.add(match);
 
-        String xml = SokkerXmlCompat.buildMatchesXml(new LinkedHashMap<String, Object>(), matches);
+        String xml = SokkerXmlCompat.buildMatchesXml(matches);
         if (xml != null) {
             throw new AssertionError("Missing match finished state must reject the JSON compatibility mapping instead of assuming isFinished=0");
         }
