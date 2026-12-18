@@ -111,35 +111,46 @@ public final class SokkerJuniorsXmlCompat {
             throws FailingHttpStatusCodeException, MalformedURLException, IOException {
         Map<Integer, String> result = new HashMap<Integer, String>();
         Set<Integer> remaining = new HashSet<Integer>(pending);
-        Object response = JSONUtil.getJson(navegador,
-                AsistenteBO.SOKKER_URL + "/api/news?filter[limit]=200");
+        int offset = 0;
+        Integer total = null;
 
-        Object newsValue = value(response, "news");
-        if (!(newsValue instanceof List<?>)) {
-            throw new IOException("Invalid /api/news response: 'news' must be an array");
-        }
-        for (Object item : (List<?>) newsValue) {
-            if (remaining.isEmpty()) {
-                break;
+        while (!remaining.isEmpty() && (total == null || offset < total.intValue())) {
+            Object response = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
+                    + "/api/news?filter[limit]=200&filter[offset]=" + offset);
+            Integer pageTotal = integer(response, "total");
+            Object newsValue = value(response, "news");
+            if (pageTotal == null || pageTotal.intValue() < 0 || !(newsValue instanceof List<?>)) {
+                throw new IOException("Invalid /api/news response: expected news array and total");
             }
-            if (!"youth_school".equals(string(item, "kind"))
-                    || !Integer.valueOf(2).equals(integer(item, "type"))) {
-                continue;
+            if (total != null && !total.equals(pageTotal)) {
+                throw new IOException("Inconsistent /api/news pagination total");
+            }
+            total = pageTotal;
+            List<?> news = (List<?>) newsValue;
+            if (news.isEmpty() && offset < total.intValue()) {
+                throw new IOException("Incomplete /api/news pagination at offset " + offset);
             }
 
-            Integer newsId = integer(item, "id");
-            if (newsId == null) {
-                continue;
-            }
+            for (Object item : news) {
+                if (!"youth_school".equals(string(item, "kind"))
+                        || !Integer.valueOf(2).equals(integer(item, "type"))) {
+                    continue;
+                }
 
-            try {
+                Integer newsId = integer(item, "id");
+                if (newsId == null) {
+                    throw new IOException("Invalid /api/news response: a youth-school item is missing its id");
+                }
+
                 Object detail = JSONUtil.getJson(navegador,
                         AsistenteBO.SOKKER_URL + "/api/news/" + newsId);
                 addNewsPositions(detail, remaining, result);
-            } catch (FailingHttpStatusCodeException e) {
-                throw new IOException("Unable to read /api/news/" + newsId
-                        + " while resolving junior position (HTTP " + e.getStatusCode() + ")", e);
+                if (remaining.isEmpty()) {
+                    break;
+                }
             }
+
+            offset += news.size();
         }
         return result;
     }
