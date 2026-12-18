@@ -17,7 +17,7 @@ public final class XmlCompatRegressionHarness {
         malformedPublicDoctypeIsIgnoredSafely();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
-        juniorPositionIsIgnored();
+        juniorFormationIsMappedToLegacyBoolean();
         incompleteJuniorJsonIsRejected();
     }
 
@@ -103,24 +103,36 @@ public final class XmlCompatRegressionHarness {
     }
 
 
-    private static void juniorPositionIsIgnored() {
+    private static void juniorFormationIsMappedToLegacyBoolean() {
+        List<Object> juniors = new ArrayList<Object>();
+        juniors.add(junior(123, "field"));
+        juniors.add(junior(124, "gk"));
+        juniors.add(junior(125, null));
+
+        String xml = SokkerJuniorsXmlCompat.buildJuniorsXml(juniors);
+        require(xml.contains("<ID>123</ID><name>Jan</name><surname>Kowalski</surname>"
+                + "<age>16</age><skill>7</skill><weeks>10</weeks><formation>true</formation>"),
+                "Sokker field formation must map to jugador_campo=true");
+        require(xml.contains("<ID>124</ID><name>Jan</name><surname>Kowalski</surname>"
+                + "<age>16</age><skill>7</skill><weeks>10</weeks><formation>false</formation>"),
+                "Sokker goalkeeper formation must map to jugador_campo=false");
+        require(xml.contains("<ID>125</ID><name>Jan</name><surname>Kowalski</surname>"
+                + "<age>16</age><skill>7</skill><weeks>10</weeks><formation>false</formation>"),
+                "Null formation must not prevent importing the junior");
+    }
+
+    private static Map<String, Object> junior(int id, String formation) {
         Map<String, Object> fullName = new LinkedHashMap<String, Object>();
         fullName.put("name", "Jan");
         fullName.put("surname", "Kowalski");
         Map<String, Object> junior = new LinkedHashMap<String, Object>();
-        junior.put("id", Integer.valueOf(123));
+        junior.put("id", Integer.valueOf(id));
         junior.put("fullName", fullName);
         junior.put("age", Integer.valueOf(16));
         junior.put("skill", Integer.valueOf(7));
         junior.put("weeksLeft", Integer.valueOf(10));
-        junior.put("formation", null);
-        List<Object> juniors = new ArrayList<Object>();
-        juniors.add(junior);
-
-        String xml = SokkerJuniorsXmlCompat.buildJuniorsXml(juniors);
-        require(xml.contains("<ID>123</ID>"), "Junior API ID must be preserved");
-        require(xml.contains("<formation>true</formation>"),
-                "Missing junior position must not block importing the junior");
+        junior.put("formation", formation);
+        return junior;
     }
 
     private static void incompleteJuniorJsonIsRejected() {
