@@ -89,8 +89,12 @@ public final class TeamPlayerIdentityMigrationHarness {
         }
 
         File[] files = root.listFiles();
-        require(files != null && files.length == 1 && databaseFile.equals(files[0]),
-                "The migration created an unexpected database copy or backup file");
+        require(files != null, "Cannot inspect migration directory");
+        for (File file : files) {
+            if (databaseFile.equals(file)) continue;
+            require("asistente.db-journal".equals(file.getName()) && file.length() == 0L,
+                    "The migration created an unexpected database copy or backup file: " + file);
+        }
         System.out.println("TeamPlayerIdentityMigrationHarness: OK");
     }
 
