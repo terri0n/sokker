@@ -51,9 +51,14 @@ public final class SqlitePersistence {
             System.out.println("[SQLite] Comprobando la migración de identidad de jugadores...");
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
             System.out.println("[SQLite] Migración de identidad comprobada.");
-            System.out.println("[SQLite] Comprobando la reparación de edades...");
-            repairKnownPlayerData(asistenteDatabase);
-            System.out.println("[SQLite] Reparación de edades comprobada.");
+            System.out.println("[SQLite] Comprobando la migración de reparación de edades v3->v4...");
+            int correctedAges = TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
+            if (correctedAges >= 0) {
+                System.out.println("[SQLite] Migración v3->v4 completada. Snapshots corregidos: "
+                        + correctedAges + ".");
+            } else {
+                System.out.println("[SQLite] Reparación de edades ya aplicada.");
+            }
         } else {
             System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
         }
@@ -84,7 +89,6 @@ public final class SqlitePersistence {
         }
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
-        repairKnownPlayerData(asistenteDatabase);
         activateConfiguredDatabases();
     }
 
@@ -113,14 +117,6 @@ public final class SqlitePersistence {
                 || asistenteRoot.toPath().startsWith(factorxDataRoot.toPath())
                 || factorxDataRoot.toPath().startsWith(asistenteRoot.toPath())) {
             throw new IOException("Asistente and FactorX data directories must be independent");
-        }
-    }
-
-    private static void repairKnownPlayerData(SqliteDatabase database) throws SQLException {
-        int corrected = TeamPlayerAgeRepair.repairPrematureAgeIncrease(database);
-        if (corrected > 0) {
-            System.out.println("[SQLite] Corregida la edad prematura en jornada 1221: "
-                    + corrected + " snapshots (comparación con jornada 1220).");
         }
     }
 
