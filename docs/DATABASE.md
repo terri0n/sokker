@@ -13,7 +13,7 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
 - `.../persistence/UserDAO.java`: usuarios, cuentas y entrenamiento.
-- `.../persistence/SqliteBackupService.java`: backups comprimidos en streaming, sin snapshot SQLite temporal sin comprimir.
+- `.../persistence/SqliteBackupService.java`: backups ZIP comprimidos en streaming directamente a fragmentos, sin snapshot SQLite sin comprimir ni ZIP temporal completo.
 
 ## Inventario productivo confirmado por el usuario
 
