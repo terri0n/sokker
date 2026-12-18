@@ -18,8 +18,10 @@ import java.sql.Statement;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int SCHEMA_VERSION = 3;
-    private static final String SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity";
+    private static final int ASISTENTE_SCHEMA_VERSION = 3;
+    private static final int FACTORX_SCHEMA_VERSION = 2;
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity";
+    private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
 
@@ -74,6 +76,8 @@ public final class SqliteDatabase {
     }
 
     public void initialize() throws SQLException, IOException {
+        int schemaVersion = playerGroupsEnabled ? ASISTENTE_SCHEMA_VERSION : FACTORX_SCHEMA_VERSION;
+        String schemaId = playerGroupsEnabled ? ASISTENTE_SCHEMA_ID : FACTORX_SCHEMA_ID;
         try (Connection connection = openConnection()) {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA journal_mode=DELETE");
@@ -92,9 +96,9 @@ public final class SqliteDatabase {
                          ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
                         currentVersion = result.next() ? result.getInt(1) : 0;
                     }
-                    if (currentVersion != SCHEMA_VERSION) {
+                    if (currentVersion != schemaVersion) {
                         throw new SQLException("Unsupported SQLite schema " + currentVersion
-                                + ". This release creates schema " + SCHEMA_VERSION
+                                + ". This release creates schema " + schemaVersion
                                 + " directly from legacy .properties files; remove only the disposable test database.");
                     }
                     String existingSchemaId = null;
@@ -110,7 +114,7 @@ public final class SqliteDatabase {
                          ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
                         if (result.next()) existingSchemaId = result.getString(1);
                     }
-                    if (!SCHEMA_ID.equals(existingSchemaId)) {
+                    if (!schemaId.equals(existingSchemaId)) {
                         throw new SQLException("SQLite schema identity is incompatible with this release. "
                                 + "Intermediate test databases are not upgraded.");
                     }
@@ -123,12 +127,12 @@ public final class SqliteDatabase {
                                 + "intermediate test databases are not upgraded.");
                     }
                     try (Statement statement = connection.createStatement()) {
-                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=3))");
-                        statement.execute("INSERT INTO schema_version(version) VALUES(" + SCHEMA_VERSION + ")");
+                        statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL CHECK(version=" + schemaVersion + "))");
+                        statement.execute("INSERT INTO schema_version(version) VALUES(" + schemaVersion + ")");
                         statement.execute("CREATE TABLE schema_identity (schema_id TEXT PRIMARY KEY NOT NULL)");
                         try (PreparedStatement identity = connection.prepareStatement(
                                 "INSERT INTO schema_identity(schema_id) VALUES(?)")) {
-                            identity.setString(1, SCHEMA_ID);
+                            identity.setString(1, schemaId);
                             identity.executeUpdate();
                         }
                     }
