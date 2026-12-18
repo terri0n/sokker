@@ -9,8 +9,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
+import java.sql.Statement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.text.SimpleDateFormat;
@@ -26,8 +25,9 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Consistent SQLite online backup and bounded-size email attachments.
- * Snapshot files are created in the system temp directory; only numbered
- * backup parts are placed beside the database.
+ * The database is streamed directly into a compressed temporary ZIP while an
+ * exclusive SQLite transaction prevents concurrent writes. Only numbered,
+ * compressed backup parts are placed beside the database.
  */
 public final class SqliteBackupService {
     public static final long MAX_EMAIL_PART_BYTES = 20L * 1024L * 1024L;
@@ -47,16 +47,12 @@ public final class SqliteBackupService {
             throw new IllegalArgumentException("Invalid backup prefix");
         }
 
-        File snapshot = Files.createTempFile("sokker-sqlite-", ".db").toFile();
         File compressed = Files.createTempFile("sokker-sqlite-", ".zip").toFile();
         List<File> created = new ArrayList<File>();
         boolean completed = false;
         String generation = databasePrefix + "-" + timestamp();
         try {
-            Files.delete(snapshot.toPath());
-            createSnapshot(databaseFile, snapshot);
-            verifyIntegrity(snapshot);
-            createCompressedSnapshot(snapshot, compressed, databasePrefix + ".db");
+            createCompressedSnapshot(databaseFile, compressed, databasePrefix + ".db");
             long snapshotLength = compressed.length();
             int totalParts = (int)((snapshotLength + MAX_EMAIL_PART_BYTES - 1L) / MAX_EMAIL_PART_BYTES);
             if (totalParts < 1 || totalParts > 9999) {
@@ -99,7 +95,6 @@ public final class SqliteBackupService {
             completed = true;
             return Collections.unmodifiableList(created);
         } finally {
-            Files.deleteIfExists(snapshot.toPath());
             Files.deleteIfExists(compressed.toPath());
             if (!completed) {
                 for (File part : created) Files.deleteIfExists(part.toPath());
@@ -221,65 +216,66 @@ public final class SqliteBackupService {
         }
     }
 
-    private static void createCompressedSnapshot(File snapshot, File compressed, String entryName)
-            throws IOException {
-        try (InputStream input = new FileInputStream(snapshot);
-             ZipOutputStream output = new ZipOutputStream(new FileOutputStream(compressed))) {
-            output.putNextEntry(new ZipEntry(entryName));
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            output.closeEntry();
-        }
-    }
-
     /**
-     * Extracts the single SQLite database entry from a compressed backup.
-     * Raw, uncompressed backup fragments are deliberately not supported.
+     * Creates the ZIP directly from the live database file. The exclusive
+     * rollback-journal transaction keeps the file stable while it is streamed,
+     * avoiding a second uncompressed database file on disk.
      */
-    private static void restoreZipSnapshot(File archive, File database) throws IOException {
-        byte[] signature = new byte[4];
-        int signatureLength;
-        try (InputStream input = new FileInputStream(archive)) {
-            signatureLength = input.read(signature);
-        }
-        boolean zip = signatureLength == 4 && signature[0] == 'P' && signature[1] == 'K'
-                && (signature[2] == 3 && signature[3] == 4
-                    || signature[2] == 5 && signature[3] == 6
-                    || signature[2] == 7 && signature[3] == 8);
-        if (!zip) throw new IOException("SQLite backup is not a ZIP archive");
-
-        try (ZipInputStream input = new ZipInputStream(new FileInputStream(archive));
-             OutputStream output = new FileOutputStream(database)) {
-            ZipEntry entry = input.getNextEntry();
-            if (entry == null || entry.isDirectory()) {
-                throw new IOException("SQLite backup ZIP does not contain a database file");
-            }
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            input.closeEntry();
-            if (input.getNextEntry() != null) {
-                throw new IOException("SQLite backup ZIP contains unexpected additional entries");
-            }
-        }
-    }
-
-    private static void createSnapshot(File databaseFile, File snapshot) throws SQLException {
-        String target = snapshot.getAbsolutePath().replace("'", "''");
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
+    private static void createCompressedSnapshot(File databaseFile, File compressed, String entryName)
+            throws IOException, SQLException {
+        try (Connection connection = java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + databaseFile.getAbsolutePath());
              Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA busy_timeout=30000");
-            statement.execute("VACUUM INTO '" + target + "'");
+            statement.execute("PRAGMA synchronous=FULL");
+            try (ResultSet mode = statement.executeQuery("PRAGMA journal_mode")) {
+                if (!mode.next() || !"delete".equalsIgnoreCase(mode.getString(1))) {
+                    throw new SQLException("Compressed backup requires SQLite DELETE journal mode");
+                }
+            }
+
+            statement.execute("BEGIN EXCLUSIVE");
+            boolean committed = false;
+            try {
+                try (ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
+                    if (!integrity.next() || !"ok".equalsIgnoreCase(integrity.getString(1)) || integrity.next()) {
+                        throw new SQLException("SQLite integrity_check failed before backup: " + databaseFile);
+                    }
+                }
+                try (InputStream input = new FileInputStream(databaseFile);
+                     ZipOutputStream output = new ZipOutputStream(new FileOutputStream(compressed))) {
+                    output.putNextEntry(new ZipEntry(entryName));
+                    byte[] buffer = new byte[BUFFER_SIZE];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    output.closeEntry();
+                }
+                verifyCompressedSnapshot(compressed, entryName);
+                statement.execute("COMMIT");
+                committed = true;
+            } finally {
+                if (!committed) {
+                    try { statement.execute("ROLLBACK"); } catch (SQLException ignored) {}
+                }
+            }
         }
     }
 
-    private static void verifyIntegrity(File databaseFile) throws SQLException {
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
-             Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
-            if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1))) {
-                throw new SQLException("SQLite integrity_check failed for " + databaseFile);
+    /** Reads the complete ZIP entry so its CRC and archive structure are checked. */
+    private static void verifyCompressedSnapshot(File compressed, String expectedEntry)
+            throws IOException {
+        try (ZipInputStream input = new ZipInputStream(new FileInputStream(compressed))) {
+            ZipEntry entry = input.getNextEntry();
+            if (entry == null || entry.isDirectory() || !expectedEntry.equals(entry.getName())) {
+                throw new IOException("Compressed SQLite backup has an unexpected database entry");
+            }
+            byte[] buffer = new byte[BUFFER_SIZE];
+            while (input.read(buffer) != -1) {
+                // Reading to EOF verifies the ZIP entry CRC.
+            }
+            input.closeEntry();
+            if (input.getNextEntry() != null) {
+                throw new IOException("Compressed SQLite backup contains unexpected additional entries");
             }
         }
     }
