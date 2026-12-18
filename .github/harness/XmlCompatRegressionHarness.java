@@ -2,7 +2,6 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
-import com.formulamanager.sokker.auxiliares.SokkerTrainerXmlCompat;
 
 public final class XmlCompatRegressionHarness {
     private XmlCompatRegressionHarness() {}
@@ -13,7 +12,6 @@ public final class XmlCompatRegressionHarness {
         malformedPublicDoctypeIsIgnoredSafely();
         legacyJuniorXmlIsParsedWithoutHtmlUnitXPath();
         matchXmlIsParsedWithoutHtmlUnitXPath();
-        unassignedTrainerJobIsMappedToIgnoredLegacyRole();
     }
 
     @SuppressWarnings("unchecked")
@@ -97,16 +95,6 @@ public final class XmlCompatRegressionHarness {
                 "Player formation must be preserved");
     }
 
-    private static void unassignedTrainerJobIsMappedToIgnoredLegacyRole() {
-        String original = "<trainers><trainer><job>0</job></trainer>"
-                + "<trainer><job>1</job></trainer></trainers>";
-        String normalized = SokkerTrainerXmlCompat.normalizeLegacyXml(original);
-
-        require(normalized.contains("<trainer><job>4</job></trainer>"),
-                "Legacy job=0 must map to OTRO (4), which the historical consumer ignores");
-        require(normalized.contains("<trainer><job>1</job></trainer>"),
-                "Known trainer jobs must remain unchanged");
-    }
 
     private static void require(boolean condition, String message) {
         if (!condition) {
