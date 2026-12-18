@@ -1584,7 +1584,7 @@ if (nuevo.getLesion() > 0) {
                     jornada_anterior, userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
-				throw new IOException("No se pudo confirmar la actualización completa del equipo " + tid, e);
+				throw new IOException("Could not commit the complete team update for team " + tid, e);
 			}
 		}
 		
