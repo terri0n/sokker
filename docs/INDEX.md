@@ -13,6 +13,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 ### Persistencia y BD
 - DDL e inicialización: `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`.
 - Configuración/migración: `.../persistence/SqlitePersistence.java`.
+- Clave única de jugadores y limpieza de duplicados: `.../persistence/TeamPlayerIdentityMigration.java`.
 - Jugadores, juveniles e históricos: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
 - Actualización atómica del equipo: `.../persistence/AsistenteUpdateDAO.java`.
 - Usuarios/cuentas: `.../persistence/UserDAO.java`, `UserAccountCodec.java`.
