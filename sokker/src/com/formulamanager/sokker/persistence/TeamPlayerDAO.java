@@ -818,14 +818,8 @@ public final class TeamPlayerDAO {
         if (includeJuniorTalent && !("PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType))) {
             throw new IllegalArgumentException("Junior talent can only be joined to player datasets");
         }
-        long perfTotal = System.nanoTime();
-        long perfOpen = System.nanoTime();
         try (Connection c = database.openConnection()) {
-            System.out.printf("[PERF][sqlite] abrir conexión: %.1f ms%n", (System.nanoTime() - perfOpen) / 1_000_000.0);
-            long perfQuery = System.nanoTime();
             Map<Integer, TeamPlayerRecord> result = loadRelational(c, tid, recordType, 0, null, 2, includeJuniorTalent);
-            System.out.printf("[PERF][sqlite] SQL + materialización (%d jugadores): %.1f ms%n", result.size(), (System.nanoTime() - perfQuery) / 1_000_000.0);
-            System.out.printf("[PERF][sqlite] loadRelationalSummary total: %.1f ms%n", (System.nanoTime() - perfTotal) / 1_000_000.0);
             return result;
         }
     }
