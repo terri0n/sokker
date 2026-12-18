@@ -49,11 +49,11 @@ public final class SqliteBackupService {
 
         List<File> staging = new ArrayList<File>();
         List<File> created = new ArrayList<File>();
+        SegmentedOutputStream segmented = new SegmentedOutputStream(
+                destinationDirectory, MAX_EMAIL_PART_BYTES, staging);
         boolean completed = false;
         String generation = databasePrefix + "-" + timestamp();
         try {
-            SegmentedOutputStream segmented = new SegmentedOutputStream(
-                    destinationDirectory, MAX_EMAIL_PART_BYTES, staging);
             createCompressedSnapshot(databaseFile, segmented, databasePrefix + ".db");
             int totalParts = staging.size();
             if (totalParts < 1 || totalParts > 9999) {
@@ -74,6 +74,7 @@ public final class SqliteBackupService {
             completed = true;
             return Collections.unmodifiableList(created);
         } finally {
+            try { segmented.close(); } catch (IOException ignored) {}
             for (File part : staging) Files.deleteIfExists(part.toPath());
             if (!completed) {
                 for (File part : created) Files.deleteIfExists(part.toPath());
