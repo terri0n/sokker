@@ -1,7 +1,5 @@
 package com.formulamanager.sokker.persistence;
 
-import java.io.File;
-import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -14,7 +12,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,7 +21,6 @@ import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 /** Team-owned Asistente player and junior records. Identity is (tid,pid,snapshot_round); record_type is classification only. */
 public final class TeamPlayerDAO {
     private static final Pattern PATH = Pattern.compile("^(?:backup/)?(?:prueba/)?([0-9]+)(?:_([0-9]+))?(?:(_historico)(_juveniles)?|(_juveniles)(_historico)?)?\\.properties$");
-    private static final Pattern PID = Pattern.compile("[0-9]+");
     private static final Pattern NTDB_PATH = Pattern.compile("^([0-9]+)(?:_historico)?\\.properties$");
     private static final int NTDB_U21_OFFSET = 400; // NtdbBO.DIF_NT_U21
     private static final int NTDB_COUNTRY_COUNT = 106; // NtdbBO.paises.length
@@ -74,7 +70,7 @@ public final class TeamPlayerDAO {
     }
 
     public static boolean isNtdbDocumentPath(String path) {
-        // LegacyPropertiesFiles normalizes relative paths to forward slashes.
+        // Paths are normalized to forward slashes before reaching this helper.
         if (path == null || path.indexOf('/') >= 0) return false;
         Matcher matcher = NTDB_PATH.matcher(path);
         if (!matcher.matches()) return false;
@@ -1306,286 +1302,6 @@ public final class TeamPlayerDAO {
             }
         }
     }
-
-    /** Imports team and junior documents directly into their typed relational tables. */
-    public void migrateLegacy(File root) throws IOException, SQLException {
-        if (root == null) throw new IllegalArgumentException("root is required");
-        Map<String, File> sourceFiles = LegacyPropertiesFiles.list(root, null, true);
-        List<String> documents = new ArrayList<String>();
-        for (String path : sourceFiles.keySet()) if (isManagedPath(path)) documents.add(path);
-        validateUniqueManagedDocuments(sourceFiles, documents);
-
-        try (Connection c = database.openConnection()) {
-            c.setAutoCommit(false);
-            try {
-                boolean done;
-                boolean testPlayersDone;
-                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
-                    q.setString(1, "team_players_legacy_imported");
-                    try (ResultSet r = q.executeQuery()) { done = r.next(); }
-                }
-                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM migration_marker WHERE name=?")) {
-                    q.setString(1, "test_players_legacy_imported");
-                    try (ResultSet r = q.executeQuery()) { testPlayersDone = r.next(); }
-                }
-                for (String path : documents) {
-                    boolean testPath = path.replace('\\', '/').startsWith("prueba/");
-                    if (testPath ? !testPlayersDone : !done) {
-                        File source = sourceFiles.get(path);
-                        migrateDocument(c, path, LegacyPropertiesFiles.load(source), source);
-                    }
-                }
-                if (!done) try (PreparedStatement i = c.prepareStatement(
-                        "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-                    i.setString(1, "team_players_legacy_imported");
-                    i.setLong(2, System.currentTimeMillis());
-                    i.executeUpdate();
-                }
-                if (!testPlayersDone) try (PreparedStatement i = c.prepareStatement(
-                        "INSERT INTO migration_marker(name,completed_at) VALUES(?,?)")) {
-                    i.setString(1, "test_players_legacy_imported");
-                    i.setLong(2, System.currentTimeMillis());
-                    i.executeUpdate();
-                }
-                c.commit();
-            } catch (Exception e) {
-                c.rollback();
-                if (e instanceof IOException) throw (IOException) e;
-                if (e instanceof SQLException) throw (SQLException) e;
-                throw new SQLException("Team player relational import failed", e);
-            } finally {
-                c.setAutoCommit(true);
-            }
-        }
-        // The migration coordinator retires source files only after every domain
-        // has completed its import and the full database verification succeeds.
-    }
-
-    static boolean isPlayerGroupAssignmentDocument(Properties properties) {
-        if (properties == null || properties.isEmpty()) return false;
-        for (String key : properties.stringPropertyNames()) {
-            if (!PID.matcher(key).matches()) return false;
-            String serialized = properties.getProperty(key);
-            if (serialized == null) return false;
-            String[] fields = serialized.split(",", -1);
-            if (fields.length < 3 || fields.length > 6) return false;
-            String group = fields[2];
-            if (!"GK".equals(group) && !"DEF".equals(group) && !"MID".equals(group)
-                    && !"ATT".equals(group) && !"BANQUILLO".equals(group) && !"OTRA".equals(group)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static void validateUniqueManagedDocuments(Map<String, File> sourceFiles, List<String> documents)
-            throws IOException, SQLException {
-        Map<String, List<String>> byDataset = new HashMap<String, List<String>>();
-        for (String path : documents) {
-            File source = sourceFiles.get(path);
-            Properties properties = LegacyPropertiesFiles.load(source);
-            if (isPlayerGroupAssignmentDocument(properties)) continue;
-            Matcher matcher = PATH.matcher(path.replace('\\', '/'));
-            if (!matcher.matches()) continue;
-            final int tid;
-            final int round;
-            try {
-                tid = Integer.parseInt(matcher.group(1));
-                round = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
-            } catch (NumberFormatException invalid) {
-                throw new SQLException("Invalid team or snapshot round in " + path, invalid);
-            }
-            boolean historical = matcher.group(3) != null || matcher.group(6) != null;
-            boolean juvenile = matcher.group(4) != null || matcher.group(5) != null;
-            String type = juvenile ? (historical ? "JUVENILE_HISTORY" : "JUVENILE")
-                    : (historical ? "PLAYER_HISTORY" : "PLAYER");
-            String key = tid + ":" + type + ":" + round;
-            List<String> paths = byDataset.get(key);
-            if (paths == null) {
-                paths = new ArrayList<String>();
-                byDataset.put(key, paths);
-            }
-            paths.add(path);
-        }
-        for (Map.Entry<String, List<String>> entry : byDataset.entrySet()) {
-            List<String> paths = entry.getValue();
-            if (paths.size() <= 1) continue;
-            boolean hasPrincipal = false;
-            boolean hasTestUser = false;
-            boolean allowedTestMerge = paths.size() == 2 && entry.getKey().contains(":PLAYER:0");
-            for (String path : paths) {
-                String normalizedPath = path.replace('\\', '/');
-                if (normalizedPath.matches("prueba/[0-9]+\\.properties")) hasTestUser = true;
-                else if (normalizedPath.matches("[0-9]+\\.properties")) hasPrincipal = true;
-            }
-            if (!allowedTestMerge || !hasPrincipal || !hasTestUser) {
-                throw new SQLException("Multiple legacy documents map to the same typed team dataset "
-                        + entry.getKey() + ": " + paths);
-            }
-        }
-    }
-
-    private void migrateDocument(Connection c, String path, Properties properties, File source)
-            throws SQLException {
-        if (properties == null) throw new SQLException("Missing team player source file: " + path);
-        Matcher m = PATH.matcher(path.replace('\\', '/'));
-        if (!m.matches()) return;
-        // Numeric team files may instead contain group assignments.
-        if (isPlayerGroupAssignmentDocument(properties)) return;
-
-        final int tid;
-        final int round;
-        try {
-            tid = Integer.parseInt(m.group(1));
-            round = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
-        } catch (NumberFormatException invalidPath) {
-            throw new SQLException("Invalid team or snapshot round in " + path, invalidPath);
-        }
-        boolean historical = m.group(3) != null || m.group(6) != null;
-        boolean juvenile = m.group(4) != null || m.group(5) != null;
-        String type = juvenile ? (historical ? "JUVENILE_HISTORY" : "JUVENILE")
-                : (historical ? "PLAYER_HISTORY" : "PLAYER");
-
-        Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-        com.formulamanager.sokker.entity.Usuario owner =
-                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(tid), null);
-        for (String key : properties.stringPropertyNames()) {
-            if (!PID.matcher(key).matches()) continue;
-            final int pid;
-            try {
-                pid = Integer.parseInt(key);
-            } catch (NumberFormatException invalidPid) {
-                throw new SQLException("Invalid player PID in " + path + ": " + key, invalidPid);
-            }
-            if (pid < 0) throw new SQLException("Negative player PID in " + path + ": " + key);
-            String serialized = properties.getProperty(key);
-            if (serialized == null) throw new SQLException("Null player payload in " + path + " for PID " + pid);
-            try {
-                java.util.List<String> fields = java.util.Arrays.asList(serialized.split(",", -1));
-                com.formulamanager.sokker.entity.Jugador entity;
-                if (juvenile) {
-                    entity = new com.formulamanager.sokker.entity.Juvenil(Integer.valueOf(pid),
-                            fields, true, null, owner);
-                } else {
-                    entity = new com.formulamanager.sokker.entity.Jugador(Integer.valueOf(pid),
-                            fields, true, null, null, owner, null, null, false);
-                }
-                boolean ntdbDocument = isNtdbDocumentPath(path) && !hasAccountForTid(c, tid);
-                if (!ntdbDocument) entity.setTid(Integer.valueOf(tid));
-                TeamPlayerRecord record = ntdbDocument
-                        ? TeamPlayerRecord.fromEntity(entity, tid, true)
-                        : TeamPlayerRecord.fromEntity(entity);
-                if (record.pid != pid || record.datasetTid != tid
-                        || (!ntdbDocument && record.tid != tid) || record.junior != juvenile) {
-                    throw new IllegalArgumentException("Parsed identity or model type does not match source key");
-                }
-                records.put(Integer.valueOf(pid), record);
-            } catch (RuntimeException malformed) {
-                throw new SQLException("Cannot parse " + type + " in " + path + " for PID " + pid, malformed);
-            }
-        }
-
-        String normalizedSourcePath = path.replace('\\', '/');
-        boolean testUserDocument = normalizedSourcePath.startsWith("prueba/");
-        if (testUserDocument && (!normalizedSourcePath.matches("prueba/[0-9]+\\.properties")
-                || !"PLAYER".equals(type) || round != 0)) {
-            throw new SQLException("Unsupported test-user player document path: " + path);
-        }
-        String preservedDocumentPath = null;
-        if (testUserDocument) {
-            try (PreparedStatement query = c.prepareStatement(
-                    "SELECT source_path FROM team_player_document WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-                query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
-                try (ResultSet result = query.executeQuery()) {
-                    if (result.next()) preservedDocumentPath = result.getString(1);
-                }
-            }
-            for (Integer pid : records.keySet()) {
-                if (pid.intValue() != 0)
-                    throw new SQLException("Test-user document contains a non-synthetic player PID "
-                            + pid + " in " + path);
-            }
-            Map<Integer, TeamPlayerRecord> existing = loadRelational(c, tid, type, round, null);
-            TeamPlayerRecord existingSynthetic = existing.get(Integer.valueOf(0));
-            TeamPlayerRecord importedSynthetic = records.get(Integer.valueOf(0));
-            if (existingSynthetic != null && importedSynthetic != null
-                    && !existingSynthetic.equals(importedSynthetic)) {
-                throw new SQLException("Conflicting PID 0 records in team and test-user documents for TID " + tid);
-            }
-            if (importedSynthetic != null) existing.put(Integer.valueOf(0), importedSynthetic);
-            records = existing;
-        } else if ("PLAYER".equals(type) && round == 0) {
-            // A test-user import may have completed before the principal roster
-            // import was resumed. Never let the principal file erase PID 0.
-            Map<Integer, TeamPlayerRecord> existing = loadRelational(c, tid, type, round, null);
-            TeamPlayerRecord existingSynthetic = existing.get(Integer.valueOf(0));
-            if (existingSynthetic != null) {
-                TeamPlayerRecord importedSynthetic = records.get(Integer.valueOf(0));
-                if (importedSynthetic != null && !existingSynthetic.equals(importedSynthetic))
-                    throw new SQLException("Conflicting PID 0 records in team and test-user documents for TID " + tid);
-                records.put(Integer.valueOf(0), existingSynthetic);
-            }
-        }
-
-        saveRelationalWithinTransaction(c, tid, type, round, records);
-        // Keep the principal roster document as the dataset's identity when
-        // the prueba file contributes only its synthetic PID 0.
-        String documentPath = testUserDocument && preservedDocumentPath != null
-                ? preservedDocumentPath : path;
-        try (PreparedStatement d = c.prepareStatement(
-                "DELETE FROM team_player_document WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-            d.setInt(1, tid); d.setString(2, type); d.setInt(3, round); d.executeUpdate();
-        }
-        try (PreparedStatement document = c.prepareStatement(
-                "INSERT INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) VALUES(?,?,?,?,?)")) {
-            document.setString(1, documentPath); document.setInt(2, tid); document.setString(3, type);
-            document.setInt(4, round); document.setLong(5, source.lastModified()); document.executeUpdate();
-        }
-
-        Properties expectedExtensions = new Properties();
-        if (!testUserDocument) {
-            try (PreparedStatement delete = c.prepareStatement(
-                    "DELETE FROM team_player_extension WHERE tid=? AND record_type=? AND snapshot_round=?");
-                 PreparedStatement insert = c.prepareStatement(
-                    "INSERT INTO team_player_extension(tid,record_type,snapshot_round,property_key,property_value) VALUES(?,?,?,?,?)")) {
-                delete.setInt(1, tid); delete.setString(2, type); delete.setInt(3, round); delete.executeUpdate();
-                for (String key : properties.stringPropertyNames()) {
-                    if (PID.matcher(key).matches()) continue;
-                    String value = properties.getProperty(key);
-                    expectedExtensions.setProperty(key, value);
-                    insert.setInt(1, tid); insert.setString(2, type); insert.setInt(3, round);
-                    insert.setString(4, key); insert.setString(5, value); insert.addBatch();
-                }
-                insert.executeBatch();
-            }
-        }
-
-        Map<Integer, TeamPlayerRecord> verified = loadRelational(c, tid, type, round, null);
-        if (!verified.equals(records)) {
-            throw new SQLException("Typed player round-trip mismatch in " + path
-                    + " (TID " + tid + ", type " + type + ", snapshot " + round + ")");
-        }
-        if (!testUserDocument) {
-            Properties actualExtensions = new Properties();
-            try (PreparedStatement query = c.prepareStatement(
-                    "SELECT property_key,property_value FROM team_player_extension " +
-                    "WHERE tid=? AND record_type=? AND snapshot_round=?")) {
-                query.setInt(1, tid); query.setString(2, type); query.setInt(3, round);
-                try (ResultSet result = query.executeQuery()) {
-                    while (result.next()) actualExtensions.setProperty(result.getString(1), result.getString(2));
-                }
-            }
-            if (!expectedExtensions.equals(actualExtensions)) {
-                throw new SQLException("Document extension round-trip mismatch in " + path);
-            }
-        }
-        try {
-            LegacyPropertiesFiles.recordImport(c, path, source, "TEAM_PLAYER");
-        } catch (IOException changedSource) {
-            throw new SQLException("Cannot checksum player source " + path, changedSource);
-        }
-    }
-
 
     /** All teams with any managed player/junior document, including backup-only teams. */
     public List<Integer> listManagedTeamIds() throws SQLException {
