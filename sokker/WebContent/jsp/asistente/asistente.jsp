@@ -1472,8 +1472,13 @@ request.setAttribute("j", new Jugador());
 					<a href="${pageContext.request.contextPath}/asistente/tareas_NTs">Limpiar NTs</a>
 					<br/>
 					<a href="${pageContext.request.contextPath}/asistente/enviar_backups">Enviar backups</a>
-					
-					<br/><br />
+					<br/><br/>
+					<form method="post" action="${pageContext.request.contextPath}/asistente/revertir_ultima_jornada_equipo"
+						onsubmit="return confirm('ATENCIÓN: se eliminará la última jornada del equipo/selección ${sessionScope.usuario.def_tid}, se borrará su configuración de entrenamiento y se retrocederán todas las cuentas que lo tienen seleccionado. Se creará un backup previo. ¿Continuar?');">
+						<input type="hidden" name="confirmar" value="1" />
+						<button type="submit" style="color:#a00;">Revertir última jornada del equipo seleccionado (def_tid)</button>
+					</form>
+					<br/>
 					
 					<%= Util.mostrar_espacio_libre() %>
 					<%= SystemUtil.mostrar_expiracion_certificado() %>
