@@ -24,6 +24,7 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.FactorxBO;
 import com.formulamanager.sokker.bo.FactorxJugadorBO;
+import com.formulamanager.sokker.auxiliares.ApplicationTaskManager;
 import com.formulamanager.sokker.persistence.LoginIpPenaltyDAO;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
