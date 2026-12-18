@@ -116,21 +116,10 @@ public final class SokkerXmlCompat {
 	}
 
 	private static String obtenerPartidoXml(WebClient navegador, int mid) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		Object detalle = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid);
-		Object resumen = partidosJson.get(mid);
-		detalle = completarLiga(detalle, resumen);
-		guardarLiga(detalle);
-
-		Object alineacion = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/lineup");
-		Object estadisticas = null;
-		if (needsStats(alineacion)) {
-			estadisticas = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/stats");
-		}
-
-		String xml = buildMatchXml(detalle, alineacion, estadisticas);
+		Object report = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/match/" + mid + "/report");
+		String xml = buildMatchReportXml(report);
 		if (xml == null) {
-			throw new IOException("Incomplete /api/match/" + mid
-					+ " data: league, lineup, player formation or playing time could not be reconstructed");
+			throw new IOException("Incomplete /api/match/" + mid + "/report response: competition or player performance data is missing");
 		}
 		return xml;
 	}
@@ -213,11 +202,11 @@ public final class SokkerXmlCompat {
 					return null;
 				}
 
-				Integer week = integer(match, "week", "time.week");
-				Integer day = integer(match, "day", "time.day");
+				Integer week = integer(match, "time.gameDay.week", "week", "time.week");
+				Integer day = integer(match, "time.gameDay.day", "day", "time.day");
 				if ((week == null || day == null) && currentWeek != null && currentDay != null && currentDate != null) {
 					LocalDate matchDate = date(match,
-							"time.time.dateTime", "time.dateTime", "time.time.date.value", "date.value", "date");
+							"time.gameDay.date.value", "time.gameDay.date", "time.time.dateTime", "time.dateTime", "time.time.date.value", "date.value", "date");
 					if (matchDate != null) {
 						long delta = ChronoUnit.DAYS.between(currentDate, matchDate);
 						long serial = (long) currentWeek * 7L + currentDay + delta;
@@ -242,92 +231,55 @@ public final class SokkerXmlCompat {
 		return xml.append("</matches>").toString();
 	}
 
-	public static String buildMatchXml(Object detail, Object lineup, Object stats) {
-		Integer leagueId = integer(detail,
-				"league.id", "leagueID", "info.league.id", "info.leagueID", "match.league.id");
-		Object homeValue = value(lineup, "homePlayers");
-		if (!(homeValue instanceof List<?>)) homeValue = value(lineup, "home.players");
-		Object awayValue = value(lineup, "awayPlayers");
-		if (!(awayValue instanceof List<?>)) awayValue = value(lineup, "away.players");
+	/**
+	 * Maps the documented /api/match/{id}/report contract. MatchReportPlayer
+	 * supplies the exact slot, formation and minute boundaries needed by the
+	 * historical training calculation; /lineup and /stats do not.
+	 */
+	public static String buildMatchReportXml(Object report) {
+		Integer leagueId = integer(report, "competition.leagueId");
+		Object homeValue = value(report, "home.players");
+		Object awayValue = value(report, "away.players");
 		if (leagueId == null || !(homeValue instanceof List<?>) || !(awayValue instanceof List<?>)) {
 			return null;
 		}
 		StringBuilder xml = new StringBuilder("<match><info><leagueID>")
 				.append(leagueId)
 				.append("</leagueID></info><playerStatsList>");
-
-		if (!appendPlayers(xml, (List<?>) homeValue, stats)
-				|| !appendPlayers(xml, (List<?>) awayValue, stats)) {
+		if (!appendReportPlayers(xml, (List<?>) homeValue)
+				|| !appendReportPlayers(xml, (List<?>) awayValue)) {
 			return null;
 		}
 		return xml.append("</playerStatsList></match>").toString();
 	}
 
-	private static boolean appendPlayers(StringBuilder xml, List<?> players, Object stats) {
-		int starterNumber = 1;
-		int benchNumber = 12;
-		for (int i = 0; i < players.size(); i++) {
-			Object player = players.get(i);
-			Integer id = integer(player, "id", "player.id");
-			if (id == null) {
+	private static boolean appendReportPlayers(StringBuilder xml, List<?> players) {
+		for (Object player : players) {
+			if (!(player instanceof Map<?, ?>)) {
 				return false;
 			}
-
-			Object statsPlayer = findPlayer(stats, id);
-			Boolean benchValue = bool(player, "bench", "isBench");
-			boolean bench = benchValue != null ? benchValue.booleanValue() : i >= 11;
-			int number = bench ? benchNumber++ : starterNumber++;
-
-			Integer formation = integer(player,
-					"formation.code", "formation", "player.formation.code");
-			if (formation == null && statsPlayer != null) {
-				formation = integer(statsPlayer, "formation.code", "formation", "player.formation.code");
+			Map<?, ?> fields = (Map<?, ?>) player;
+			if (fields.containsKey("playerId") && fields.get("playerId") == null) {
+				// The API explicitly uses a null playerId for junior players, who
+				// have no player page and cannot be part of the senior player history.
+				continue;
 			}
-			if (formation == null) {
-				// Sin formación no se puede reconstruir el entrenamiento con seguridad.
+			Integer id = integer(player, "playerId");
+			Integer number = integer(player, "number");
+			Integer timeIn = integer(player, "minuteIn");
+			Integer timeOut = integer(player, "minuteOut");
+			Integer formation = integer(player, "formation.code");
+			Integer rating = integer(player, "rating");
+			if (id == null || number == null || timeIn == null || timeOut == null
+					|| formation == null || rating == null) {
 				return false;
 			}
-
-			Integer timeIn = integer(player, "timeIn", "time.in", "minuteIn", "substitution.in");
-			Integer timeOut = integer(player, "timeOut", "time.out", "minuteOut", "substitution.out");
-			Integer minutes = integer(player, "minutes", "timePlaying", "timePlayed", "stats.minutes");
-			if (statsPlayer != null) {
-				if (timeIn == null) {
-					timeIn = integer(statsPlayer, "timeIn", "time.in", "minuteIn", "substitution.in");
-				}
-				if (timeOut == null) {
-					timeOut = integer(statsPlayer, "timeOut", "time.out", "minuteOut", "substitution.out");
-				}
-				if (minutes == null) {
-					minutes = integer(statsPlayer, "minutes", "timePlaying", "timePlayed", "stats.minutes");
-				}
-			}
-
-			if (timeIn == null || timeOut == null) {
-				if (minutes == null) {
-					// Si no podemos reconstruir el tiempo jugado de un miembro de la alineación,
-					// rechazamos todo el adaptador para que el llamador use el XML real.
-					return false;
-				}
-				int played = Math.max(0, Math.min(90, minutes));
-				if (bench) {
-					timeIn = played == 0 ? 0 : 91 - played;
-					timeOut = played == 0 ? 0 : 90;
-				} else if (played == 0) {
-					// El XML legado usa timeOut=0 para indicar que jugó hasta el final.
-					timeIn = 91;
-					timeOut = 90;
-				} else {
-					timeIn = 0;
-					timeOut = played;
-				}
-			}
-
 			xml.append("<playerStats><playerID>").append(id).append("</playerID>")
 				.append("<number>").append(number).append("</number>")
 				.append("<timeIn>").append(timeIn).append("</timeIn>")
 				.append("<timeOut>").append(timeOut).append("</timeOut>")
-				.append("<formation>").append(formation).append("</formation></playerStats>");
+				.append("<formation>").append(formation).append("</formation>")
+				.append("<rating>").append(rating).append("</rating></playerStats>");
 		}
 		return true;
 	}
