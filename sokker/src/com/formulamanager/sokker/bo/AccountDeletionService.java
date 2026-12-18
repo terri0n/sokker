@@ -50,16 +50,9 @@ public final class AccountDeletionService {
         }
     }
 
-    private static void ensureMigrationIdle() throws IOException {
-        if (SqlitePersistence.isMigrationInProgress())
-            throw new IOException("Account deletion is disabled during SQLite migration");
-    }
-
     private static final FileOperations REAL_FILE_OPERATIONS = new FileOperations() {
         @Override
         public void deleteIfExists(File file) throws IOException {
-            if (SqlitePersistence.isMigrationInProgress())
-                throw new IOException("Account deletion is disabled during SQLite migration");
             if (file.getName().endsWith(".properties") && SqlitePersistence.isInitialized()) {
                 // SQLite owns the live data now. Keep every imported source file
                 // (accounts, rosters, histories and backups) as a recovery copy.
@@ -73,8 +66,6 @@ public final class AccountDeletionService {
 
         @Override
         public void deleteAccount(String login, File file) throws IOException {
-            if (SqlitePersistence.isMigrationInProgress())
-                throw new IOException("Account deletion is disabled during SQLite migration");
             if (SqlitePersistence.isInitialized()) {
                 if (UsuarioBO.leer_usuario(login, false) != null) UsuarioBO.borrar_usuario(login);
             } else deleteIfExists(file);
@@ -137,7 +128,6 @@ public final class AccountDeletionService {
 
     public static DeletionManifest buildManifest(String login) throws IOException {
         synchronized (SqlitePersistence.class) {
-            ensureMigrationIdle();
             return buildManifestLocked(login);
         }
     }
@@ -257,7 +247,6 @@ public final class AccountDeletionService {
 
     static void execute(DeletionManifest manifest, FileOperations files) throws IOException {
         synchronized (SqlitePersistence.class) {
-            ensureMigrationIdle();
             executeLocked(manifest, files);
         }
     }
