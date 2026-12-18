@@ -9,7 +9,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
-/** Verifies the single initial SQLite schema; intermediate SQLite upgrades are unsupported. */
+/** Verifies the fresh SQLite v3 schema; raw database initialization never upgrades an existing file. */
 public final class SqliteSchemaUpgradeHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("sqlite-schema-bootstrap-");
@@ -20,14 +20,14 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-                if (!result.next() || result.getInt(1) != 2)
-                    throw new AssertionError("A fresh installation must create schema 2 directly");
+                if (!result.next() || result.getInt(1) != 3)
+                    throw new AssertionError("A fresh installation must create schema 3 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
-                if (!result.next() || !"sokker-native-relational-import-ntdb-aware".equals(result.getString(1)))
-                    throw new AssertionError("Fresh schema identity is missing");
+                if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity".equals(result.getString(1)))
+                    throw new AssertionError("Fresh schema v3 identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
             assertColumn(connection, "team_player_relational", "player_tid");
@@ -66,7 +66,7 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)");
-            statement.execute("INSERT INTO schema_version(version) VALUES(3)");
+            statement.execute("INSERT INTO schema_version(version) VALUES(2)");
             statement.execute("CREATE TABLE disposable_test_data(value TEXT)");
         }
         boolean rejected = false;
@@ -80,7 +80,7 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + intermediateFile);
              Statement statement = connection.createStatement();
              java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-            if (!result.next() || result.getInt(1) != 3)
+            if (!result.next() || result.getInt(1) != 2)
                 throw new AssertionError("Rejected intermediate database was modified");
         }
 
