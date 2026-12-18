@@ -107,6 +107,12 @@ public final class SokkerTrainerMapping {
         if ("assistant".equals(assignment)) {
             return 2;
         }
+        if ("junior".equals(assignment)) {
+            return 3;
+        }
+        if (assignment == null || "jobless".equals(assignment)) {
+            return 4;
+        }
         return null;
     }
 
