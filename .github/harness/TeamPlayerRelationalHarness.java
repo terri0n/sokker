@@ -201,8 +201,15 @@ public final class TeamPlayerRelationalHarness {
                 java.util.Collections.singletonMap(Integer.valueOf(9001), transferRecord);
         dao.saveRelationalSnapshot(123, "PLAYER", transferPlayer,
                 java.util.Collections.singletonMap(Integer.valueOf(9001), Integer.valueOf(1100)), null);
-        dao.saveRelational(123, "PLAYER_HISTORY", transferPlayer);
-        dao.saveRelationalSnapshot(123, "PLAYER", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null);
+        // A PID has one row only. Move it from current to historical before
+        // persisting the historical classification.
+        try (java.sql.Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            dao.saveRelationalWithinTransaction(connection, 123, "PLAYER",
+                    java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
+            dao.saveRelationalWithinTransaction(connection, 123, "PLAYER_HISTORY", transferPlayer);
+            connection.commit();
+        }
         require(Integer.valueOf(1100).equals(dao.loadTransferRound(123, 9001)),
                 "Transfer cleanup removed provenance while a typed history row still existed");
         dao.saveRelational(123, "PLAYER_HISTORY", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
@@ -352,6 +359,7 @@ public final class TeamPlayerRelationalHarness {
             boolean roundColumn = false;
             boolean playerTidColumn = false;
             boolean playerTidNotNull = false;
+            boolean recordTypeInPrimaryKey = false;
             int primaryKeyColumns = 0;
             try (java.sql.Connection connection = database.openConnection();
                  java.sql.ResultSet columns = connection.createStatement().executeQuery("PRAGMA table_info(" + table + ")")) {
@@ -362,10 +370,13 @@ public final class TeamPlayerRelationalHarness {
                         playerTidColumn = true;
                         playerTidNotNull = columns.getInt("notnull") == 1;
                     }
-                    if (columns.getInt("pk") > 0) primaryKeyColumns++;
+                    if (columns.getInt("pk") > 0) {
+                        primaryKeyColumns++;
+                        if ("record_type".equalsIgnoreCase(columns.getString("name"))) recordTypeInPrimaryKey = true;
+                    }
                 }
             }
-            if (!roundColumn || primaryKeyColumns < 2
+            if (!roundColumn || primaryKeyColumns < 2 || recordTypeInPrimaryKey
                     || ("team_player_relational".equals(table) && (!playerTidColumn || !playerTidNotNull)))
                 throw new AssertionError("Table " + table + " is missing a required relational identity column");
         }
