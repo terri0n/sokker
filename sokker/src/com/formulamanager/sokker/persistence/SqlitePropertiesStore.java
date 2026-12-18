@@ -19,9 +19,9 @@ import java.util.Properties;
 /**
  * Properties-compatible persistence over a single SQLite database.
  *
- * Each legacy document is stored as key/value rows. The SHA-256 column records
- * the original imported source version and is intentionally immutable after
- * import, so startup can detect a changed source before re-importing it.
+ * Generic properties documents are stored as key/value rows. The SHA-256
+ * column is retained as historical cutover metadata; runtime startup does not
+ * scan, compare or re-import source files.
  */
 public final class SqlitePropertiesStore {
     private final SqliteDatabase database;
