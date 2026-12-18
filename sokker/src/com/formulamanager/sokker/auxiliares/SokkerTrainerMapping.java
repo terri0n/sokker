@@ -82,17 +82,12 @@ public final class SokkerTrainerMapping {
     }
 
     private static boolean validSkill(Integer value, Integer percent) {
-        if (value == null || percent == null || value < 0 || value > 16
-                || percent < 0 || percent > 100) {
-            return false;
-        }
-
-        double min = value.doubleValue() * PERCENT_PER_LEVEL;
-        double max = value.intValue() == 16
-                ? 100.0d
-                : (value.doubleValue() + 1.0d) * PERCENT_PER_LEVEL;
-        return percent.doubleValue() + 1e-9d >= min
-                && percent.doubleValue() < max + 1e-9d;
+        // Sokker reports the skill level (1..17) and its percentage as
+        // independent values. The percentage is not progress within that
+        // level: e.g. value=16 with percent=94 is a valid API response.
+        return value != null && percent != null
+                && value >= 1 && value <= 17
+                && percent >= 0 && percent <= 100;
     }
 
     private static Integer job(String assignment, int trainerIndex) throws IOException {
