@@ -18,9 +18,9 @@ import java.sql.Statement;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int ASISTENTE_SCHEMA_VERSION = 3;
+    private static final int ASISTENTE_SCHEMA_VERSION = 4;
     private static final int FACTORX_SCHEMA_VERSION = 2;
-    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity";
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair";
     private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
