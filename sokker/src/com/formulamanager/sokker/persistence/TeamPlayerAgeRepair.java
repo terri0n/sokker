@@ -2,15 +2,15 @@ package com.formulamanager.sokker.persistence;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /**
- * One-off data correction for the premature age increment in Sokker round 1221.
+ * Data correction applied exactly once by the v3-to-v4 schema migration.
  *
  * Only active snapshots are considered. A row is corrected when the same team and
  * player has one unambiguous age in round 1220, regardless of current/historical
- * classification, and the 1221 age is exactly one year greater. Backup snapshot generations are never touched.
+ * classification, and the 1221 age is exactly one year greater. Backup snapshot
+ * generations are never touched. The caller owns the transaction.
  */
 final class TeamPlayerAgeRepair {
     private static final int PREVIOUS_ROUND = 1220;
@@ -18,7 +18,7 @@ final class TeamPlayerAgeRepair {
 
     private TeamPlayerAgeRepair() {}
 
-    static int repairPrematureAgeIncrease(SqliteDatabase database) throws SQLException {
+    static int repairPrematureAgeIncrease(Connection connection) throws SQLException {
         String sql =
                 "UPDATE team_player_snapshot " +
                 "SET age=(" +
@@ -39,27 +39,12 @@ final class TeamPlayerAgeRepair {
                 " AND previous.pid=team_player_snapshot.pid " +
                 " AND previous.snapshot_round=0 AND previous.round_no=? " +
                 " AND previous.age=team_player_snapshot.age-1)";
-        try (Connection connection = database.openConnection()) {
-            try (PreparedStatement exists = connection.prepareStatement(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_player_snapshot'");
-                 ResultSet result = exists.executeQuery()) {
-                if (!result.next()) return 0;
-            }
-            connection.setAutoCommit(false);
-            try (PreparedStatement update = connection.prepareStatement(sql)) {
-                update.setInt(1, PREVIOUS_ROUND);
-                update.setInt(2, AFFECTED_ROUND);
-                update.setInt(3, PREVIOUS_ROUND);
-                update.setInt(4, PREVIOUS_ROUND);
-                int corrected = update.executeUpdate();
-                connection.commit();
-                return corrected;
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
+        try (PreparedStatement update = connection.prepareStatement(sql)) {
+            update.setInt(1, PREVIOUS_ROUND);
+            update.setInt(2, AFFECTED_ROUND);
+            update.setInt(3, PREVIOUS_ROUND);
+            update.setInt(4, PREVIOUS_ROUND);
+            return update.executeUpdate();
         }
     }
 }
