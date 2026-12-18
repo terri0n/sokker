@@ -101,7 +101,7 @@ public final class ApplicationTaskManager {
         }, delay, TimeUnit.MILLISECONDS);
     }
 
-    public static boolean isStopping() {
+    private static boolean isStopping() {
         synchronized (LOCK) {
             return stopping;
         }
