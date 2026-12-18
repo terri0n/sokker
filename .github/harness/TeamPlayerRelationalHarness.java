@@ -210,6 +210,14 @@ public final class TeamPlayerRelationalHarness {
             dao.saveRelationalWithinTransaction(connection, 123, "PLAYER_HISTORY", transferPlayer);
             connection.commit();
         }
+        boolean duplicateTypeRejected = false;
+        try {
+            dao.saveRelational(123, "PLAYER", transferPlayer);
+        } catch (java.sql.SQLException expected) {
+            duplicateTypeRejected = true;
+        }
+        require(duplicateTypeRejected,
+                "The same PID was allowed in PLAYER and PLAYER_HISTORY at the same time");
         require(Integer.valueOf(1100).equals(dao.loadTransferRound(123, 9001)),
                 "Transfer cleanup removed provenance while a typed history row still existed");
         dao.saveRelational(123, "PLAYER_HISTORY", java.util.Collections.<Integer, TeamPlayerRecord>emptyMap());
