@@ -1917,12 +1917,19 @@ public class Jugador implements Comparable<Jugador> {
 		Usuario usuarioEntrenamiento = getUsuario_jornada();
 		HashMap<Integer, TIPO_ENTRENAMIENTO> hm = demarcacion_entrenamiento == null ? null
 				: usuarioEntrenamiento.getTipo_entrenamiento(jornada < AsistenteBO.JORNADA_NUEVO_ENTRENO ? 0 : demarcacion_entrenamiento.ordinal());
-		if (entrenamiento == null || hm == null || lesion != null && lesion > 7 || getMinutos_entrenamiento(entrenamiento) == 0) {
+		// National-team snapshots contain skill history but no club training
+		// intensity. A null value means that training effectiveness is unknown,
+		// so render the point neutrally instead of unboxing null in the calculation.
+		if (entrenamiento == null || hm == null || lesion != null && lesion > 7 || minutos == null) {
+			return GRAY;
+		}
+		float minutosEntrenamiento = getMinutos_entrenamiento(entrenamiento);
+		if (minutosEntrenamiento == 0f) {
 			return GRAY;
 		} else if (hm.get(jornada) == entrenamiento) {
-			if (getMinutos_entrenamiento(entrenamiento) <= AsistenteBO.LIMITE_ENTRENAMIENTO_RESIDUAL) {
+			if (minutosEntrenamiento <= AsistenteBO.LIMITE_ENTRENAMIENTO_RESIDUAL) {
 				return RED;
-			} else if (getMinutos_entrenamiento(entrenamiento) <= AsistenteBO.LIMITE_ENTRENAMIENTO_FORMACION) {
+			} else if (minutosEntrenamiento <= AsistenteBO.LIMITE_ENTRENAMIENTO_FORMACION) {
 				return ORANGE;
 			} else {
 				return GREEN;
