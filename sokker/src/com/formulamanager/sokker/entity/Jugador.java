@@ -1099,6 +1099,13 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	
 	public float getMinutos_entrenamiento(TIPO_ENTRENAMIENTO habilidad) {
+		// National-team and incomplete historical snapshots may not contain
+		// training minutes. They contribute no calculable training points.
+		// Check before entering either calculation path, both of which may
+		// unbox this.minutos.
+		if (minutos == null) {
+			return 0f;
+		}
 		Usuario usuarioEntrenamiento = getUsuario_jornada();
 		if (jornada >= AsistenteBO.JORNADA_NUEVO_ENTRENO) {
 			return Math.min(100f, getMinutos_entrenamiento_nuevo(habilidad));
