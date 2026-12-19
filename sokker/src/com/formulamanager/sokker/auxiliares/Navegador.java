@@ -190,6 +190,7 @@ public abstract class Navegador {
 				Page pagina = super.getPage(url);
 				if (url != null && url.startsWith(AsistenteBO.SOKKER_URL + "/xml/")
 						&& !(pagina instanceof XmlPage)) {
+					logUnexpectedXmlResponse(url, pagina);
 					throw new IOException("Expected XML response from " + url
 							+ " but received HTTP " + pagina.getWebResponse().getStatusCode()
 							+ " (" + pagina.getWebResponse().getContentType() + ")");
@@ -223,6 +224,32 @@ public abstract class Navegador {
 
 		setUsuario(new Usuario(tid, null));
 		return navegador;
+	}
+
+	/**
+	 * Keeps the original response when Sokker serves HTML for a legacy XML URL.
+	 * The diagnostic is deliberately best-effort: logging must never hide the
+	 * original XML response error or turn it into a different failure.
+	 */
+	private static void logUnexpectedXmlResponse(String url, Page page) {
+		try {
+			String response = page.getWebResponse().getContentAsString();
+			final int maxLength = 65536;
+			boolean truncated = response != null && response.length() > maxLength;
+			if (truncated) response = response.substring(0, maxLength);
+			StringBuilder detail = new StringBuilder(512);
+			detail.append("Sokker returned a non-XML response for ").append(url)
+				.append("\\r\\nHTTP status: ").append(page.getWebResponse().getStatusCode())
+				.append("\\r\\nContent-Type: ").append(page.getWebResponse().getContentType())
+				.append("\\r\\nResponse body:\\r\\n")
+				.append(response == null ? "(empty)" : response);
+			if (truncated) detail.append("\\r\\n[Response truncated after ")
+					.append(maxLength).append(" characters]");
+			SERVLET_ASISTENTE._log_linea("EXCEPCIONES", detail.toString());
+		} catch (Exception loggingError) {
+			// Preserve the original non-XML response failure if diagnostics cannot be written.
+			System.err.println("Unable to log unexpected Sokker XML response: " + loggingError);
+		}
 	}
 
 	// Intenta acceder a una url hasta 3 veces
