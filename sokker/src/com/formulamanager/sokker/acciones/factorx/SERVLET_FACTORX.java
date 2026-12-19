@@ -47,7 +47,14 @@ public abstract class SERVLET_FACTORX extends SERVLET {
 		if (tipo == null) {
 			return TIPO_FACTORX.junior;
 		}
-		return TIPO_FACTORX.valueOf(tipo);
+		switch (tipo.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "junior": return TIPO_FACTORX.junior;
+            case "senior": return TIPO_FACTORX.senior;
+            case "paraguay": return TIPO_FACTORX.Paraguay;
+            case "internacional":
+            case "venezuela": return TIPO_FACTORX.Venezuela;
+            default: throw new IllegalArgumentException("Unsupported Factor X type: " + tipo);
+        }
     }
 
     protected SERVLET_FACTORX.TIPO_HISTORICO getTipo_hist(HttpServletRequest request) {
