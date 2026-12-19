@@ -1082,11 +1082,15 @@ body.page-assistant {
  * Evita capturar el gesto horizontal en un scroll interno que impide alejar
  * la vista para consultar la tabla completa. */
 @media (max-width: 760px) {
+	/* El wrapper no debe crear un área desplazable independiente en móviles.
+	 * display: contents hace que la tabla participe directamente en el ancho
+	 * del documento, permitiendo desplazar/alejar la página completa. */
 	.page-assistant .players-table-scroll,
 	.page-selection .players-table-scroll {
-		width: auto;
-		max-width: none;
-		overflow: visible;
+		display: contents !important;
+		width: auto !important;
+		max-width: none !important;
+		overflow: visible !important;
 		-webkit-overflow-scrolling: auto;
 	}
 }
