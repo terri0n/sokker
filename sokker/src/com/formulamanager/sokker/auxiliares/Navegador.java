@@ -313,7 +313,7 @@ public abstract class Navegador {
 			}
 		} while (intentos < 3);
 		
-		throw new RuntimeException(ex);
+		throw new IOException("Unable to connect to Sokker after 3 attempts: " + ex.getMessage(), ex);
 	}
 
 	public Integer obtener_edicion(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
