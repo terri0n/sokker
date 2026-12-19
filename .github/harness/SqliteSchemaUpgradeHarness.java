@@ -9,7 +9,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
-/** Verifies the fresh SQLite v3 schema; raw database initialization never upgrades an existing file. */
+/** Verifies the fresh SQLite v5 schema; raw database initialization never upgrades an existing file. */
 public final class SqliteSchemaUpgradeHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("sqlite-schema-bootstrap-");
@@ -20,13 +20,13 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-                if (!result.next() || result.getInt(1) != 3)
-                    throw new AssertionError("A fresh installation must create schema 3 directly");
+                if (!result.next() || result.getInt(1) != 5)
+                    throw new AssertionError("A fresh installation must create schema 5 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
-                if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity".equals(result.getString(1)))
+                if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups".equals(result.getString(1)))
                     throw new AssertionError("Fresh schema v3 identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
@@ -34,6 +34,8 @@ public final class SqliteSchemaUpgradeHarness {
             assertColumn(connection, "player_transfer_provenance", "seller_tid");
             assertColumn(connection, "app_user", "parent_user_id");
             assertColumn(connection, "app_user", "account_deletion_requested_at");
+            assertColumn(connection, "player_group", "tid");
+            assertColumn(connection, "player_group_assignment", "tid");
             int transferKeyColumns = 0;
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet columns = statement.executeQuery("PRAGMA table_info(player_transfer_provenance)")) {
