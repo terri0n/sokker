@@ -222,30 +222,16 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
                     tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
-            Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> nearPopSnapshots =
-                    Collections.emptyMap();
-            if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
-                nearPopSnapshots = dao.loadNearPopSnapshots(tid.intValue(), tipo);
-            }
             for (TeamPlayerRecord record : relational.values()) {
-                // The table does not need former-club accounts or transfer
-                // provenance. They are resolved lazily by leer_jugador when
-                // the user expands this player's training history.
+                // The summary now carries at most two seasons of current-club
+                // snapshots. They are enough for lightweight training, residual
+                // and talent estimates; former-club history remains lazy.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
-                Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> snapshotsPorHabilidad =
-                        nearPopSnapshots.get(Integer.valueOf(record.pid));
-                if (snapshotsPorHabilidad != null) {
-                    HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> snapshotsCerca =
-                            new HashMap<TIPO_ENTRENAMIENTO, List<Jugador>>();
-                    for (Map.Entry<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> entry
-                            : snapshotsPorHabilidad.entrySet()) {
-                        List<Jugador> snapshots = new ArrayList<Jugador>();
-                        for (TeamPlayerRecord.Snapshot snapshot : entry.getValue()) {
-                            snapshots.add(record.toTrainingSnapshotEntity(snapshot, usuario));
-                        }
-                        snapshotsCerca.put(entry.getKey(), snapshots);
-                    }
-                    jugador.calcular_entrenamiento_cerca2(snapshotsCerca);
+                if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
+                    jugador.calcular_entrenamiento2();
+                    // Keep a stored exact talent untouched. When it is absent,
+                    // these bounds provide the approximate value used by the UI.
+                    if (jugador.getTalento() == null) jugador.calcular_talento2();
                 }
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
