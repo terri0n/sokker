@@ -757,7 +757,7 @@ body.page-selection {
 }
 
 .page-assistant #menu > .menu {
-	margin-bottom: 6px;
+	margin-bottom: 11px;
 }
 
 /* En vista compacta, reduce la separación entre los bloques laterales. */
@@ -875,7 +875,7 @@ body.page-selection {
 	flex: 1 1 0;
 	min-width: 0;
 	max-width: 100%;
-	padding: 18px 20px 22px;
+	padding: 6px 20px 22px;
 	border: 1px solid rgba(125, 151, 173, 0.24);
 	border-radius: 16px;
 	background: rgba(255, 255, 255, 0.91);
@@ -1046,12 +1046,12 @@ body.page-selection {
 	.page-assistant #menu {
 		float: none !important;
 		width: 100% !important;
-		margin-bottom: 4px;
+		margin-bottom: 0;
 	}
 	.page-assistant .assistant-content,
 	.page-selection .assistant-content {
 		width: 100%;
-		padding: 12px 9px 16px;
+		padding: 4px 9px 16px;
 		border-radius: 12px;
 	}
 	.page-assistant #jugadores,
@@ -1347,11 +1347,11 @@ body.page-selection {
 /* Los encabezados del menú quedan visualmente fuera del contenido de la tarjeta,
  * pegados a su borde superior; el contenido conserva su padding normal. */
 .page-assistant #menu > .menu:not(.logo-container) {
-	padding: 10px;
+	padding: 5px;
 }
 
 .page-assistant #menu > .menu:not(.logo-container) > .cabecera {
-	margin: -10px -10px 10px;
+	margin: -5px -5px 5px;
 	border-radius: 12px 12px 0 0;
 }
 
