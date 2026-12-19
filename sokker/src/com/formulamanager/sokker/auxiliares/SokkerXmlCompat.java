@@ -73,43 +73,47 @@ public final class SokkerXmlCompat {
 		return SokkerXmlPageFactory.create(navegador, xml, url);
 	}
 
-	private static String obtenerPartidosXml(WebClient navegador, int tid) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		Object actual = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/current");
-		Integer temporada = integer(actual, "today.season");
-		if (temporada == null || temporada.intValue() < 0) {
-			throw new IOException("Invalid /api/current response: missing today.season");
+	/**
+	 * Loads only the matches that can affect the requested training update.
+	 * The API's week filter is based on time.gameDay.week, before the legacy
+	 * training-week adjustment for matches played early in the Sokker week.
+	 */
+	public static XmlPage getMatchesXmlPage(WebClient navegador, int tid, int lastUpdatedTrainingWeek,
+			int currentTrainingWeek) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		if (lastUpdatedTrainingWeek < 0 || currentTrainingWeek < lastUpdatedTrainingWeek) {
+			throw new IOException("Invalid training match week range: " + lastUpdatedTrainingWeek
+					+ " to " + currentTrainingWeek);
 		}
+		String url = AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml";
+		String xml = obtenerPartidosXml(navegador, tid, Integer.valueOf(lastUpdatedTrainingWeek - 1),
+				Integer.valueOf(currentTrainingWeek + 1));
+		return SokkerXmlPageFactory.create(navegador, xml, url);
+	}
+
+	private static String obtenerPartidosXml(WebClient navegador, int tid)
+			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		return obtenerPartidosXml(navegador, tid, null, null);
+	}
+
+	private static String obtenerPartidosXml(WebClient navegador, int tid, Integer fromWeek, Integer toWeek)
+			throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		String url = AsistenteBO.SOKKER_URL + "/api/team/" + tid + "/match?filter[past]=true&filter[limit]=100";
+		if (fromWeek != null && toWeek != null) {
+			url += "&filter[week]=from%20" + fromWeek + "%20to%20" + toWeek;
+		}
+		Object response = JSONUtil.getJson(navegador, url);
+		Integer total = integer(response, "total");
+		if (total == null || total.intValue() < 0) {
+			throw new IOException("Invalid /api/team/" + tid + "/match response: missing total");
+		}
+		if (total.intValue() > 100) {
+			throw new IOException("More than 100 matches returned for the requested training period: "
+					+ total + " (maximum supported: 100)");
+		}
+
 		List<Object> partidos = new ArrayList<Object>();
 		Set<Integer> ids = new HashSet<Integer>();
-
-		// En la primera jornada de temporada puede hacer falta el partido de la
-		// semana anterior, que pertenece todavía a la temporada previa.
-		for (int season = Math.max(0, temporada.intValue() - 1); season <= temporada.intValue(); season++) {
-			int offset = 0;
-			Integer total = null;
-			do {
-				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL
-						+ "/api/team/" + tid + "/match?filter[season]=" + season
-						+ "&filter[limit]=200&filter[offset]=" + offset);
-				Integer pageTotal = integer(pagina, "total");
-				if (pageTotal == null || pageTotal.intValue() < 0) {
-					throw new IOException("Invalid /api/team/" + tid + "/match response: missing total");
-				}
-				if (total != null && !total.equals(pageTotal)) {
-					throw new IOException("Inconsistent /api/team/" + tid + "/match pagination total");
-				}
-				total = pageTotal;
-				int pageSize = agregarPartidos(pagina, partidos, ids);
-				if (pageSize == 0 && offset < total.intValue()) {
-					throw new IOException("Incomplete /api/team/" + tid + "/match pagination at offset " + offset);
-				}
-				// Some Sokker responses contain more matches than the reported
-                // total. The returned records are still usable; advance by the
-                // actual page size and stop once the advertised total is reached.
-				offset += pageSize;
-			} while (total != null && offset < total.intValue());
-		}
-
+		agregarPartidos(response, partidos, ids);
 		String xml = buildMatchesXml(partidos);
 		if (xml == null) {
 			throw new IOException("Invalid /api/team/{id}/match data: a match is missing its date, week, day or played status");
