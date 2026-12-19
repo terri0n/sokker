@@ -162,8 +162,8 @@ public final class SqlitePlayerSummaryHarness {
 
             TeamPlayerRecord summaryRecord = dao.loadRelationalSummary(457, "PLAYER").get(Integer.valueOf(130));
             TeamPlayerRecord fullRecord = dao.loadRelational(457, "PLAYER").get(Integer.valueOf(130));
-            require(summaryRecord != null && summaryRecord.snapshots.size() == 2,
-                    "Summary DAO read more than the current and previous snapshots");
+            require(summaryRecord != null && summaryRecord.snapshots.size() == 3,
+                    "Summary DAO did not retain all available snapshots within its two-season window");
             require(fullRecord != null && fullRecord.snapshots.size() == 3,
                     "Full DAO read lost older player snapshots");
 
