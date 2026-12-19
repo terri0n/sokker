@@ -46,7 +46,7 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
                     } catch (NumberFormatException e) {
                         throw new ServletException("Invalid player group", e);
                     }
-                    group = GrupoJugadorDAO.obtenerGrupo(usuario.getLogin(), tid.intValue(), groupId);
+                    group = GrupoJugadorDAO.obtenerGrupo(tid.intValue(), groupId);
                 } else {
                     group = GrupoJugadorDAO.obtenerGrupoPredeterminado(code);
                 }
@@ -73,7 +73,7 @@ public class Cambiar_demarcacion extends SERVLET_ASISTENTE {
 
             List<Integer> pids = new ArrayList<Integer>(selected);
             try {
-                GrupoJugadorDAO.asignarGrupo(usuario.getLogin(), tid.intValue(), pids, group.getId());
+                GrupoJugadorDAO.asignarGrupo(tid.intValue(), pids, group.getId());
             } catch (SQLException e) {
                 throw new ServletException("Cannot change player group", e);
             }
