@@ -239,11 +239,11 @@ public abstract class Navegador {
 			if (truncated) response = response.substring(0, maxLength);
 			StringBuilder detail = new StringBuilder(512);
 			detail.append("Sokker returned a non-XML response for ").append(url)
-				.append("\\r\\nHTTP status: ").append(page.getWebResponse().getStatusCode())
-				.append("\\r\\nContent-Type: ").append(page.getWebResponse().getContentType())
-				.append("\\r\\nResponse body:\\r\\n")
+				.append("\r\nHTTP status: ").append(page.getWebResponse().getStatusCode())
+				.append("\r\nContent-Type: ").append(page.getWebResponse().getContentType())
+				.append("\r\nResponse body:\r\n")
 				.append(response == null ? "(empty)" : response);
-			if (truncated) detail.append("\\r\\n[Response truncated after ")
+			if (truncated) detail.append("\r\n[Response truncated after ")
 					.append(maxLength).append(" characters]");
 			SERVLET_ASISTENTE._log_linea("EXCEPCIONES", detail.toString());
 		} catch (Exception loggingError) {
