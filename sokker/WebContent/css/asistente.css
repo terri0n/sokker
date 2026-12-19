@@ -1028,8 +1028,8 @@ body.page-selection {
 
 @media (max-width: 1050px) {
 	.page-assistant .assistant-layout {
-		gap: 6px;
-		padding: 12px;
+		gap: 2px;
+		padding: 6px;
 	}
 	.page-assistant #menu {
 		flex-basis: 250px;
@@ -1325,7 +1325,7 @@ body.page-selection {
 	}
 	.page-assistant .assistant-content,
 	.page-selection .assistant-content {
-		padding: 4px 9px 16px;
+		padding: 1px 6px 12px;
 		border-radius: 12px;
 	}
 }
