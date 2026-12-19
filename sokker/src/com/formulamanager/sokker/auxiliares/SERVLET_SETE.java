@@ -146,9 +146,7 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			if (e instanceof SokkerApiHttp.HttpStatusException) {
 				SokkerApiHttp.HttpStatusException http = (SokkerApiHttp.HttpStatusException) e;
-				String body = http.getResponseBody();
-				if (body == null || body.trim().isEmpty()) body = "(empty response)";
-				if (body.length() > 1500) body = body.substring(0, 1500) + " [truncated]";
+				String body = SokkerApiHttp.safeResponseBody(http.getResponseBody(), 1500);
 				message = "Sokker API error (HTTP " + http.getStatusCode() + "): " + body;
 			}
 			FlashMessage.error(request, "/sete", message == null ? "Sokker request failed" : message);
