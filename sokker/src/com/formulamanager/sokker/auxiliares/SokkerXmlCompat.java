@@ -88,7 +88,7 @@ public final class SokkerXmlCompat {
 		if (currentTrainingWeek < lastUpdatedTrainingWeek) {
 			return SokkerXmlPageFactory.create(navegador, "<matches></matches>", url);
 		}
-		String xml = obtenerPartidosXml(navegador, tid, Integer.valueOf(lastUpdatedTrainingWeek - 1),
+		String xml = obtenerPartidosXml(navegador, tid, Integer.valueOf(lastUpdatedTrainingWeek),
 				Integer.valueOf(currentTrainingWeek + 1));
 		return SokkerXmlPageFactory.create(navegador, xml, url);
 	}
