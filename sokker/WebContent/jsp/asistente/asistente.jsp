@@ -1508,6 +1508,7 @@ request.setAttribute("j", new Jugador());
 					<br/>
 					
 					<%= Util.mostrar_espacio_libre() %>
+					<%= SystemUtil.mostrar_expiracion_certificado() %>
 				</div>
 
 				<br/>
