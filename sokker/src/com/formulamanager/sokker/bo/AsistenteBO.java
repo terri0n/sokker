@@ -1488,12 +1488,11 @@ if (nuevo.getLesion() > 0) {
 		Map<Integer, TeamPlayerRecord> typedHistoricalJuniors;
 		if (debe_actualizar_juveniles(tid)) {
 			// Juveniles
+			// Junior age is the current age returned by Sokker, not the age
+			// associated with the previous completed training round. Keep the
+			// historical Thursday +1 correction, but never subtract a year here:
+			// doing so makes every current junior appear one year younger.
 			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
-			if (ajuste_edad < 0) {
-				for (Juvenil juvenil : juveniles_nuevos) {
-					juvenil.setEdad(juvenil.getEdad() + ajuste_edad);
-				}
-			}
 	        List<Juvenil> juveniles = new ArrayList<Juvenil>();
 	        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
 	            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
