@@ -147,7 +147,6 @@ public abstract class Navegador {
 		}
 		return "Could not open the Sokker XML session (error " + code + ": " + reason + ")";
 	}
-	}
 
 	public static BrowserVersion createBrowserVersion() {
 		BrowserVersion version = BrowserVersion.CHROME.clone();
