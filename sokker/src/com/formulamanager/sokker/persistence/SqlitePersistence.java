@@ -59,6 +59,14 @@ public final class SqlitePersistence {
             } else {
                 System.out.println("[SQLite] Reparación de edades ya aplicada.");
             }
+            System.out.println("[SQLite] Comprobando la migración de grupos por equipo v4->v5...");
+            int migratedAssignments = PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
+            if (migratedAssignments >= 0) {
+                System.out.println("[SQLite] Migración v4->v5 completada. Asignaciones conservadas: "
+                        + migratedAssignments + ".");
+            } else {
+                System.out.println("[SQLite] Los grupos por equipo ya están migrados.");
+            }
         } else {
             System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
         }
@@ -87,6 +95,7 @@ public final class SqlitePersistence {
         if (asistenteDatabaseFile.isFile()) {
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
             TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
+            PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
         }
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
