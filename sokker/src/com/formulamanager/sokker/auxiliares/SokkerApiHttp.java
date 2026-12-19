@@ -47,7 +47,7 @@ public final class SokkerApiHttp {
      */
     public static String safeResponseBody(String body, int maxLength) {
         String safe = body == null || body.trim().isEmpty() ? "(empty response)" : body;
-        safe = safe.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\\\s*[:=]\\\\s*)\\\"?[^,;\\\\s\\\"<]+\\\"?", "$1$2[redacted]");
+        safe = safe.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\s*[:=]\\s*)[^,;\\s]+", "$1$2[redacted]");
         return safe.length() > maxLength ? safe.substring(0, maxLength) + " [truncated]" : safe;
     }
 
