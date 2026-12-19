@@ -18,9 +18,9 @@ public final class TrainerMappingHarness {
         require(first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
                 "Known first-coach mapping failed");
 
-        // Skill values and percentages are separate API fields. The legacy
-        // XML needs the skill value, not the percentage.
-        Object realTrainer = response("assistant", 90, 10);
+        // The level and percentage are separate parts of each API skill.
+        // The mean of their combined values must agree with the displayed coach level.
+        Object realTrainer = response("assistant", 90, 16);
         Map<?, ?> realRoot = (Map<?, ?>) realTrainer;
         List<?> realTrainers = (List<?>) realRoot.get("trainers");
         Map<?, ?> realTrainerMap = (Map<?, ?>) realTrainers.get(0);
@@ -37,7 +37,7 @@ public final class TrainerMappingHarness {
         String realXml = SokkerTrainerMapping.buildXml(realTrainer);
         require(realXml.contains("<skillStamina>16</skillStamina>"),
                 "A real trainer skill value=16, percent=94 must be accepted");
-        require(realXml.contains("<skillCoach>9</skillCoach>"),
+        require(realXml.contains("<skillCoach>15</skillCoach>"),
                 "The explicit coach skill must be mapped to the legacy zero-based scale");
 
         require(SokkerTrainerMapping.buildXml(response("assistant", 50, 9)).contains("<job>2</job>"),
@@ -49,8 +49,9 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(response(null, 50, 9)).contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        // averagePercent can be close to a level boundary; it must not be
-        // used to infer skillCoach when Sokker already supplies skills.coach.
+        // The exact mean is 7.565 while the displayed coach level is 8.
+        // Their +/-0.5 ranges overlap, even though truncating independent
+        // percentage-derived values can put them on opposite sides of a boundary.
         Object boundaryResponse = response("first", 56, 9);
         Map<?, ?> boundaryRoot = (Map<?, ?>) boundaryResponse;
         Map<?, ?> boundaryTrainer = (Map<?, ?>) ((List<?>) boundaryRoot.get("trainers")).get(0);
@@ -59,11 +60,28 @@ public final class TrainerMappingHarness {
         for (int i = 0; i < SKILLS.length; i++) {
             @SuppressWarnings("unchecked")
             Map<String, Object> skill = (Map<String, Object>) boundarySkills.get(SKILLS[i]);
+            skill.put("value", Integer.valueOf(8));
             skill.put("percent", Integer.valueOf(i == 0 ? 60 : 56));
         }
         String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
         require(boundary.contains("<skillCoach>8</skillCoach>"),
-                "Coach level must come from the explicit API coach skill, not rounded averages");
+                "Overlapping rounding intervals must be accepted");
+
+        // Move the displayed coach level far enough away that the two
+        // intervals no longer intersect: this is a genuinely inconsistent response.
+        Object incompatibleResponse = response("first", 56, 11);
+        Map<?, ?> incompatibleRoot = (Map<?, ?>) incompatibleResponse;
+        Map<?, ?> incompatibleTrainer = (Map<?, ?>) ((List<?>) incompatibleRoot.get("trainers")).get(0);
+        Map<?, ?> incompatibleInfo = (Map<?, ?>) incompatibleTrainer.get("info");
+        Map<?, ?> incompatibleSkills = (Map<?, ?>) incompatibleInfo.get("skills");
+        for (int i = 0; i < SKILLS.length; i++) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> skill = (Map<String, Object>) incompatibleSkills.get(SKILLS[i]);
+            skill.put("value", Integer.valueOf(8));
+            skill.put("percent", Integer.valueOf(56));
+        }
+        expectMappingFailure(incompatibleResponse,
+                "Non-overlapping coach and mean ranges must fail explicitly");
 
         expectMappingFailure(response("unassigned", 50, 9),
                 "Unknown assignment must fail explicitly");
