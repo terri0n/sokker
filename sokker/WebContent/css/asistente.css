@@ -5,7 +5,8 @@ body {
 	overflow: auto;
 }
 html {
-    height: 100vh;
+    height: auto;
+    min-height: 100%;
 }
 p {
 	margin-top: 3px;
@@ -1018,8 +1019,29 @@ body.page-selection {
 	overflow-x: auto;
 }
 
+/* El documento completo conserva el scroll vertical. La tabla dispone
+ * únicamente de desplazamiento horizontal en su propio contenedor. */
+html {
+	height: auto;
+	min-height: 100%;
+}
+
+body.page-assistant {
+	min-height: 100vh;
+	overflow: visible;
+}
+
 .page-assistant .assistant-content {
+	overflow: visible;
+}
+
+.page-assistant .players-table-scroll {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
 	overflow-x: auto;
+	overflow-y: hidden;
+	-webkit-overflow-scrolling: touch;
 }
 
 @media (max-width: 1050px) {
