@@ -89,8 +89,7 @@ public class Actualizar extends SERVLET_ASISTENTE {
 
 							mensaje[0] = passwordActualizada ? "updated_credentials" : "updated";
 						} catch (Exception e) {
-							FlashMessage.error(request, "/asistente",
-									Util.getTexto(request.getLocale().getLanguage(), "messages.update_error"));
+							FlashMessage.error(request, "/asistente", getUpdateErrorMessage(e));
 							mensaje[0] = "";
 							e.printStackTrace();
 
@@ -111,6 +110,43 @@ public class Actualizar extends SERVLET_ASISTENTE {
 
 		if (!mensaje[0].isEmpty()) FlashMessage.success(request, "/asistente", mensaje[0]);
 		response.sendRedirect(request.getContextPath() + "/asistente");
+	}
+
+	/**
+	 * Preserve Sokker's response details for the user instead of replacing them
+	 * with the generic update_error message. This action's failing operations
+	 * are all part of the remote update flow; credentials are never included.
+	 */
+	private static String getUpdateErrorMessage(Exception error) {
+		Throwable cause = error;
+		while (cause.getCause() != null && cause.getCause() != cause) {
+			cause = cause.getCause();
+		}
+		if (cause instanceof SokkerApiHttp.HttpStatusException) {
+			SokkerApiHttp.HttpStatusException http = (SokkerApiHttp.HttpStatusException) cause;
+			String body = http.getResponseBody();
+			if (body == null || body.trim().isEmpty()) body = "(empty response)";
+			if (body.length() > 1500) body = body.substring(0, 1500) + " [truncated]";
+			return "Sokker API error (HTTP " + http.getStatusCode() + "): " + body;
+		}
+		if (cause instanceof FailingHttpStatusCodeException) {
+			FailingHttpStatusCodeException http = (FailingHttpStatusCodeException) cause;
+			return "Sokker returned HTTP " + http.getStatusCode() + ": " + safeMessage(http.getMessage());
+		}
+		if (cause instanceof IOException) {
+			return "Sokker communication error: " + safeMessage(cause.getMessage());
+		}
+		if (cause instanceof LoginException) {
+			return safeMessage(cause.getMessage());
+		}
+		return "Sokker update failed (" + cause.getClass().getSimpleName() + "): "
+				+ safeMessage(cause.getMessage());
+	}
+
+	private static String safeMessage(String message) {
+		if (message == null || message.trim().isEmpty()) return "No additional details";
+		String safe = message.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\\\s*[:=]\\\\s*)[^,;\\\\s]+", "$1$2[redacted]");
+		return safe.length() > 1500 ? safe.substring(0, 1500) + " [truncated]" : safe;
 	}
 
 	/**
