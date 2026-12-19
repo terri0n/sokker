@@ -80,11 +80,14 @@ public final class SokkerXmlCompat {
 	 */
 	public static XmlPage getMatchesXmlPage(WebClient navegador, int tid, int lastUpdatedTrainingWeek,
 			int currentTrainingWeek) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
-		if (lastUpdatedTrainingWeek < 0 || currentTrainingWeek < lastUpdatedTrainingWeek) {
+		if (lastUpdatedTrainingWeek < 0 || currentTrainingWeek < -1) {
 			throw new IOException("Invalid training match week range: " + lastUpdatedTrainingWeek
 					+ " to " + currentTrainingWeek);
 		}
 		String url = AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml";
+		if (currentTrainingWeek < lastUpdatedTrainingWeek) {
+			return SokkerXmlPageFactory.create(navegador, "<matches></matches>", url);
+		}
 		String xml = obtenerPartidosXml(navegador, tid, Integer.valueOf(lastUpdatedTrainingWeek - 1),
 				Integer.valueOf(currentTrainingWeek + 1));
 		return SokkerXmlPageFactory.create(navegador, xml, url);
