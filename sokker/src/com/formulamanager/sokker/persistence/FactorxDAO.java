@@ -56,16 +56,18 @@ public final class FactorxDAO {
         }
     }
 
-    public List<JugadorFactorX> loadPlayers(TIPO_FACTORX scope,int edition,boolean current) throws SQLException {
+    public List<JugadorFactorX> loadPlayers(TIPO_FACTORX scope,Integer edition,boolean current) throws SQLException {
+        if (!current && edition == null) return new ArrayList<JugadorFactorX>();
+        int effectiveEdition = current ? 0 : edition.intValue();
         String recordType=current?"CURRENT":"HISTORY";
         try(Connection connection=database.openConnection();
             PreparedStatement statement=connection.prepareStatement(
                 "SELECT * FROM factorx_player WHERE scope=? AND record_type=? AND edition=? AND snapshot_round=0 " +
                 "AND ((scope='senior' AND age>=21) OR (scope<>'senior' AND age<21)) ORDER BY pid")) {
-            statement.setString(1,scope.name()); statement.setString(2,recordType); statement.setInt(3,current?0:edition);
+            statement.setString(1,scope.name()); statement.setString(2,recordType); statement.setInt(3,effectiveEdition);
             List<JugadorFactorX> players=new ArrayList<JugadorFactorX>();
             try(ResultSet result=statement.executeQuery()) {
-                while(result.next()) players.add(readPlayer(result,current?edition:edition));
+                while(result.next()) players.add(readPlayer(result,effectiveEdition));
             }
             return players;
         }
