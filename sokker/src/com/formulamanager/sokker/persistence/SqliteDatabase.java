@@ -20,9 +20,9 @@ import java.util.Enumeration;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int ASISTENTE_SCHEMA_VERSION = 4;
+    private static final int ASISTENTE_SCHEMA_VERSION = 5;
     private static final int FACTORX_SCHEMA_VERSION = 2;
-    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair";
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
     private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
@@ -368,40 +368,31 @@ public final class SqliteDatabase {
                     "updated_at INTEGER NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS player_group (" +
                     "group_id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                    "user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE," +
-                    "code TEXT," +
-                    "name TEXT NOT NULL," +
-                    "sort_order INTEGER NOT NULL," +
-                    "CHECK ((user_id IS NULL AND code IS NOT NULL) OR (user_id IS NOT NULL AND code IS NULL)))");
+                    "tid INTEGER CHECK(tid IS NULL OR tid>0)," +
+                    "code TEXT,name TEXT NOT NULL,sort_order INTEGER NOT NULL," +
+                    "CHECK ((tid IS NULL AND code IS NOT NULL) OR (tid IS NOT NULL AND code IS NULL)))");
             statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_default_code " +
-                    "ON player_group(code) WHERE user_id IS NULL");
-            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_user_name " +
-                    "ON player_group(user_id, lower(name)) WHERE user_id IS NOT NULL");
+                    "ON player_group(code) WHERE tid IS NULL");
+            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_team_name " +
+                    "ON player_group(tid,lower(name)) WHERE tid IS NOT NULL");
             statement.execute("CREATE TABLE IF NOT EXISTS player_group_assignment (" +
-                    "user_id INTEGER REFERENCES app_user(user_id) ON DELETE CASCADE," +
-                    "tid INTEGER NOT NULL CHECK (tid > 0)," +
-                    "pid INTEGER NOT NULL CHECK (pid > 0)," +
-                    "group_id INTEGER NOT NULL REFERENCES player_group(group_id) ON DELETE CASCADE)");
-            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_assignment_default " +
-                    "ON player_group_assignment(tid, pid) WHERE user_id IS NULL");
-            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_assignment_user " +
-                    "ON player_group_assignment(user_id, tid, pid) WHERE user_id IS NOT NULL");
+                    "tid INTEGER NOT NULL CHECK(tid>0),pid INTEGER NOT NULL CHECK(pid>0)," +
+                    "group_id INTEGER NOT NULL REFERENCES player_group(group_id) ON DELETE CASCADE," +
+                    "PRIMARY KEY(tid,pid))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_player_group_assignment_group " +
                     "ON player_group_assignment(group_id)");
-            // Recreate these triggers so an account may assign one of the
-            // shared built-in groups to itself without changing the shared row.
-            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_insert");
-            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_owner_update");
-            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_insert " +
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_team_insert");
+            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_team_update");
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_team_insert " +
                     "BEFORE INSERT ON player_group_assignment " +
                     "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
-                    "AND (g.user_id IS NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
-                    "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
-            statement.execute("CREATE TRIGGER trg_player_group_assignment_owner_update " +
-                    "BEFORE UPDATE OF user_id, group_id ON player_group_assignment " +
+                    "AND (g.tid IS NULL OR g.tid=NEW.tid)) " +
+                    "BEGIN SELECT RAISE(ABORT, 'player group team mismatch'); END");
+            statement.execute("CREATE TRIGGER trg_player_group_assignment_team_update " +
+                    "BEFORE UPDATE OF tid,group_id ON player_group_assignment " +
                     "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
-                    "AND (g.user_id=NEW.user_id OR (g.user_id IS NULL AND NEW.user_id IS NOT NULL))) " +
-                    "BEGIN SELECT RAISE(ABORT, 'player group owner mismatch'); END");
+                    "AND (g.tid IS NULL OR g.tid=NEW.tid)) " +
+                    "BEGIN SELECT RAISE(ABORT, 'player group team mismatch'); END");
         }
         String[][] defaults = {
             {"GK", "common.goalkeepers", "1"},
@@ -412,7 +403,7 @@ public final class SqliteDatabase {
             {"OTRA", "common.other_position", "6"}
         };
         try (java.sql.PreparedStatement insert = connection.prepareStatement(
-                "INSERT OR IGNORE INTO player_group(user_id,code,name,sort_order) VALUES(NULL,?,?,?)")) {
+                "INSERT OR IGNORE INTO player_group(tid,code,name,sort_order) VALUES(NULL,?,?,?)")) {
             for (String[] group : defaults) {
                 insert.setString(1, group[0]);
                 insert.setString(2, group[1]);
