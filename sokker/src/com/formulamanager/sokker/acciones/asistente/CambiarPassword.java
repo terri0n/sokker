@@ -49,8 +49,10 @@ public class CambiarPassword extends SERVLET_ASISTENTE {
 		String mensaje = "";
 		
 		if (!Util.getBoolean(request, "confirmed")) {
-			throw new RuntimeException("Login not confirmed");
-		} else {
+            FlashMessage.error(request, "/asistente", "Login not confirmed");
+            response.sendRedirect(request.getContextPath() + "/asistente");
+            return;
+        } else {
 			String login = request.getParameter("login").replace("\\", "").replace("/", "").trim().toLowerCase();
 			String ilogin = request.getParameter("ilogin");
 			String ipassword = request.getParameter("ipassword");
