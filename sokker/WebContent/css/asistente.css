@@ -1021,11 +1021,6 @@ body.page-selection {
 
 /* El documento completo conserva el scroll vertical. La tabla dispone
  * únicamente de desplazamiento horizontal en su propio contenedor. */
-html {
-	height: auto;
-	min-height: 100%;
-}
-
 body.page-assistant {
 	min-height: 100vh;
 	overflow: visible;
