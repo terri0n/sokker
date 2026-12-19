@@ -762,7 +762,7 @@ body.page-selection {
 
 /* En vista compacta, reduce la separación entre los bloques laterales. */
 .page-assistant.compact-tables #menu > .menu {
-	margin-bottom: 3px;
+	margin-bottom: 11px;
 }
 
 /* El icono de cálculo conserva el acabado rosa incluso frente a estilos globales. */
@@ -1325,7 +1325,7 @@ body.page-selection {
 	}
 	.page-assistant .assistant-content,
 	.page-selection .assistant-content {
-		padding: 12px;
+		padding: 4px 9px 16px;
 		border-radius: 12px;
 	}
 }
