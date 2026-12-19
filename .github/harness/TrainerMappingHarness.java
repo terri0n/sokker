@@ -32,6 +32,39 @@ public final class TrainerMappingHarness {
         require(realXml.contains("<skillCoach>15</skillCoach>"),
                 "The explicit coach skill must be mapped to the legacy zero-based scale");
 
+        // Exact /api/trainer sample supplied from a live Sokker response.
+        // It covers all five real trainers, including averagePercent rounding
+        // at 92.5 and the different skill values seen in the response.
+        List<String> liveXml = new ArrayList<String>();
+        Map<String, Object> liveResponse = new LinkedHashMap<String, Object>();
+        List<Object> liveTrainers = new ArrayList<Object>();
+        liveTrainers.add(trainer("assistant", 90, 15,
+                new int[] {16, 16, 16, 14, 14, 16, 16, 15},
+                new int[] {94, 94, 94, 82, 82, 94, 94, 88}));
+        liveTrainers.add(trainer("junior", 93, 15,
+                new int[] {16, 15, 16, 16, 16, 16, 15, 16},
+                new int[] {94, 88, 94, 94, 94, 94, 88, 94}));
+        liveTrainers.add(trainer("assistant", 92, 15,
+                new int[] {16, 16, 16, 15, 16, 16, 15, 15},
+                new int[] {94, 94, 94, 88, 94, 94, 88, 88}));
+        liveTrainers.add(trainer("assistant", 90, 15,
+                new int[] {16, 16, 15, 16, 13, 16, 16, 15},
+                new int[] {94, 94, 88, 94, 76, 94, 94, 88}));
+        liveTrainers.add(trainer("first", 90, 15,
+                new int[] {16, 16, 16, 16, 10, 16, 16, 16},
+                new int[] {94, 94, 94, 94, 59, 94, 94, 94}));
+        liveResponse.put("trainers", liveTrainers);
+        String liveXmlResponse = SokkerTrainerMapping.buildXml(liveResponse);
+        require(count(liveXmlResponse, "<trainer>") == 5,
+                "All five trainers from the real Sokker response must be mapped");
+        require(liveXmlResponse.contains("<job>2</job>")
+                        && liveXmlResponse.contains("<job>3</job>")
+                        && liveXmlResponse.contains("<job>1</job>"),
+                "Real Sokker assignment codes must map to the legacy trainer roles");
+        require(liveXmlResponse.contains("<skillKeeper>9</skillKeeper>")
+                        && liveXmlResponse.contains("<skillPace>14</skillPace>"),
+                "Real Sokker skill values must be converted individually");
+
         require(SokkerTrainerMapping.buildXml(response("assistant", 50, 9)).contains("<job>2</job>"),
                 "Known assistant mapping failed");
         require(SokkerTrainerMapping.buildXml(response("junior", 50, 9)).contains("<job>3</job>"),
@@ -117,6 +150,17 @@ public final class TrainerMappingHarness {
     }
 
     private static Map<String, Object> trainer(String assignment, int averagePercent, int coachValue) {
+        int[] levels = new int[SKILLS.length];
+        int[] percentages = new int[SKILLS.length];
+        for (int i = 0; i < SKILLS.length; i++) {
+            levels[i] = 9;
+            percentages[i] = 50;
+        }
+        return trainer(assignment, averagePercent, coachValue, levels, percentages);
+    }
+
+    private static Map<String, Object> trainer(String assignment, int averagePercent, int coachValue,
+            int[] levels, int[] percentages) {
         Map<String, Object> trainer = new LinkedHashMap<String, Object>();
         Map<String, Object> info = new LinkedHashMap<String, Object>();
         Map<String, Object> assignmentMap = new LinkedHashMap<String, Object>();
@@ -129,20 +173,30 @@ public final class TrainerMappingHarness {
             info.put("assignment", null);
         }
 
-        for (String skill : SKILLS) {
+        for (int i = 0; i < SKILLS.length; i++) {
             Map<String, Object> value = new LinkedHashMap<String, Object>();
-            value.put("value", Integer.valueOf(9));
-            value.put("percent", Integer.valueOf(50));
-            skills.put(skill, value);
+            value.put("value", Integer.valueOf(levels[i]));
+            value.put("percent", Integer.valueOf(percentages[i]));
+            skills.put(SKILLS[i], value);
         }
         Map<String, Object> coach = new LinkedHashMap<String, Object>();
         coach.put("value", Integer.valueOf(coachValue));
-        coach.put("percent", Integer.valueOf(50));
+        coach.put("percent", Integer.valueOf(88));
         skills.put("coach", coach);
         skills.put("averagePercent", Integer.valueOf(averagePercent));
         info.put("skills", skills);
         trainer.put("info", info);
         return trainer;
+    }
+
+    private static int count(String value, String token) {
+        int result = 0;
+        int index = 0;
+        while ((index = value.indexOf(token, index)) >= 0) {
+            result++;
+            index += token.length();
+        }
+        return result;
     }
 
     private static void require(boolean condition, String message) {
