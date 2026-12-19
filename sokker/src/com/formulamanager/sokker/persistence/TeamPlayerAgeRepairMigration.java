@@ -50,7 +50,7 @@ final class TeamPlayerAgeRepairMigration {
                 if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 if (!TeamPlayerIdentityMigration.hasIdentityProtection(connection))
-                    throw new SQLException("SQLite v4 schema is missing the team-player identity constraint");
+                    throw new SQLException("SQLite v" + version + " schema is missing the team-player identity constraint");
                 return -1;
             }
             if (version != OLD_VERSION)
