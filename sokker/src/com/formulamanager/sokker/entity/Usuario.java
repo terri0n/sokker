@@ -463,8 +463,13 @@ public class Usuario {
 		if (tipo == null || entrenador == null) {
 			return null;
 		} else {
-			boolean ok = entrenador.getValor_habilidad(tipo) == 16;
-			return (ok ? "" : "<span title='" + Util.getTexto(locale, "messages.coach_below_16") + "' class='warning'>") + Util.getTexto(locale, "skills." + tipo.getIngles()) + (ok ? "" : " <i class='fa-solid fa-triangle-exclamation'></i></span>");
+			Integer habilidadEntrenador = entrenador.getValor_habilidad(tipo);
+			boolean porDebajoDelMaximo = habilidadEntrenador != null && habilidadEntrenador.intValue() < 16;
+			String nombreHabilidad = Util.getTexto(locale, "skills." + tipo.getIngles());
+			String aviso = Util.getTexto(locale, "messages.coach_skill_below_16", nombreHabilidad);
+			return (porDebajoDelMaximo ? "<span title='" + aviso + "' class='warning'>" : "")
+					+ nombreHabilidad
+					+ (porDebajoDelMaximo ? " <i class='fa-solid fa-triangle-exclamation'></i></span>" : "");
 		}
 	}
 	
