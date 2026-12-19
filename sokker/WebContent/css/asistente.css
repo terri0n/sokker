@@ -612,7 +612,7 @@ tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 	text-shadow: -1.2px 0px white, 0px 1.2px white, 1.2px 0px white, 0px -1.2px white, 2.2px 2.2px black;
 }
 .borde-morado {
-	text-shadow: -2px 0px purple, 0px 2px purple, 2px 0px purple, 0px -2px purple, -2px -2px purple, 2px 2px purple, 2px -2px purple, -2px 2px purple;
+	text-shadow: -2px 0px #c2185b, 0px 2px #c2185b, 2px 0px #c2185b, 0px -2px #c2185b, -2px -2px #c2185b, 2px 2px #c2185b, 2px -2px #c2185b, -2px 2px #c2185b;
 }
 .borde-negro {
 	text-shadow: -1.5px 0px black, 0px 1.5px black, 1.5px 0px black, 0px -1.5px black, -1.5px -1.5px black, 1.5px 1.5px black, 1.5px -1.5px black, -1.5px 1.5px black;
