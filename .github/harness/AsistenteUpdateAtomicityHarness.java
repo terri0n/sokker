@@ -93,6 +93,10 @@ public final class AsistenteUpdateAtomicityHarness {
                                 Collections.<Integer, String>emptyMap(), new Properties()), userVersion);
             } catch (SQLException expected) {
                 teamConflictRejected = true;
+                require(expected.getMessage().contains("during checking current player records"),
+                        "A failed transaction must identify the operation phase");
+                require(expected.getCause() instanceof SQLException,
+                        "A failed transaction must preserve the original SQL cause");
             }
             require(teamConflictRejected, "A stale update overwrote concurrent team changes");
             require(players.loadRelational(123, "PLAYER").equals(concurrentPlayers),
