@@ -2716,4 +2716,5 @@ System.out.println("OK");
 				throw new RuntimeException("Error reading trainers: " + e.getMessage(), e);
 			}
 		}
-	}}
+	}
+}
