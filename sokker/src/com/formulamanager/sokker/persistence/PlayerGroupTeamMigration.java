@@ -375,7 +375,7 @@ final class PlayerGroupTeamMigration {
                      "WHERE g.user_id IS NOT NULL AND (u.user_type<>'ACCOUNT' OR " +
                      "(a.user_id IS NULL OR (NOT (a.club_tid IS NOT NULL AND TRIM(a.club_tid)<>'' " +
                      "AND CAST(a.club_tid AS INTEGER)>0) AND NOT EXISTS " +
-                     "(SELECT 1 FROM player_group_assignment pa WHERE pa.group_id=g.group_id))) LIMIT 1")) {
+                     "(SELECT 1 FROM player_group_assignment pa WHERE pa.group_id=g.group_id)))) LIMIT 1")) {
             if (r.next()) throw new SQLException("Cannot migrate player group " + r.getInt(1)
                     + " owned by " + r.getString(2) + ": it has no resolvable team");
         }
