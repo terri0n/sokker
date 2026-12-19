@@ -611,3 +611,13 @@ body.page-assistant {
 .page-assistant #jugadores tr.impar td.habilidad {
   background-color: #c8deef;
 }
+
+
+/* El icono de proyección es un botón, pero conserva su color rosa propio.
+   Esta hoja se carga después de asistente.css y debe prevalecer sobre
+   la regla general de color de .boton, también en hover. */
+.page-assistant .boton.borde-morado,
+.page-assistant .boton.borde-morado:hover {
+  color: #f8bbd0 !important;
+  -webkit-text-fill-color: #f8bbd0 !important;
+}
