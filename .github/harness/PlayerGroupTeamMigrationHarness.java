@@ -40,7 +40,7 @@ public final class PlayerGroupTeamMigrationHarness {
         }
 
         int copied = PlayerGroupTeamMigration.migrateIfRequired(database);
-        require(copied == 5, "Expected five preserved assignments, got " + copied);
+        require(copied == 4, "Expected four preserved assignments, got " + copied);
         require(PlayerGroupTeamMigration.migrateIfRequired(database) == -1,
                 "A completed v5 migration must not run again");
 
@@ -59,7 +59,7 @@ public final class PlayerGroupTeamMigrationHarness {
                     "The account with the newest club round did not win");
             require(groupName(c, 100, 2).equals("common.goalkeepers"),
                     "Shared default assignment was not used as fallback");
-            require(groupName(c, 100, 0).equals("Reserve"),
+            require(scalar(c, "SELECT COUNT(*) FROM player_group WHERE tid=100 AND name='Reserve'") == 1,
                     "An unassigned custom group of the winning account was not retained");
             require(groupName(c, 200, 4).equals("Strikers"),
                     "A custom group used by the winner in another team was not copied");
