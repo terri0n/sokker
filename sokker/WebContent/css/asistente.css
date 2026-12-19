@@ -739,7 +739,7 @@ body.page-selection {
 	box-sizing: border-box;
 	display: flex;
 	align-items: flex-start;
-	gap: 22px;
+	gap: 8px;
 	width: 100%;
 	max-width: 1680px;
 	margin: 0 auto;
@@ -762,7 +762,7 @@ body.page-selection {
 
 /* En vista compacta, reduce la separación entre los bloques laterales. */
 .page-assistant.compact-tables #menu > .menu {
-	margin-bottom: 11px;
+	margin-bottom: 4px;
 }
 
 /* El icono de cálculo conserva el acabado rosa incluso frente a estilos globales. */
