@@ -1016,7 +1016,10 @@ body.page-selection {
 .page-selection .assistant-content {
 	width: 100%;
 	max-width: 1500px;
-	overflow-x: auto;
+	/* El desplazamiento horizontal pertenece al documento, no a la tarjeta
+	 * que contiene la tabla. Así el usuario puede desplazar y aplicar zoom
+	 * sobre la página completa en pantallas estrechas. */
+	overflow: visible;
 }
 
 /* El documento completo conserva el scroll vertical. La tabla dispone
