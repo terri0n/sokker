@@ -60,8 +60,10 @@ public class SETE extends HttpServlet {
 			request.getSession().setAttribute("tacticas", tacticas);
 
 			if (!Util.getBoolean(request, "confirmed")) {
-				throw new RuntimeException("Login not confirmed");
-			} else {
+                FlashMessage.error(request, "/sete", "Login not confirmed");
+                response.sendRedirect(request.getContextPath() + "/sete");
+                return;
+            } else {
 				String ilogin = request.getParameter("ilogin");
 				String ipassword = request.getParameter("ipassword");
 
