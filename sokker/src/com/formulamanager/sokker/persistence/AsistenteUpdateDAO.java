@@ -45,15 +45,25 @@ public final class AsistenteUpdateDAO {
                 || typedCurrentJuniors == null || typedHistoricalJuniors == null) {
             throw new IllegalArgumentException("All expected and updated team datasets are required");
         }
+
+        String phase = "opening transaction";
         try (Connection connection = database.openConnection()) {
-            connection.setAutoCommit(false);
             try {
+                connection.setAutoCommit(false);
+
+                phase = "checking current player records";
                 assertRelationalUnchanged(connection, tid, "PLAYER", expectedTypedCurrentPlayers);
+                phase = "checking historical player records";
                 assertRelationalUnchanged(connection, tid, "PLAYER_HISTORY", expectedTypedHistoricalPlayers);
+                phase = "checking current junior records";
                 assertRelationalUnchanged(connection, tid, "JUVENILE", expectedTypedCurrentJuniors);
+                phase = "checking historical junior records";
                 assertRelationalUnchanged(connection, tid, "JUVENILE_HISTORY", expectedTypedHistoricalJuniors);
+                phase = "checking transfer rounds";
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
+                phase = "checking transfer seller TIDs";
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
+                phase = "checking account version";
                 assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
                 Map<Integer, TeamPlayerRecord> safeCurrentPlayers =
@@ -62,38 +72,59 @@ public final class AsistenteUpdateDAO {
                 Map<Integer, TeamPlayerRecord> safeHistoricalPlayers =
                         preserveClosedPlayerSnapshots(typedHistoricalPlayers, expectedTypedCurrentPlayers,
                                 expectedTypedHistoricalPlayers, lastUpdatedRound);
+
+                phase = "saving transfer provenance";
                 players.saveTransferProvenanceWithinTransaction(connection, tid,
                         transferRounds, transferSellerTids, true);
+                phase = "reconciling current players";
                 players.reconcileRecordTypeWithinTransaction(connection, tid, "PLAYER", "PLAYER_HISTORY",
                         expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
                         safeCurrentPlayers, safeHistoricalPlayers);
+                phase = "reconciling historical players";
                 players.reconcileRecordTypeWithinTransaction(connection, tid, "PLAYER_HISTORY", "PLAYER",
                         expectedTypedHistoricalPlayers, expectedTypedCurrentPlayers,
                         safeHistoricalPlayers, safeCurrentPlayers);
+                phase = "reconciling current juniors";
                 players.reconcileRecordTypeWithinTransaction(connection, tid, "JUVENILE", "JUVENILE_HISTORY",
                         expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
                         typedCurrentJuniors, typedHistoricalJuniors);
+                phase = "reconciling historical juniors";
                 players.reconcileRecordTypeWithinTransaction(connection, tid, "JUVENILE_HISTORY", "JUVENILE",
                         expectedTypedHistoricalJuniors, expectedTypedCurrentJuniors,
                         typedHistoricalJuniors, typedCurrentJuniors);
+                phase = "saving current player snapshots";
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER",
                         safeCurrentPlayers, lastUpdatedRound);
+                phase = "saving historical player snapshots";
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "PLAYER_HISTORY",
                         safeHistoricalPlayers, lastUpdatedRound);
+                phase = "saving current junior snapshots";
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "JUVENILE",
                         typedCurrentJuniors, lastUpdatedRound);
+                phase = "saving historical junior snapshots";
                 players.saveTrainingSnapshotsWithinTransaction(connection, tid, "JUVENILE_HISTORY",
                         typedHistoricalJuniors, lastUpdatedRound);
+                phase = "cleaning transfer provenance";
                 players.cleanupTransferProvenanceWithinTransaction(connection, tid);
+                phase = "saving account data";
                 users.saveWithinTransaction(connection, user);
+
+                phase = "committing transaction";
                 connection.commit();
             } catch (Exception e) {
-                connection.rollback();
-                if (e instanceof SQLException) throw (SQLException)e;
-                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
-                throw new SQLException("Cannot commit typed Asistente update for tid " + tid, e);
-            } finally {
-                connection.setAutoCommit(true);
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    // Preserve the operation that failed; rollback failure is
+                    // secondary diagnostic information and must not mask it.
+                    e.addSuppressed(rollbackError);
+                }
+                String detail = "Cannot commit typed Asistente update for tid " + tid
+                        + " during " + phase + ": " + e.getMessage();
+                if (e instanceof IllegalArgumentException) {
+                    throw new IllegalArgumentException(detail, e);
+                }
+                throw new SQLException(detail, e);
             }
         }
     }
