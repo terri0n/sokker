@@ -100,8 +100,7 @@ public class Actualizar extends SERVLET_ASISTENTE {
 						}
 					};
 				} catch (FailingHttpStatusCodeException e) {
-						FlashMessage.error(request, "/asistente",
-								Util.getTexto(request.getLocale().getLanguage(), "messages.update_error"));
+						FlashMessage.error(request, "/asistente", getUpdateErrorMessage(e));
 						mensaje[0] = "";
 						e.printStackTrace();
 					}
