@@ -9,8 +9,8 @@ import com.gargoylesoftware.htmlunit.WebClient;
 import com.gargoylesoftware.htmlunit.xml.XmlPage;
 
 /**
- * Adapta exclusivamente la respuesta de /api/trainer al formato XML interno
- * que todavía consume AsistenteBO. No solicita ni utiliza endpoints XML.
+ * Adapta /api/trainer al XML mínimo que todavía consume AsistenteBO.
+ * Si el JSON no cumple el contrato, el error se propaga: no se consulta XML.
  */
 public final class SokkerTrainerXmlCompat {
     private SokkerTrainerXmlCompat() {}

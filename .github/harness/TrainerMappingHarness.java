@@ -14,12 +14,13 @@ public final class TrainerMappingHarness {
     private TrainerMappingHarness() {}
 
     public static void main(String[] args) throws Exception {
-        String first = SokkerTrainerMapping.buildXml(response("first", 50));
-        require(first != null && first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
+        String first = SokkerTrainerMapping.buildXml(response("first", 50, 9));
+        require(first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
                 "Known first-coach mapping failed");
 
-        // Real /api/trainer values: level and percentage are independent.
-        Object realTrainer = response("assistant", 90);
+        // Skill values and percentages are separate API fields. The legacy
+        // XML needs the skill value, not the percentage.
+        Object realTrainer = response("assistant", 90, 10);
         Map<?, ?> realRoot = (Map<?, ?>) realTrainer;
         List<?> realTrainers = (List<?>) realRoot.get("trainers");
         Map<?, ?> realTrainerMap = (Map<?, ?>) realTrainers.get(0);
@@ -36,30 +37,53 @@ public final class TrainerMappingHarness {
         String realXml = SokkerTrainerMapping.buildXml(realTrainer);
         require(realXml.contains("<skillStamina>16</skillStamina>"),
                 "A real trainer skill value=16, percent=94 must be accepted");
+        require(realXml.contains("<skillCoach>9</skillCoach>"),
+                "The explicit coach skill must be mapped to the legacy zero-based scale");
 
-        String assistant = SokkerTrainerMapping.buildXml(response("assistant", 50));
-        require(assistant != null && assistant.contains("<job>2</job>"),
+        require(SokkerTrainerMapping.buildXml(response("assistant", 50, 9)).contains("<job>2</job>"),
                 "Known assistant mapping failed");
-
-        String junior = SokkerTrainerMapping.buildXml(response("junior", 50));
-        require(junior != null && junior.contains("<job>3</job>"),
+        require(SokkerTrainerMapping.buildXml(response("junior", 50, 9)).contains("<job>3</job>"),
                 "Known junior-coach mapping failed");
-
-        String jobless = SokkerTrainerMapping.buildXml(response("jobless", 50));
-        require(jobless != null && jobless.contains("<job>4</job>"),
+        require(SokkerTrainerMapping.buildXml(response("jobless", 50, 9)).contains("<job>4</job>"),
                 "Known jobless-coach mapping failed");
-
-        String noAssignment = SokkerTrainerMapping.buildXml(response(null, 50));
-        require(noAssignment != null && noAssignment.contains("<job>4</job>"),
+        require(SokkerTrainerMapping.buildXml(response(null, 50, 9)).contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        expectMappingFailure(response("unassigned", 50), "Unknown assignment must fail without XML fallback");
-        expectMappingFailure(response("first", 60), "Incoherent averagePercent must fail without XML fallback");
+        // averagePercent can be close to a level boundary; it must not be
+        // used to infer skillCoach when Sokker already supplies skills.coach.
+        Object boundaryResponse = response("first", 56, 9);
+        Map<?, ?> boundaryRoot = (Map<?, ?>) boundaryResponse;
+        Map<?, ?> boundaryTrainer = (Map<?, ?>) ((List<?>) boundaryRoot.get("trainers")).get(0);
+        Map<?, ?> boundaryInfo = (Map<?, ?>) boundaryTrainer.get("info");
+        Map<?, ?> boundarySkills = (Map<?, ?>) boundaryInfo.get("skills");
+        for (int i = 0; i < SKILLS.length; i++) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> skill = (Map<String, Object>) boundarySkills.get(SKILLS[i]);
+            skill.put("percent", Integer.valueOf(i == 0 ? 60 : 56));
+        }
+        String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
+        require(boundary.contains("<skillCoach>8</skillCoach>"),
+                "Coach level must come from the explicit API coach skill, not rounded averages");
+
+        expectMappingFailure(response("unassigned", 50, 9),
+                "Unknown assignment must fail explicitly");
+        expectMappingFailure(response("first", 50, 0),
+                "Invalid explicit coach skill must fail explicitly");
+
+        Object invalidSkill = response("first", 50, 9);
+        Map<?, ?> invalidRoot = (Map<?, ?>) invalidSkill;
+        Map<?, ?> invalidTrainer = (Map<?, ?>) ((List<?>) invalidRoot.get("trainers")).get(0);
+        Map<?, ?> invalidInfo = (Map<?, ?>) invalidTrainer.get("info");
+        Map<?, ?> invalidSkills = (Map<?, ?>) invalidInfo.get("skills");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> stamina = (Map<String, Object>) invalidSkills.get("stamina");
+        stamina.put("value", Integer.valueOf(0));
+        expectMappingFailure(invalidSkill, "Invalid trainer skill value must fail explicitly");
 
         Map<String, Object> empty = new LinkedHashMap<String, Object>();
         empty.put("trainers", new ArrayList<Object>());
         require("<trainers></trainers>".equals(SokkerTrainerMapping.buildXml(empty)),
-                "An explicitly empty trainers array must be interpreted as an empty list");
+                "An explicitly empty trainers array must be preserved");
     }
 
     private static void expectMappingFailure(Object response, String message) throws Exception {
@@ -72,15 +96,15 @@ public final class TrainerMappingHarness {
         }
     }
 
-    private static Map<String, Object> response(String assignment, int averagePercent) {
+    private static Map<String, Object> response(String assignment, int averagePercent, int coachValue) {
         Map<String, Object> response = new LinkedHashMap<String, Object>();
         List<Object> trainers = new ArrayList<Object>();
-        trainers.add(trainer(assignment, averagePercent));
+        trainers.add(trainer(assignment, averagePercent, coachValue));
         response.put("trainers", trainers);
         return response;
     }
 
-    private static Map<String, Object> trainer(String assignment, int averagePercent) {
+    private static Map<String, Object> trainer(String assignment, int averagePercent, int coachValue) {
         Map<String, Object> trainer = new LinkedHashMap<String, Object>();
         Map<String, Object> info = new LinkedHashMap<String, Object>();
         Map<String, Object> assignmentMap = new LinkedHashMap<String, Object>();
@@ -99,6 +123,10 @@ public final class TrainerMappingHarness {
             value.put("percent", Integer.valueOf(50));
             skills.put(skill, value);
         }
+        Map<String, Object> coach = new LinkedHashMap<String, Object>();
+        coach.put("value", Integer.valueOf(coachValue));
+        coach.put("percent", Integer.valueOf(50));
+        skills.put("coach", coach);
         skills.put("averagePercent", Integer.valueOf(averagePercent));
         info.put("skills", skills);
         trainer.put("info", info);
@@ -106,8 +134,6 @@ public final class TrainerMappingHarness {
     }
 
     private static void require(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
+        if (!condition) throw new AssertionError(message);
     }
 }

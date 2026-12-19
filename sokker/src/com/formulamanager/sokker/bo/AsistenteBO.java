@@ -1573,7 +1573,7 @@ if (nuevo.getLesion() > 0) {
                     jornada_anterior, userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
-				throw new IOException("Could not commit the complete team update for team " + tid, e);
+				throw new IOException("Could not commit the complete team update for team " + tid + ": " + e.getMessage(), e);
 			}
 		}
 		
@@ -2687,7 +2687,7 @@ System.out.println("OK");
 					}
 				}
 			} catch (Exception e) {
-				throw new RuntimeException("Error reading trainers", e);
+				throw new RuntimeException("Error reading trainers: " + e.getMessage(), e);
 			}
 		}
 	}
