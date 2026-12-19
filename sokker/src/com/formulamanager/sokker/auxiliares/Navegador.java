@@ -120,8 +120,33 @@ public abstract class Navegador {
 
 		String respuesta = navegador.getPage(peticion).getWebResponse().getContentAsString().trim();
 		if (!respuesta.startsWith("OK")) {
-			throw new LoginException("Could not open the Sokker XML session: " + respuesta);
+			throw new LoginException(describir_error_login_xml(respuesta));
 		}
+	}
+
+	/**
+	 * Error codes documented by Sokker's XML interface at /xmlinfo.
+	 * These codes belong to XML-session authentication and must not be
+	 * confused with numeric errors returned by /api/auth/login.
+	 */
+	static String describir_error_login_xml(String respuesta) {
+		java.util.regex.Matcher matcher = java.util.regex.Pattern
+				.compile("FAILED\\s+errorno\\s*=\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE)
+				.matcher(respuesta == null ? "" : respuesta);
+		if (!matcher.find()) {
+			return "Could not open the Sokker XML session: " + (respuesta == null || respuesta.isEmpty() ? "(empty response)" : respuesta);
+		}
+		String code = matcher.group(1);
+		String reason;
+		switch (code) {
+		case "1": reason = "bad password"; break;
+		case "3": reason = "user has no team"; break;
+		case "4": reason = "user is banned"; break;
+		case "5": reason = "user is bankrupt"; break;
+		default: reason = "unknown authentication error"; break;
+		}
+		return "Could not open the Sokker XML session (error " + code + ": " + reason + ")";
+	}
 	}
 
 	public static BrowserVersion createBrowserVersion() {
