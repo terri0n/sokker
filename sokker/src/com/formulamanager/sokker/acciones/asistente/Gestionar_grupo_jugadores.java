@@ -12,7 +12,7 @@ import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Usuario;
 
-/** Creates, renames and deletes account-owned Assistant player groups. */
+/** Creates, renames and deletes team-owned Assistant player groups. */
 @WebServlet("/asistente/gestionar_grupo_jugadores")
 public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
     private static final long serialVersionUID = 1L;
@@ -26,13 +26,13 @@ public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
             String operacion = request.getParameter("operacion");
             try {
                 if ("crear".equals(operacion)) {
-                    GrupoJugadorDAO.crearGrupo(usuario.getLogin(), request.getParameter("nombre"));
+                    GrupoJugadorDAO.crearGrupo(requireTeamId(usuario), request.getParameter("nombre"));
                 } else if ("renombrar".equals(operacion)) {
-                    GrupoJugadorDAO.renombrarGrupo(usuario.getLogin(),
+                    GrupoJugadorDAO.renombrarGrupo(requireTeamId(usuario),
                             parseGroupId(request.getParameter("groupId")),
                             request.getParameter("nombre"));
                 } else if ("eliminar".equals(operacion)) {
-                    GrupoJugadorDAO.eliminarGrupo(usuario.getLogin(),
+                    GrupoJugadorDAO.eliminarGrupo(requireTeamId(usuario),
                             parseGroupId(request.getParameter("groupId")));
                 } else {
                     throw new ServletException("Unknown player group operation");
@@ -45,6 +45,12 @@ public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
             }
         }
         response.sendRedirect(request.getContextPath() + "/asistente?mensaje=" + mensaje);
+    }
+
+    private static int requireTeamId(Usuario usuario) throws ServletException {
+        Integer tid = usuario == null ? null : usuario.getDef_tid();
+        if (tid == null || tid.intValue() <= 0) throw new ServletException("A valid team is required");
+        return tid.intValue();
     }
 
     private static int parseGroupId(String value) throws ServletException {
