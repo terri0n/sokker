@@ -17,26 +17,18 @@ public final class TrainerMappingHarness {
         String first = SokkerTrainerMapping.buildXml(response("first", 50, 9));
         require(first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
                 "Known first-coach mapping failed");
+        require(first.contains("<skillStamina>7</skillStamina>"),
+                "API skill value must be converted from 1-based to the legacy 0-based scale");
 
-        // The level and percentage are separate parts of each API skill.
-        // The mean of their combined values must agree with the displayed coach level.
         Object realTrainer = response("assistant", 90, 16);
-        Map<?, ?> realRoot = (Map<?, ?>) realTrainer;
-        List<?> realTrainers = (List<?>) realRoot.get("trainers");
-        Map<?, ?> realTrainerMap = (Map<?, ?>) realTrainers.get(0);
-        Map<?, ?> realInfo = (Map<?, ?>) realTrainerMap.get("info");
-        Map<?, ?> realSkills = (Map<?, ?>) realInfo.get("skills");
-        int[] realLevels = {16, 16, 16, 14, 14, 16, 16, 15};
-        int[] realPercentages = {94, 94, 94, 82, 82, 94, 94, 88};
-        for (int i = 0; i < SKILLS.length; i++) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> skill = (Map<String, Object>) realSkills.get(SKILLS[i]);
-            skill.put("value", Integer.valueOf(realLevels[i]));
-            skill.put("percent", Integer.valueOf(realPercentages[i]));
-        }
+        setSkills(realTrainer,
+                new int[] {16, 16, 16, 14, 14, 16, 16, 15},
+                new int[] {94, 94, 94, 82, 82, 94, 94, 88});
         String realXml = SokkerTrainerMapping.buildXml(realTrainer);
-        require(realXml.contains("<skillStamina>16</skillStamina>"),
-                "A real trainer skill value=16, percent=94 must be accepted");
+        require(realXml.contains("<skillStamina>15</skillStamina>"),
+                "A real trainer skill value=16 must be mapped to legacy value=15");
+        require(realXml.contains("<skillPassing>13</skillPassing>"),
+                "A real trainer skill value=14 must be mapped to legacy value=13");
         require(realXml.contains("<skillCoach>15</skillCoach>"),
                 "The explicit coach skill must be mapped to the legacy zero-based scale");
 
@@ -49,37 +41,17 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(response(null, 50, 9)).contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        // The exact mean is 7.565 while the displayed coach level is 8.
-        // Their +/-0.5 ranges overlap, even though truncating independent
-        // percentage-derived values can put them on opposite sides of a boundary.
+        // 56% corresponds to level 8.96. The displayed coach level is 8.
+        // Their +/-0.5 ranges overlap narrowly; comparing integer buckets
+        // independently would incorrectly reject this valid boundary case.
         Object boundaryResponse = response("first", 56, 9);
-        Map<?, ?> boundaryRoot = (Map<?, ?>) boundaryResponse;
-        Map<?, ?> boundaryTrainer = (Map<?, ?>) ((List<?>) boundaryRoot.get("trainers")).get(0);
-        Map<?, ?> boundaryInfo = (Map<?, ?>) boundaryTrainer.get("info");
-        Map<?, ?> boundarySkills = (Map<?, ?>) boundaryInfo.get("skills");
-        for (int i = 0; i < SKILLS.length; i++) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> skill = (Map<String, Object>) boundarySkills.get(SKILLS[i]);
-            skill.put("value", Integer.valueOf(8));
-            skill.put("percent", Integer.valueOf(i == 0 ? 60 : 56));
-        }
+        setAllSkillPercents(boundaryResponse, 56);
         String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
         require(boundary.contains("<skillCoach>8</skillCoach>"),
                 "Overlapping rounding intervals must be accepted");
 
-        // Move the displayed coach level far enough away that the two
-        // intervals no longer intersect: this is a genuinely inconsistent response.
         Object incompatibleResponse = response("first", 56, 11);
-        Map<?, ?> incompatibleRoot = (Map<?, ?>) incompatibleResponse;
-        Map<?, ?> incompatibleTrainer = (Map<?, ?>) ((List<?>) incompatibleRoot.get("trainers")).get(0);
-        Map<?, ?> incompatibleInfo = (Map<?, ?>) incompatibleTrainer.get("info");
-        Map<?, ?> incompatibleSkills = (Map<?, ?>) incompatibleInfo.get("skills");
-        for (int i = 0; i < SKILLS.length; i++) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> skill = (Map<String, Object>) incompatibleSkills.get(SKILLS[i]);
-            skill.put("value", Integer.valueOf(8));
-            skill.put("percent", Integer.valueOf(56));
-        }
+        setAllSkillPercents(incompatibleResponse, 56);
         expectMappingFailure(incompatibleResponse,
                 "Non-overlapping coach and mean ranges must fail explicitly");
 
@@ -89,19 +61,41 @@ public final class TrainerMappingHarness {
                 "Invalid explicit coach skill must fail explicitly");
 
         Object invalidSkill = response("first", 50, 9);
-        Map<?, ?> invalidRoot = (Map<?, ?>) invalidSkill;
-        Map<?, ?> invalidTrainer = (Map<?, ?>) ((List<?>) invalidRoot.get("trainers")).get(0);
-        Map<?, ?> invalidInfo = (Map<?, ?>) invalidTrainer.get("info");
-        Map<?, ?> invalidSkills = (Map<?, ?>) invalidInfo.get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> stamina = (Map<String, Object>) invalidSkills.get("stamina");
-        stamina.put("value", Integer.valueOf(0));
-        expectMappingFailure(invalidSkill, "Invalid trainer skill value must fail explicitly");
+        setSkill(invalidSkill, "stamina", 0, 50);
+        try {
+            SokkerTrainerMapping.buildXml(invalidSkill);
+            throw new AssertionError("Invalid trainer skill must fail explicitly");
+        } catch (java.io.IOException expected) {
+            require(expected.getMessage().contains("value='0'"),
+                    "Invalid skill error must include the actual API value");
+        }
 
         Map<String, Object> empty = new LinkedHashMap<String, Object>();
         empty.put("trainers", new ArrayList<Object>());
         require("<trainers></trainers>".equals(SokkerTrainerMapping.buildXml(empty)),
                 "An explicitly empty trainers array must be preserved");
+    }
+
+    private static void setSkills(Object response, int[] levels, int[] percentages) {
+        for (int i = 0; i < SKILLS.length; i++) {
+            setSkill(response, SKILLS[i], levels[i], percentages[i]);
+        }
+    }
+
+    private static void setAllSkillPercents(Object response, int percent) {
+        int apiValue = (int) Math.floor(percent / 6.25d) + 1;
+        for (String skill : SKILLS) setSkill(response, skill, apiValue, percent);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void setSkill(Object response, String name, int level, int percent) {
+        Map<?, ?> root = (Map<?, ?>) response;
+        Map<?, ?> trainer = (Map<?, ?>) ((List<?>) root.get("trainers")).get(0);
+        Map<?, ?> info = (Map<?, ?>) trainer.get("info");
+        Map<String, Object> skills = (Map<String, Object>) info.get("skills");
+        Map<String, Object> skill = (Map<String, Object>) skills.get(name);
+        skill.put("value", Integer.valueOf(level));
+        skill.put("percent", Integer.valueOf(percent));
     }
 
     private static void expectMappingFailure(Object response, String message) throws Exception {
@@ -137,7 +131,7 @@ public final class TrainerMappingHarness {
 
         for (String skill : SKILLS) {
             Map<String, Object> value = new LinkedHashMap<String, Object>();
-            value.put("value", Integer.valueOf(8));
+            value.put("value", Integer.valueOf(9));
             value.put("percent", Integer.valueOf(50));
             skills.put(skill, value);
         }
