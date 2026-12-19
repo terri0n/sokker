@@ -226,7 +226,7 @@ public final class TeamPlayerRecord {
 
     public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
-        int count = Math.min(2, snapshots.size());
+        int count = Math.min(26, snapshots.size());
         TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, datasetTid, junior, name, assistantDemarcation,
                 countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
                 salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
