@@ -96,9 +96,9 @@ public class Servlet extends SERVLET_ASISTENTE {
 				return null;
 			}
 			request.setAttribute("j", jugador);
-			request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getLogin()));
+			request.setAttribute("grupos_jugadores", GrupoJugadorDAO.obtenerGrupos(usuario.getDef_tid()));
 			request.setAttribute("asignaciones_grupos_jugadores",
-					GrupoJugadorDAO.obtenerAsignaciones(usuario.getLogin(), usuario.getDef_tid(), historico));
+					GrupoJugadorDAO.obtenerAsignaciones(usuario.getDef_tid(), historico));
 			request.getRequestDispatcher("/WEB-INF/jsp/asistente/editar_jugador.jsp").include(request, response);
 		} catch (IOException | ServletException | SQLException | RuntimeException e) {
 			e.printStackTrace();
