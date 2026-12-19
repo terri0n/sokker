@@ -949,7 +949,7 @@ body.page-selection {
  * el fondo alterno de las filas (par/impar). */
 .page-assistant #jugadores td.habilidad.cerca,
 .page-selection #jugadores td.habilidad.cerca {
-	background-color: PowderBlue;
+	background-color: PowderBlue !important;
 }
 
 /* Los fondos generales conservan la paleta azul original definida en asistente-colores.css. */
