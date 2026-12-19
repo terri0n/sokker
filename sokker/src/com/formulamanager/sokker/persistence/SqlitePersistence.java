@@ -44,9 +44,8 @@ public final class SqlitePersistence {
         System.out.println("[SQLite] Preparando las bases de datos...");
         configureDatabaseObjects(asistenteRoot, factorxDataRoot);
 
-        // Upgrade the team-player identity key and repair the specifically
-        // identified round-1221 age error before exposing the database.
-        // Neither operation creates a database copy or backup.
+        // Apply the ordered schema/data migrations before exposing the database.
+        // They are transactional and do not create a separate database copy.
         if (asistenteDatabaseFile.isFile()) {
             System.out.println("[SQLite] Comprobando la migración de identidad de jugadores...");
             TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
