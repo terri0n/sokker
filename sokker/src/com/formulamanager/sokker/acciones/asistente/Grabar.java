@@ -65,7 +65,11 @@ public class Grabar extends SERVLET_ASISTENTE {
 			final Integer defensa = Util.getInteger(request, "defender");
 			final Integer creacion = Util.getInteger(request, "playmaker");
 			final Integer anotacion = Util.getInteger(request, "striker");
-			final DEMARCACION_ASISTENTE demarcacion = DEMARCACION_ASISTENTE.valueOf(Util.getString(request, "demarcacion"));
+			final String demarcacionParam = Util.getString(request, "demarcacion");
+			// The current player editor manages positions through player groups.
+			// Keep accepting the legacy parameter when an older form still sends it.
+			final DEMARCACION_ASISTENTE demarcacion = demarcacionParam == null || demarcacionParam.trim().isEmpty()
+					? null : DEMARCACION_ASISTENTE.valueOf(demarcacionParam.trim());
 			final boolean fiable = Util.getBoolean(request, "fiable");
 			final boolean destacar = Util.getBoolean(request, "destacar");
 			final String[] notas = new String[] { Util.getString(request, "notas") };
@@ -158,7 +162,9 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								}
 								
 								// Estos valores los pongo tal cual me llegan. Los antiguos no me interesan
-								j_nuevo.setDemarcacion(demarcacion);
+								if (demarcacion != null) {
+										j_nuevo.setDemarcacion(demarcacion);
+									}
 								j_nuevo.setColor(color);
 								j_nuevo.setDestacar(destacar);
 								j_nuevo.setNotas(notas[0]);
