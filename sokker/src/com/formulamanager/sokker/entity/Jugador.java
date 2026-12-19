@@ -1656,7 +1656,7 @@ public class Jugador implements Comparable<Jugador> {
 				}
 			}
 		}
-// Near-POP prediction depends on talent; rebuild it after estimating the bounds.
+		// Near-POP prediction depends on talent; rebuild it after estimating the bounds.
 		calcular_entrenamiento_cerca2_desde_cadena();
 		//System.out.println(nombre + " >> " + talento_min + " " + talento_max);
 	}
