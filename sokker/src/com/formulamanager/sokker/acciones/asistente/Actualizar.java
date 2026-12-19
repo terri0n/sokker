@@ -145,7 +145,7 @@ public class Actualizar extends SERVLET_ASISTENTE {
 
 	private static String safeMessage(String message) {
 		if (message == null || message.trim().isEmpty()) return "No additional details";
-		String safe = message.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\\\s*[:=]\\\\s*)[^,;\\\\s]+", "$1$2[redacted]");
+		String safe = message.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\s*[:=]\\s*)[^,;\\s]+", "$1$2[redacted]");
 		return safe.length() > 1500 ? safe.substring(0, 1500) + " [truncated]" : safe;
 	}
 
