@@ -2641,14 +2641,22 @@ System.out.println("OK");
 				XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/trainers.xml");
 				List<Map<String, String>> entrenadores = SokkerLegacyXmlParser.parseElements(
 						pagina.getWebResponse().getContentAsString(), "trainer");
-				
-				List<BigDecimal> nivel_asistentes = new ArrayList<>();
-				
-				for (Map<String, String> entrenador : entrenadores) {
-					int job = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "job").trim());
-					if (job < 1 || job > TIPO_ENTRENADOR.values().length) {
-						throw new IOException("Unknown trainer assignment code: " + job);
-					}
+
+				// Parse the complete response into local values first. A malformed
+				// later trainer must not leave only part of this round updated in Usuario.
+				List<BigDecimal> nivel_asistentes = new ArrayList<BigDecimal>();
+				Jugador entrenador_principal = null;
+				BigDecimal nivel_juveniles = null;
+				boolean principal_encontrado = false;
+				boolean juveniles_encontrado = false;
+
+				for (int trainerIndex = 0; trainerIndex < entrenadores.size(); trainerIndex++) {
+					Map<String, String> entrenador = entrenadores.get(trainerIndex);
+					try {
+						int job = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "job").trim());
+						if (job < 1 || job > TIPO_ENTRENADOR.values().length) {
+							throw new IOException("Unknown trainer assignment code: " + job);
+						}
 					TIPO_ENTRENADOR tipo = TIPO_ENTRENADOR.values()[job - 1];
 					int condicion = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillStamina").trim());
 					int rapidez = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillPace").trim());
@@ -2659,36 +2667,53 @@ System.out.println("OK");
 					int creacion = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillPlaymaking").trim());
 					int anotacion = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillScoring").trim());
 					int media = Integer.valueOf(SokkerLegacyXmlParser.required(entrenador, "skillCoach").trim());
-					
-					Jugador j = new Jugador(new Integer[] { condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, media });
-					
+
+					Jugador j = new Jugador(new Integer[] { condicion, rapidez, tecnica, pases,
+							porteria, defensa, creacion, anotacion, media });
+
 					switch (tipo) {
 						case PRINCIPAL:
-							usuario.getEntrenador_principal().put(usuario.getDef_jornada(), j);
+							entrenador_principal = j;
+							principal_encontrado = true;
 							break;
 						case ASISTENTE:
 							nivel_asistentes.add(j.getNivel_entrenador());
 							break;
 						case JUVENILES:
-							usuario.getNivel_juveniles().put(usuario.getDef_jornada(), j.getNivel_entrenador());
+							nivel_juveniles = j.getNivel_entrenador();
+							juveniles_encontrado = true;
 							break;
 						case OTRO:
+							break;
+					}
+					} catch (Exception e) {
+						throw new IOException("Invalid trainer entry at index " + trainerIndex
+								+ ": " + e.getMessage(), e);
 					}
 				}
-				
-				usuario.getNivel_asistentes().put(usuario.getDef_jornada(), nivel_asistentes.size() == 0 ? BigDecimal.ZERO : Util.sumar_bd(nivel_asistentes).divide(new BigDecimal(3), MathContext.DECIMAL32));
-				
-				// Actualizamos las jornadas anteriores desde la �ltima actualizaci�n si no estaban establecidas
-				for (int i = jornada_anterior; i < usuario.getDef_jornada(); i++) {
+
+				// Publish this round only after every trainer has been parsed successfully.
+				int jornada = usuario.getDef_jornada();
+				if (principal_encontrado) {
+					usuario.getEntrenador_principal().put(jornada, entrenador_principal);
+				}
+				if (juveniles_encontrado) {
+					usuario.getNivel_juveniles().put(jornada, nivel_juveniles);
+				}
+				usuario.getNivel_asistentes().put(jornada, nivel_asistentes.size() == 0
+						? BigDecimal.ZERO
+						: Util.sumar_bd(nivel_asistentes).divide(new BigDecimal(3), MathContext.DECIMAL32));
+
+				// Backfill only missing historical rounds, preserving existing snapshots.
+				for (int i = jornada_anterior; i < jornada; i++) {
 					if (usuario.getEntrenador_principal().get(i) == null) {
-						usuario.getEntrenador_principal().put(i, usuario.getEntrenador_principal().get(usuario.getDef_jornada()));
-						usuario.getNivel_asistentes().put(i, usuario.getNivel_asistentes().get(usuario.getDef_jornada()));
-						usuario.getNivel_juveniles().put(i, usuario.getNivel_juveniles().get(usuario.getDef_jornada()));
+						usuario.getEntrenador_principal().put(i, usuario.getEntrenador_principal().get(jornada));
+						usuario.getNivel_asistentes().put(i, usuario.getNivel_asistentes().get(jornada));
+						usuario.getNivel_juveniles().put(i, usuario.getNivel_juveniles().get(jornada));
 					}
 				}
 			} catch (Exception e) {
 				throw new RuntimeException("Error reading trainers: " + e.getMessage(), e);
 			}
 		}
-	}
-}
+	}}
