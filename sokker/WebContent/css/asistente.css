@@ -757,12 +757,12 @@ body.page-selection {
 }
 
 .page-assistant #menu > .menu {
-	margin-bottom: 16px;
+	margin-bottom: 6px;
 }
 
 /* En vista compacta, reduce la separación entre los bloques laterales. */
 .page-assistant.compact-tables #menu > .menu {
-	margin-bottom: 4px;
+	margin-bottom: 3px;
 }
 
 /* El icono de cálculo conserva el acabado rosa incluso frente a estilos globales. */
@@ -1028,7 +1028,7 @@ body.page-selection {
 
 @media (max-width: 1050px) {
 	.page-assistant .assistant-layout {
-		gap: 14px;
+		gap: 6px;
 		padding: 12px;
 	}
 	.page-assistant #menu {
@@ -1046,7 +1046,7 @@ body.page-selection {
 	.page-assistant #menu {
 		float: none !important;
 		width: 100% !important;
-		margin-bottom: 12px;
+		margin-bottom: 4px;
 	}
 	.page-assistant .assistant-content,
 	.page-selection .assistant-content {
