@@ -123,9 +123,7 @@ public class Actualizar extends SERVLET_ASISTENTE {
 		}
 		if (cause instanceof SokkerApiHttp.HttpStatusException) {
 			SokkerApiHttp.HttpStatusException http = (SokkerApiHttp.HttpStatusException) cause;
-			String body = http.getResponseBody();
-			if (body == null || body.trim().isEmpty()) body = "(empty response)";
-			if (body.length() > 1500) body = body.substring(0, 1500) + " [truncated]";
+			String body = SokkerApiHttp.safeResponseBody(http.getResponseBody(), 1500);
 			return "Sokker API error (HTTP " + http.getStatusCode() + "): " + body;
 		}
 		if (cause instanceof FailingHttpStatusCodeException) {
