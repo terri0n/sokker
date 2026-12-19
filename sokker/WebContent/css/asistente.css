@@ -760,6 +760,18 @@ body.page-selection {
 	margin-bottom: 16px;
 }
 
+/* En vista compacta, reduce la separación entre los bloques laterales. */
+.page-assistant.compact-tables #menu > .menu {
+	margin-bottom: 11px;
+}
+
+/* El icono de cálculo conserva el acabado rosa incluso frente a estilos globales. */
+.page-assistant .borde-morado {
+	color: #f8bbd0 !important;
+	text-shadow: -2px 0 #c2185b, 0 2px #c2185b, 2px 0 #c2185b, 0 -2px #c2185b,
+		-2px -2px #c2185b, 2px 2px #c2185b, 2px -2px #c2185b, -2px 2px #c2185b !important;
+}
+
 /* Los saltos HTML entre bloques añadían una segunda separación vertical. */
 .page-assistant #menu > br {
 	display: none;
