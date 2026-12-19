@@ -26,6 +26,7 @@ public final class CloudflareXmlSessionHarness {
     public static void main(String[] args) throws Exception {
         userAgentAndXmlSessionAreCompatible();
         failedXmlSessionIsRejected();
+        xmlAuthenticationErrorCodesAreExplained();
         System.out.println("Cloudflare/XML session harness OK");
     }
 
@@ -107,6 +108,21 @@ public final class CloudflareXmlSessionHarness {
         } finally {
             navegador.close();
             server.stop(0);
+        }
+    }
+
+    private static void xmlAuthenticationErrorCodesAreExplained() {
+        assertError("FAILED errorno=1", "error 1: bad password");
+        assertError("FAILED errorno=3", "error 3: user has no team");
+        assertError("FAILED errorno=4", "error 4: user is banned");
+        assertError("FAILED errorno=5", "error 5: user is bankrupt");
+        assertError("FAILED errorno=99", "error 99: unknown authentication error");
+    }
+
+    private static void assertError(String response, String expected) {
+        String message = Navegador.describir_error_login_xml(response);
+        if (!message.contains(expected)) {
+            throw new AssertionError("Unexpected XML authentication error mapping: " + message);
         }
     }
 
