@@ -6,8 +6,7 @@ import java.util.Map;
 
 /**
  * Traduce el contrato JSON moderno de entrenadores al XML mínimo consumido
- * por la lógica histórica. Los valores de habilidad se validan según el
- * contrato de Sokker; el nivel general se toma del campo explícito "coach".
+ * por la lógica histórica.
  */
 public final class SokkerTrainerMapping {
     private static final String[] SKILLS = {
@@ -33,25 +32,88 @@ public final class SokkerTrainerMapping {
             Object trainer = trainers.get(trainerIndex);
             Integer job = job(string(trainer, "info.assignment.name"), trainerIndex);
             int[] values = new int[SKILLS.length];
+            int percentSum = 0;
+            double skillLevelSum = 0.0d;
 
             for (int i = 0; i < SKILLS.length; i++) {
-                String skillPath = "info.skills." + SKILLS[i] + ".value";
-                Object rawSkillValue = value(trainer, skillPath);
-                Integer skillValue = integer(trainer, skillPath);
+                String skillPath = "info.skills." + SKILLS[i];
+                Object rawSkillValue = value(trainer, skillPath + ".value");
+                Object rawPercent = value(trainer, skillPath + ".percent");
+                Integer skillValue = integer(trainer, skillPath + ".value");
+                Integer percent = integer(trainer, skillPath + ".percent");
                 if (skillValue == null || skillValue < 1 || skillValue > 17) {
                     throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
                             + " has invalid skill '" + SKILLS[i] + "' value '" + rawSkillValue + "'");
                 }
+                if (percent == null || percent < 0 || percent > 100) {
+                    throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                            + " has invalid skill '" + SKILLS[i] + "' percent '" + rawPercent + "'");
+                }
+
                 values[i] = skillValue.intValue();
+                percentSum += percent.intValue();
+
+                // In the API a skill is a level (1..17) plus its progress
+                // inside that level (0..100%). The historical scale starts
+                // at zero, so convert the level before adding the fraction.
+                skillLevelSum += (skillValue.intValue() - 1)
+                        + (percent.intValue() / 100.0d);
             }
 
-            // Sokker exposes the coach's general skill explicitly. Its API
-            // scale is 1..17; the legacy XML skillCoach scale is 0..16.
+            Integer averagePercent = integer(trainer, "info.skills.averagePercent");
+            if (averagePercent == null || averagePercent < 0 || averagePercent > 100) {
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has invalid skills.averagePercent '" 
+                        + value(trainer, "info.skills.averagePercent") + "'");
+            }
+
+            double calculatedAveragePercent = percentSum / 8.0d;
+            // averagePercent is the API's rounded average of the eight
+            // percentages. A difference of at most half a percentage point
+            // is normal rounding; a larger difference means inconsistent data.
+            if (Math.abs(averagePercent.doubleValue() - calculatedAveragePercent) > 0.500000001d) {
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has inconsistent averagePercent (reported " + averagePercent
+                        + ", calculated " + calculatedAveragePercent + ")");
+            }
+
             Object rawCoachValue = value(trainer, "info.skills.coach.value");
             Integer coachValue = integer(trainer, "info.skills.coach.value");
             if (coachValue == null || coachValue < 1 || coachValue > 17) {
                 throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
                         + " has invalid skills.coach.value '" + rawCoachValue + "'");
+            }
+
+            double meanSkillLevel = skillLevelSum / SKILLS.length;
+            int displayedCoachLevel = coachValue.intValue() - 1;
+
+            /*
+             * Sokker's displayed coach level and the mean of the eight skills
+             * are two rounded observations of the same underlying level.
+             * Each observation therefore permits a real value within +/-0.5:
+             *
+             *   displayed coach: [displayedCoachLevel - 0.5, + 0.5]
+             *   skills' mean:    [meanSkillLevel - 0.5, + 0.5]
+             *
+             * Both observations must be true, so the valid range is their
+             * intersection. Comparing floor()/rounded levels independently
+             * is incorrect: close to a level boundary they can fall on
+             * opposite sides even though their intervals overlap perfectly.
+             *
+             * The legacy XML stores the displayed integer coach level. The
+             * mean is used to validate that level, not to replace it.
+             */
+            double coachMin = displayedCoachLevel - 0.5d;
+            double coachMax = displayedCoachLevel + 0.5d;
+            double meanMin = meanSkillLevel - 0.5d;
+            double meanMax = meanSkillLevel + 0.5d;
+            double validMin = Math.max(coachMin, meanMin);
+            double validMax = Math.min(coachMax, meanMax);
+            if (validMin > validMax + 1e-9d) {
+                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                        + " has incompatible coach level " + displayedCoachLevel
+                        + " and skills mean " + meanSkillLevel
+                        + " (no overlap between their rounding ranges)");
             }
 
             xml.append("<trainer><job>").append(job.intValue()).append("</job>");
@@ -60,7 +122,7 @@ public final class SokkerTrainerMapping {
                    .append(values[i])
                    .append("</").append(XML_SKILLS[i]).append('>');
             }
-            xml.append("<skillCoach>").append(coachValue.intValue() - 1)
+            xml.append("<skillCoach>").append(displayedCoachLevel)
                .append("</skillCoach></trainer>");
         }
         return xml.append("</trainers>").toString();
