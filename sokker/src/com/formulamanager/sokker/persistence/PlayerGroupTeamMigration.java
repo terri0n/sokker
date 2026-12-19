@@ -373,7 +373,7 @@ final class PlayerGroupTeamMigration {
                      "JOIN app_user u ON u.user_id=g.user_id " +
                      "LEFT JOIN app_user_account a ON a.user_id=u.user_id " +
                      "WHERE g.user_id IS NOT NULL AND (u.user_type<>'ACCOUNT' OR " +
-                     "(NOT (a.club_tid IS NOT NULL AND TRIM(a.club_tid)<>'' " +
+                     "(a.user_id IS NULL OR (NOT (a.club_tid IS NOT NULL AND TRIM(a.club_tid)<>'' " +
                      "AND CAST(a.club_tid AS INTEGER)>0) AND NOT EXISTS " +
                      "(SELECT 1 FROM player_group_assignment pa WHERE pa.group_id=g.group_id))) LIMIT 1")) {
             if (r.next()) throw new SQLException("Cannot migrate player group " + r.getInt(1)
@@ -381,9 +381,10 @@ final class PlayerGroupTeamMigration {
         }
         try (Statement q = c.createStatement();
              ResultSet r = q.executeQuery("SELECT u.login FROM player_group_assignment pa " +
-                     "JOIN app_user u ON u.user_id=pa.user_id WHERE pa.user_id IS NOT NULL " +
-                     "AND u.user_type<>'ACCOUNT' LIMIT 1")) {
-            if (r.next()) throw new SQLException("Cannot migrate player-group assignments owned by test user "
+                     "JOIN app_user u ON u.user_id=pa.user_id " +
+                     "LEFT JOIN app_user_account a ON a.user_id=u.user_id " +
+                     "WHERE pa.user_id IS NOT NULL AND (u.user_type<>'ACCOUNT' OR a.user_id IS NULL) LIMIT 1")) {
+            if (r.next()) throw new SQLException("Cannot migrate player-group assignments without a real account record for "
                     + r.getString(1));
         }
     }
