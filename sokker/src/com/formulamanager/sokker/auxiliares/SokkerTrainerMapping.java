@@ -17,6 +17,7 @@ public final class SokkerTrainerMapping {
         "skillStamina", "skillPace", "skillTechnique", "skillPassing",
         "skillKeeper", "skillDefending", "skillPlaymaking", "skillScoring"
     };
+    private static final double PERCENT_PER_LEVEL = 6.25d;
 
     private SokkerTrainerMapping() {}
 
@@ -33,7 +34,6 @@ public final class SokkerTrainerMapping {
             Integer job = job(string(trainer, "info.assignment.name"), trainerIndex);
             int[] values = new int[SKILLS.length];
             int percentSum = 0;
-            double skillLevelSum = 0.0d;
 
             for (int i = 0; i < SKILLS.length; i++) {
                 String skillPath = "info.skills." + SKILLS[i];
@@ -41,36 +41,30 @@ public final class SokkerTrainerMapping {
                 Object rawPercent = value(trainer, skillPath + ".percent");
                 Integer skillValue = integer(trainer, skillPath + ".value");
                 Integer percent = integer(trainer, skillPath + ".percent");
-                if (skillValue == null || skillValue < 1 || skillValue > 17) {
+                if (skillValue == null || skillValue < 1 || skillValue > 17
+                        || percent == null || percent < 0 || percent > 100) {
                     throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
-                            + " has invalid skill '" + SKILLS[i] + "' value '" + rawSkillValue + "'");
-                }
-                if (percent == null || percent < 0 || percent > 100) {
-                    throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
-                            + " has invalid skill '" + SKILLS[i] + "' percent '" + rawPercent + "'");
+                            + " has invalid skill '" + SKILLS[i] + "' (value='" + rawSkillValue
+                            + "', percent='" + rawPercent + "')");
                 }
 
-                values[i] = skillValue.intValue();
+                // API skill values are 1..17, while the old XML and Jugador
+                // model use 0..16. Convert every individual skill, not only coach.
+                values[i] = skillValue.intValue() - 1;
                 percentSum += percent.intValue();
-
-                // In the API a skill is a level (1..17) plus its progress
-                // inside that level (0..100%). The historical scale starts
-                // at zero, so convert the level before adding the fraction.
-                skillLevelSum += (skillValue.intValue() - 1)
-                        + (percent.intValue() / 100.0d);
             }
 
             Integer averagePercent = integer(trainer, "info.skills.averagePercent");
             if (averagePercent == null || averagePercent < 0 || averagePercent > 100) {
                 throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
-                        + " has invalid skills.averagePercent '" 
+                        + " has invalid skills.averagePercent '"
                         + value(trainer, "info.skills.averagePercent") + "'");
             }
 
             double calculatedAveragePercent = percentSum / 8.0d;
-            // averagePercent is the API's rounded average of the eight
-            // percentages. A difference of at most half a percentage point
-            // is normal rounding; a larger difference means inconsistent data.
+            // averagePercent is the rounded arithmetic mean of the eight
+            // absolute skill percentages. Half a percentage point is the
+            // maximum rounding difference; a larger one means bad API data.
             if (Math.abs(averagePercent.doubleValue() - calculatedAveragePercent) > 0.500000001d) {
                 throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
                         + " has inconsistent averagePercent (reported " + averagePercent
@@ -84,25 +78,28 @@ public final class SokkerTrainerMapping {
                         + " has invalid skills.coach.value '" + rawCoachValue + "'");
             }
 
-            double meanSkillLevel = skillLevelSum / SKILLS.length;
-            int displayedCoachLevel = coachValue.intValue() - 1;
-
             /*
-             * Sokker's displayed coach level and the mean of the eight skills
-             * are two rounded observations of the same underlying level.
-             * Each observation therefore permits a real value within +/-0.5:
+             * A skill percentage is an absolute position on the 0..100 scale:
+             * 100 / 16 = 6.25 percentage points per historical skill level.
+             * Therefore the mean trainer level is meanPercent / 6.25. Do not
+             * interpret percent as progress added on top of skill.value.
              *
-             *   displayed coach: [displayedCoachLevel - 0.5, + 0.5]
-             *   skills' mean:    [meanSkillLevel - 0.5, + 0.5]
+             * Sokker rounds the displayed general coach level and the mean
+             * skill level independently. Each rounded observation allows the
+             * underlying real level to differ by at most 0.5. Both observations
+             * describe the same value, so the valid range is the intersection:
              *
-             * Both observations must be true, so the valid range is their
-             * intersection. Comparing floor()/rounded levels independently
-             * is incorrect: close to a level boundary they can fall on
-             * opposite sides even though their intervals overlap perfectly.
+             *   coach: [coach.value - 1 - 0.5, coach.value - 1 + 0.5]
+             *   mean:  [meanPercent / 6.25 - 0.5, meanPercent / 6.25 + 0.5]
              *
-             * The legacy XML stores the displayed integer coach level. The
-             * mean is used to validate that level, not to replace it.
+             * Comparing floor() results instead is wrong at boundaries: the
+             * two rounded observations can fall in adjacent integer buckets
+             * while their permitted ranges still overlap. We keep the explicit
+             * coach.value for the legacy integer field and use the intersection
+             * only to establish that it is compatible with the skill mean.
              */
+            double meanSkillLevel = calculatedAveragePercent / PERCENT_PER_LEVEL;
+            int displayedCoachLevel = coachValue.intValue() - 1;
             double coachMin = displayedCoachLevel - 0.5d;
             double coachMax = displayedCoachLevel + 0.5d;
             double meanMin = meanSkillLevel - 0.5d;
