@@ -278,6 +278,7 @@ public abstract class Navegador {
 				if (pagina instanceof XmlPage) {
 					return (XmlPage) pagina;
 				}
+				logUnexpectedXmlResponse(url, pagina);
 				throw new IOException("Expected XML response from " + url
 						+ " but received HTTP " + pagina.getWebResponse().getStatusCode()
 						+ " (" + pagina.getWebResponse().getContentType() + ")");
