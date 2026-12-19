@@ -27,9 +27,14 @@ public class SystemUtil {
 	public static String PASSWORD = "password";
 
 	public static Date getCertificateExpirationDate(String url) {
+        HttpsURLConnection connection = null;
         try {
             URL serverURL = new URL(url);
-            HttpsURLConnection connection = (HttpsURLConnection) serverURL.openConnection();
+            connection = (HttpsURLConnection) serverURL.openConnection();
+            // This is informational admin-only data; it must never hold up
+            // normal local team access when the host is unreachable.
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(3000);
             connection.connect();
 
             Certificate[] certs = connection.getServerCertificates();
@@ -39,7 +44,13 @@ public class SystemUtil {
                 return x509Certificate.getNotAfter();
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            // Certificate status is optional. A network failure must not
+            // prevent the administrator from using the locally stored team.
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
 
         return null;
@@ -47,6 +58,10 @@ public class SystemUtil {
 
 	public static String mostrar_expiracion_certificado() {
 		Date fecha = getCertificateExpirationDate(DOMINIO);
+        if (fecha == null) {
+            return "";
+        }
+
 		Calendar c = Calendar.getInstance();
 		c.add(Calendar.DAY_OF_YEAR, 7);
 		
