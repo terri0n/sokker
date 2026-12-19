@@ -37,13 +37,15 @@ final class TeamPlayerIdentityMigration {
                 if (!r.next()) throw new SQLException("SQLite schema_version is empty");
                 version = r.getInt(1);
             }
-            if (version == NEW_VERSION || version == 4) {
+            if (version == NEW_VERSION || version == 4 || version == 5) {
                 try (Statement q = c.createStatement();
                      ResultSet r = q.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
                     identity = r.next() ? r.getString(1) : null;
                 }
                 String expectedIdentity = version == NEW_VERSION ? NEW_ID
-                        : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair";
+                        : version == 4
+                            ? "sokker-native-relational-import-ntdb-aware-player-identity-age-repair"
+                            : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
                 if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 if (!hasIdentityProtection(c)) {
