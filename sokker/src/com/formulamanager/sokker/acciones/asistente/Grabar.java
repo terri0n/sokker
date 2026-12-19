@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.text.ParseException;
 import java.util.Date;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
@@ -22,6 +23,7 @@ import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.dao.AsistenteDAO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
 import com.formulamanager.sokker.entity.Usuario;
@@ -51,6 +53,7 @@ public class Grabar extends SERVLET_ASISTENTE {
 	 */
 	protected void execute(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException, LoginException, FailingHttpStatusCodeException, ParseException {
 		String mensaje[] = {""};
+		final boolean[] jugadorGuardado = { false };
 		
 		if (login(request)) {
 			final Usuario _usuario = getUsuario(request);
@@ -70,6 +73,18 @@ public class Grabar extends SERVLET_ASISTENTE {
 			// Keep accepting the legacy parameter when an older form still sends it.
 			final DEMARCACION_ASISTENTE demarcacion = demarcacionParam == null || demarcacionParam.trim().isEmpty()
 					? null : DEMARCACION_ASISTENTE.valueOf(demarcacionParam.trim());
+			final String groupIdParam = Util.getString(request, "groupId");
+			final Integer groupId;
+			if (groupIdParam == null || groupIdParam.trim().isEmpty()) {
+				groupId = null;
+			} else {
+				try {
+					groupId = Integer.valueOf(groupIdParam.trim());
+					if (groupId.intValue() <= 0) throw new NumberFormatException();
+				} catch (NumberFormatException e) {
+					throw new ServletException("Invalid player group", e);
+				}
+			}
 			final boolean fiable = Util.getBoolean(request, "fiable");
 			final boolean destacar = Util.getBoolean(request, "destacar");
 			final String[] notas = new String[] { Util.getString(request, "notas") };
@@ -173,19 +188,33 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								
 								AsistenteBO.grabar_jugadores(jugadores, tid, jornada_actual, false);
 								AsistenteBO.grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
+								jugadorGuardado[0] = true;
+
+								// The group selector is submitted with this form; an omitted value
+								// means keep the existing assignment unchanged.
+								if (pid != null && pid.intValue() > 0 && groupId != null) {
+									try {
+										GrupoJugadorDAO.asignarGrupo(_usuario.getLogin(), tid.intValue(),
+											pid.intValue(), groupId.intValue());
+									} catch (SQLException e) {
+										throw new IOException("Player was saved, but its group could not be updated", e);
+									}
+								}
 							}
 						};
 
 						mensaje[0] = "updated";
 					} catch (Exception e) {
 						e.printStackTrace();
-						mensaje[0] = "Error connecting to Sokker: " + e.toString();
+						mensaje[0] = jugadorGuardado[0]
+							? "Error updating player group: " + e.toString()
+							: "Error connecting to Sokker: " + e.toString();
 					}
 				}
 			};
 		}
 
-		if (mensaje[0].startsWith("Error connecting")) FlashMessage.error(request, "/asistente", mensaje[0]);
+		if (mensaje[0].startsWith("Error")) FlashMessage.error(request, "/asistente", mensaje[0]);
 		else FlashMessage.success(request, "/asistente", mensaje[0]);
 		response.sendRedirect(request.getContextPath() + "/asistente");
 	}
