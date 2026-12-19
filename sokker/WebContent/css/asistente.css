@@ -969,6 +969,12 @@ body.page-selection {
 	background-color: #dceefa !important;
 }
 
+/* La indicación de próxima subida se mantiene visible también al pasar por la fila. */
+.page-assistant #jugadores tr:hover td.habilidad.cerca,
+.page-selection #jugadores tr:hover td.habilidad.cerca {
+	background-color: PowderBlue !important;
+}
+
 .page-assistant #jugadores .ordenar,
 .page-selection #jugadores .ordenar {
 	padding: 8px 7px;
