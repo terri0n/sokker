@@ -140,9 +140,8 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			
 			e.printStackTrace();
 			String message = e.getMessage();
-			if (e instanceof IOException && !(e instanceof SokkerApiHttp.HttpStatusException)) {
-				message = "Sokker communication error: " + (message == null || message.trim().isEmpty()
-						? e.getClass().getSimpleName() : message);
+			if (e instanceof IOException && (message == null || message.trim().isEmpty())) {
+				message = e.getClass().getSimpleName();
 			}
 			if (e instanceof SokkerApiHttp.HttpStatusException) {
 				SokkerApiHttp.HttpStatusException http = (SokkerApiHttp.HttpStatusException) e;
