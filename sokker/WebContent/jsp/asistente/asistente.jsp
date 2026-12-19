@@ -76,7 +76,7 @@
 	<meta property="og:url" content="https://raqueto.com${pageContext.request.contextPath}/asistente">
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?34">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?35">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?20">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
@@ -1167,7 +1167,7 @@ request.setAttribute("j", new Jugador());
 
 	<div class="assistant-layout" style="vertical-align: top; padding: 1px; text-align: center; margin: auto;">
 		
-		<div id="menu" style="float: left; padding: 10px; width: 280px;">
+		<div id="menu" style="float: left; padding: 0; width: 280px;">
 			<%----------%>
 			<%-- LOGO --%>
 			<%----------%>
@@ -1535,7 +1535,7 @@ request.setAttribute("j", new Jugador());
 		<%-- JUGADORES --%>
 		<%---------------%>
 		
-		<div class="assistant-content" style="display: inline-block; text-align: left; padding-top: 10px;">
+		<div class="assistant-content" style="display: block; text-align: left; padding-top: 1px;">
 			<h2 class="equipo-titulo">
 				<c:out value="${sessionScope.usuario.def_tid < MAX_ID_SELECCION ? sessionScope.usuario.equipo_nt : sessionScope.usuario.equipo}" />
 				<c:if test="${not empty sessionScope.historico}">
