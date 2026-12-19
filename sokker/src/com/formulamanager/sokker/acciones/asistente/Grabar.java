@@ -194,7 +194,7 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								// means keep the existing assignment unchanged.
 								if (pid != null && pid.intValue() > 0 && groupId != null) {
 									try {
-										GrupoJugadorDAO.asignarGrupo(_usuario.getLogin(), tid.intValue(),
+										GrupoJugadorDAO.asignarGrupo(tid.intValue(),
 											pid.intValue(), groupId.intValue());
 									} catch (SQLException e) {
 										throw new IOException("Player was saved, but its group could not be updated", e);
