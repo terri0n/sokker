@@ -799,9 +799,8 @@ public final class TeamPlayerDAO {
     }
 
     /**
-     * Main-page read: current and immediately previous snapshots for
-     * comparison indicators. The reduced near-POP window is loaded separately;
-     * full training history remains lazy on the per-player detail endpoint.
+     * Main-page read: current and previous snapshots plus a bounded two-season
+     * training window. Full training history remains lazy on the per-player detail endpoint.
      */
     public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
             throws SQLException {
