@@ -122,7 +122,7 @@ public abstract class SERVLET_SETE extends HttpServlet {
 //			} else {
 				execute(request, response);
 //			}
-		} catch (LoginException | FailingHttpStatusCodeException | ParseException e) {
+		} catch (LoginException | FailingHttpStatusCodeException | ParseException | IOException e) {
 			if (e instanceof LoginExceptionExt) {
 				// Error al acceder a Sokker: contrase�a err�nea, usuario baneado, sin equipo, en bancarrota...
 				synchronized (request.getSession().getServletContext()) {
@@ -139,7 +139,19 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			
 			e.printStackTrace();
-			FlashMessage.error(request, "/sete", e.getMessage());
+			String message = e.getMessage();
+			if (e instanceof IOException && !(e instanceof SokkerApiHttp.HttpStatusException)) {
+				message = "Sokker communication error: " + (message == null || message.trim().isEmpty()
+						? e.getClass().getSimpleName() : message);
+			}
+			if (e instanceof SokkerApiHttp.HttpStatusException) {
+				SokkerApiHttp.HttpStatusException http = (SokkerApiHttp.HttpStatusException) e;
+				String body = http.getResponseBody();
+				if (body == null || body.trim().isEmpty()) body = "(empty response)";
+				if (body.length() > 1500) body = body.substring(0, 1500) + " [truncated]";
+				message = "Sokker API error (HTTP " + http.getStatusCode() + "): " + body;
+			}
+			FlashMessage.error(request, "/sete", message == null ? "Sokker request failed" : message);
 			response.sendRedirect(request.getContextPath() + "/sete");
 		}
 	}
