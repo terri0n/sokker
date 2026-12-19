@@ -210,9 +210,9 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
     }
 
     /**
-     * Main-table read: current player data, one previous comparison snapshot,
-     * and a narrow per-skill window for near-POP indicators. Full training
-     * history remains lazy and is loaded by the per-player expansion endpoint.
+     * Main-table read: current player data and at most 26 current-club snapshots
+     * (two seasons) for approximate training, residual, talent and near-POP
+     * indicators. Older history remains lazy on the per-player detail endpoint.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
