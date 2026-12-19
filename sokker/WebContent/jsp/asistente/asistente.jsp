@@ -1564,17 +1564,17 @@ request.setAttribute("j", new Jugador());
 
 			
 			<div class="players-table-scroll">
-			<table id="jugadores" style="text-align: center;">
-				<c:if test="${empty sessionScope.juveniles}">
-				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
-						<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
-					</c:forEach>
-					<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" separador="${true}" />
-				</c:if>
-				<c:if test="${not empty sessionScope.juveniles}">
-					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
-				</c:if>
-			</table>
+				<table id="jugadores" style="text-align: center;">
+					<c:if test="${empty sessionScope.juveniles}">
+					<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
+							<xtag:jugadores grupoId="${grupo.id}" grupoCodigo="${grupo.code}" demarcacion="${null}" titulo="${grupo.name}" separador="${not grupoStatus.first}" />
+						</c:forEach>
+						<xtag:jugadores grupoId="${0}" grupoCodigo="UNASSIGNED" demarcacion="${null}" titulo="common.not_assigned" separador="${true}" />
+					</c:if>
+					<c:if test="${not empty sessionScope.juveniles}">
+						<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
+					</c:if>
+				</table>
 			</div>
 
 			
