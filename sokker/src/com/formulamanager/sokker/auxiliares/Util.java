@@ -100,7 +100,12 @@ public class Util {
 	}
 
 	public static Double stringToDouble(String s) {
-		return nnvl(s) == null ? null : Double.valueOf(s);
+        if (nnvl(s) == null) return null;
+        String value = s.trim();
+        if (value.indexOf(',') >= 0 && value.indexOf('.') < 0) {
+            value = value.replace(',', '.');
+        }
+        return Double.valueOf(value);
 	}
 
 	public static boolean stringToBoolean(String s) {
