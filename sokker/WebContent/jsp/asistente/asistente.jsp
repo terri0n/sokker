@@ -76,7 +76,7 @@
 	<meta property="og:url" content="https://raqueto.com${pageContext.request.contextPath}/asistente">
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?27">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?28">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?19">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
@@ -1563,6 +1563,7 @@ request.setAttribute("j", new Jugador());
 			</h2>
 
 			
+			<div class="players-table-scroll">
 			<table id="jugadores" style="text-align: center;">
 				<c:if test="${empty sessionScope.juveniles}">
 				<c:forEach items="${grupos_jugadores}" var="grupo" varStatus="grupoStatus">
@@ -1574,6 +1575,7 @@ request.setAttribute("j", new Jugador());
 					<xtag:jugadores demarcacion="${null}" titulo="common.juniors" />
 				</c:if>
 			</table>
+			</div>
 
 			
 			<br />
