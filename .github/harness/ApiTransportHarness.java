@@ -18,6 +18,7 @@ public final class ApiTransportHarness {
 
     public static void main(String[] args) throws Exception {
         loginAndJsonRequestsBypassHtmlUnitAndKeepSession();
+        errorBodiesAreSafeToDisplay();
         System.out.println("API transport harness OK");
     }
 
@@ -84,6 +85,25 @@ public final class ApiTransportHarness {
             navegador.close();
             server.stop(0);
         }
+    }
+
+    private static void errorBodiesAreSafeToDisplay() {
+        String body = SokkerApiHttp.safeResponseBody(
+                "{\\\"error\\\":3,\\\"token\\\":\\\"secret-value\\\",\\\"password\\\":\\\"secret-password\\\"}", 1500);
+        if (body.contains("secret-value") || body.contains("secret-password")
+                || !body.contains("[redacted]") || !body.contains("\\\\"error\\\\":3")) {
+            throw new AssertionError("Sokker error details must retain diagnostic codes and redact credentials: " + body);
+        }
+        String longBody = SokkerApiHttp.safeResponseBody(repeat('x', 1600), 1500);
+        if (longBody.length() >= 1600 || !longBody.endsWith("[truncated]")) {
+            throw new AssertionError("Sokker error body must be bounded before display");
+        }
+    }
+
+    private static String repeat(char value, int count) {
+        StringBuilder result = new StringBuilder(count);
+        for (int i = 0; i < count; i++) result.append(value);
+        return result.toString();
     }
 
     private static String read(InputStream input) throws IOException {
