@@ -103,10 +103,10 @@ public final class SokkerXmlCompat {
 				if (pageSize == 0 && offset < total.intValue()) {
 					throw new IOException("Incomplete /api/team/" + tid + "/match pagination at offset " + offset);
 				}
+				// Some Sokker responses contain more matches than the reported
+                // total. The returned records are still usable; advance by the
+                // actual page size and stop once the advertised total is reached.
 				offset += pageSize;
-				if (offset > total.intValue()) {
-					throw new IOException("Invalid /api/team/" + tid + "/match pagination: received more items than total");
-				}
 			} while (total != null && offset < total.intValue());
 		}
 
