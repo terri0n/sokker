@@ -1077,6 +1077,20 @@ body.page-assistant {
 	}
 }
 
+
+/* En móviles la tabla forma parte del ancho desplazable del documento.
+ * Evita capturar el gesto horizontal en un scroll interno que impide alejar
+ * la vista para consultar la tabla completa. */
+@media (max-width: 760px) {
+	.page-assistant .players-table-scroll,
+	.page-selection .players-table-scroll {
+		width: auto;
+		max-width: none;
+		overflow: visible;
+		-webkit-overflow-scrolling: auto;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.page-assistant *,
 	.page-selection * {
