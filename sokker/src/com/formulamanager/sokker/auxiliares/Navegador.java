@@ -187,7 +187,14 @@ public abstract class Navegador {
 					}
 					return (P) paginaEntrenadores;
 				}
-				return super.getPage(url);
+				Page pagina = super.getPage(url);
+				if (url != null && url.startsWith(AsistenteBO.SOKKER_URL + "/xml/")
+						&& !(pagina instanceof XmlPage)) {
+					throw new IOException("Expected XML response from " + url
+							+ " but received HTTP " + pagina.getWebResponse().getStatusCode()
+							+ " (" + pagina.getWebResponse().getContentType() + ")");
+				}
+				return (P) pagina;
 			}
 		};
 		configureSokkerWebClient(navegador);
@@ -240,7 +247,13 @@ public abstract class Navegador {
 		
 		do {
 			try {
-				return navegador.getPage(url);
+				Page pagina = navegador.getPage(url);
+				if (pagina instanceof XmlPage) {
+					return (XmlPage) pagina;
+				}
+				throw new IOException("Expected XML response from " + url
+						+ " but received HTTP " + pagina.getWebResponse().getStatusCode()
+						+ " (" + pagina.getWebResponse().getContentType() + ")");
 			} catch (HttpHostConnectException e) {
 				e.printStackTrace();
 				ex = e;
