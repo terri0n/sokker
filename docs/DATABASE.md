@@ -10,6 +10,7 @@ La autorización obligatoria para cualquier cambio de BD está definida en [WORK
 - `.../persistence/SqlitePersistence.java`: configuración, inicialización de esquemas nuevos y activación SQLite; no importa ficheros.
 - `.../persistence/TeamPlayerIdentityMigration.java`: migración v2 → v3 in-place de la identidad de jugadores y limpieza current-over-history, sin copia de la BD.
 - `.../persistence/TeamPlayerAgeRepairMigration.java`: migración v3 → v4 que corrige una sola vez las edades de la jornada 1221 y avanza el marcador en la misma transacción.
+- `.../persistence/PlayerGroupTeamMigration.java`: migración v4 → v5 que convierte grupos y asignaciones de usuario a equipo en una única transacción.
 - `.../persistence/TeamPlayerDAO.java`: jugadores, juveniles, históricos, snapshots y transferencias.
 - `.../persistence/TeamPlayerRecord.java`: modelo tipado y conversión de registros.
 - `.../persistence/AsistenteUpdateDAO.java`: actualización atómica de los datos del equipo.
@@ -82,7 +83,7 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 
 ### Claves de snapshots
 
-En instalaciones nuevas, el DDL v4 usa `(tid, pid, snapshot_round)` como clave del registro principal y no incluye `record_type` en las claves de snapshots. `record_type` es una clasificación mutable, no una dimensión de identidad. En instalaciones v2 actualizadas, las claves físicas anteriores se conservan para evitar reconstruir tablas grandes y sus claves foráneas; los triggers garantizan la misma unicidad lógica sin espacio adicional para índices. No confundir:
+En instalaciones nuevas, el DDL v5 usa `(tid, pid, snapshot_round)` como clave del registro principal y no incluye `record_type` en las claves de snapshots. `record_type` es una clasificación mutable, no una dimensión de identidad. En instalaciones v2 actualizadas, las claves físicas anteriores se conservan para evitar reconstruir tablas grandes y sus claves foráneas; los triggers garantizan la misma unicidad lógica sin espacio adicional para índices. No confundir:
 - `snapshot_round`: edición/versión del conjunto de snapshots.
 - `round_no`: jornada de Sokker representada por el snapshot.
 
@@ -150,6 +151,19 @@ La migración v3 → v4 ejecuta `TeamPlayerAgeRepair` una sola vez. Solo examina
 La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 se realizan en una única transacción. Si falla la reparación, se revierte también el cambio de versión y el siguiente arranque puede reintentarla. Una vez alcanzada v4, los arranques posteriores no vuelven a ejecutar el UPDATE.
 
 Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus snapshots históricos modernos se calculan en memoria a partir de la jornada y edad del snapshot más reciente (`AsistenteBO.calcular_edad_jornada`). El valor de edad leído de SQLite se conserva por separado y `fromEntity` vuelve a guardar ese valor original. Así, el cálculo del entrenamiento reproduce la edad con la que se completó cada semana sin modificar snapshots cerrados ni perder información en un round-trip.
+
+## Grupos de jugadores por equipo (esquema v5)
+
+- Los grupos predeterminados mantienen `tid IS NULL` y son globales.
+- Los grupos personalizados tienen un `tid` y son visibles para todas las cuentas que acceden a ese equipo.
+- Las asignaciones se identifican por `(tid,pid)`; ya no contienen `user_id`.
+- Un trigger impide asignar a un equipo un grupo personalizado perteneciente a otro equipo.
+- La migración v4 → v5 elige una cuenta por equipo ordenando por `club_round` descendente y, después, por la fecha UTC de `app_user.updated_at` descendente. Si ambos valores coinciden, elige aleatoriamente una cuenta una sola vez durante la migración.
+- Se conservan las asignaciones de la cuenta elegida, con las asignaciones compartidas antiguas como fallback cuando esa cuenta no tenía una asignación para el jugador. Se conservan también los grupos personalizados sin asignaciones de la cuenta elegida, asociados a su equipo.
+- Si una cuenta utiliza un grupo personalizado en otro equipo, se crea una copia específica para ese equipo cuando esa cuenta resulta elegida para él.
+- Las asignaciones de cuentas perdedoras en conflictos se descartan intencionadamente; no se fusionan grupos de cuentas distintas.
+- Los grupos de usuarios de prueba o grupos sin equipo resoluble hacen abortar la migración para evitar perder datos silenciosamente.
+- El cambio de tablas, la copia de grupos/asignaciones y el avance de `schema_version`/ `schema_identity` se confirman en una única transacción. Una inconsistencia revierte toda la migración.
 
 ## Migración y preservación de datos
 
