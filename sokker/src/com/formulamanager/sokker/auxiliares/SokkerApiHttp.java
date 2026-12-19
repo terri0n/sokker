@@ -42,6 +42,15 @@ public final class SokkerApiHttp {
         return request(navegador, url, "GET", null);
     }
 
+    /**
+     * Keeps remote diagnostics useful without exposing credentials or session material.
+     */
+    public static String safeResponseBody(String body, int maxLength) {
+        String safe = body == null || body.trim().isEmpty() ? "(empty response)" : body;
+        safe = safe.replaceAll("(?i)(password|ipassword|token|authorization|cookie)(\\\\s*[:=]\\\\s*)\\\"?[^,;\\\\s\\\"<]+\\\"?", "$1$2[redacted]");
+        return safe.length() > maxLength ? safe.substring(0, maxLength) + " [truncated]" : safe;
+    }
+
     private static String request(WebClient navegador, String urlText, String method, String requestBody)
             throws IOException {
         HttpURLConnection connection = null;
