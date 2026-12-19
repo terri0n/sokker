@@ -1013,34 +1013,6 @@ body.page-selection {
 	justify-content: center;
 }
 
-.page-selection .assistant-content {
-	width: 100%;
-	max-width: 1500px;
-	/* El desplazamiento horizontal pertenece al documento, no a la tarjeta
-	 * que contiene la tabla. Así el usuario puede desplazar y aplicar zoom
-	 * sobre la página completa en pantallas estrechas. */
-	overflow: visible;
-}
-
-/* El documento completo conserva el scroll vertical. La tabla dispone
- * únicamente de desplazamiento horizontal en su propio contenedor. */
-body.page-assistant {
-	min-height: 100vh;
-	overflow: visible;
-}
-
-.page-assistant .assistant-content {
-	overflow: visible;
-}
-
-.page-assistant .players-table-scroll {
-	box-sizing: border-box;
-	width: 100%;
-	max-width: 100%;
-	overflow-x: auto;
-	overflow-y: hidden;
-	-webkit-overflow-scrolling: touch;
-}
 
 @media (max-width: 1050px) {
 	.page-assistant .assistant-layout {
@@ -1081,22 +1053,6 @@ body.page-assistant {
 }
 
 
-/* En móviles la tabla forma parte del ancho desplazable del documento.
- * Evita capturar el gesto horizontal en un scroll interno que impide alejar
- * la vista para consultar la tabla completa. */
-@media (max-width: 760px) {
-	/* El wrapper no debe crear un área desplazable independiente en móviles.
-	 * display: contents hace que la tabla participe directamente en el ancho
-	 * del documento, permitiendo desplazar/alejar la página completa. */
-	.page-assistant .players-table-scroll,
-	.page-selection .players-table-scroll {
-		display: contents !important;
-		width: auto !important;
-		max-width: none !important;
-		overflow: visible !important;
-		-webkit-overflow-scrolling: auto;
-	}
-}
 
 @media (prefers-reduced-motion: reduce) {
 	.page-assistant *,
