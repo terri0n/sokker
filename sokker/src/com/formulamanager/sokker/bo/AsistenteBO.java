@@ -41,6 +41,7 @@ import com.formulamanager.sokker.auxiliares.JSONUtil;
 import com.formulamanager.sokker.auxiliares.FileUtil;
 import com.formulamanager.sokker.auxiliares.Navegador;
 import com.formulamanager.sokker.auxiliares.SokkerLegacyXmlParser;
+import com.formulamanager.sokker.auxiliares.SokkerXmlCompat;
 import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.SystemUtil;
 import com.formulamanager.sokker.auxiliares.Util;
@@ -1038,7 +1039,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 		Map<Integer, Long> ultima_formacion_orden = new HashMap<Integer, Long>();
 		Map<Integer, DEMARCACION> ultima_formacion = new HashMap<Integer, DEMARCACION>();
 
-		XmlPage pagina = Navegador.getXmlPage(navegador, AsistenteBO.SOKKER_URL + "/xml/matches-team-" + tid + ".xml");
+		XmlPage pagina = SokkerXmlCompat.getMatchesXmlPage(navegador, tid,
+				usuario.getDef_jornada().intValue() - 1, jornada_actual);
 		List<Map<String, String>> partidos = SokkerLegacyXmlParser.parseElements(pagina.getWebResponse().getContentAsString(), "match");
 		for (Map<String, String> partido : partidos) {
 			int sokkerWeek = requiredXmlInteger(partido, "week");
