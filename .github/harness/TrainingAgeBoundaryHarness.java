@@ -59,8 +59,10 @@ public final class TrainingAgeBoundaryHarness {
                 "National-team snapshots must preserve the historical Thursday +1 path");
         require(bo.contains("AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, incrementar_edad, _usuario, navegador)"),
                 "Individually refreshed players must preserve the historical Thursday +1 path");
-        require(bo.contains("juvenil.setEdad(juvenil.getEdad() + ajuste_edad)"),
-                "Junior handling must remain unchanged by this player-only fix");
+        require(!bo.contains("juvenil.setEdad(juvenil.getEdad() + ajuste_edad)"),
+                "Current junior age must not be reduced to the previous training week's age");
+        require(bo.contains("obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML)"),
+                "Junior data must retain Sokker's current age and the historical Thursday +1 correction");
         require(bo.contains("ajuste_edad[0] = getAjuste_edad()"),
                 "Automatic updates must preserve the boundary signal calculated from /api/current");
 
