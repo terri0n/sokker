@@ -89,9 +89,9 @@ public final class ApiTransportHarness {
 
     private static void errorBodiesAreSafeToDisplay() {
         String body = SokkerApiHttp.safeResponseBody(
-                "{\\\"error\\\":3,\\\"token\\\":\\\"secret-value\\\",\\\"password\\\":\\\"secret-password\\\"}", 1500);
+                "{\"error\":3,\"token\":\"secret-value\",\"password\":\"secret-password\"}", 1500);
         if (body.contains("secret-value") || body.contains("secret-password")
-                || !body.contains("[redacted]") || !body.contains("\\\\"error\\\\":3")) {
+                || !body.contains("\"error\":3") || !body.contains("[redacted]")) {
             throw new AssertionError("Sokker error details must retain diagnostic codes and redact credentials: " + body);
         }
         String longBody = SokkerApiHttp.safeResponseBody(repeat('x', 1600), 1500);
