@@ -115,14 +115,16 @@ final class PlayerGroupTeamMigration {
 
     private static Map<Integer, Integer> selectWinningAccounts(Connection c) throws SQLException {
         Map<Integer, List<AccountCandidate>> candidates = new LinkedHashMap<Integer, List<AccountCandidate>>();
-        String sql = "SELECT CAST(a.club_tid AS INTEGER),u.user_id," +
+        String sql = "SELECT target.tid,u.user_id," +
                 "COALESCE(CAST(NULLIF(a.club_round,'') AS INTEGER),-1)," +
                 "COALESCE(date(u.updated_at/1000,'unixepoch'),'1970-01-01') " +
-                "FROM app_user u JOIN app_user_account a ON a.user_id=u.user_id " +
-                "WHERE u.user_type='ACCOUNT' AND a.club_tid IS NOT NULL " +
-                "AND TRIM(a.club_tid)<>'' AND CAST(a.club_tid AS INTEGER)>0 " +
-                "ORDER BY CAST(a.club_tid AS INTEGER), " +
-                "COALESCE(CAST(NULLIF(a.club_round,'') AS INTEGER),-1) DESC, " +
+                "FROM (SELECT CAST(club_tid AS INTEGER) AS tid,user_id FROM app_user_account " +
+                "WHERE club_tid IS NOT NULL AND TRIM(club_tid)<>'' AND CAST(club_tid AS INTEGER)>0 " +
+                "UNION SELECT tid,user_id FROM player_group_assignment WHERE user_id IS NOT NULL) target " +
+                "JOIN app_user u ON u.user_id=target.user_id " +
+                "JOIN app_user_account a ON a.user_id=u.user_id " +
+                "WHERE u.user_type='ACCOUNT' " +
+                "ORDER BY target.tid, COALESCE(CAST(NULLIF(a.club_round,'') AS INTEGER),-1) DESC, " +
                 "COALESCE(date(u.updated_at/1000,'unixepoch'),'1970-01-01') DESC";
         try (Statement q = c.createStatement(); ResultSet r = q.executeQuery(sql)) {
             while (r.next()) {
@@ -221,8 +223,11 @@ final class PlayerGroupTeamMigration {
         }
 
         Map<Integer, Integer> ownerTid = new HashMap<Integer, Integer>();
-        for (Map.Entry<Integer, Integer> winner : winners.entrySet())
-            ownerTid.put(winner.getValue(), winner.getKey());
+        try (Statement q = c.createStatement();
+             ResultSet r = q.executeQuery("SELECT user_id,CAST(club_tid AS INTEGER) FROM app_user_account " +
+                     "WHERE club_tid IS NOT NULL AND TRIM(club_tid)<>'' AND CAST(club_tid AS INTEGER)>0")) {
+            while (r.next()) ownerTid.put(Integer.valueOf(r.getInt(1)), Integer.valueOf(r.getInt(2)));
+        }
 
         try (PreparedStatement insert = c.prepareStatement(
                 "INSERT INTO player_group(tid,code,name,sort_order) VALUES(?,NULL,?,?)");
@@ -363,6 +368,24 @@ final class PlayerGroupTeamMigration {
         requireColumn(c, "player_group_assignment", "user_id");
         requireColumn(c, "app_user_account", "club_tid");
         requireColumn(c, "app_user_account", "club_round");
+        try (Statement q = c.createStatement();
+             ResultSet r = q.executeQuery("SELECT g.group_id,u.login FROM player_group g " +
+                     "JOIN app_user u ON u.user_id=g.user_id " +
+                     "LEFT JOIN app_user_account a ON a.user_id=u.user_id " +
+                     "WHERE g.user_id IS NOT NULL AND (u.user_type<>'ACCOUNT' OR " +
+                     "(NOT (a.club_tid IS NOT NULL AND TRIM(a.club_tid)<>'' " +
+                     "AND CAST(a.club_tid AS INTEGER)>0) AND NOT EXISTS " +
+                     "(SELECT 1 FROM player_group_assignment pa WHERE pa.group_id=g.group_id))) LIMIT 1")) {
+            if (r.next()) throw new SQLException("Cannot migrate player group " + r.getInt(1)
+                    + " owned by " + r.getString(2) + ": it has no resolvable team");
+        }
+        try (Statement q = c.createStatement();
+             ResultSet r = q.executeQuery("SELECT u.login FROM player_group_assignment pa " +
+                     "JOIN app_user u ON u.user_id=pa.user_id WHERE pa.user_id IS NOT NULL " +
+                     "AND u.user_type<>'ACCOUNT' LIMIT 1")) {
+            if (r.next()) throw new SQLException("Cannot migrate player-group assignments owned by test user "
+                    + r.getString(1));
+        }
     }
 
     private static void validateV5(Connection c) throws SQLException {
