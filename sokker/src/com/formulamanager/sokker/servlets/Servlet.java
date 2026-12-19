@@ -177,8 +177,8 @@ public class Servlet extends SERVLET_ASISTENTE {
 	 * propia configuración. Esos registros no se guardan en el equipo destino.
 	 */
     /**
-     * Returns the training-derived projection inputs only when the user opens
-     * the projection dialog. The main players table does not need this history.
+     * Legacy endpoint for clients that still request training-derived projection inputs.
+     * The current projection dialog is initialized from the player row and does not call it.
      */
     public String proyeccion_jugador(HttpServletRequest request, HttpServletResponse response, Usuario usuario) {
         response.setContentType("application/json;charset=UTF-8");
