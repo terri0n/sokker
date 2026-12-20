@@ -152,105 +152,37 @@ jobs:
           JSP="$HOME/.m2/repository/javax/servlet/jsp/javax.servlet.jsp-api/2.3.3/javax.servlet.jsp-api-2.3.3.jar"
           MAVEN_CP="$(cat /tmp/maven-classpath.txt)"
           CP="sokker/WebContent/WEB-INF/lib/*:${MAVEN_CP}:${SERVLET}:${JSP}"
-          javac -source 8 -target 8 -encoding UTF-8 -cp "/tmp/sokker-classes:${CP}" -d /tmp/compat-harness \
-            .github/harness/PersistenceRoundTrip.java \
-            .github/harness/SqliteLegacyImportHarness.java \
-            .github/harness/SqlitePlayerGroupHarness.java \
-            .github/harness/SqlitePlayerSummaryHarness.java \
-            .github/harness/JugadorPersistenceContractHarness.java \
-            .github/harness/TeamPlayerRelationalHarness.java \
-            .github/harness/FactorxPlayerModelHarness.java \
-            .github/harness/FactorxMigrationOrderHarness.java \
-            .github/harness/SqliteBackupHarness.java \
-            .github/harness/SqliteUserRoundTripHarness.java \
-            .github/harness/AsistenteUpdateAtomicityHarness.java \
-            .github/harness/AsistenteTransferProvenanceHarness.java \
-            .github/harness/FormerClubHistoryHarness.java \
-            .github/harness/FormerClubHistoryPersistenceHarness.java \
-            .github/harness/TransferSellerContextHarness.java \
-            .github/harness/TransferProvenanceHistoryPersistenceHarness.java \
-            .github/harness/TransferLookupRetryHarness.java \
-            .github/harness/LoginIpPenaltyHarness.java \
-            .github/harness/ApplicationUrlPersistenceHarness.java \
-            .github/harness/UserScoutHarness.java \
-            .github/harness/SqliteSchemaUpgradeHarness.java \
-            .github/harness/SqliteMigrationLifecycleHarness.java \
-            .github/harness/LazyPlayerEditorHarness.java \
-            .github/harness/AccountDeletionHarness.java \
-            .github/harness/CredentialHygieneHarness.java \
-            .github/harness/LoginRequestJsonHarness.java \
-            .github/harness/AccountDeletionUiHarness.java \
-            .github/harness/AdminAccountDeletionHarness.java \
-            .github/harness/PublicDeletionRequestHarness.java \
-            .github/harness/PrivacyPagesHarness.java \
-            .github/harness/TrainerMappingHarness.java \
-            .github/harness/TrainingMatchMappingHarness.java \
-            .github/harness/TrainingAgeBoundaryHarness.java \
-            .github/harness/TrainingAgeSeasonRepairHarness.java \
-            .github/harness/TeamIdThresholdHarness.java \
-            .github/harness/CurrentApiHarness.java \
-            .github/harness/TrainingSaleStatusHarness.java \
-            .github/harness/UpdateAtomicityHarness.java \
-            .github/harness/I18nParityHarness.java \
-            .github/harness/ApiTransportHarness.java \
-            .github/harness/CloudflareXmlSessionHarness.java \
-            .github/harness/XmlCompatRegressionHarness.java \
-            .github/harness/XmlPageAssociationHarness.java \
-            .github/harness/NtBotIsolationHarness.java \
-            .github/harness/NtSkillMergeHarness.java \
-            .github/harness/SokkerClientIdentificationHarness.java \
-            .github/harness/NtdbSendingDisabledHarness.java \
-            .github/harness/TotalSalaryHarness.java \
-            .github/harness/ColorAssignmentHarness.java \
-            .github/harness/ServletContextLifecycleHarness.java
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerSummaryHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" JugadorPersistenceContractHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamPlayerRelationalHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.AccountDeletionHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PersistenceRoundTrip
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteLegacyImportHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqlitePlayerGroupHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxPlayerModelHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" FactorxMigrationOrderHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteBackupHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteUserRoundTripHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AsistenteUpdateAtomicityHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.AsistenteTransferProvenanceHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.FormerClubHistoryPersistenceHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.bo.TransferSellerContextHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TransferProvenanceHistoryPersistenceHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.TransferLookupRetryHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.LoginIpPenaltyHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ApplicationUrlPersistenceHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.persistence.UserScoutHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteSchemaUpgradeHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SqliteMigrationLifecycleHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" LazyPlayerEditorHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.CredentialHygieneHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.LoginRequestJsonHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" AccountDeletionUiHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.AdminAccountDeletionHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.acciones.asistente.PublicDeletionRequestHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" PrivacyPagesHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainerMappingHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainingMatchMappingHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainingAgeBoundaryHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TrainingAgeSeasonRepairHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TeamIdThresholdHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" CurrentApiHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.dao.TrainingSaleStatusHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" UpdateAtomicityHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" I18nParityHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ApiTransportHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" com.formulamanager.sokker.auxiliares.CloudflareXmlSessionHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" XmlCompatRegressionHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" XmlPageAssociationHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" NtBotIsolationHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" NtSkillMergeHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" SokkerClientIdentificationHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" NtdbSendingDisabledHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" TotalSalaryHarness
-          java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ColorAssignmentHarness
-          timeout 5s java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" ServletContextLifecycleHarness
 
+          mapfile -d '' HARNESS_SOURCES < <(find .github/harness -maxdepth 1 -type f -name '*.java' -print0 | sort -z)
+          if [[ ${#HARNESS_SOURCES[@]} -eq 0 ]]; then
+            echo 'No Java compatibility harnesses found' >&2
+            exit 1
+          fi
+
+          javac -source 8 -target 8 -encoding UTF-8 \
+            -cp "/tmp/sokker-classes:${CP}" \
+            -d /tmp/compat-harness "${HARNESS_SOURCES[@]}"
+
+          # Execute every harness that declares a main method. Deriving the
+          # class name from its source keeps this list synchronized with the
+          # actual files and supports both packaged and default-package tests.
+          while IFS= read -r class_name; do
+            [[ -n "$class_name" ]] || continue
+            echo "::group::Run ${class_name}"
+            timeout 30s java -cp "/tmp/compat-harness:/tmp/sokker-classes:${CP}" "${class_name}"
+            echo "::endgroup::"
+          done < <(python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          for path in sorted(Path('.github/harness').glob('*.java')):
+              source = path.read_text(encoding='utf-8')
+              if not re.search(r'\bstatic\s+void\s+main\s*\(', source):
+                  continue
+              package = re.search(r'^\s*package\s+([\w.]+)\s*;', source, re.M)
+              class_name = path.stem
+              if package:
+                  class_name = package.group(1) + '.' + class_name
+              print(class_name)
+          PY
+          )
