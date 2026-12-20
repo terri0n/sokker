@@ -750,8 +750,8 @@ body.page-selection {
 .page-assistant #menu {
 	box-sizing: border-box;
 	float: none !important;
-	flex: 0 0 265px;
-	width: 265px !important;
+	flex: 0 0 255px;
+	width: 255px !important;
 	padding: 0 !important;
 	text-align: left;
 }
@@ -1032,8 +1032,8 @@ body.page-selection {
 		padding: 6px;
 	}
 	.page-assistant #menu {
-		flex-basis: 235px;
-		width: 235px !important;
+		flex-basis: 225px;
+		width: 225px !important;
 	}
 }
 
