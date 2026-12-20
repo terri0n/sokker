@@ -1367,6 +1367,22 @@ body.page-selection {
 	padding: 0;
 }
 
+/* La publicidad lateral debe respetar siempre el ancho real del menú. */
+.page-assistant #menu > .menu-advertisement {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.page-assistant #menu > .menu-advertisement .adsbygoogle,
+.page-assistant #menu > .menu-advertisement iframe {
+	box-sizing: border-box;
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
 /* El encabezado sigue pegado al borde de cada tarjeta, independientemente
  * del padding aplicado al contenido. */
 .page-assistant #menu > .menu:not(.logo-container) > .cabecera {
