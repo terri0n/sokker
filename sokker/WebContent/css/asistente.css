@@ -988,6 +988,14 @@ body.page-selection {
 	background-color: PowderBlue !important;
 }
 
+/* La columna de notas y acciones ocupa solo el espacio necesario para sus iconos. */
+.page-assistant #jugadores td.acciones-jugador,
+.page-selection #jugadores td.acciones-jugador {
+	width: 1%;
+	max-width: 130px;
+	white-space: nowrap;
+}
+
 .page-assistant #jugadores .ordenar,
 .page-selection #jugadores .ordenar {
 	padding: 8px 7px;
