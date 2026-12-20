@@ -67,14 +67,25 @@ public final class SokkerTrainerMapping {
             double calculatedAveragePercent = percentSum / 8.0d;
 
             /*
-             * The legacy XML skillCoach field is reconstructed from the mean
-             * of the eight absolute skill percentages. The API's separate
-             * skills.coach object is not interchangeable with that aggregate:
-             * real responses can legitimately report a different value.
+             * The API also supplies a coach.value. Its rounding can differ
+             * from the mean of the eight skill percentages, so combine both
+             * estimates instead of treating either as an exact authority.
+             * Convert coach.value to the legacy 0-16 scale first, then round
+             * the midpoint to the nearest integer.
              */
-            int generalLevel = (int) Math.floor(
-                    (calculatedAveragePercent + 1e-9d) / PERCENT_PER_LEVEL);
-            if (generalLevel < 0 || generalLevel > 16) {
+            Integer apiCoachValue = integer(trainer, "info.skills.coach.value");
+            double skillAverageLevel = calculatedAveragePercent / PERCENT_PER_LEVEL;
+            double estimatedCoachLevel = skillAverageLevel;
+            if (apiCoachValue != null) {
+                if (apiCoachValue < API_MIN_SKILL_VALUE || apiCoachValue > API_MAX_SKILL_VALUE) {
+                    throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
+                            + " has invalid skills.coach.value '" + apiCoachValue + "'");
+                }
+                int legacyCoachValue = toLegacySkillLevel(apiCoachValue.intValue());
+                estimatedCoachLevel = (legacyCoachValue + skillAverageLevel) / 2.0d;
+            }
+            int generalLevel = (int) Math.round(estimatedCoachLevel);
+            if (generalLevel < 0 || generalLevel > LEGACY_MAX_SKILL_VALUE) {
                 throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
                         + " has invalid calculated coach level " + generalLevel);
             }
