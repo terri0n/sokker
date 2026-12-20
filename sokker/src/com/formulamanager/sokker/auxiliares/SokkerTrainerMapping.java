@@ -18,6 +18,9 @@ public final class SokkerTrainerMapping {
         "skillKeeper", "skillDefending", "skillPlaymaking", "skillScoring"
     };
     private static final double PERCENT_PER_LEVEL = 6.25d;
+    private static final int API_MIN_SKILL_VALUE = 0; // Explicit zero is returned for an absolute-zero skill.
+    private static final int API_MAX_SKILL_VALUE = 17;
+    private static final int LEGACY_MAX_SKILL_VALUE = 16;
 
     private SokkerTrainerMapping() {}
 
@@ -47,10 +50,10 @@ public final class SokkerTrainerMapping {
                             + "', percent='" + rawPercent + "')");
                 }
 
-                // Sokker normally numbers skills 1..17. A skill at absolute
-                // zero is also returned as (value=0, percent=0); preserve it
-                // as legacy level 0 instead of converting it to -1.
-                values[i] = skillValue.intValue() == 0 ? 0 : skillValue.intValue() - 1;
+                // The JSON Skill schema numbers ordinary values 1..17. The historical
+                // Asistente model/XML uses 0..16, so convert that representation
+                // explicitly; Sokker also emits (0, 0) for an absolute-zero skill.
+                values[i] = toLegacySkillLevel(skillValue.intValue());
                 percentSum += percent.intValue();
             }
 
@@ -97,19 +100,28 @@ public final class SokkerTrainerMapping {
     }
 
     private static boolean validSkill(Integer value, Integer percent) {
-        if (value == null || percent == null || value < 0 || value > 17
-                || percent < 0 || percent > 100) {
+        if (value == null || percent == null || value < API_MIN_SKILL_VALUE
+                || value > API_MAX_SKILL_VALUE || percent < 0 || percent > 100) {
             return false;
         }
 
-        // Sokker's documented 1..17 scale is one-based over absolute percent.
-        // It also emits the explicit zero pair for a skill at the minimum.
+        // The API Skill schema describes ordinary values as 1..17. The
+        // (0, 0) pair is an observed explicit representation of absolute zero.
         if (value.intValue() == 0) return percent.intValue() == 0;
 
         double minPercent = (value.intValue() - 1) * PERCENT_PER_LEVEL;
         double maxPercent = value.intValue() * PERCENT_PER_LEVEL;
         return percent.doubleValue() + 1e-9d >= minPercent
                 && percent.doubleValue() < maxPercent;
+    }
+
+    private static int toLegacySkillLevel(int apiValue) throws IOException {
+        int legacyValue = apiValue == 0 ? 0 : apiValue - 1;
+        if (legacyValue < 0 || legacyValue > LEGACY_MAX_SKILL_VALUE) {
+            throw new IOException("Invalid /api/trainer response: skill value " + apiValue
+                    + " cannot be represented in the legacy 0-16 scale");
+        }
+        return legacyValue;
     }
 
     private static Integer job(String assignment, int trainerIndex) throws IOException {
