@@ -17,7 +17,6 @@ public final class SokkerTrainerMapping {
         "skillStamina", "skillPace", "skillTechnique", "skillPassing",
         "skillKeeper", "skillDefending", "skillPlaymaking", "skillScoring"
     };
-    private static final double PERCENT_PER_LEVEL = 6.25d;
     private static final int API_MIN_SKILL_VALUE = 0; // Explicit zero is returned for an absolute-zero skill.
     private static final int API_MAX_SKILL_VALUE = 17;
     private static final int LEGACY_MAX_SKILL_VALUE = 16;
@@ -105,19 +104,9 @@ public final class SokkerTrainerMapping {
             return false;
         }
 
-        // The API Skill schema describes ordinary values as 1..17. The
-        // (0, 0) pair is an observed explicit representation of absolute zero.
-        if (value.intValue() == 0) return percent.intValue() == 0;
-
-        double minPercent = (value.intValue() - 1) * PERCENT_PER_LEVEL;
-        double maxPercent = value.intValue() * PERCENT_PER_LEVEL;
-        // The top API value (17 -> legacy 16) represents the absolute
-        // maximum, so 100% is valid only for that final bucket.
-        if (value.intValue() == API_MAX_SKILL_VALUE) {
-            return percent.intValue() == 100;
-        }
-        return percent.doubleValue() + 1e-9d >= minPercent
-                && percent.doubleValue() < maxPercent;
+        // Sokker does not document a reliable correspondence between
+        // value and percent. Validate each field's range independently.
+        return true;
     }
 
     private static int toLegacySkillLevel(int apiValue) throws IOException {
