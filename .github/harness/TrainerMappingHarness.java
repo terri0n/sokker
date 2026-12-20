@@ -45,8 +45,8 @@ public final class TrainerMappingHarness {
                 "A real API trainer skill value=16 must map to legacy value=15");
         require(realXml.contains("<skillPassing>13</skillPassing>"),
                 "A real API trainer skill value=14 must map to legacy value=13");
-        require(realXml.contains("<skillCoach>14</skillCoach>"),
-                "Legacy coach level must be reconstructed from the mean skill percentages");
+        require(realXml.contains("<skillCoach>15</skillCoach>"),
+                "Legacy coach level must average coach.value and the skill percentage estimate");
 
         // Exact /api/trainer sample supplied from a live Sokker response.
         // It covers all five real trainers, including averagePercent rounding
@@ -108,8 +108,8 @@ public final class TrainerMappingHarness {
         Object differentCoachResponse = response("first", 56, 11);
         setAllSkillPercents(differentCoachResponse, 56);
         String differentCoachXml = SokkerTrainerMapping.buildXml(differentCoachResponse);
-        require(differentCoachXml.contains("<skillCoach>8</skillCoach>"),
-                "Legacy coach level must come from the eight-skill average, not skills.coach.value");
+        require(differentCoachXml.contains("<skillCoach>9</skillCoach>"),
+                "Legacy coach level must average the separate coach value and skill percentage estimate");
 
         // Reproduce the reported mismatch: API coach.value=10 maps to
         // legacy level 9, while the eight skill percentages average to 11.06.
@@ -126,7 +126,7 @@ public final class TrainerMappingHarness {
         setSkill(mixedZeroSkill, "stamina", 0, 0);
         String mixedZeroXml = SokkerTrainerMapping.buildXml(mixedZeroSkill);
         require(mixedZeroXml.contains("<skillStamina>0</skillStamina>")
-                        && mixedZeroXml.contains("<skillCoach>7</skillCoach>"),
+                        && mixedZeroXml.contains("<skillCoach>4</skillCoach>"),
                 "A single zero-valued skill must be preserved without rejecting the trainer");
 
         Object zeroSkills = response("assistant", 0, 0);
