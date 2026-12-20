@@ -83,10 +83,22 @@ public final class TrainerMappingHarness {
         require(boundary.contains("<skillCoach>8</skillCoach>"),
                 "Overlapping rounding intervals must be accepted");
 
-        Object incompatibleResponse = response("first", 56, 11);
-        setAllSkillPercents(incompatibleResponse, 56);
-        expectMappingFailure(incompatibleResponse,
-                "Non-overlapping coach and mean ranges must fail explicitly");
+        // The separate API coach skill can differ from the aggregate mean;
+        // the legacy skillCoach field is reconstructed from averagePercent.
+        Object differentCoachResponse = response("first", 56, 11);
+        setAllSkillPercents(differentCoachResponse, 56);
+        String differentCoachXml = SokkerTrainerMapping.buildXml(differentCoachResponse);
+        require(differentCoachXml.contains("<skillCoach>8</skillCoach>"),
+                "Legacy coach level must come from the eight-skill average, not skills.coach.value");
+
+        Object zeroSkills = response("assistant", 0, 0);
+        setSkills(zeroSkills, new int[] {0, 0, 0, 0, 0, 0, 0, 0},
+                new int[] {0, 0, 0, 0, 0, 0, 0, 0});
+        String zeroSkillsXml = SokkerTrainerMapping.buildXml(zeroSkills);
+        require(zeroSkillsXml.contains("<skillStamina>0</skillStamina>")
+                        && zeroSkillsXml.contains("<skillKeeper>0</skillKeeper>")
+                        && zeroSkillsXml.contains("<skillCoach>0</skillCoach>"),
+                "Explicit zero-valued trainer skills must map to legacy level zero");
 
         expectMappingFailure(response("unassigned", 50, 9),
                 "Unknown assignment must fail explicitly");
