@@ -1355,7 +1355,7 @@ body.page-selection {
 /* Los encabezados del menú quedan visualmente fuera del contenido de la tarjeta,
  * pegados a su borde superior; el contenido conserva su padding normal. */
 .page-assistant #menu > .menu:not(.logo-container) {
-	padding: 2px;
+	padding: 0;
 }
 
 .page-assistant #menu > .menu:not(.logo-container) > .cabecera {
