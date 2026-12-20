@@ -17,8 +17,18 @@ public final class TrainerMappingHarness {
         String first = SokkerTrainerMapping.buildXml(response("first", 50, 9));
         require(first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
                 "Known first-coach mapping failed");
-        require(first.contains("<skillStamina>7</skillStamina>"),
-                "API skill value must be converted from 1-based to the legacy 0-based scale");
+        require(first.contains("<skillStamina>8</skillStamina>"),
+                "API skill value 9 must map to legacy level 8");
+
+        Object minimumApiSkill = response("assistant", 44, 9);
+        setSkill(minimumApiSkill, "stamina", 1, 0);
+        require(SokkerTrainerMapping.buildXml(minimumApiSkill).contains("<skillStamina>0</skillStamina>"),
+                "API skill value 1 must map to legacy level 0");
+
+        Object maximumApiSkill = response("assistant", 56, 9);
+        setSkill(maximumApiSkill, "stamina", 17, 100);
+        require(SokkerTrainerMapping.buildXml(maximumApiSkill).contains("<skillStamina>16</skillStamina>"),
+                "API skill value 17 must map to the maximum legacy trainer level 16");
 
         Object realTrainer = response("assistant", 90, 16);
         setSkills(realTrainer,
@@ -26,9 +36,9 @@ public final class TrainerMappingHarness {
                 new int[] {94, 94, 94, 82, 82, 94, 94, 88});
         String realXml = SokkerTrainerMapping.buildXml(realTrainer);
         require(realXml.contains("<skillStamina>15</skillStamina>"),
-                "A real trainer skill value=16 must be mapped to legacy value=15");
+                "A real API trainer skill value=16 must map to legacy value=15");
         require(realXml.contains("<skillPassing>13</skillPassing>"),
-                "A real trainer skill value=14 must be mapped to legacy value=13");
+                "A real API trainer skill value=14 must map to legacy value=13");
         require(realXml.contains("<skillCoach>14</skillCoach>"),
                 "Legacy coach level must be reconstructed from the mean skill percentages");
 
@@ -63,7 +73,7 @@ public final class TrainerMappingHarness {
                 "Real Sokker assignment codes must map to the legacy trainer roles");
         require(liveXmlResponse.contains("<skillKeeper>9</skillKeeper>")
                         && liveXmlResponse.contains("<skillPace>14</skillPace>"),
-                "Real Sokker skill values must be converted individually");
+                "Real Sokker skill values must be converted to the legacy 0-16 scale");
 
         require(SokkerTrainerMapping.buildXml(response("assistant", 50, 9)).contains("<job>2</job>"),
                 "Known assistant mapping failed");
@@ -119,6 +129,10 @@ public final class TrainerMappingHarness {
 
         expectMappingFailure(response("unassigned", 50, 9),
                 "Unknown assignment must fail explicitly");
+        Object invalidApiValue = response("first", 56, 9);
+        setSkill(invalidApiValue, "stamina", 18, 100);
+        expectMappingFailure(invalidApiValue, "API trainer skill values above 17 must be rejected");
+
         Object invalidUpperBoundary = response("first", 56, 9);
         setSkill(invalidUpperBoundary, "stamina", 16, 100);
         expectMappingFailure(invalidUpperBoundary,
