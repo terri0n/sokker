@@ -187,7 +187,7 @@ public final class SokkerApiHttp {
             super("Sokker API returned HTTP " + statusCode + ": " + safeResponseBody(responseBody, 1500));
             this.statusCode = statusCode;
             this.contentType = contentType;
-            this.responseBody = responseBody;
+            this.responseBody = safeResponseBody(responseBody, 1500);
         }
 
         public int getStatusCode() { return statusCode; }
