@@ -32,6 +32,7 @@ No copiar nunca el fichero directamente con nombre `sokker.war` dentro de `webap
    ```
 5. Detener Tomcat, guardar el WAR y el directorio expandido anteriores, y sustituir el WAR mediante un rename en el mismo filesystem:
    ```bash
+   APP=/var/lib/tomcat9/webapps
    TS=$(date +%Y%m%d-%H%M%S)
    sudo systemctl stop tomcat9
    sudo mv "$APP/sokker.war" "$APP/sokker.war.$TS.bak"
