@@ -17,7 +17,7 @@ public final class SokkerTrainerMapping {
         "skillStamina", "skillPace", "skillTechnique", "skillPassing",
         "skillKeeper", "skillDefending", "skillPlaymaking", "skillScoring"
     };
-    private static final int API_MIN_SKILL_VALUE = 0; // Explicit zero is returned for an absolute-zero skill.
+    private static final int API_MIN_SKILL_VALUE = 0;
     private static final int API_MAX_SKILL_VALUE = 17;
     private static final int LEGACY_MAX_SKILL_VALUE = 16;
 
