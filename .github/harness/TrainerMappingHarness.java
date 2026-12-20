@@ -90,6 +90,17 @@ public final class TrainerMappingHarness {
         require(differentCoachXml.contains("<skillCoach>8</skillCoach>"),
                 "Legacy coach level must come from the eight-skill average, not skills.coach.value");
 
+        // Reproduce the reported mismatch: coach.value=10 while the
+        // eight skill percentages average to level 11.06. The aggregate
+        // legacy field must remain 11 and the independent coach field ignored.
+        Object reportedMismatch = response("assistant", 69, 10);
+        setSkills(reportedMismatch,
+                new int[] {12, 12, 12, 12, 12, 12, 12, 12},
+                new int[] {69, 69, 69, 69, 69, 69, 69, 70});
+        String reportedMismatchXml = SokkerTrainerMapping.buildXml(reportedMismatch);
+        require(reportedMismatchXml.contains("<skillCoach>11</skillCoach>"),
+                "A lower separate coach.value must not reject a valid skill aggregate");
+
         Object mixedZeroSkill = response("assistant", 44, 0);
         setSkill(mixedZeroSkill, "stamina", 0, 0);
         String mixedZeroXml = SokkerTrainerMapping.buildXml(mixedZeroSkill);
@@ -108,6 +119,11 @@ public final class TrainerMappingHarness {
 
         expectMappingFailure(response("unassigned", 50, 9),
                 "Unknown assignment must fail explicitly");
+        Object invalidUpperBoundary = response("first", 56, 9);
+        setSkill(invalidUpperBoundary, "stamina", 16, 100);
+        expectMappingFailure(invalidUpperBoundary,
+                "A skill value must match the interval containing its absolute percent");
+
         Object invalidSkill = response("first", 50, 9);
         setSkill(invalidSkill, "stamina", 0, 50);
         try {
