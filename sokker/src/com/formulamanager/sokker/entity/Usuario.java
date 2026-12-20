@@ -464,7 +464,7 @@ public class Usuario {
 			return null;
 		} else {
 			Integer habilidadEntrenador = entrenador.getValor_habilidad(tipo);
-			boolean porDebajoDelMaximo = habilidadEntrenador != null && habilidadEntrenador.intValue() < 16;
+			boolean porDebajoDelMaximo = habilidadEntrenador != null && habilidadEntrenador.intValue() < 15;
 			String nombreHabilidad = Util.getTexto(locale, "skills." + tipo.getIngles());
 			String aviso = Util.getTexto(locale, "messages.coach_skill_below_16", nombreHabilidad);
 			return (porDebajoDelMaximo ? "<span title=\"" + aviso + "\" class='warning'>" : "")
