@@ -109,7 +109,7 @@ public final class SokkerTrainerMapping {
         double minPercent = (value.intValue() - 1) * PERCENT_PER_LEVEL;
         double maxPercent = value.intValue() * PERCENT_PER_LEVEL;
         return percent.doubleValue() + 1e-9d >= minPercent
-                && percent.doubleValue() < maxPercent + 1e-9d;
+                && percent.doubleValue() < maxPercent;
     }
 
     private static Integer job(String assignment, int trainerIndex) throws IOException {
