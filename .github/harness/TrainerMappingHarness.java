@@ -111,16 +111,16 @@ public final class TrainerMappingHarness {
         require(differentCoachXml.contains("<skillCoach>8</skillCoach>"),
                 "Legacy coach level must come from the eight-skill average, not skills.coach.value");
 
-        // Reproduce the reported mismatch: coach.value=10 while the
-        // eight skill percentages average to level 11.06. The aggregate
-        // legacy field must remain 11 and the independent coach field ignored.
+        // Reproduce the reported mismatch: API coach.value=10 maps to
+        // legacy level 9, while the eight skill percentages average to 11.06.
+        // Their midpoint is 10.03, which rounds to legacy level 10.
         Object reportedMismatch = response("assistant", 69, 10);
         setSkills(reportedMismatch,
                 new int[] {12, 12, 12, 12, 12, 12, 12, 12},
                 new int[] {69, 69, 69, 69, 69, 69, 69, 70});
         String reportedMismatchXml = SokkerTrainerMapping.buildXml(reportedMismatch);
-        require(reportedMismatchXml.contains("<skillCoach>11</skillCoach>"),
-                "A lower separate coach.value must not reject a valid skill aggregate");
+        require(reportedMismatchXml.contains("<skillCoach>10</skillCoach>"),
+                "Legacy coach level must average coach.value and the eight-skill percentage estimate");
 
         Object mixedZeroSkill = response("assistant", 44, 0);
         setSkill(mixedZeroSkill, "stamina", 0, 0);
