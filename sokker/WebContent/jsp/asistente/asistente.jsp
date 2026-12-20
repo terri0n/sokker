@@ -1514,7 +1514,7 @@ request.setAttribute("j", new Jugador());
 			<br />
 			
 			<c:if test="${pageContext.request.serverName != 'localhost'}">
-				<div style="width:280px;height:800px;" class="solo_pc">
+				<div class="solo_pc menu-advertisement" style="height:800px;">
 					<!-- Display-columna -->
 					<ins class="adsbygoogle"
 					     style="display:block"
