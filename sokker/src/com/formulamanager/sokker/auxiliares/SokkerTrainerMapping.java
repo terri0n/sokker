@@ -65,14 +65,6 @@ public final class SokkerTrainerMapping {
             }
 
             double calculatedAveragePercent = percentSum / 8.0d;
-            // averagePercent is the rounded arithmetic mean of the eight
-            // absolute skill percentages. Half a percentage point is the
-            // maximum rounding difference; a larger one means bad API data.
-            if (Math.abs(averagePercent.doubleValue() - calculatedAveragePercent) > 0.500000001d) {
-                throw new IOException("Invalid /api/trainer response: trainer " + trainerIndex
-                        + " has inconsistent averagePercent (reported " + averagePercent
-                        + ", calculated " + calculatedAveragePercent + ")");
-            }
 
             /*
              * The legacy XML skillCoach field is reconstructed from the mean
