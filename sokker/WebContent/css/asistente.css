@@ -750,8 +750,8 @@ body.page-selection {
 .page-assistant #menu {
 	box-sizing: border-box;
 	float: none !important;
-	flex: 0 0 280px;
-	width: 280px !important;
+	flex: 0 0 265px;
+	width: 265px !important;
 	padding: 0 !important;
 	text-align: left;
 }
@@ -762,7 +762,7 @@ body.page-selection {
 
 /* En vista compacta, reduce la separación entre los bloques laterales. */
 .page-assistant.compact-tables #menu > .menu {
-	margin-bottom: 11px;
+	margin-bottom: 13px;
 }
 
 /* El icono de cálculo conserva el acabado rosa incluso frente a estilos globales. */
@@ -1032,8 +1032,8 @@ body.page-selection {
 		padding: 6px;
 	}
 	.page-assistant #menu {
-		flex-basis: 250px;
-		width: 250px !important;
+		flex-basis: 235px;
+		width: 235px !important;
 	}
 }
 
