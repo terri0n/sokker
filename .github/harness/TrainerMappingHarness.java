@@ -29,8 +29,8 @@ public final class TrainerMappingHarness {
                 "A real trainer skill value=16 must be mapped to legacy value=15");
         require(realXml.contains("<skillPassing>13</skillPassing>"),
                 "A real trainer skill value=14 must be mapped to legacy value=13");
-        require(realXml.contains("<skillCoach>15</skillCoach>"),
-                "The explicit coach skill must be mapped to the legacy zero-based scale");
+        require(realXml.contains("<skillCoach>14</skillCoach>"),
+                "Legacy coach level must be reconstructed from the mean skill percentages");
 
         // Exact /api/trainer sample supplied from a live Sokker response.
         // It covers all five real trainers, including averagePercent rounding
@@ -74,9 +74,8 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(response(null, 50, 9)).contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        // 56% corresponds to level 8.96. The displayed coach level is 8.
-        // Their +/-0.5 ranges overlap narrowly; comparing integer buckets
-        // independently would incorrectly reject this valid boundary case.
+        // 56% corresponds to aggregate level 8.96, so the legacy
+        // skillCoach field must contain the lower integer level 8.
         Object boundaryResponse = response("first", 56, 9);
         setAllSkillPercents(boundaryResponse, 56);
         String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
@@ -91,6 +90,13 @@ public final class TrainerMappingHarness {
         require(differentCoachXml.contains("<skillCoach>8</skillCoach>"),
                 "Legacy coach level must come from the eight-skill average, not skills.coach.value");
 
+        Object mixedZeroSkill = response("assistant", 44, 0);
+        setSkill(mixedZeroSkill, "stamina", 0, 0);
+        String mixedZeroXml = SokkerTrainerMapping.buildXml(mixedZeroSkill);
+        require(mixedZeroXml.contains("<skillStamina>0</skillStamina>")
+                        && mixedZeroXml.contains("<skillCoach>7</skillCoach>"),
+                "A single zero-valued skill must be preserved without rejecting the trainer");
+
         Object zeroSkills = response("assistant", 0, 0);
         setSkills(zeroSkills, new int[] {0, 0, 0, 0, 0, 0, 0, 0},
                 new int[] {0, 0, 0, 0, 0, 0, 0, 0});
@@ -102,9 +108,6 @@ public final class TrainerMappingHarness {
 
         expectMappingFailure(response("unassigned", 50, 9),
                 "Unknown assignment must fail explicitly");
-        expectMappingFailure(response("first", 50, 0),
-                "Invalid explicit coach skill must fail explicitly");
-
         Object invalidSkill = response("first", 50, 9);
         setSkill(invalidSkill, "stamina", 0, 50);
         try {
