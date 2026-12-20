@@ -30,6 +30,11 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(maximumApiSkill).contains("<skillStamina>16</skillStamina>"),
                 "API skill value 17 must map to the maximum legacy trainer level 16");
 
+        Object invalidMaximumPercent = response("assistant", 56, 9);
+        setSkill(invalidMaximumPercent, "stamina", 17, 99);
+        expectMappingFailure(invalidMaximumPercent,
+                "API maximum skill value must use percent 100");
+
         Object realTrainer = response("assistant", 90, 16);
         setSkills(realTrainer,
                 new int[] {16, 16, 16, 14, 14, 16, 16, 15},
