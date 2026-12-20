@@ -17,13 +17,13 @@ public final class TeamPlayerRecordDatasetHarness {
 
         Jugador clubless = new Jugador(Integer.valueOf(123457), "Clubless", Integer.valueOf(20),
                 Integer.valueOf(100000), Integer.valueOf(0), owner);
-        record = TeamPlayerRecord.fromEntity(clunless, 144017, true);
+        record = TeamPlayerRecord.fromEntity(clubless, 144017, true);
         require(record.datasetTid == 144017, "A clubless historical player must remain in its former dataset");
         require(record.tid == 0, "An explicitly unknown current club TID must be preserved");
 
         boolean rejected = false;
         try {
-            TeamPlayerRecord.fromEntity(clunless, 144017, false);
+            TeamPlayerRecord.fromEntity(clubless, 144017, false);
         } catch (IllegalArgumentException expected) {
             rejected = true;
         }
