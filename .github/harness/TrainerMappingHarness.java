@@ -30,10 +30,11 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(maximumApiSkill).contains("<skillStamina>16</skillStamina>"),
                 "API skill value 17 must map to the maximum legacy trainer level 16");
 
-        Object invalidMaximumPercent = response("assistant", 56, 9);
-        setSkill(invalidMaximumPercent, "stamina", 17, 99);
-        expectMappingFailure(invalidMaximumPercent,
-                "API maximum skill value must use percent 100");
+        Object independentMaximumPercent = response("assistant", 56, 9);
+        setSkill(independentMaximumPercent, "stamina", 17, 99);
+        require(SokkerTrainerMapping.buildXml(independentMaximumPercent)
+                        .contains("<skillStamina>16</skillStamina>"),
+                "API value 17 with percent 99 must be accepted");
 
         Object realTrainer = response("assistant", 90, 16);
         setSkills(realTrainer,
@@ -138,20 +139,29 @@ public final class TrainerMappingHarness {
         setSkill(invalidApiValue, "stamina", 18, 100);
         expectMappingFailure(invalidApiValue, "API trainer skill values above 17 must be rejected");
 
-        Object invalidUpperBoundary = response("first", 56, 9);
-        setSkill(invalidUpperBoundary, "stamina", 16, 100);
-        expectMappingFailure(invalidUpperBoundary,
-                "A skill value must match the interval containing its absolute percent");
+        Object independentPercent = response("first", 56, 9);
+        setSkill(independentPercent, "stamina", 16, 100);
+        require(SokkerTrainerMapping.buildXml(independentPercent)
+                        .contains("<skillStamina>15</skillStamina>"),
+                "API value 16 with percent 100 must be accepted");
 
-        Object invalidSkill = response("first", 50, 9);
-        setSkill(invalidSkill, "stamina", 0, 50);
-        try {
-            SokkerTrainerMapping.buildXml(invalidSkill);
-            throw new AssertionError("Invalid trainer skill must fail explicitly");
-        } catch (java.io.IOException expected) {
-            require(expected.getMessage().contains("value='0'"),
-                    "Invalid skill error must include the actual API value");
-        }
+        Object zeroWithNonzeroPercent = response("first", 50, 9);
+        setSkill(zeroWithNonzeroPercent, "stamina", 0, 50);
+        require(SokkerTrainerMapping.buildXml(zeroWithNonzeroPercent)
+                        .contains("<skillStamina>0</skillStamina>"),
+                "Value and percent must be accepted independently within their ranges");
+
+        Object invalidPercent = response("first", 50, 9);
+        setSkill(invalidPercent, "stamina", 9, 101);
+        expectMappingFailure(invalidPercent, "Percent values above 100 must be rejected");
+
+        Object negativePercent = response("first", 50, 9);
+        setSkill(negativePercent, "stamina", 9, -1);
+        expectMappingFailure(negativePercent, "Negative percent values must be rejected");
+
+        Object negativeApiValue = response("first", 50, 9);
+        setSkill(negativeApiValue, "stamina", -1, 50);
+        expectMappingFailure(negativeApiValue, "Negative API skill values must be rejected");
 
         Map<String, Object> empty = new LinkedHashMap<String, Object>();
         empty.put("trainers", new ArrayList<Object>());
