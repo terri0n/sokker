@@ -98,6 +98,11 @@ public final class TrainerMappingHarness {
         require(boundary.contains("<skillCoach>8</skillCoach>"),
                 "Overlapping rounding intervals must be accepted");
 
+        Object independentAveragePercent = response("assistant", 10, 9);
+        require(SokkerTrainerMapping.buildXml(independentAveragePercent)
+                        .contains("<skillCoach>8</skillCoach>"),
+                "An in-range averagePercent must not be rejected for differing from individual percentages");
+
         // The separate API coach skill can differ from the aggregate mean;
         // the legacy skillCoach field is reconstructed from averagePercent.
         Object differentCoachResponse = response("first", 56, 11);
