@@ -5,6 +5,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 ## Documentos
 
 - [Reglas de trabajo y seguridad](WORKING_RULES.md): método de desarrollo y autorización obligatoria antes de modificar cualquier BD.
+- [Despliegue seguro en Tomcat](TOMCAT_DEPLOYMENT.md): validación del WAR, sustitución atómica y diagnóstico de errores del conector HTTP.
 - [Modelo e inventario de la base de datos](DATABASE.md): tablas productivas conocidas, modelo relacional y persistencia SQLite.
 - [Arquitectura y mapa del código](ARCHITECTURE.md): ubicación de entidades, lógica de negocio, integración Sokker, JSP y pruebas.
 
