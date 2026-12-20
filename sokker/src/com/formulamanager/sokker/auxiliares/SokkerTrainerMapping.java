@@ -111,6 +111,11 @@ public final class SokkerTrainerMapping {
 
         double minPercent = (value.intValue() - 1) * PERCENT_PER_LEVEL;
         double maxPercent = value.intValue() * PERCENT_PER_LEVEL;
+        // The top API value (17 -> legacy 16) represents the absolute
+        // maximum, so 100% is valid only for that final bucket.
+        if (value.intValue() == API_MAX_SKILL_VALUE) {
+            return percent.intValue() == 100;
+        }
         return percent.doubleValue() + 1e-9d >= minPercent
                 && percent.doubleValue() < maxPercent;
     }
