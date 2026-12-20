@@ -18,6 +18,7 @@ public final class SokkerTrainerMapping {
         "skillKeeper", "skillDefending", "skillPlaymaking", "skillScoring"
     };
     private static final int API_MIN_SKILL_VALUE = 0;
+    private static final double PERCENT_PER_LEVEL = 6.25d;
     private static final int API_MAX_SKILL_VALUE = 17;
     private static final int LEGACY_MAX_SKILL_VALUE = 16;
 
