@@ -83,7 +83,10 @@ public final class AssistantGroupSchemaMigration {
                         s.execute("DROP TABLE migration_marker");
                         removed++;
                     }
-                    s.execute("ALTER TABLE team_player_relational DROP COLUMN assistant_demarcation");
+                    if (columnExists(c, "team_player_relational", "assistant_demarcation"))
+                        s.execute("ALTER TABLE team_player_relational DROP COLUMN assistant_demarcation");
+                    if (columnExists(c, "team_player_relational", "legacy_demarcation"))
+                        s.execute("ALTER TABLE team_player_relational DROP COLUMN legacy_demarcation");
                 }
                 updateSchemaVersion(c);
                 try (Statement q = c.createStatement(); ResultSet r = q.executeQuery("PRAGMA foreign_key_check")) {
@@ -109,7 +112,9 @@ public final class AssistantGroupSchemaMigration {
     private static void validateV6(Connection c) throws SQLException {
         requireTable(c, "team_player_relational");
         requireTable(c, "player_group");
-        requireColumn(c, "team_player_relational", "assistant_demarcation");
+        if (!columnExists(c, "team_player_relational", "assistant_demarcation")
+                && !columnExists(c, "team_player_relational", "legacy_demarcation"))
+            throw new SQLException("SQLite v6 player records are missing the legacy demarcation column");
         requireColumn(c, "team_player_relational", "assistant_group_id");
         try (Statement q = c.createStatement(); ResultSet r = q.executeQuery(
                 "SELECT p.tid,p.pid FROM team_player_relational p " +
@@ -169,8 +174,9 @@ public final class AssistantGroupSchemaMigration {
         requireTable(c, "team_player_relational");
         requireTable(c, "player_group");
         requireColumn(c, "team_player_relational", "assistant_group_id");
-        if (columnExists(c, "team_player_relational", "assistant_demarcation"))
-            throw new SQLException("SQLite v7 still contains team_player_relational.assistant_demarcation");
+        if (columnExists(c, "team_player_relational", "assistant_demarcation")
+                || columnExists(c, "team_player_relational", "legacy_demarcation"))
+            throw new SQLException("SQLite v7 still contains a legacy player demarcation column");
         String[] retired = {"team_junior_snapshot", "team_player_record_visibility",
                 "legacy_import_manifest", "migration_marker"};
         for (String table : retired) {
