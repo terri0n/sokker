@@ -183,9 +183,6 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 								}
 								
 								// Estos valores los pongo tal cual me llegan. Los antiguos no me interesan
-								if (demarcacion != null) {
-										j_nuevo.setDemarcacion(demarcacion);
-									}
 								j_nuevo.setColor(color);
 								j_nuevo.setDestacar(destacar);
 								j_nuevo.setNotas(notas[0]);
