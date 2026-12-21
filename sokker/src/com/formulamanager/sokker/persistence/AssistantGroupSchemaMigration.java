@@ -83,10 +83,14 @@ public final class AssistantGroupSchemaMigration {
                         s.execute("DROP TABLE migration_marker");
                         removed++;
                     }
-                    if (columnExists(c, "team_player_relational", "assistant_demarcation"))
+                    if (columnExists(c, "team_player_relational", "assistant_demarcation")) {
                         s.execute("ALTER TABLE team_player_relational DROP COLUMN assistant_demarcation");
-                    if (columnExists(c, "team_player_relational", "legacy_demarcation"))
+                        removed++;
+                    }
+                    if (columnExists(c, "team_player_relational", "legacy_demarcation")) {
                         s.execute("ALTER TABLE team_player_relational DROP COLUMN legacy_demarcation");
+                        removed++;
+                    }
                 }
                 updateSchemaVersion(c);
                 try (Statement q = c.createStatement(); ResultSet r = q.executeQuery("PRAGMA foreign_key_check")) {
@@ -95,7 +99,7 @@ public final class AssistantGroupSchemaMigration {
                 }
                 validateV7(c);
                 c.commit();
-                return removed + 1;
+                return removed;
             } catch (Exception e) {
                 c.rollback();
                 if (e instanceof SQLException) throw (SQLException)e;
