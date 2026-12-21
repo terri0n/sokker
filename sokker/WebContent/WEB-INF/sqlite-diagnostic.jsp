@@ -12,8 +12,10 @@ body{margin:0;background:Canvas;color:CanvasText}
 main{max-width:900px;margin:40px auto;padding:0 20px}
 h1{font-size:1.8rem;margin-bottom:8px}.muted{opacity:.75}
 .panel{border:1px solid color-mix(in srgb,CanvasText 20%,transparent);border-radius:12px;padding:20px;margin:20px 0}
-button{font:inherit;padding:10px 18px;border:0;border-radius:8px;background:#1769aa;color:white;cursor:pointer}
+button,input{font:inherit;padding:10px 12px;border-radius:8px}
+button{border:0;background:#1769aa;color:white;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}
+input{width:min(100%,420px);border:1px solid #888;background:Canvas;color:CanvasText}
 .notice{border-left:4px solid #c58b18;padding:12px 14px;background:color-mix(in srgb,#c58b18 10%,Canvas);margin:18px 0}
 #status{margin:14px 0;font-weight:600}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,CanvasText 6%,Canvas);padding:16px;border-radius:8px;max-height:60vh;overflow:auto}
@@ -23,12 +25,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,Can
 <body>
 <main>
 <h1>Diagnóstico de base de datos SQLite</h1>
-<p class="muted">Sokker Asistente · Herramienta administrativa de solo lectura</p>
-<div class="notice"><strong>Acceso restringido:</strong> esta herramienta solo está disponible para administradores autenticados. Analiza directamente la base de datos configurada en Tomcat, sin seleccionar ni subir ficheros.</div>
+<p class="muted">Sokker Asistente · Herramienta de diagnóstico de solo lectura</p>
+<div class="notice"><strong>Acceso protegido:</strong> introduce la clave de diagnóstico configurada en Tomcat. No necesitas iniciar sesión en Sokker Asistente; esta herramienta funciona aunque SQLite impida arrancar la aplicación.</div>
 <section class="panel">
 <h2>1. Analizar base de datos</h2>
-<p>Se analizará la misma <code>asistente.db</code> que utiliza Sokker Asistente, localizada mediante la variable <code>path</code> de <code>conf/server.xml</code>.</p>
-<p>Se utiliza el mismo controlador Xerial SQLite JDBC que la aplicación, abriendo la base en modo de solo lectura. No se ejecutan migraciones ni operaciones de reparación.</p>
+<p>Se analizará <code>asistente.db</code> en la carpeta indicada por la variable <code>path</code> de <code>conf/server.xml</code>. No selecciones ni subas ningún fichero.</p>
+<p>La conexión utiliza el controlador Xerial SQLite JDBC en modo de solo lectura. No se ejecutan migraciones ni operaciones de reparación.</p>
+<p><label for="diagnostic-key">Clave de diagnóstico de Tomcat</label></p>
+<p><input id="diagnostic-key" type="password" autocomplete="current-password" spellcheck="false"></p>
 <button id="run">Analizar base de datos</button>
 <div id="status" role="status" aria-live="polite">Preparado para analizar la base configurada.</div>
 </section>
@@ -46,7 +50,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,Can
 "use strict";
 const run=document.getElementById("run"),download=document.getElementById("download");
 const copy=document.getElementById("copy"),status=document.getElementById("status");
-const report=document.getElementById("report");
+const report=document.getElementById("report"),key=document.getElementById("diagnostic-key");
 const csrf=document.querySelector('meta[name="csrf-token"]').content;
 let reportText="";
 run.addEventListener("click",async function(){
@@ -54,7 +58,9 @@ run.addEventListener("click",async function(){
  status.textContent="Analizando la base de datos configurada con SQLite JDBC…";
  status.className="";reportText="";
  try{
-  const response=await fetch("sqlite-diagnostic",{method:"POST",headers:{"X-CSRF-Token":csrf,"Accept":"text/plain"},credentials:"same-origin"});
+  const response=await fetch("sqlite-diagnostic",{method:"POST",headers:{
+   "X-CSRF-Token":csrf,"X-SQLite-Diagnostic-Key":key.value,"Accept":"text/plain"
+  },credentials:"same-origin"});
   const body=await response.text();
   if(!response.ok)throw new Error(body||("HTTP "+response.status));
   reportText=body;report.textContent=body;
