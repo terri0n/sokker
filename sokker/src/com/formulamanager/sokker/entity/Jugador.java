@@ -2066,6 +2066,13 @@ public class Jugador implements Comparable<Jugador> {
 				default: break;
 			}
 		}
+		int weightedSum = Util.invl(snapshot.rapidez) * factorRapidez
+				+ Util.invl(snapshot.tecnica) * factorTecnica
+				+ Util.invl(snapshot.pases) * factorPases
+				+ Util.invl(snapshot.porteria) * factorPorteria
+				+ Util.invl(snapshot.defensa) * factorDefensa
+				+ Util.invl(snapshot.creacion) * factorCreacion
+				+ Util.invl(snapshot.anotacion) * factorAnotacion;
 		int resultado = snapshot.sumskills(factorRapidez, factorTecnica, factorPases, factorPorteria,
 				factorDefensa, factorCreacion, factorAnotacion);
 		System.out.println("[sumskills] SNAPSHOT pid=" + snapshot.getPid()
@@ -2079,7 +2086,7 @@ public class Jugador implements Comparable<Jugador> {
 				+ " defending=" + snapshot.getDefensa() + "x" + factorDefensa
 				+ " playmaking=" + snapshot.getCreacion() + "x" + factorCreacion
 				+ " striker=" + snapshot.getAnotacion() + "x" + factorAnotacion
-				+ " weightedSum=" + resultado * 100 + " result=" + resultado);
+				+ " weightedSum=" + weightedSum + " result=" + resultado);
 		return resultado;
 	}
 
