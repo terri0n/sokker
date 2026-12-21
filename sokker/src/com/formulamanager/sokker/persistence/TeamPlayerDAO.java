@@ -1226,11 +1226,6 @@ public final class TeamPlayerDAO {
                 d.executeUpdate();
             }
             try (PreparedStatement d = c.prepareStatement(
-                    "DELETE FROM player_group_assignment WHERE tid=? AND pid=0")) {
-                d.setInt(1, tid);
-                d.executeUpdate();
-            }
-            try (PreparedStatement d = c.prepareStatement(
                     "DELETE FROM team_player_document WHERE tid=? AND source_path LIKE 'prueba/%'")) {
                 d.setInt(1, tid);
                 d.executeUpdate();
@@ -1246,7 +1241,7 @@ public final class TeamPlayerDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
-                String[] tables = {"team_player_extension", "team_player_document", "team_player_snapshot_extension", "team_player_snapshot", "team_player_relational", "player_group_assignment"};
+                String[] tables = {"team_player_extension", "team_player_document", "team_player_snapshot_extension", "team_player_snapshot", "team_player_relational"};
                 for (String table : tables) {
                     try (PreparedStatement d = c.prepareStatement("DELETE FROM " + table + " WHERE tid=?")) {
                         d.setInt(1, tid);
