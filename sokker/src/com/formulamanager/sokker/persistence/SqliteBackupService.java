@@ -44,8 +44,8 @@ public final class SqliteBackupService {
         void complete(String generation, int totalParts) throws Exception;
     }
 
-    // 17 MiB leaves room for MIME base64 expansion under common 25 MB mail limits.
-    public static final int MAX_STREAMED_EMAIL_PART_BYTES = 17 * 1024 * 1024;
+    // Keep streamed attachments at the established 20 MiB limit used by existing Gmail backups.
+    public static final int MAX_STREAMED_EMAIL_PART_BYTES = 20 * 1024 * 1024;
 
     /**
      * Compresses a consistent database image and hands each bounded fragment to
