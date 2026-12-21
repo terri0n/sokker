@@ -4,23 +4,11 @@ Open the diagnostic page:
 
 `/admin/sqlite-diagnostic`
 
-This endpoint is deliberately independent of application login and `SqlitePersistence`, so it remains usable when SQLite initialization or a migration prevents the application from starting.
-
-## One-time Tomcat configuration
-
-Add a second `Environment` entry alongside the existing `path` entry in Tomcat's `conf/server.xml` (inside the same `Context`):
-
-```xml
-<Environment name="sqliteDiagnosticKey" value="REPLACE_WITH_A_LONG_RANDOM_SECRET" type="java.lang.String" override="false" />
-```
-
-Use a unique secret of at least 32 random characters. Keep it private and do not commit the real value to the repository. Restart Tomcat after changing `server.xml`.
-
-The page asks for this key and sends it only in an HTTPS POST header. A logged-in administrator can also use the endpoint with the normal admin session. POST requests require a per-session CSRF token in either case.
+This is a temporary, read-only diagnostic endpoint. It does not require application login or any additional Tomcat configuration. Open it only while needed, download the report, and then remove the diagnostic endpoint from the deployment (or deploy the normal application version without it).
 
 ## Database location and checks
 
-The servlet reads the Tomcat `path` environment entry directly through `SystemUtil.getVar`, just as `ServletContextListener` does, and targets `asistente.db` in that directory. It does not consult `SqlitePersistence` or accept a database path from the browser.
+The servlet reads the existing Tomcat `path` environment entry through `SystemUtil.getVar`, exactly as the application startup listener does, and targets `asistente.db` in that directory. It does not consult `SqlitePersistence`, which may be unavailable after a failed migration, and does not accept a database path from the browser.
 
 Checks include:
 - SQLite engine version.
@@ -30,6 +18,7 @@ Checks include:
 
 ## Safety and limitations
 
+- The endpoint is intentionally available without login so it can be used when SQLite startup failure prevents authentication. Treat the URL as temporary and do not leave this diagnostic build deployed longer than necessary.
 - The Xerial JDBC connection is read-only and also enables `PRAGMA query_only=ON`.
 - No DDL, DML, migrations, repairs, VACUUM, or REINDEX are executed.
 - The database is read directly from the configured application data directory; no upload or server-side copy is made.
