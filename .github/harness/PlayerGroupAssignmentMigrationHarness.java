@@ -39,6 +39,8 @@ public final class PlayerGroupAssignmentMigrationHarness {
                     "The explicit current group was not applied to the player's historical row");
             require(groupId(c, 500, 11, 0) == 2,
                     "The default group was not resolved from assistant_demarcation");
+            require(groupId(c, 500, 11, 1) == 2,
+                    "A backup row did not inherit the player's single current assistant group");
             require(groupId(c, 500, 12, 0) == 6,
                     "A missing demarcation did not fall back to OTRA");
             try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA foreign_key_check")) {
@@ -98,8 +100,9 @@ public final class PlayerGroupAssignmentMigrationHarness {
             s.execute("INSERT INTO player_group VALUES(6,NULL,'OTRA','Other',6)");
             s.execute("INSERT INTO player_group VALUES(7,500,NULL,'Custom group',7)");
             s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER',0,'GK')");
-            s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER_HISTORY',0,'ATT')");
+            s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER_HISTORY',1,'ATT')");
             s.execute("INSERT INTO team_player_relational VALUES(500,11,'PLAYER',0,'DEF')");
+            s.execute("INSERT INTO team_player_relational VALUES(500,11,'PLAYER_HISTORY',1,'ATT')");
             s.execute("INSERT INTO team_player_relational VALUES(500,12,'PLAYER',0,NULL)");
             try (PreparedStatement p = c.prepareStatement(
                     "INSERT INTO player_group_assignment(tid,pid,group_id) VALUES(500,?,7)")) {
