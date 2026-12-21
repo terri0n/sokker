@@ -73,6 +73,45 @@ public final class SqliteSchemaUpgradeHarness {
         }
         if (!loaded.assistantGroupId.equals(loaded.toEntity(owner, null).getGrupoId()))
             throw new AssertionError("Assistant group ID was lost in the entity round-trip");
+
+        int customGroupId;
+        try (Connection connection = database.openConnection();
+             PreparedStatement insert = connection.prepareStatement(
+                     "INSERT INTO player_group(tid,code,name,sort_order) VALUES(123,NULL,'Custom test group',7)");
+             Statement query = connection.createStatement()) {
+            insert.executeUpdate();
+            try (java.sql.ResultSet result = query.executeQuery(
+                    "SELECT group_id FROM player_group WHERE tid=123 AND name='Custom test group'")) {
+                if (!result.next()) throw new AssertionError("Custom player group was not created");
+                customGroupId = result.getInt(1);
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE team_player_relational SET assistant_group_id=? WHERE tid=123 AND pid=42")) {
+                update.setInt(1, customGroupId);
+                update.executeUpdate();
+            }
+        }
+        TeamPlayerRecord customRecord = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(42));
+        if (customRecord.assistantGroupId == null || customRecord.assistantGroupId.intValue() != customGroupId)
+            throw new AssertionError("Custom assistant group was not loaded from the player row");
+        java.util.Map<Integer, TeamPlayerRecord> incremental =
+                new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
+        incremental.put(Integer.valueOf(42), customRecord);
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                dao.saveTrainingSnapshotsWithinTransaction(connection, 123, "PLAYER", incremental, 1200);
+                connection.commit();
+            } catch (Exception e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+        TeamPlayerRecord incrementallySaved = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(42));
+        if (incrementallySaved.assistantGroupId == null
+                || incrementallySaved.assistantGroupId.intValue() != customGroupId)
+            throw new AssertionError("Incremental training save overwrote the player's custom group");
+
         try (Connection connection = database.openConnection();
              Statement statement = connection.createStatement();
              java.sql.ResultSet result = statement.executeQuery(
