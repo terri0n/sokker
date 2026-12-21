@@ -405,7 +405,7 @@ public final class TeamPlayerDAO {
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
                 "ON CONFLICT DO UPDATE SET " +
                 "is_junior=excluded.is_junior,name=excluded.name," +
                 "assistant_group_id=excluded.assistant_group_id," +
@@ -678,7 +678,7 @@ public final class TeamPlayerDAO {
             Map<Integer, TeamPlayerRecord> records) throws SQLException {
         if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
-                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
