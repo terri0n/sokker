@@ -73,10 +73,10 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
                     ? HttpServletResponse.SC_UNAUTHORIZED : HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        String expected = String.valueOf(session.getAttribute(CSRF));
+        Object token = session.getAttribute(CSRF);
         String supplied = request.getHeader("X-CSRF-Token");
-        if (supplied == null || !MessageDigest.isEqual(
-                expected.getBytes("UTF-8"), supplied.getBytes("UTF-8"))) {
+        if (!(token instanceof String) || supplied == null || !MessageDigest.isEqual(
+                ((String) token).getBytes("UTF-8"), supplied.getBytes("UTF-8"))) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid CSRF token");
             return;
         }
