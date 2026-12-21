@@ -34,6 +34,16 @@ public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
                 } else if ("eliminar".equals(operacion)) {
                     GrupoJugadorDAO.eliminarGrupo(requireTeamId(usuario),
                             parseGroupId(request.getParameter("groupId")));
+                } else if ("sumskills".equals(operacion)) {
+                    GrupoJugadorDAO.actualizarSumskills(requireTeamId(usuario),
+                            parseGroupId(request.getParameter("groupId")),
+                            parseWeight(request, "sumskill_rapidez"),
+                            parseWeight(request, "sumskill_tecnica"),
+                            parseWeight(request, "sumskill_pases"),
+                            parseWeight(request, "sumskill_porteria"),
+                            parseWeight(request, "sumskill_defensa"),
+                            parseWeight(request, "sumskill_creacion"),
+                            parseWeight(request, "sumskill_anotacion"));
                 } else {
                     throw new ServletException("Unknown player group operation");
                 }
@@ -51,6 +61,16 @@ public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
         Integer tid = usuario == null ? null : usuario.getDef_tid();
         if (tid == null || tid.intValue() <= 0) throw new ServletException("A valid team is required");
         return tid.intValue();
+    }
+
+    private static int parseWeight(HttpServletRequest request, String name) throws ServletException {
+        try {
+            int value = Integer.parseInt(request.getParameter(name));
+            if (value < 0 || value > 1000) throw new NumberFormatException();
+            return value;
+        } catch (NumberFormatException e) {
+            throw new ServletException("Invalid sumskill weight: " + name, e);
+        }
     }
 
     private static int parseGroupId(String value) throws ServletException {
