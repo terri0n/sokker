@@ -45,6 +45,12 @@ public final class PlayerGroupAssignmentMigration {
                 validateV6(c);
                 return -1;
             }
+            if (version == 7) {
+                if (!"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source".equals(identity))
+                    throw new SQLException("Incompatible SQLite schema identity: " + identity);
+                validateV6(c);
+                return -1;
+            }
             if (version != OLD_VERSION || !OLD_ID.equals(identity))
                 throw new SQLException("Cannot migrate player groups from unsupported SQLite schema "
                         + version + " (" + identity + ")");
