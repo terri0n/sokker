@@ -59,6 +59,15 @@ final class PlayerGroupTeamMigration {
                     throw new SQLException("SQLite schema 6 still contains player_group_assignment");
                 return -1;
             }
+            if (version == 7) {
+                if (!"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source".equals(identity))
+                    throw new SQLException("Incompatible SQLite schema identity: " + identity);
+                requireTable(c, "player_group");
+                requireColumn(c, "team_player_relational", "assistant_group_id");
+                if (tableExists(c, "player_group_assignment"))
+                    throw new SQLException("SQLite schema 7 still contains player_group_assignment");
+                return -1;
+            }
             if (version == NEW_VERSION) {
                 if (!NEW_ID.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
