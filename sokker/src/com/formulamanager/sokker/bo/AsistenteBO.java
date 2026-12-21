@@ -2221,9 +2221,8 @@ System.out.println("Limpiando selección " + tid);
     }
 	
 	/**
-	 * Genera una instantánea SQLite consistente, la comprime en ZIP y divide
-	 * el archivo comprimido en fragmentos de hasta 20 MiB. Los fragmentos permanecen junto a su BD
-	 * hasta que todos los correos se hayan enviado correctamente.
+	 * Genera los backups SQLite y envía cada fragmento ZIP conforme queda completo.
+	 * Los fragmentos se mantienen en memoria y no se acumulan en el directorio de datos.
 	 */
 	public static void crear_backups() {
 		System.out.print("Creando backups...");
