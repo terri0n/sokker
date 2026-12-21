@@ -55,20 +55,18 @@ public final class PlayerGroupAssignmentMigrationHarness {
         File orphanFile = new File(root, "orphan.db");
         createV5Database(orphanFile, true);
         SqliteDatabase orphanDatabase = new SqliteDatabase(orphanFile, true);
-        boolean rejected = false;
-        try {
-            PlayerGroupAssignmentMigration.migrateIfRequired(orphanDatabase);
-        } catch (SQLException expected) {
-            rejected = expected.getMessage().contains("orphan player-group assignment");
-        }
-        require(rejected, "An orphan assignment must abort migration rather than be discarded");
+        int migratedWithoutOrphan = PlayerGroupAssignmentMigration.migrateIfRequired(orphanDatabase);
+        require(migratedWithoutOrphan == 0,
+                "An orphan assignment must be ignored, not counted as migrated");
         try (Connection c = orphanDatabase.openConnection()) {
-            require(scalar(c, "SELECT version FROM schema_version") == 5,
-                    "Aborted migration changed schema_version");
-            require(tableExists(c, "player_group_assignment"),
-                    "Aborted migration removed the source assignment table");
-            require(!columnExists(c, "team_player_relational", "assistant_group_id"),
-                    "Aborted migration left a partial column change");
+            require(scalar(c, "SELECT version FROM schema_version") == 6,
+                    "An orphan assignment prevented the v6 migration");
+            require(!tableExists(c, "player_group_assignment"),
+                    "The obsolete assignment table was not removed");
+            require(groupId(c, 500, 10, 0) == 1,
+                    "A player without an explicit assignment did not retain its default group");
+            require(scalar(c, "SELECT COUNT(*) FROM team_player_relational WHERE assistant_group_id IS NULL") == 0,
+                    "A player was left without an assistant group");
         }
 
         delete(root);
