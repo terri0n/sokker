@@ -128,11 +128,13 @@ public final class GrupoJugadorDAO {
                 if (group == null || group.getTid() == null)
                     throw new IllegalArgumentException("Custom group does not belong to this team");
                 try (PreparedStatement update = c.prepareStatement(
-                        "UPDATE team_player_relational SET assistant_group_id=COALESCE(" +
-                        "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL " +
-                        "AND d.code=team_player_relational.assistant_demarcation)," +
+                        "UPDATE team_player_relational AS p SET assistant_group_id=COALESCE(" +
+                        "(SELECT d.group_id FROM team_player_relational src " +
+                        "JOIN player_group d ON d.tid IS NULL AND d.code=src.assistant_demarcation " +
+                        "WHERE src.tid=p.tid AND src.pid=p.pid AND src.snapshot_round=0 " +
+                        "ORDER BY CASE WHEN src.record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1)," +
                         "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
-                        "WHERE tid=? AND assistant_group_id=?")) {
+                        "WHERE p.tid=? AND p.assistant_group_id=?")) {
                     update.setInt(1, tid);
                     update.setInt(2, groupId);
                     update.executeUpdate();
