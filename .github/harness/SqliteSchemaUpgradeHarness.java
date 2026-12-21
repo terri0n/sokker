@@ -64,6 +64,13 @@ public final class SqliteSchemaUpgradeHarness {
         TeamPlayerRecord loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(42));
         if (loaded.assistantGroupId == null)
             throw new AssertionError("A new player must receive a persisted default assistant group");
+        try (Connection connection = database.openConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT group_id FROM player_group WHERE tid IS NULL AND code='DEF'");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next() || loaded.assistantGroupId.intValue() != result.getInt(1))
+                throw new AssertionError("A new player must default to the Sokker training demarcation group");
+        }
         if (!loaded.assistantGroupId.equals(loaded.toEntity(owner, null).getGrupoId()))
             throw new AssertionError("Assistant group ID was lost in the entity round-trip");
         try (Connection connection = database.openConnection();
@@ -134,6 +141,8 @@ public final class SqliteSchemaUpgradeHarness {
         player.setTid(Integer.valueOf(tid));
         player.setNombre("Player " + pid);
         player.setUsuario(owner);
+        player.setDemarcacion_entrenamiento(com.formulamanager.sokker.entity.Jugador.DEMARCACION.DEF);
+        player.setDemarcacion(com.formulamanager.sokker.entity.Jugador.DEMARCACION.DEF);
         player.setJornada(Integer.valueOf(1200));
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
