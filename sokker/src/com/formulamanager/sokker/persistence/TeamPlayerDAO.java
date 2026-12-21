@@ -415,11 +415,12 @@ public final class TeamPlayerDAO {
             throw new IllegalArgumentException("Unsupported incremental team dataset");
 
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
-                "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
                 "ON CONFLICT DO UPDATE SET " +
                 "is_junior=excluded.is_junior,name=excluded.name,assistant_demarcation=excluded.assistant_demarcation," +
+                "assistant_group_id=excluded.assistant_group_id," +
                 "country_id=excluded.country_id,updated_at=excluded.updated_at,updated=excluded.updated," +
                 "cards=excluded.cards,national_team=excluded.national_team,injury=excluded.injury," +
                 "sale_status=excluded.sale_status,notes=excluded.notes,salary=excluded.salary,height=excluded.height," +
@@ -462,21 +463,22 @@ public final class TeamPlayerDAO {
                 }
                 core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
-                setInteger(core, 7, record.countryId);
-                if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
-                else core.setLong(8, record.updatedAt.getTime());
-                core.setInt(9, record.updated ? 1 : 0);
-                setInteger(core, 10, record.cards); setInteger(core, 11, record.nationalTeam);
-                setInteger(core, 12, record.injury); setInteger(core, 13, record.saleStatus);
-                core.setString(14, record.notes); setInteger(core, 15, record.salary);
-                setInteger(core, 16, record.height); setInteger(core, 17, record.weight);
-                setInteger(core, 18, record.bmi);
-                if (record.talent == null) core.setNull(19, java.sql.Types.REAL);
-                else core.setDouble(19, record.talent.doubleValue());
-                core.setInt(20, record.highlight ? 1 : 0); core.setString(21, record.color);
-                core.setString(22, record.formerOwnerLogin); core.setInt(23, record.bot ? 1 : 0);
-                setInteger(core, 24, record.edition); core.setInt(25, record.fieldPlayer ? 1 : 0);
-                core.setInt(26, record.tid); core.executeUpdate();
+                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 8, record.countryId);
+                if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
+                else core.setLong(9, record.updatedAt.getTime());
+                core.setInt(10, record.updated ? 1 : 0);
+                setInteger(core, 11, record.cards); setInteger(core, 12, record.nationalTeam);
+                setInteger(core, 13, record.injury); setInteger(core, 14, record.saleStatus);
+                core.setString(15, record.notes); setInteger(core, 16, record.salary);
+                setInteger(core, 17, record.height); setInteger(core, 18, record.weight);
+                setInteger(core, 19, record.bmi);
+                if (record.talent == null) core.setNull(20, java.sql.Types.REAL);
+                else core.setDouble(20, record.talent.doubleValue());
+                core.setInt(21, record.highlight ? 1 : 0); core.setString(22, record.color);
+                core.setString(23, record.formerOwnerLogin); core.setInt(24, record.bot ? 1 : 0);
+                setInteger(core, 25, record.edition); core.setInt(26, record.fieldPlayer ? 1 : 0);
+                core.setInt(27, record.tid); core.executeUpdate();
                 Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
                 find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
                 find.setInt(4, lastUpdatedRound);
@@ -677,9 +679,9 @@ public final class TeamPlayerDAO {
             Map<Integer, TeamPlayerRecord> records) throws SQLException {
         if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
-                "assistant_demarcation,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
                 "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
                 "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
@@ -716,28 +718,29 @@ public final class TeamPlayerDAO {
                 core.setInt(5, record.junior ? 1 : 0);
                 core.setString(6, record.name);
                 core.setString(7, record.assistantDemarcation);
-                setInteger(core, 8, record.countryId);
-                if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
-                else core.setLong(9, record.updatedAt.getTime());
-                core.setInt(10, record.updated ? 1 : 0);
-                setInteger(core, 11, record.cards);
-                setInteger(core, 12, record.nationalTeam);
-                setInteger(core, 13, record.injury);
-                setInteger(core, 14, record.saleStatus);
-                core.setString(15, record.notes);
-                setInteger(core, 16, record.salary);
-                setInteger(core, 17, record.height);
-                setInteger(core, 18, record.weight);
-                setInteger(core, 19, record.bmi);
-                if (record.talent == null) core.setNull(20, java.sql.Types.REAL);
-                else core.setDouble(20, record.talent.doubleValue());
-                core.setInt(21, record.highlight ? 1 : 0);
-                core.setString(22, record.color);
-                core.setString(23, record.formerOwnerLogin);
-                core.setInt(24, record.bot ? 1 : 0);
-                setInteger(core, 25, record.edition);
-                core.setInt(26, record.fieldPlayer ? 1 : 0);
-                core.setInt(27, record.tid);
+                setInteger(core, 8, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 9, record.countryId);
+                if (record.updatedAt == null) core.setNull(10, java.sql.Types.BIGINT);
+                else core.setLong(10, record.updatedAt.getTime());
+                core.setInt(11, record.updated ? 1 : 0);
+                setInteger(core, 12, record.cards);
+                setInteger(core, 13, record.nationalTeam);
+                setInteger(core, 14, record.injury);
+                setInteger(core, 15, record.saleStatus);
+                core.setString(16, record.notes);
+                setInteger(core, 17, record.salary);
+                setInteger(core, 18, record.height);
+                setInteger(core, 19, record.weight);
+                setInteger(core, 20, record.bmi);
+                if (record.talent == null) core.setNull(21, java.sql.Types.REAL);
+                else core.setDouble(21, record.talent.doubleValue());
+                core.setInt(22, record.highlight ? 1 : 0);
+                core.setString(23, record.color);
+                core.setString(24, record.formerOwnerLogin);
+                core.setInt(25, record.bot ? 1 : 0);
+                setInteger(core, 26, record.edition);
+                core.setInt(27, record.fieldPlayer ? 1 : 0);
+                core.setInt(28, record.tid);
                 core.executeUpdate();
 
                 for (int i = 0; i < record.snapshots.size(); i++) {
@@ -1081,7 +1084,7 @@ public final class TeamPlayerDAO {
             String coreSql = juniorCtes +
                     "SELECT p.pid,p.is_junior,p.name,p.assistant_demarcation,p.country_id,p.updated_at,p.updated,p.cards,p.national_team," +
                     "p.injury,p.sale_status,p.notes,p.salary,p.height,p.weight,p.bmi,p.talent,p.highlight,p.color,p.former_owner_login," +
-                    "p.bot,p.edition,p.field_player,p.player_tid" +
+                    "p.bot,p.edition,p.field_player,p.player_tid,p.assistant_group_id" +
                     (includeJuniorTalent ? ",j.pid,j.first_round,j.last_round,j.talent_slope " : " ") +
                     "FROM team_player_relational p " +
                     (includeJuniorTalent ? "LEFT JOIN junior_summary j ON j.tid=p.tid AND j.name=p.name " : "") +
@@ -1116,17 +1119,17 @@ public final class TeamPlayerDAO {
                         Integer playerTid = getInteger(r, 24);
                         TeamPlayerRecord record = new TeamPlayerRecord(pid,
                                 playerTid == null ? tid : playerTid.intValue(), tid, juniorRecord,
-                                r.getString(3), r.getString(4), getInteger(r, 5), date, r.getInt(7) != 0,
+                                r.getString(3), r.getString(4), getInteger(r, 25), getInteger(r, 5), date, r.getInt(7) != 0,
                                 getInteger(r, 8), getInteger(r, 9), getInteger(r, 10), getInteger(r, 11),
                                 r.getString(12), getInteger(r, 13), getInteger(r, 14), getInteger(r, 15),
                                 getInteger(r, 16), talent, r.getInt(18) != 0, r.getString(19),
                                 r.getString(20), r.getInt(21) != 0, getInteger(r, 22),
                                 r.getInt(23) != 0, rows);
                         if (includeJuniorTalent) {
-                            record.linkedJuniorPid = getInteger(r, 25);
-                            record.linkedJuniorFirstRound = getInteger(r, 26);
-                            record.linkedJuniorLastRound = getInteger(r, 27);
-                            float slope = r.getFloat(28);
+                            record.linkedJuniorPid = getInteger(r, 26);
+                            record.linkedJuniorFirstRound = getInteger(r, 27);
+                            record.linkedJuniorLastRound = getInteger(r, 28);
+                            float slope = r.getFloat(29);
                             record.linkedJuniorTalentSlope = r.wasNull() ? null : Float.valueOf(slope);
                         }
                         records.put(Integer.valueOf(pid), record);
@@ -1135,6 +1138,45 @@ public final class TeamPlayerDAO {
             }
             return records;
         }
+    }
+
+    private static Integer resolveAssistantGroupId(Connection c, int tid, TeamPlayerRecord record) throws SQLException {
+        if (record.assistantGroupId != null) {
+            try (PreparedStatement q = c.prepareStatement(
+                    "SELECT 1 FROM player_group WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
+                q.setInt(1, record.assistantGroupId.intValue());
+                q.setInt(2, tid);
+                try (ResultSet r = q.executeQuery()) {
+                    if (!r.next()) throw new SQLException("Player group does not belong to team " + tid
+                            + " for PID " + record.pid);
+                }
+            }
+            return record.assistantGroupId;
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT assistant_group_id FROM team_player_relational WHERE tid=? AND pid=? " +
+                "AND assistant_group_id IS NOT NULL ORDER BY CASE record_type WHEN 'PLAYER' THEN 0 ELSE 1 END LIMIT 1")) {
+            q.setInt(1, tid);
+            q.setInt(2, record.pid);
+            try (ResultSet r = q.executeQuery()) {
+                if (r.next()) return Integer.valueOf(r.getInt(1));
+            }
+        }
+        String code = record.assistantDemarcation == null ? "OTRA" : record.assistantDemarcation;
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT group_id FROM player_group WHERE tid IS NULL AND code=?")) {
+            q.setString(1, code);
+            try (ResultSet r = q.executeQuery()) {
+                if (r.next()) return Integer.valueOf(r.getInt(1));
+            }
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT group_id FROM player_group WHERE tid IS NULL AND code='OTRA'")) {
+            try (ResultSet r = q.executeQuery()) {
+                if (r.next()) return Integer.valueOf(r.getInt(1));
+            }
+        }
+        throw new SQLException("Default player group is missing for team " + tid);
     }
 
     private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
