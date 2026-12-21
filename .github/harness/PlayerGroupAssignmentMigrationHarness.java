@@ -1,0 +1,165 @@
+package com.formulamanager.sokker.persistence;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+/** Verifies v5->v6 group migration, historical rows, fallback and safe aborts. */
+public final class PlayerGroupAssignmentMigrationHarness {
+    private static final String V5_ID =
+            "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
+    private static final String V6_ID =
+            "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player";
+
+    public static void main(String[] args) throws Exception {
+        File root = Files.createTempDirectory("player-group-v5-v6-").toFile();
+        File file = new File(root, "asistente.db");
+        createV5Database(file, false);
+        SqliteDatabase database = new SqliteDatabase(file, true);
+
+        int migrated = PlayerGroupAssignmentMigration.migrateIfRequired(database);
+        require(migrated == 1, "Expected one explicit assignment to be migrated, got " + migrated);
+        require(PlayerGroupAssignmentMigration.migrateIfRequired(database) == -1,
+                "A completed v6 migration must not run again");
+
+        try (Connection c = database.openConnection()) {
+            require(scalar(c, "SELECT version FROM schema_version") == 6,
+                    "Migration did not advance schema version");
+            require(V6_ID.equals(string(c, "SELECT schema_id FROM schema_identity")),
+                    "Migration wrote the wrong schema identity");
+            require(!tableExists(c, "player_group_assignment"),
+                    "The legacy assignment table remains in schema v6");
+            require(groupId(c, 500, 10, 0) == 7,
+                    "The explicit custom group was not migrated to the current player");
+            require(groupId(c, 500, 10, 1) == 7,
+                    "The explicit current group was not applied to the player's historical row");
+            require(groupId(c, 500, 11, 0) == 2,
+                    "The default group was not resolved from assistant_demarcation");
+            require(groupId(c, 500, 12, 0) == 6,
+                    "A missing demarcation did not fall back to OTRA");
+            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA foreign_key_check")) {
+                require(!r.next(), "Foreign-key violations remain after v6 migration");
+            }
+            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA integrity_check")) {
+                require(r.next() && "ok".equalsIgnoreCase(r.getString(1)),
+                        "Migrated database failed integrity_check");
+            }
+        }
+
+        File orphanFile = new File(root, "orphan.db");
+        createV5Database(orphanFile, true);
+        SqliteDatabase orphanDatabase = new SqliteDatabase(orphanFile, true);
+        boolean rejected = false;
+        try {
+            PlayerGroupAssignmentMigration.migrateIfRequired(orphanDatabase);
+        } catch (SQLException expected) {
+            rejected = expected.getMessage().contains("orphan player-group assignment");
+        }
+        require(rejected, "An orphan assignment must abort migration rather than be discarded");
+        try (Connection c = orphanDatabase.openConnection()) {
+            require(scalar(c, "SELECT version FROM schema_version") == 5,
+                    "Aborted migration changed schema_version");
+            require(tableExists(c, "player_group_assignment"),
+                    "Aborted migration removed the source assignment table");
+            require(!columnExists(c, "team_player_relational", "assistant_group_id"),
+                    "Aborted migration left a partial column change");
+        }
+
+        delete(root);
+        System.out.println("PlayerGroupAssignmentMigrationHarness: OK");
+    }
+
+    private static void createV5Database(File file, boolean orphan) throws Exception {
+        try (Connection c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+             Statement s = c.createStatement()) {
+            s.execute("PRAGMA foreign_keys=ON");
+            s.execute("CREATE TABLE schema_version(version INTEGER NOT NULL CHECK(version=5))");
+            s.execute("INSERT INTO schema_version VALUES(5)");
+            s.execute("CREATE TABLE schema_identity(schema_id TEXT NOT NULL)");
+            try (PreparedStatement p = c.prepareStatement("INSERT INTO schema_identity(schema_id) VALUES(?)")) {
+                p.setString(1, V5_ID);
+                p.executeUpdate();
+            }
+            s.execute("CREATE TABLE player_group(group_id INTEGER PRIMARY KEY,tid INTEGER,code TEXT,name TEXT NOT NULL,sort_order INTEGER NOT NULL)");
+            s.execute("CREATE TABLE player_group_assignment(tid INTEGER NOT NULL,pid INTEGER NOT NULL," +
+                    "group_id INTEGER NOT NULL REFERENCES player_group(group_id) ON DELETE CASCADE,PRIMARY KEY(tid,pid))");
+            s.execute("CREATE TABLE team_player_relational(tid INTEGER NOT NULL,pid INTEGER NOT NULL," +
+                    "record_type TEXT NOT NULL,snapshot_round INTEGER NOT NULL DEFAULT 0,assistant_demarcation TEXT," +
+                    "PRIMARY KEY(tid,pid,snapshot_round))");
+            s.execute("INSERT INTO player_group VALUES(1,NULL,'GK','Goalkeepers',1)");
+            s.execute("INSERT INTO player_group VALUES(2,NULL,'DEF','Defenders',2)");
+            s.execute("INSERT INTO player_group VALUES(3,NULL,'MID','Midfielders',3)");
+            s.execute("INSERT INTO player_group VALUES(4,NULL,'ATT','Forwards',4)");
+            s.execute("INSERT INTO player_group VALUES(5,NULL,'BANQUILLO','Bench',5)");
+            s.execute("INSERT INTO player_group VALUES(6,NULL,'OTRA','Other',6)");
+            s.execute("INSERT INTO player_group VALUES(7,500,NULL,'Custom group',7)");
+            s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER',0,'GK')");
+            s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER_HISTORY',0,'ATT')");
+            s.execute("INSERT INTO team_player_relational VALUES(500,11,'PLAYER',0,'DEF')");
+            s.execute("INSERT INTO team_player_relational VALUES(500,12,'PLAYER',0,NULL)");
+            try (PreparedStatement p = c.prepareStatement(
+                    "INSERT INTO player_group_assignment(tid,pid,group_id) VALUES(500,?,7)")) {
+                p.setInt(1, orphan ? 99 : 10);
+                p.executeUpdate();
+            }
+        }
+    }
+
+    private static int groupId(Connection c, int tid, int pid, int snapshotRound) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT assistant_group_id FROM team_player_relational WHERE tid=? AND pid=? AND snapshot_round=?")) {
+            q.setInt(1, tid);
+            q.setInt(2, pid);
+            q.setInt(3, snapshotRound);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) throw new SQLException("Missing player " + pid);
+                return r.getInt(1);
+            }
+        }
+    }
+
+    private static int scalar(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+            if (!r.next()) throw new SQLException("No result for " + sql);
+            return r.getInt(1);
+        }
+    }
+
+    private static String string(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+            if (!r.next()) throw new SQLException("No result for " + sql);
+            return r.getString(1);
+        }
+    }
+
+    private static boolean tableExists(Connection c, String table) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            q.setString(1, table);
+            try (ResultSet r = q.executeQuery()) { return r.next(); }
+        }
+    }
+
+    private static boolean columnExists(Connection c, String table, String column) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (r.next()) if (column.equalsIgnoreCase(r.getString("name"))) return true;
+        }
+        return false;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
+    }
+}
