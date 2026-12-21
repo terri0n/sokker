@@ -113,10 +113,10 @@ La migración v2 → v3 no crea copias, no reconstruye las tablas grandes ni añ
 | `player_transfer_lookup_none` | Consultas sin resultado aplicable. |
 | `player_group` | Grupos de jugadores. |
 | `player_group_assignment` | Asignación de jugadores a grupos en v5; retirada en v6 tras migrar sus datos a `team_player_relational.assistant_group_id`. |
-| `legacy_import_manifest` | Metadatos residuales de la importación inicial; no se usa en runtime. |
+| `legacy_import_manifest` | Metadatos residuales de la importación inicial; retirados en v7. |
 | `legacy_properties_file` | Documentos genéricos de propiedades almacenados en SQLite y usados por el runtime. |
 | `legacy_properties_entry` | Claves/valores de esos documentos genéricos. |
-| `migration_marker` | Marcadores residuales de la importación inicial; no se usa en runtime. |
+| `migration_marker` | Marcadores residuales de la importación inicial; retirados en v7. |
 | `schema_identity` | Identidad del esquema. |
 | `schema_version` | Versión del esquema. |
 | `application_url` | Catálogo de URLs de la aplicación. |
@@ -126,9 +126,9 @@ Las responsabilidades son una guía funcional; para columnas, índices, constrai
 
 ## Discrepancias conocidas del código
 
-En el inicializador puede existir DDL para `team_junior_snapshot` y su índice. Esa tabla no está en el inventario productivo confirmado y no debe considerarse requisito funcional: la información juvenil está en las tablas comunes. No crearla para resolver errores ni añadir dependencias obligatorias contra ella.
+El DDL v7 no crea `team_junior_snapshot`: la información juvenil se almacena en `team_player_snapshot`. La migración v6 → v7 comprueba que los registros de la tabla auxiliar, si existe, estén representados antes de retirarla.
 
-La tabla antigua `team_player_record_visibility` tampoco aparece en el inventario productivo comunicado. Puede existir compatibilidad condicional en código para instalaciones antiguas; no recrearla ni tratarla como fuente de estado funcional.
+La tabla antigua `team_player_record_visibility` tampoco aparece en el inventario productivo comunicado. La migración v6 → v7 solo la retira si existe y está vacía; nunca recrearla ni tratarla como fuente de estado funcional.
 
 Estas discrepancias se documentan para guiar la revisión. **No autorizan a cambiar el DDL ni a ejecutar operaciones de BD.**
 
@@ -154,19 +154,19 @@ La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 
 
 Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus snapshots históricos modernos se calculan en memoria a partir de la jornada y edad del snapshot más reciente (`AsistenteBO.calcular_edad_jornada`). El valor de edad leído de SQLite se conserva por separado y `fromEntity` vuelve a guardar ese valor original. Así, el cálculo del entrenamiento reproduce la edad con la que se completó cada semana sin modificar snapshots cerrados ni perder información en un round-trip.
 
-## Grupos de jugadores por equipo (esquema v6)
+## Grupos de jugadores por equipo (esquema v7)
 
 - Los grupos predeterminados mantienen `tid IS NULL` y son globales.
 - Los grupos personalizados tienen un `tid` y son visibles para todas las cuentas que acceden a ese equipo.
-- La asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta. Todas las filas `(tid,pid)` del mismo jugador comparten el mismo identificador, comprobado por la migración y conservado en las escrituras incrementales.
-- `assistant_demarcation` se conserva como dato de compatibilidad y valor inicial/fallback. No es la fuente de verdad de la asignación una vez que existe `assistant_group_id`.
-- En v6 no existe `player_group_assignment`. La asignación está en el propio registro relacional del jugador.
-- Un trigger impide que un registro de equipo use un grupo personalizado perteneciente a otro equipo. La clave foránea elimina referencias al borrar un grupo; la operación normal de borrado reasigna antes a cada jugador su grupo predeterminado según `assistant_demarcation`, o a `OTRA` si no existe correspondencia.
+- La única asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta. Todas las filas `(tid,pid)` del mismo jugador comparten el mismo identificador.
+- `assistant_demarcation` se utiliza únicamente durante la migración v5 → v6 como dato de compatibilidad del esquema de origen. La migración v5 → v6 resuelve las asignaciones no explícitas mediante la posición de entrenamiento de Sokker en el snapshot actual y usa `OTRA` como último fallback. La migración v6 → v7 elimina la columna; el runtime no la lee ni la escribe.
+- En v6 y v7 no existe `player_group_assignment`: la asignación está en el propio registro relacional del jugador.
+- Un trigger impide que un registro de equipo use un grupo personalizado perteneciente a otro equipo. Al eliminar un grupo personalizado, sus jugadores se reasignan al grupo predeterminado `OTRA`; no se infiere una asignación desde la posición de entrenamiento ni desde una demarcación histórica.
 - La migración v4 → v5 conserva su selección de cuenta por equipo: `club_round` descendente y, después, fecha UTC de `app_user.updated_at` descendente; los empates exactos se resuelven aleatoriamente una sola vez durante esa migración.
-- La migración v5 → v6 copia a cada fila relacional la asignación explícita anterior cuando existe. Si no existe, resuelve el grupo predeterminado mediante `assistant_demarcation`; como último fallback utiliza `OTRA`.
-- La migración v5 → v6 no modifica `team_player_snapshot`, sus extensiones ni las habilidades históricas. Solo añade y rellena `assistant_group_id`, crea sus restricciones y triggers, elimina `player_group_assignment` y avanza `schema_version`/`schema_identity`, todo dentro de una única transacción.
-- Las asignaciones antiguas sin ningún registro relacional del jugador se ignoran: no tienen efecto funcional y no cuentan como asignaciones migradas. La migración sí aborta ante referencias cruzadas entre equipos o cualquier asignación válida que no pueda conservarse. No descarta asignaciones de jugadores existentes silenciosamente.
-- Los jugadores nuevos reciben inicialmente el grupo predeterminado correspondiente a su demarcación de entrenamiento cuando aún no tienen grupo del Asistente. Después, ambas propiedades son independientes.
+- La migración v5 → v6 copia a cada fila relacional la asignación explícita anterior cuando existe. Si no existe, utiliza la posición de entrenamiento del snapshot actual de Sokker; como último fallback utiliza `OTRA`. No modifica las habilidades históricas.
+- La migración v6 → v7 valida que cada jugador tenga un único grupo válido, elimina `assistant_demarcation` y retira las tablas residuales `legacy_import_manifest` y `migration_marker`. También elimina `team_junior_snapshot` solo si todos sus datos están representados en `team_player_snapshot`, y `team_player_record_visibility` solo si está vacía. Si detecta datos juveniles únicos o visibilidad residual, aborta la migración completa.
+- Ambas migraciones son transaccionales y se ejecutan ordenadamente durante el arranque: una base v5 pasa por v6 y después v7. Los snapshots de habilidades no se reescriben durante estos pasos.
+- Los jugadores nuevos reciben inicialmente el grupo predeterminado correspondiente a su posición de entrenamiento de Sokker cuando aún no tienen grupo del Asistente. Después, ambas propiedades son independientes.
 
 ## Migración y preservación de datos
 
