@@ -59,13 +59,25 @@ final class PlayerGroupTeamMigration {
                     throw new SQLException("SQLite schema 6 still contains player_group_assignment");
                 return -1;
             }
-            if (version == 7) {
-                if (!"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source".equals(identity))
+            if (version == 7 || version == 8) {
+                String expectedIdentity = version == 7
+                        ? "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source"
+                        : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills";
+                if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 requireTable(c, "player_group");
                 requireColumn(c, "team_player_relational", "assistant_group_id");
                 if (tableExists(c, "player_group_assignment"))
-                    throw new SQLException("SQLite schema 7 still contains player_group_assignment");
+                    throw new SQLException("SQLite schema " + version + " still contains player_group_assignment");
+                if (version == 8) {
+                    requireColumn(c, "player_group", "sumskill_rapidez");
+                    requireColumn(c, "player_group", "sumskill_tecnica");
+                    requireColumn(c, "player_group", "sumskill_pases");
+                    requireColumn(c, "player_group", "sumskill_porteria");
+                    requireColumn(c, "player_group", "sumskill_defensa");
+                    requireColumn(c, "player_group", "sumskill_creacion");
+                    requireColumn(c, "player_group", "sumskill_anotacion");
+                }
                 return -1;
             }
             if (version == NEW_VERSION) {
