@@ -84,17 +84,19 @@ public final class PlayerGroupAssignmentMigration {
                 }
 
                 // Explicit assignments win. Otherwise retain the default group
-                // encoded on the corresponding player record; OTRA is the safe
+                // encoded by the current Sokker training position; OTRA is the safe
                 // fallback for legacy null or unknown demarcations.
                 try (Statement s = c.createStatement()) {
                     s.executeUpdate("UPDATE team_player_relational AS p SET assistant_group_id=COALESCE(" +
                             "(SELECT a.group_id FROM player_group_assignment a " +
                             "WHERE a.tid=p.tid AND a.pid=p.pid)," +
                             "(SELECT g.group_id FROM team_player_relational src " +
-                            "JOIN player_group g ON g.tid IS NULL AND g.code=src.assistant_demarcation " +
+                            "JOIN team_player_snapshot snap ON snap.tid=src.tid AND snap.pid=src.pid " +
+                            "AND snap.record_type=src.record_type AND snap.snapshot_round=src.snapshot_round " +
+                            "JOIN player_group g ON g.tid IS NULL AND g.code=snap.training_position " +
                             "WHERE src.tid=p.tid AND src.pid=p.pid " +
                             "ORDER BY CASE WHEN src.snapshot_round=0 AND src.record_type IN ('PLAYER','JUVENILE') THEN 0 " +
-                            "WHEN src.snapshot_round=0 THEN 1 ELSE 2 END,src.snapshot_round DESC LIMIT 1)," +
+                            "WHEN src.snapshot_round=0 THEN 1 ELSE 2 END,snap.round_no DESC,snap.snapshot_index DESC LIMIT 1)," +
                             "(SELECT g.group_id FROM player_group g WHERE g.tid IS NULL AND g.code='OTRA'))");
                 }
 
