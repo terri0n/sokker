@@ -2006,9 +2006,30 @@ public class Jugador implements Comparable<Jugador> {
 	/** CAMPOS CALCULADOS **/
 
 	private int sumskills(int factor_rapidez, int factor_tecnica, int factor_pases, int factor_porteria, int factor_defensa, int factor_creacion, int factor_anotacion) {
-		return (Util.invl(rapidez)*factor_rapidez + Util.invl(tecnica)*factor_tecnica + Util.invl(pases)*factor_pases + Util.invl(porteria)*factor_porteria + Util.invl(defensa)*factor_defensa + Util.invl(creacion)*factor_creacion + Util.invl(anotacion)*factor_anotacion) / 100;
+		int valor_rapidez = Util.invl(rapidez);
+		int valor_tecnica = Util.invl(tecnica);
+		int valor_pases = Util.invl(pases);
+		int valor_porteria = Util.invl(porteria);
+		int valor_defensa = Util.invl(defensa);
+		int valor_creacion = Util.invl(creacion);
+		int valor_anotacion = Util.invl(anotacion);
+		int suma_ponderada = valor_rapidez * factor_rapidez + valor_tecnica * factor_tecnica
+				+ valor_pases * factor_pases + valor_porteria * factor_porteria
+				+ valor_defensa * factor_defensa + valor_creacion * factor_creacion
+				+ valor_anotacion * factor_anotacion;
+		int resultado = suma_ponderada / 100;
+
+		System.out.println("[sumskills] PID=" + pid + " demarcacion=" + demarcacion
+				+ " pace=" + valor_rapidez + "x" + factor_rapidez
+				+ " technique=" + valor_tecnica + "x" + factor_tecnica
+				+ " passing=" + valor_pases + "x" + factor_pases
+				+ " keeper=" + valor_porteria + "x" + factor_porteria
+				+ " defending=" + valor_defensa + "x" + factor_defensa
+				+ " playmaking=" + valor_creacion + "x" + factor_creacion
+				+ " striker=" + valor_anotacion + "x" + factor_anotacion
+				+ " weightedSum=" + suma_ponderada + " result=" + resultado);
+		return resultado;
 	}
-	
 	public Integer getSuma_habilidades() {
 		if (demarcacion != null) {
 			switch (demarcacion) {
