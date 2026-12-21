@@ -24,6 +24,9 @@ import java.util.Set;
 final class PlayerGroupTeamMigration {
     private static final int OLD_VERSION = 4;
     private static final int NEW_VERSION = 5;
+    private static final int CURRENT_VERSION = 6;
+    private static final String CURRENT_ID =
+            "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player";
     private static final String OLD_ID =
             "sokker-native-relational-import-ntdb-aware-player-identity-age-repair";
     private static final String NEW_ID =
@@ -47,6 +50,14 @@ final class PlayerGroupTeamMigration {
             try (Statement q = c.createStatement();
                  ResultSet r = q.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
                 identity = r.next() ? r.getString(1) : null;
+            }
+            if (version == CURRENT_VERSION) {
+                if (!CURRENT_ID.equals(identity))
+                    throw new SQLException("Incompatible SQLite schema identity: " + identity);
+                requireTable(c, "player_group");
+                if (tableExists(c, "player_group_assignment"))
+                    throw new SQLException("SQLite schema 6 still contains player_group_assignment");
+                return -1;
             }
             if (version == NEW_VERSION) {
                 if (!NEW_ID.equals(identity))
