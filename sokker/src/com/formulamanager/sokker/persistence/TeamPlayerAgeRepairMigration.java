@@ -44,9 +44,11 @@ final class TeamPlayerAgeRepairMigration {
                 identity = result.next() ? result.getString(1) : null;
             }
 
-            if (version == NEW_VERSION || version == 5) {
+            if (version == NEW_VERSION || version == 5 || version == 6) {
                 String expectedIdentity = version == NEW_VERSION ? NEW_ID
-                        : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
+                        : version == 5
+                            ? "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups"
+                            : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player";
                 if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 if (!TeamPlayerIdentityMigration.hasIdentityProtection(connection))
