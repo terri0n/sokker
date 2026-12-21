@@ -28,6 +28,7 @@ import com.formulamanager.sokker.bo.EquipoBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
+import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
@@ -292,20 +293,46 @@ public class Servlet extends SERVLET_ASISTENTE {
 				case "disciplina_tactica":	return j.getDatos_grafica_disciplina_tactica();
 				case "trabajo_en_equipo":	return j.getDatos_grafica_trabajo_en_equipo();
 				case "suma_habilidades": {
-					// In historical view the loaded player belongs to PLAYER_HISTORY.
-					// Resolve the current roster entry separately for its current demarcation.
-					Jugador jugadorActual = historico ? AsistenteBO.buscar_jugador(request, pid, false, false) : j;
-					Jugador.DEMARCACION_ASISTENTE demarcacionActual = jugadorActual == null
-							? j.getDemarcacion() : jugadorActual.getDemarcacion();
-					System.out.println("[sumskills] REQUEST pid=" + pid
-							+ " historico=" + historico
-							+ " snapshotDemarcacion=" + j.getDemarcacion()
-							+ " currentFound=" + (jugadorActual != null)
-							+ " currentDemarcacion=" + (jugadorActual == null ? null : jugadorActual.getDemarcacion())
-							+ " effectiveDemarcacion=" + demarcacionActual
-							+ " rootRound=" + j.getJornada()
-							+ " rounds=" + j.getNum_jornadas());
-					return j.getDatos_grafica_suma_habilidades(demarcacionActual);
+					try {
+						// Historical player records contain historical demarcations. The active
+						// display group is stored separately and must always come from PLAYER,
+						// never from PLAYER_HISTORY.
+						Jugador jugadorActual = historico
+								? AsistenteBO.leer_jugador_resumen(usuario.getDef_tid(), usuario.getDef_equipo(),
+										false, usuario, Integer.valueOf(pid))
+								: j;
+						GrupoJugador grupoActual = GrupoJugadorDAO.obtenerAsignaciones(
+								usuario.getDef_tid().intValue(), false).get(Integer.valueOf(pid));
+
+						Jugador.DEMARCACION_ASISTENTE demarcacionActual = null;
+						if (grupoActual != null && grupoActual.getCode() != null) {
+							try {
+								demarcacionActual = Jugador.DEMARCACION_ASISTENTE.valueOf(grupoActual.getCode());
+							} catch (IllegalArgumentException ignored) {
+								// Unknown future display-group codes do not change skill weighting.
+							}
+						}
+						// Custom groups have no position code; use the player's current
+						// assistant demarcation as the weighting fallback.
+						if (demarcacionActual == null && jugadorActual != null) {
+							demarcacionActual = jugadorActual.getDemarcacion();
+						}
+						if (demarcacionActual == null) demarcacionActual = j.getDemarcacion();
+
+						System.out.println("[sumskills] REQUEST pid=" + pid
+								+ " historico=" + historico
+								+ " snapshotDemarcacion=" + j.getDemarcacion()
+								+ " currentFound=" + (jugadorActual != null)
+								+ " currentDemarcacion=" + (jugadorActual == null ? null : jugadorActual.getDemarcacion())
+								+ " currentGroup=" + (grupoActual == null ? null : grupoActual.getName())
+								+ " currentGroupCode=" + (grupoActual == null ? null : grupoActual.getCode())
+								+ " effectiveDemarcacion=" + demarcacionActual
+								+ " rootRound=" + j.getJornada()
+								+ " rounds=" + j.getNum_jornadas());
+						return j.getDatos_grafica_suma_habilidades(demarcacionActual);
+					} catch (IOException | SQLException e) {
+						throw new IllegalStateException("Cannot resolve current player group for sumskill graph", e);
+					}
 				}
 				// Juveniles
 				case "talento":				
