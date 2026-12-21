@@ -52,6 +52,17 @@ public final class PlayerGroupAssignmentMigrationHarness {
             }
         }
 
+        int removedLegacy = AssistantGroupSchemaMigration.migrateIfRequired(database);
+        require(removedLegacy >= 1, "The v6->v7 cleanup migration did not run after v5->v6");
+        try (Connection c = database.openConnection()) {
+            require(scalar(c, "SELECT version FROM schema_version") == 7,
+                    "A v5 database did not advance through v6 to v7");
+            require(!columnExists(c, "team_player_relational", "legacy_demarcation"),
+                    "The legacy demarcation column remains after v5->v7 migration");
+            require(groupId(c, 500, 10, 0) == 7,
+                    "The explicit custom group changed during v6->v7 cleanup");
+        }
+
         File orphanFile = new File(root, "orphan.db");
         createV5Database(orphanFile, true);
         SqliteDatabase orphanDatabase = new SqliteDatabase(orphanFile, true);
