@@ -35,6 +35,135 @@ public final class SqliteBackupService {
 
     private SqliteBackupService() {}
 
+    /**
+     * Receives one completed compressed fragment. Implementations must not retain
+     * the byte array after returning unless they intentionally accept that memory cost.
+     */
+    public interface PartConsumer {
+        void accept(String fileName, byte[] content, int partNumber) throws Exception;
+        void complete(String generation, int totalParts) throws Exception;
+    }
+
+    // 18 MiB leaves room for MIME base64 expansion under common 25 MB mail limits.
+    public static final int MAX_STREAMED_EMAIL_PART_BYTES = 18 * 1024 * 1024;
+
+    /**
+     * Compresses a consistent database image and hands each bounded fragment to
+     * the consumer immediately. No backup fragment is written to disk.
+     */
+    public static void createAndConsumeParts(File databaseFile, String databasePrefix,
+            PartConsumer consumer) throws IOException, SQLException {
+        if (databaseFile == null || !databaseFile.isFile()) {
+            throw new IOException("SQLite database does not exist: " + databaseFile);
+        }
+        if (databasePrefix == null || !databasePrefix.matches("[a-zA-Z0-9_-]+")) {
+            throw new IllegalArgumentException("Invalid backup prefix");
+        }
+        if (consumer == null) throw new IllegalArgumentException("Backup part consumer is required");
+
+        String generation = databasePrefix + "-" + timestamp();
+        StreamingSegmentedOutputStream segmented = new StreamingSegmentedOutputStream(
+                generation, MAX_STREAMED_EMAIL_PART_BYTES, consumer);
+        try {
+            createCompressedSnapshot(databaseFile, segmented, databasePrefix + ".db");
+            segmented.finish();
+            if (segmented.getPartCount() < 1) {
+                throw new IOException("SQLite backup produced no email fragments");
+            }
+            consumer.complete(generation, segmented.getPartCount());
+        } catch (IOException e) {
+            throw e;
+        } catch (SQLException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException("Could not deliver streamed SQLite backup", e);
+        } finally {
+            segmented.closeWithoutDelivery();
+        }
+    }
+
+    private static final class StreamingSegmentedOutputStream extends OutputStream {
+        private final String generation;
+        private final int maximumPartBytes;
+        private final PartConsumer consumer;
+        private byte[] buffer;
+        private int count;
+        private int partNumber;
+        private boolean finished;
+
+        private StreamingSegmentedOutputStream(String generation, int maximumPartBytes,
+                PartConsumer consumer) {
+            this.generation = generation;
+            this.maximumPartBytes = maximumPartBytes;
+            this.consumer = consumer;
+            this.buffer = new byte[maximumPartBytes];
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            ensureOpen();
+            buffer[count++] = (byte) value;
+            if (count == maximumPartBytes) emitPart();
+        }
+
+        @Override
+        public void write(byte[] source, int offset, int length) throws IOException {
+            if (source == null) throw new NullPointerException("source");
+            if (offset < 0 || length < 0 || length > source.length - offset) {
+                throw new IndexOutOfBoundsException();
+            }
+            ensureOpen();
+            while (length > 0) {
+                int copied = Math.min(length, maximumPartBytes - count);
+                System.arraycopy(source, offset, buffer, count, copied);
+                count += copied;
+                offset += copied;
+                length -= copied;
+                if (count == maximumPartBytes) emitPart();
+            }
+        }
+
+        private void emitPart() throws IOException {
+            if (count == 0) return;
+            partNumber++;
+            String name = generation + ".part"
+                    + String.format(Locale.ROOT, "%04dof0000", partNumber);
+            byte[] content = count == buffer.length ? buffer : java.util.Arrays.copyOf(buffer, count);
+            try {
+                consumer.accept(name, content, partNumber);
+            } catch (Exception e) {
+                throw new IOException("Could not send SQLite backup fragment " + partNumber, e);
+            }
+            count = 0;
+            buffer = new byte[maximumPartBytes];
+        }
+
+        private void finish() throws IOException {
+            if (finished) return;
+            emitPart();
+            finished = true;
+            buffer = null;
+        }
+
+        private int getPartCount() {
+            return partNumber;
+        }
+
+        private void ensureOpen() throws IOException {
+            if (finished || buffer == null) throw new IOException("Backup stream is closed");
+        }
+
+        @Override
+        public void close() throws IOException {
+            finish();
+        }
+
+        private void closeWithoutDelivery() {
+            finished = true;
+            buffer = null;
+        }
+    }
+
     public static List<File> createParts(File databaseFile, File destinationDirectory,
             String databasePrefix) throws IOException, SQLException {
         if (databaseFile == null || !databaseFile.isFile()) {
