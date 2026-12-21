@@ -53,6 +53,8 @@ import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
 import com.formulamanager.sokker.entity.Jugador.Entrenamiento;
 import com.formulamanager.sokker.entity.Juvenil;
+import com.formulamanager.sokker.entity.GrupoJugador;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteBackupService;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
@@ -130,10 +132,12 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Map<Integer,Integer> transferRounds = dao.loadTransferRounds(tid);
             Map<Integer,Integer> transferSellerTids = dao.loadTransferSellerTids(tid);
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
+            Map<Integer, GrupoJugador> groupAssignments = GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
                 Usuario formerOwner = record.formerOwnerLogin == null ? null
                         : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
                 Jugador jugador = record.toEntity(usuario, formerOwner);
+                jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
                 if (transferRound != null) jugador.setJornada_traspaso(transferRound);
                 if (equipo != null) jugador.setEquipo(equipo);
@@ -166,6 +170,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
             if (record == null) return null;
             Jugador jugador = record.toSummaryEntity(usuario, null);
+            jugador.setGrupoJugador(GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico).get(Integer.valueOf(pid.intValue())));
             if (equipo != null) jugador.setEquipo(equipo);
             return jugador;
         } catch (SQLException e) {
@@ -186,6 +191,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Usuario formerOwner = record.formerOwnerLogin == null ? null
                     : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
             jugador = record.toEntity(usuario, formerOwner);
+            jugador.setGrupoJugador(GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico).get(Integer.valueOf(pid.intValue())));
             Integer transferRound = dao.loadTransferRound(tid.intValue(), pid.intValue());
             if (transferRound != null) jugador.setJornada_traspaso(transferRound);
             if (equipo != null) jugador.setEquipo(equipo);
@@ -222,11 +228,13 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
                     tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
+            Map<Integer, GrupoJugador> groupAssignments = GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
                 // The summary now carries at most two seasons of current-club
                 // snapshots. They are enough for lightweight training, residual
                 // and talent estimates; former-club history remains lazy.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
+                jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
                     jugador.calcular_entrenamiento2();
                     // Keep a stored exact talent untouched. When it is absent,
