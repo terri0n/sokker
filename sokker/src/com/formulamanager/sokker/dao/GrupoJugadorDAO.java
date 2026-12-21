@@ -121,12 +121,38 @@ public final class GrupoJugadorDAO {
 
     public static void eliminarGrupo(int tid, int groupId) throws IOException, SQLException {
         requireTid(tid);
-        try (Connection c = database().openConnection();
-             PreparedStatement q = c.prepareStatement(
-                     "DELETE FROM player_group WHERE group_id=? AND tid=?")) {
-            q.setInt(1, groupId);
-            q.setInt(2, tid);
-            if (q.executeUpdate() != 1) throw new IllegalArgumentException("Custom group does not belong to this team");
+        try (Connection c = database().openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                GrupoJugador group = obtenerGrupo(c, tid, groupId);
+                if (group == null || group.getTid() == null)
+                    throw new IllegalArgumentException("Custom group does not belong to this team");
+                try (PreparedStatement update = c.prepareStatement(
+                        "UPDATE team_player_relational SET assistant_group_id=COALESCE(" +
+                        "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL " +
+                        "AND d.code=team_player_relational.assistant_demarcation)," +
+                        "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
+                        "WHERE tid=? AND assistant_group_id=?")) {
+                    update.setInt(1, tid);
+                    update.setInt(2, groupId);
+                    update.executeUpdate();
+                }
+                try (PreparedStatement delete = c.prepareStatement(
+                        "DELETE FROM player_group WHERE group_id=? AND tid=?")) {
+                    delete.setInt(1, groupId);
+                    delete.setInt(2, tid);
+                    if (delete.executeUpdate() != 1)
+                        throw new IllegalArgumentException("Custom group does not belong to this team");
+                }
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                if (e instanceof SQLException) throw (SQLException)e;
+                if (e instanceof IllegalArgumentException) throw (IllegalArgumentException)e;
+                throw new SQLException("Cannot delete player group", e);
+            } finally {
+                c.setAutoCommit(true);
+            }
         }
     }
 
@@ -151,14 +177,14 @@ public final class GrupoJugadorDAO {
                 GrupoJugador group = obtenerGrupo(c, tid, groupId);
                 if (group == null) throw new IllegalArgumentException("Group does not belong to this team");
                 try (PreparedStatement q = c.prepareStatement(
-                        "INSERT OR REPLACE INTO player_group_assignment(tid,pid,group_id) VALUES(?,?,?)")) {
+                        "UPDATE team_player_relational SET assistant_group_id=? WHERE tid=? AND pid=?")) {
                     for (Integer pid : pids) {
-                        q.setInt(1, tid);
-                        q.setInt(2, pid.intValue());
-                        q.setInt(3, groupId);
-                        q.addBatch();
+                        q.setInt(1, groupId);
+                        q.setInt(2, tid);
+                        q.setInt(3, pid.intValue());
+                        if (q.executeUpdate() == 0)
+                            throw new IllegalArgumentException("Player does not belong to this team");
                     }
-                    q.executeBatch();
                 }
                 c.commit();
             } catch (Exception e) {
@@ -181,37 +207,21 @@ public final class GrupoJugadorDAO {
         requireTid(tid);
         String recordType = historico ? "PLAYER_HISTORY" : "PLAYER";
         Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
-        try (Connection c = database().openConnection()) {
-            Map<String, GrupoJugador> defaults = new LinkedHashMap<String, GrupoJugador>();
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT group_id,tid,code,name,sort_order FROM player_group WHERE tid IS NULL");
-                 ResultSet r = q.executeQuery()) {
+        String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order " +
+                "FROM team_player_relational p " +
+                "LEFT JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
+                "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL " +
+                "AND d.code=p.assistant_demarcation)," +
+                "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
+                "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=0 ORDER BY p.pid";
+        try (Connection c = database().openConnection();
+             PreparedStatement q = c.prepareStatement(sql)) {
+            q.setInt(1, tid);
+            q.setString(2, recordType);
+            try (ResultSet r = q.executeQuery()) {
                 while (r.next()) {
-                    GrupoJugador group = readGroup(r);
-                    defaults.put(group.getCode(), group);
-                }
-            }
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT pid,assistant_demarcation FROM team_player_relational " +
-                    "WHERE tid=? AND record_type=? ORDER BY pid")) {
-                q.setInt(1, tid);
-                q.setString(2, recordType);
-                try (ResultSet r = q.executeQuery()) {
-                    while (r.next()) {
-                        GrupoJugador group = defaults.get(r.getString(2));
-                        if (group != null) groups.put(Integer.valueOf(r.getInt(1)), group);
-                    }
-                }
-            }
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT a.pid,g.group_id,g.tid,g.code,g.name,g.sort_order " +
-                    "FROM player_group_assignment a JOIN player_group g ON g.group_id=a.group_id " +
-                    "WHERE a.tid=? ORDER BY a.pid")) {
-                q.setInt(1, tid);
-                try (ResultSet r = q.executeQuery()) {
-                    while (r.next()) {
-                        groups.put(Integer.valueOf(r.getInt(1)), readGroup(r, 2));
-                    }
+                    GrupoJugador group = readGroup(r, 2);
+                    if (group != null) groups.put(Integer.valueOf(r.getInt(1)), group);
                 }
             }
         }
