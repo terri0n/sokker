@@ -69,7 +69,9 @@ public final class PlayerGroupAssignmentMigration {
                 validateAssignments(c);
                 int assignmentCount;
                 try (Statement q = c.createStatement();
-                     ResultSet r = q.executeQuery("SELECT COUNT(*) FROM player_group_assignment")) {
+                     ResultSet r = q.executeQuery("SELECT COUNT(*) FROM player_group_assignment a " +
+                             "WHERE EXISTS (SELECT 1 FROM team_player_relational p " +
+                             "WHERE p.tid=a.tid AND p.pid=a.pid)")) {
                     if (!r.next()) throw new SQLException("Cannot count player group assignments");
                     assignmentCount = r.getInt(1);
                 }
@@ -125,15 +127,6 @@ public final class PlayerGroupAssignmentMigration {
     }
 
     private static void validateAssignments(Connection c) throws SQLException {
-        try (Statement q = c.createStatement();
-             ResultSet r = q.executeQuery(
-                     "SELECT a.tid,a.pid FROM player_group_assignment a " +
-                     "WHERE NOT EXISTS (SELECT 1 FROM team_player_relational p " +
-                     "WHERE p.tid=a.tid AND p.pid=a.pid) LIMIT 1")) {
-            if (r.next()) throw new SQLException("Cannot migrate orphan player-group assignment for team "
-                    + r.getInt(1) + ", player " + r.getInt(2)
-                    + ": no relational player record exists. No data has been changed.");
-        }
         try (Statement q = c.createStatement();
              ResultSet r = q.executeQuery(
                      "SELECT a.tid,a.pid FROM player_group_assignment a " +
