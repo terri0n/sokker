@@ -295,8 +295,17 @@ public class Servlet extends SERVLET_ASISTENTE {
 					// In historical view the loaded player belongs to PLAYER_HISTORY.
 					// Resolve the current roster entry separately for its current demarcation.
 					Jugador jugadorActual = historico ? AsistenteBO.buscar_jugador(request, pid, false, false) : j;
-					return j.getDatos_grafica_suma_habilidades(
-							jugadorActual == null ? j.getDemarcacion() : jugadorActual.getDemarcacion());
+					DEMARCACION_ASISTENTE demarcacionActual = jugadorActual == null
+							? j.getDemarcacion() : jugadorActual.getDemarcacion();
+					System.out.println("[sumskills] REQUEST pid=" + pid
+							+ " historico=" + historico
+							+ " snapshotDemarcacion=" + j.getDemarcacion()
+							+ " currentFound=" + (jugadorActual != null)
+							+ " currentDemarcacion=" + (jugadorActual == null ? null : jugadorActual.getDemarcacion())
+							+ " effectiveDemarcacion=" + demarcacionActual
+							+ " rootRound=" + j.getJornada()
+							+ " rounds=" + j.getNum_jornadas());
+					return j.getDatos_grafica_suma_habilidades(demarcacionActual);
 				}
 				// Juveniles
 				case "talento":				
