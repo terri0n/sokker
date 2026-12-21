@@ -82,8 +82,10 @@ public final class PlayerGroupAssignmentMigration {
                     s.executeUpdate("UPDATE team_player_relational AS p SET assistant_group_id=COALESCE(" +
                             "(SELECT a.group_id FROM player_group_assignment a " +
                             "WHERE a.tid=p.tid AND a.pid=p.pid)," +
-                            "(SELECT g.group_id FROM player_group g WHERE g.tid IS NULL " +
-                            "AND g.code=p.assistant_demarcation)," +
+                            "(SELECT g.group_id FROM team_player_relational src " +
+                            "JOIN player_group g ON g.tid IS NULL AND g.code=src.assistant_demarcation " +
+                            "WHERE src.tid=p.tid AND src.pid=p.pid AND src.snapshot_round=0 " +
+                            "ORDER BY CASE WHEN src.record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1)," +
                             "(SELECT g.group_id FROM player_group g WHERE g.tid IS NULL AND g.code='OTRA'))");
                 }
 
@@ -150,6 +152,13 @@ public final class PlayerGroupAssignmentMigration {
             if (r.next()) throw new SQLException("Cannot preserve assistant group for team "
                     + r.getInt(1) + ", player " + r.getInt(2));
         }
+        try (Statement q = c.createStatement();
+             ResultSet r = q.executeQuery(
+                     "SELECT tid,pid FROM team_player_relational GROUP BY tid,pid " +
+                     "HAVING COUNT(DISTINCT assistant_group_id)<>1 LIMIT 1")) {
+            if (r.next()) throw new SQLException("Player has inconsistent assistant groups across records: team "
+                    + r.getInt(1) + ", player " + r.getInt(2));
+        }
     }
 
     private static void createPlayerGroupTriggers(Connection c) throws SQLException {
@@ -209,6 +218,13 @@ public final class PlayerGroupAssignmentMigration {
                      "OR (g.tid IS NOT NULL AND g.tid<>p.tid) LIMIT 1")) {
             if (r.next()) throw new SQLException("Invalid assistant group on team " + r.getInt(1)
                     + ", player " + r.getInt(2));
+        }
+        try (Statement q = c.createStatement();
+             ResultSet r = q.executeQuery(
+                     "SELECT tid,pid FROM team_player_relational GROUP BY tid,pid " +
+                     "HAVING COUNT(DISTINCT assistant_group_id)<>1 LIMIT 1")) {
+            if (r.next()) throw new SQLException("Inconsistent assistant groups in schema v6 for team "
+                    + r.getInt(1) + ", player " + r.getInt(2));
         }
     }
 
