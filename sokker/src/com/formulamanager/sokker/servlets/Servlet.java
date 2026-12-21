@@ -301,8 +301,15 @@ public class Servlet extends SERVLET_ASISTENTE {
 								? AsistenteBO.leer_jugador_resumen(usuario.getDef_tid(), usuario.getDef_equipo(),
 										false, usuario, Integer.valueOf(pid))
 								: j;
+						// The active PLAYER row is authoritative even when the graph is
+						// displaying PLAYER_HISTORY. If the player has no active row,
+						// use the assignment carried by its latest historical record.
 						GrupoJugador grupoActual = GrupoJugadorDAO.obtenerAsignaciones(
 								usuario.getDef_tid().intValue(), false).get(Integer.valueOf(pid));
+						if (grupoActual == null && historico) {
+							grupoActual = GrupoJugadorDAO.obtenerAsignaciones(
+									usuario.getDef_tid().intValue(), true).get(Integer.valueOf(pid));
+						}
 
 						Jugador.DEMARCACION_ASISTENTE demarcacionActual = null;
 						if (grupoActual != null && grupoActual.getCode() != null) {
@@ -324,6 +331,7 @@ public class Servlet extends SERVLET_ASISTENTE {
 								+ " snapshotDemarcacion=" + j.getDemarcacion()
 								+ " currentFound=" + (jugadorActual != null)
 								+ " currentDemarcacion=" + (jugadorActual == null ? null : jugadorActual.getDemarcacion())
+								+ " currentGroupId=" + (jugadorActual == null ? null : jugadorActual.getGrupoId())
 								+ " currentGroup=" + (grupoActual == null ? null : grupoActual.getName())
 								+ " currentGroupCode=" + (grupoActual == null ? null : grupoActual.getCode())
 								+ " effectiveDemarcacion=" + demarcacionActual
