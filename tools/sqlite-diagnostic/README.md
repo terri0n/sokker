@@ -1,41 +1,40 @@
 # Sokker Asistente - SQLite web diagnostic
 
-Open the protected diagnostic page after signing in as an application administrator:
+Open the diagnostic page:
 
 `/admin/sqlite-diagnostic`
 
-The servlet resolves the database exactly as the application does:
-1. It reads the Tomcat `path` environment entry through `SystemUtil.getVar(SystemUtil.PATH)`.
-2. It targets `asistente.db` in that configured directory (or the already configured database file exposed by `SqlitePersistence`).
-3. It opens the database with the same Xerial SQLite JDBC driver bundled with the application, using the driver's read-only connection mode.
+This endpoint is deliberately independent of application login and `SqlitePersistence`, so it remains usable when SQLite initialization or a migration prevents the application from starting.
 
-The browser does not select or upload a database file. It requests the report from the authenticated application server and can display, copy, or download the resulting TXT report.
+## One-time Tomcat configuration
 
-## Access control
+Add a second `Environment` entry alongside the existing `path` entry in Tomcat's `conf/server.xml` (inside the same `Context`):
 
-- Requires an authenticated session with the `admin` session attribute, matching the existing administrative database page.
-- The report request is POST-only and requires a per-session CSRF token.
-- The page and report responses disable caching.
-- The endpoint is mapped at `/admin/sqlite-diagnostic`; the JSP is stored under `WEB-INF` and cannot be requested directly.
+```xml
+<Environment name="sqliteDiagnosticKey" value="REPLACE_WITH_A_LONG_RANDOM_SECRET" type="java.lang.String" override="false" />
+```
 
-## Checks
+Use a unique secret of at least 32 random characters. Keep it private and do not commit the real value to the repository. Restart Tomcat after changing `server.xml`.
 
-- SQLite engine version (the actual Xerial/JDBC runtime).
+The page asks for this key and sends it only in an HTTPS POST header. A logged-in administrator can also use the endpoint with the normal admin session. POST requests require a per-session CSRF token in either case.
+
+## Database location and checks
+
+The servlet reads the Tomcat `path` environment entry directly through `SystemUtil.getVar`, just as `ServletContextListener` does, and targets `asistente.db` in that directory. It does not consult `SqlitePersistence` or accept a database path from the browser.
+
+Checks include:
+- SQLite engine version.
 - Application schema version and identity.
-- Relevant tables, indexes, and triggers for player/group migrations.
-- `PRAGMA quick_check`.
-- `PRAGMA integrity_check`.
-- `PRAGMA foreign_key_check`.
+- Relevant player/group tables, indexes, and triggers.
+- `PRAGMA quick_check`, `PRAGMA integrity_check`, and `PRAGMA foreign_key_check`.
 
 ## Safety and limitations
 
-- The JDBC connection is opened in read-only mode and `PRAGMA query_only=ON` is enabled as a second guard.
-- No DDL, DML, migrations, repairs, VACUUM, or REINDEX commands are executed.
-- The endpoint does not accept a path or filename from the browser; it always uses the configured Asistente database.
-- It does not copy, upload, or persist the database or report on the server. The report is returned to the authenticated administrator's browser.
-- The database is read while the application server is running. A busy timeout is configured; if another connection prevents a check from completing, the error is included in the report.
-- If the database is corrupt enough that SQLite cannot open it read-only, the servlet returns a diagnostic failure; it does not attempt recovery.
-- If the database uses WAL journaling, SQLite's read-only support depends on the availability of the required WAL/SHM state. Do not delete or alter sidecar files to make the diagnostic pass.
-- Preserve an untouched backup before attempting any separate repair operation.
+- The Xerial JDBC connection is read-only and also enables `PRAGMA query_only=ON`.
+- No DDL, DML, migrations, repairs, VACUUM, or REINDEX are executed.
+- The database is read directly from the configured application data directory; no upload or server-side copy is made.
+- If SQLite cannot open the file even in read-only mode, the endpoint reports the open error and does not attempt recovery.
+- With WAL journaling, SQLite read-only access may require the existing WAL/SHM sidecar state. Do not delete or alter sidecar files.
+- Preserve an untouched backup before any separately authorized repair.
 
 This is a diagnostic endpoint, not a repair tool.
