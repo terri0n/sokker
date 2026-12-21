@@ -52,7 +52,7 @@ user_training_round
 
 Tamaños comunicados: `team_player_relational` aproximadamente 80 MB; `team_player_snapshot` aproximadamente 878 MB.
 
-Este inventario describe el esquema v5 comunicado por el usuario el 17-12-2026. La migración v5 → v6 elimina `player_group_assignment` después de trasladar todas sus asignaciones a `team_player_relational.assistant_group_id`; por tanto, no debe esperarse esa tabla en una instalación ya migrada a v6.
+Este inventario describe el esquema v5 anterior a la migración. La migración v5 → v6 elimina `player_group_assignment` después de trasladar todas sus asignaciones a `team_player_relational.assistant_group_id`; por tanto, no debe esperarse esa tabla en una instalación ya migrada a v6.
 
 Este inventario es información aportada por el usuario, no una lectura directa de la BD productiva. Si se obtiene un inventario más reciente, actualizar este documento indicando su fecha y procedencia.
 
