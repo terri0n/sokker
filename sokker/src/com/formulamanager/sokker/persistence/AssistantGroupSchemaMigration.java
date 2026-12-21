@@ -39,8 +39,10 @@ public final class AssistantGroupSchemaMigration {
                  ResultSet r = q.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
                 identity = r.next() ? r.getString(1) : null;
             }
-            if (version == NEW_VERSION) {
-                if (!NEW_ID.equals(identity))
+            if (version == NEW_VERSION || version == 8) {
+                String expectedIdentity = version == NEW_VERSION ? NEW_ID
+                        : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills";
+                if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 validateV7(c);
                 return -1;
