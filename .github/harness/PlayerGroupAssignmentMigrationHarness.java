@@ -8,7 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/** Verifies v5->v6 group migration, historical rows, fallback and safe aborts. */
+/** Verifies the complete v5->v8 group migration, historical rows, fallback and safe aborts. */
 public final class PlayerGroupAssignmentMigrationHarness {
     private static final String V5_ID =
             "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
@@ -61,6 +61,30 @@ public final class PlayerGroupAssignmentMigrationHarness {
                     "The legacy demarcation column remains after v5->v7 migration");
             require(groupId(c, 500, 10, 0) == 7,
                     "The explicit custom group changed during v6->v7 cleanup");
+        }
+
+        int preparedGroups = PlayerGroupSumskillsMigration.migrateIfRequired(database);
+        require(preparedGroups == 7, "Expected all seven existing groups to receive sumskill defaults");
+        require(PlayerGroupSumskillsMigration.migrateIfRequired(database) == -1,
+                "A completed v8 migration must not run again");
+        try (Connection c = database.openConnection()) {
+            require(scalar(c, "SELECT version FROM schema_version") == 8,
+                    "The production v5 fixture did not reach schema v8");
+            require("sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills".equals(
+                    string(c, "SELECT schema_id FROM schema_identity")), "Wrong v8 schema identity");
+            String[] weights = {"sumskill_rapidez", "sumskill_tecnica", "sumskill_pases", "sumskill_porteria",
+                    "sumskill_defensa", "sumskill_creacion", "sumskill_anotacion"};
+            for (String weight : weights) {
+                require(columnExists(c, "player_group", weight), "Missing v8 group weight " + weight);
+                require(scalar(c, "SELECT COUNT(*) FROM player_group WHERE " + weight + "<>100") == 0,
+                        "Existing group weights were not initialized to 100: " + weight);
+            }
+            require(groupId(c, 500, 10, 0) == 7,
+                    "The custom group assignment changed during v7->v8 migration");
+            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA integrity_check")) {
+                require(r.next() && "ok".equalsIgnoreCase(r.getString(1)),
+                        "Migrated v8 database failed integrity_check");
+            }
         }
 
         File orphanFile = new File(root, "orphan.db");
