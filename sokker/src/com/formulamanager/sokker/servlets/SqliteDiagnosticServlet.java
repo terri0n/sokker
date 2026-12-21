@@ -29,7 +29,6 @@ import com.formulamanager.sokker.auxiliares.SystemUtil;
 public final class SqliteDiagnosticServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final String CSRF = SqliteDiagnosticServlet.class.getName() + ".csrf";
-    private static final String DIAGNOSTIC_KEY = "sqliteDiagnosticKey";
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -67,14 +66,6 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
             return;
         }
 
-        // A normal administrator session remains convenient, but the configured
-        // Tomcat key is the recovery path when SQLite prevents login.
-        if (!isAdminSession(session) && !hasValidDiagnosticKey(request)) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                    "A valid SQLite diagnostic key is required");
-            return;
-        }
-
         PrintWriter out = response.getWriter();
         try {
             runDiagnostic(out);
@@ -82,26 +73,6 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
             getServletContext().log("SQLite diagnostic failed", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             out.println("FATAL ERROR: " + safeMessage(e));
-        }
-    }
-
-    private static boolean isAdminSession(HttpSession session) {
-        return session != null && session.getAttribute("usuario") != null
-                && session.getAttribute("admin") != null;
-    }
-
-    private static boolean hasValidDiagnosticKey(HttpServletRequest request) {
-        String supplied = request.getHeader("X-SQLite-Diagnostic-Key");
-        if (supplied == null || supplied.isEmpty()) return false;
-        try {
-            String configured = SystemUtil.getVar(DIAGNOSTIC_KEY);
-            return configured != null && !configured.trim().isEmpty()
-                    && MessageDigest.isEqual(configured.trim().getBytes("UTF-8"),
-                            supplied.getBytes("UTF-8"));
-        } catch (Exception e) {
-            request.getServletContext().log(
-                    "SQLite diagnostic key is not configured in Tomcat server.xml", e);
-            return false;
         }
     }
 
@@ -127,7 +98,7 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
         out.println("Size: " + database.length() + " bytes");
         out.println("Engine: Xerial SQLite JDBC (same driver as the application)");
         out.println("Mode: READ ONLY; PRAGMA query_only=ON");
-        out.println("Database root resolved from Tomcat conf/server.xml path entry.");
+        out.println("Database root resolved from the existing Tomcat path entry.");
         out.println("No DDL, DML, migrations, repairs, VACUUM or REINDEX are executed.");
         out.println();
 
