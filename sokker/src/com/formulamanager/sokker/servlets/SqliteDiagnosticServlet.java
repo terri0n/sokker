@@ -56,7 +56,7 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
         request.setAttribute("sqliteDiagnosticCsrf", token);
         response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         response.setHeader("X-Content-Type-Options", "nosniff");
-        request.getRequestDispatcher("/WEB-INF/sqlite-diagnostic.html").forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/sqlite-diagnostic.jsp").forward(request, response);
     }
 
     @Override
