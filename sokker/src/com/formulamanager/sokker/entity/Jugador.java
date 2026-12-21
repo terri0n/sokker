@@ -2034,16 +2034,53 @@ public class Jugador implements Comparable<Jugador> {
 	 * and the current user's sumskill factors.
 	 */
 	private Integer getSuma_habilidades(Jugador snapshot, DEMARCACION_ASISTENTE demarcacionActual) {
+		int factorRapidez = 100;
+		int factorTecnica = 100;
+		int factorPases = 100;
+		int factorPorteria = 100;
+		int factorDefensa = 100;
+		int factorCreacion = 100;
+		int factorAnotacion = 100;
 		if (demarcacionActual != null && usuario != null) {
 			switch (demarcacionActual) {
-				case GK:	return snapshot.sumskills(usuario.getSumskills_gk_rapidez(), usuario.getSumskills_gk_tecnica(), usuario.getSumskills_gk_pases(), usuario.getSumskills_gk_porteria(), usuario.getSumskills_gk_defensa(), usuario.getSumskills_gk_creacion(), usuario.getSumskills_gk_anotacion());
-				case DEF:	return snapshot.sumskills(usuario.getSumskills_def_rapidez(), usuario.getSumskills_def_tecnica(), usuario.getSumskills_def_pases(), usuario.getSumskills_def_porteria(), usuario.getSumskills_def_defensa(), usuario.getSumskills_def_creacion(), usuario.getSumskills_def_anotacion());
-				case MID:	return snapshot.sumskills(usuario.getSumskills_mid_rapidez(), usuario.getSumskills_mid_tecnica(), usuario.getSumskills_mid_pases(), usuario.getSumskills_mid_porteria(), usuario.getSumskills_mid_defensa(), usuario.getSumskills_mid_creacion(), usuario.getSumskills_mid_anotacion());
-				case ATT:	return snapshot.sumskills(usuario.getSumskills_att_rapidez(), usuario.getSumskills_att_tecnica(), usuario.getSumskills_att_pases(), usuario.getSumskills_att_porteria(), usuario.getSumskills_att_defensa(), usuario.getSumskills_att_creacion(), usuario.getSumskills_att_anotacion());
-				default:
+				case GK:
+					factorRapidez = usuario.getSumskills_gk_rapidez(); factorTecnica = usuario.getSumskills_gk_tecnica();
+					factorPases = usuario.getSumskills_gk_pases(); factorPorteria = usuario.getSumskills_gk_porteria();
+					factorDefensa = usuario.getSumskills_gk_defensa(); factorCreacion = usuario.getSumskills_gk_creacion();
+					factorAnotacion = usuario.getSumskills_gk_anotacion(); break;
+				case DEF:
+					factorRapidez = usuario.getSumskills_def_rapidez(); factorTecnica = usuario.getSumskills_def_tecnica();
+					factorPases = usuario.getSumskills_def_pases(); factorPorteria = usuario.getSumskills_def_porteria();
+					factorDefensa = usuario.getSumskills_def_defensa(); factorCreacion = usuario.getSumskills_def_creacion();
+					factorAnotacion = usuario.getSumskills_def_anotacion(); break;
+				case MID:
+					factorRapidez = usuario.getSumskills_mid_rapidez(); factorTecnica = usuario.getSumskills_mid_tecnica();
+					factorPases = usuario.getSumskills_mid_pases(); factorPorteria = usuario.getSumskills_mid_porteria();
+					factorDefensa = usuario.getSumskills_mid_defensa(); factorCreacion = usuario.getSumskills_mid_creacion();
+					factorAnotacion = usuario.getSumskills_mid_anotacion(); break;
+				case ATT:
+					factorRapidez = usuario.getSumskills_att_rapidez(); factorTecnica = usuario.getSumskills_att_tecnica();
+					factorPases = usuario.getSumskills_att_pases(); factorPorteria = usuario.getSumskills_att_porteria();
+					factorDefensa = usuario.getSumskills_att_defensa(); factorCreacion = usuario.getSumskills_att_creacion();
+					factorAnotacion = usuario.getSumskills_att_anotacion(); break;
+				default: break;
 			}
 		}
-		return snapshot.sumskills(100, 100, 100, 100, 100, 100, 100);
+		int resultado = snapshot.sumskills(factorRapidez, factorTecnica, factorPases, factorPorteria,
+				factorDefensa, factorCreacion, factorAnotacion);
+		System.out.println("[sumskills] SNAPSHOT pid=" + snapshot.getPid()
+				+ " round=" + snapshot.getJornada()
+				+ " date=" + snapshot.getFecha()
+				+ " demarcacion=" + demarcacionActual
+				+ " pace=" + snapshot.getRapidez() + "x" + factorRapidez
+				+ " technique=" + snapshot.getTecnica() + "x" + factorTecnica
+				+ " passing=" + snapshot.getPases() + "x" + factorPases
+				+ " keeper=" + snapshot.getPorteria() + "x" + factorPorteria
+				+ " defending=" + snapshot.getDefensa() + "x" + factorDefensa
+				+ " playmaking=" + snapshot.getCreacion() + "x" + factorCreacion
+				+ " striker=" + snapshot.getAnotacion() + "x" + factorAnotacion
+				+ " weightedSum=" + resultado * 100 + " result=" + resultado);
+		return resultado;
 	}
 
 	public String getStr_bbcode() {
