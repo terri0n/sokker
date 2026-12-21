@@ -24,6 +24,13 @@ public final class AssistantGroupSchemaMigrationHarness {
         require(removed == 5, "Expected four retired tables and one legacy column removal, got " + removed);
         require(AssistantGroupSchemaMigration.migrateIfRequired(database) == -1,
                 "A completed v7 migration must not run again");
+        TeamPlayerIdentityMigration.migrateIfRequired(database);
+        require(TeamPlayerAgeRepairMigration.migrateIfRequired(database) == -1,
+                "The age migration must accept schema v7 without rerunning");
+        require(PlayerGroupTeamMigration.migrateIfRequired(database) == -1,
+                "The team-group migration must accept schema v7 without rerunning");
+        require(PlayerGroupAssignmentMigration.migrateIfRequired(database) == -1,
+                "The player-group migration must accept schema v7 without rerunning");
         try (Connection c = database.openConnection()) {
             require(scalar(c, "SELECT version FROM schema_version") == 7, "Schema version was not advanced");
             require(V7_ID.equals(string(c, "SELECT schema_id FROM schema_identity")), "Wrong v7 identity");
