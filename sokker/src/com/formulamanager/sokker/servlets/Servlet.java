@@ -311,33 +311,15 @@ public class Servlet extends SERVLET_ASISTENTE {
 									usuario.getDef_tid().intValue(), true).get(Integer.valueOf(pid));
 						}
 
-						Jugador.DEMARCACION_ASISTENTE demarcacionActual = null;
-						if (grupoActual != null && grupoActual.getCode() != null) {
-							try {
-								demarcacionActual = Jugador.DEMARCACION_ASISTENTE.valueOf(grupoActual.getCode());
-							} catch (IllegalArgumentException ignored) {
-								// Unknown future display-group codes do not change skill weighting.
-							}
-						}
-						// Custom groups have no position code; use the player's current
-						// assistant demarcation as the weighting fallback.
-						if (demarcacionActual == null && jugadorActual != null) {
-							demarcacionActual = jugadorActual.getDemarcacion();
-						}
-						if (demarcacionActual == null) demarcacionActual = j.getDemarcacion();
-
 						System.out.println("[sumskills] REQUEST pid=" + pid
 								+ " historico=" + historico
-								+ " snapshotDemarcacion=" + j.getDemarcacion()
 								+ " currentFound=" + (jugadorActual != null)
-								+ " currentDemarcacion=" + (jugadorActual == null ? null : jugadorActual.getDemarcacion())
 								+ " currentGroupId=" + (jugadorActual == null ? null : jugadorActual.getGrupoId())
 								+ " currentGroup=" + (grupoActual == null ? null : grupoActual.getName())
 								+ " currentGroupCode=" + (grupoActual == null ? null : grupoActual.getCode())
-								+ " effectiveDemarcacion=" + demarcacionActual
 								+ " rootRound=" + j.getJornada()
 								+ " rounds=" + j.getNum_jornadas());
-						return j.getDatos_grafica_suma_habilidades(demarcacionActual);
+						return j.getDatos_grafica_suma_habilidades(grupoActual);
 					} catch (IOException | SQLException e) {
 						throw new IllegalStateException("Cannot resolve current player group for sumskill graph", e);
 					}
