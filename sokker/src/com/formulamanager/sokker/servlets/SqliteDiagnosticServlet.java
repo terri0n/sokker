@@ -81,12 +81,13 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
             return;
         }
 
-        try (PrintWriter out = response.getWriter()) {
+        PrintWriter out = response.getWriter();
+        try {
             runDiagnostic(out);
         } catch (SQLException e) {
             getServletContext().log("SQLite diagnostic failed", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            response.getWriter().println("FATAL ERROR: " + safeMessage(e));
+            out.println("FATAL ERROR: " + safeMessage(e));
         }
     }
 
