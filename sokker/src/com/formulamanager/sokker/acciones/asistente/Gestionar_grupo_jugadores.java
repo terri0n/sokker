@@ -12,7 +12,7 @@ import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Usuario;
 
-/** Creates, renames and deletes team-owned Assistant player groups. */
+/** Creates, edits sumskills for, renames and deletes team-owned Assistant player groups. */
 @WebServlet("/asistente/gestionar_grupo_jugadores")
 public class Gestionar_grupo_jugadores extends SERVLET_ASISTENTE {
     private static final long serialVersionUID = 1L;
