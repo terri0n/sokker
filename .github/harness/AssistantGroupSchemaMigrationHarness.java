@@ -27,7 +27,7 @@ public final class AssistantGroupSchemaMigrationHarness {
         try (Connection c = database.openConnection()) {
             require(scalar(c, "SELECT version FROM schema_version") == 7, "Schema version was not advanced");
             require(V7_ID.equals(string(c, "SELECT schema_id FROM schema_identity")), "Wrong v7 identity");
-            require(!columnExists(c, "team_player_relational", "assistant_demarcation"),
+            require(!columnExists(c, "team_player_relational", "legacy_demarcation"),
                     "Legacy player demarcation column remains");
             require(!tableExists(c, "team_junior_snapshot"), "Legacy junior snapshot table remains");
             require(!tableExists(c, "team_player_record_visibility"), "Legacy visibility table remains");
@@ -80,7 +80,7 @@ public final class AssistantGroupSchemaMigrationHarness {
             s.execute("INSERT INTO player_group VALUES(6,NULL,'OTRA','Other',6)");
             s.execute("INSERT INTO player_group VALUES(7,500,NULL,'Custom',7)");
             s.execute("CREATE TABLE team_player_relational(tid INTEGER NOT NULL,pid INTEGER NOT NULL,record_type TEXT NOT NULL," +
-                    "snapshot_round INTEGER NOT NULL DEFAULT 0,name TEXT,assistant_demarcation TEXT," +
+                    "snapshot_round INTEGER NOT NULL DEFAULT 0,name TEXT,legacy_demarcation TEXT," +
                     "assistant_group_id INTEGER NOT NULL REFERENCES player_group(group_id),PRIMARY KEY(tid,pid,snapshot_round))");
             s.execute("CREATE INDEX idx_team_player_relational_group ON team_player_relational(tid,assistant_group_id,pid)");
             s.execute("CREATE TABLE team_player_snapshot(tid INTEGER NOT NULL,pid INTEGER NOT NULL,snapshot_round INTEGER NOT NULL," +
