@@ -2254,8 +2254,8 @@ System.out.println("Limpiando selección " + tid);
 							String subject = ("asistente-backup".equals(prefix)
 									? "Sokker Asistente BACKUP COMPLETE"
 									: "Sokker Factor X BACKUP COMPLETE");
-							String body = "Backup generation: " + generation + "\\n"
-									+ "Fragments: " + totalParts + "\\n"
+							String body = "Backup generation: " + generation + "\n"
+									+ "Fragments: " + totalParts + "\n"
 									+ "The backup is complete. Concatenate the fragment attachments in ascending "
 									+ "part-number order to reconstruct the ZIP archive.";
 							EmailSenderService.sendEmail("tejedor@gmail.com", subject, body, null);
