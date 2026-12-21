@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico SQLite - Sokker Asistente</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:Canvas;color:CanvasText}
+main{max-width:900px;margin:40px auto;padding:0 20px}
+h1{font-size:1.8rem;margin-bottom:8px}
+.muted{opacity:.75}
+.panel{border:1px solid color-mix(in srgb,CanvasText 20%,transparent);border-radius:12px;padding:20px;margin:20px 0}
+input,button{font:inherit}
+input[type=file]{display:block;max-width:100%;margin:16px 0}
+button{padding:10px 18px;border:0;border-radius:8px;background:#1769aa;color:white;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.notice{border-left:4px solid #c58b18;padding:12px 14px;background:color-mix(in srgb,#c58b18 10%,Canvas);margin:18px 0}
+#status{margin:14px 0;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,CanvasText 6%,Canvas);padding:16px;border-radius:8px;max-height:55vh;overflow:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.error{color:#d33}
+</style>
+</head>
+<body>
+<main>
+<h1>Diagnóstico de base de datos SQLite</h1>
+<p class="muted">Sokker Asistente · Herramienta de diagnóstico de solo lectura</p>
+<div class="notice"><strong>Privacidad:</strong> el fichero se procesa íntegramente en este navegador. No se envía a Sokker Asistente ni a ningún servidor. No se ejecutan reparaciones ni cambios de datos.</div>
+<section class="panel">
+<h2>1. Seleccionar base de datos</h2>
+<p>Selecciona una copia de <code>asistente.db</code>. Por seguridad, detén Tomcat antes de copiarla y conserva intacto el original.</p>
+<input id="database" type="file" accept=".db,.sqlite,.sqlite3,application/octet-stream">
+<button id="run" disabled>Analizar base de datos</button>
+<div id="status" role="status" aria-live="polite">Selecciona un fichero SQLite para continuar.</div>
+<p class="muted">El análisis puede tardar unos minutos en bases de datos grandes. Se necesita conexión a Internet para cargar el motor SQLite WebAssembly desde el CDN.</p>
+</section>
+<section class="panel">
+<h2>2. Informe</h2>
+<div class="actions">
+<button id="download" disabled>Descargar informe TXT</button>
+<button id="copy" disabled>Copiar informe</button>
+</div>
+<pre id="report">El informe aparecerá aquí.</pre>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"></script>
+<script>
+(function(){
+"use strict";
+const fileInput=document.getElementById("database");
+const runButton=document.getElementById("run");
+const downloadButton=document.getElementById("download");
+const copyButton=document.getElementById("copy");
+const status=document.getElementById("status");
+const reportElement=document.getElementById("report");
+let reportText="";
+fileInput.addEventListener("change",function(){
+ runButton.disabled=!fileInput.files||fileInput.files.length!==1;
+ status.textContent=runButton.disabled?"Selecciona un único fichero.":"Fichero seleccionado: "+fileInput.files[0].name;
+ downloadButton.disabled=true;copyButton.disabled=true;reportText="";
+ reportElement.textContent="El informe aparecerá aquí.";
+});
+function append(lines,label,sql){
+ lines.push("=== "+label+" ===");
+ try{
+  const result=db.exec(sql);
+  if(!result.length){lines.push("<no rows>");return;}
+  result.forEach(function(table){
+   lines.push(table.columns.join(" | "));
+   table.values.forEach(function(row){lines.push(row.map(function(v){return v===null?"<NULL>":String(v);}).join(" | "));});
+   lines.push("Rows: "+table.values.length);
+  });
+ }catch(e){lines.push("ERROR: "+(e&&e.message?e.message:String(e)));}
+}
+let db;
+runButton.addEventListener("click",async function(){
+ const file=fileInput.files[0];if(!file)return;
+ runButton.disabled=true;downloadButton.disabled=true;copyButton.disabled=true;
+ status.textContent="Cargando motor SQLite y leyendo el fichero…";
+ const lines=[];
+ try{
+  if(typeof initSqlJs!=="function")throw new Error("SQLite WebAssembly library could not be loaded. Check your Internet connection and retry.");
+  const SQL=await initSqlJs({locateFile:function(name){return "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/"+name;}});
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  lines.push("SOKKER ASISTENTE - SQLITE READ-ONLY DIAGNOSTIC");
+  lines.push("Generated: "+new Date().toISOString());
+  lines.push("File: "+file.name);
+  lines.push("File size: "+file.size+" bytes");
+  lines.push("Engine: SQLite compiled into sql.js 1.13.0");
+  lines.push("");
+  lines.push("SAFETY: database loaded in browser memory; PRAGMA query_only=ON.");
+  lines.push("No DDL, DML, migrations, repairs, VACUUM or REINDEX are executed.");
+  lines.push("The selected file is not uploaded.");
+  lines.push("");
+  status.textContent="Abriendo base de datos en memoria…";
+  db=new SQL.Database(bytes);
+  db.run("PRAGMA query_only=ON");
+  append(lines,"SQLITE VERSION","SELECT sqlite_version() AS sqlite_version");
+  append(lines,"APPLICATION SCHEMA VERSION","SELECT version FROM schema_version");
+  append(lines,"SCHEMA IDENTITY","SELECT schema_id FROM schema_identity");
+  append(lines,"RELEVANT TABLES, INDEXES AND TRIGGERS","SELECT type,name,tbl_name,sql FROM sqlite_master WHERE type IN ('table','index','trigger') AND (name LIKE '%team_player%' OR name LIKE '%player_group%' OR tbl_name LIKE '%team_player%' OR tbl_name LIKE '%player_group%' OR name IN ('schema_version','schema_identity')) ORDER BY type,name");
+  status.textContent="Ejecutando quick_check…";
+  append(lines,"PRAGMA quick_check","PRAGMA quick_check");
+  status.textContent="Ejecutando integrity_check…";
+  append(lines,"PRAGMA integrity_check","PRAGMA integrity_check");
+  status.textContent="Ejecutando foreign_key_check…";
+  append(lines,"PRAGMA foreign_key_check","PRAGMA foreign_key_check");
+  lines.push("=== END ===");
+  reportText=lines.join("\n");
+  reportElement.textContent=reportText;
+  status.textContent="Análisis terminado. Revisa el informe y descárgalo.";
+  downloadButton.disabled=false;copyButton.disabled=false;
+ }catch(e){
+  lines.push("=== FATAL ERROR ===");
+  lines.push(e&&e.stack?e.stack:String(e));
+  reportText=lines.join("\n");reportElement.textContent=reportText;
+  status.textContent="El análisis no se ha podido completar.";
+  status.className="error";
+  downloadButton.disabled=false;copyButton.disabled=false;
+ }finally{
+  if(db){try{db.close();}catch(ignore){}db=null;}
+  runButton.disabled=false;
+ }
+});
+downloadButton.addEventListener("click",function(){
+ if(!reportText)return;
+ const blob=new Blob([reportText],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");
+ a.href=url;a.download="sqlite-diagnostic-"+new Date().toISOString().replace(/[:.]/g,"-")+".txt";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
+copyButton.addEventListener("click",async function(){
+ if(!reportText)return;
+ try{await navigator.clipboard.writeText(reportText);status.textContent="Informe copiado al portapapeles.";}
+ catch(e){status.textContent="Could not copy automatically. Select and copy the report manually.";status.className="error";}
+});
+})();
+</script>
+</body>
+</html>
