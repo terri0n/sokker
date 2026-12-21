@@ -415,11 +415,11 @@ public final class TeamPlayerDAO {
             throw new IllegalArgumentException("Unsupported incremental team dataset");
 
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
-                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
                 "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
                 "ON CONFLICT DO UPDATE SET " +
-                "is_junior=excluded.is_junior,name=excluded.name,assistant_demarcation=excluded.assistant_demarcation," +
+                "is_junior=excluded.is_junior,name=excluded.name," +
                 "assistant_group_id=excluded.assistant_group_id," +
                 "country_id=excluded.country_id,updated_at=excluded.updated_at,updated=excluded.updated," +
                 "cards=excluded.cards,national_team=excluded.national_team,injury=excluded.injury," +
@@ -462,9 +462,9 @@ public final class TeamPlayerDAO {
                             + " and record type " + recordType);
                 }
                 core.setInt(1, tid); core.setInt(2, record.pid); core.setString(3, recordType);
-                core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name); core.setString(6, record.assistantDemarcation);
-                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
-                setInteger(core, 8, record.countryId);
+                core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name);
+                setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 7, record.countryId);
                 if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
                 else core.setLong(9, record.updatedAt.getTime());
                 core.setInt(10, record.updated ? 1 : 0);
@@ -679,7 +679,7 @@ public final class TeamPlayerDAO {
             Map<Integer, TeamPlayerRecord> records) throws SQLException {
         if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
-                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
@@ -717,9 +717,8 @@ public final class TeamPlayerDAO {
                 core.setInt(4, snapshotRound);
                 core.setInt(5, record.junior ? 1 : 0);
                 core.setString(6, record.name);
-                core.setString(7, record.assistantDemarcation);
-                setInteger(core, 8, resolveAssistantGroupId(c, tid, record));
-                setInteger(core, 9, record.countryId);
+                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 8, record.countryId);
                 if (record.updatedAt == null) core.setNull(10, java.sql.Types.BIGINT);
                 else core.setLong(10, record.updatedAt.getTime());
                 core.setInt(11, record.updated ? 1 : 0);
@@ -1082,7 +1081,7 @@ public final class TeamPlayerDAO {
                       " FROM junior_candidates jr JOIN junior_stats js ON js.tid=jr.tid AND js.pid=jr.pid) "
                     : "";
             String coreSql = juniorCtes +
-                    "SELECT p.pid,p.is_junior,p.name,p.assistant_demarcation,p.country_id,p.updated_at,p.updated,p.cards,p.national_team," +
+                    "SELECT p.pid,p.is_junior,p.name,p.country_id,p.updated_at,p.updated,p.cards,p.national_team," +
                     "p.injury,p.sale_status,p.notes,p.salary,p.height,p.weight,p.bmi,p.talent,p.highlight,p.color,p.former_owner_login," +
                     "p.bot,p.edition,p.field_player,p.player_tid,p.assistant_group_id" +
                     (includeJuniorTalent ? ",j.pid,j.first_round,j.last_round,j.talent_slope " : " ") +
@@ -1107,29 +1106,29 @@ public final class TeamPlayerDAO {
                         if (rows == null || rows.isEmpty()) {
                             throw new SQLException("Typed player record has no snapshots for PID " + pid);
                         }
-                        long updatedAt = r.getLong(6);
+                        long updatedAt = r.getLong(5);
                         Date date = r.wasNull() ? null : new Date(updatedAt);
-                        double talentValue = r.getDouble(17);
+                        double talentValue = r.getDouble(16);
                         Double talent = r.wasNull() ? null : Double.valueOf(talentValue);
                         boolean juniorRecord = r.getInt(2) != 0;
                         boolean juniorRecordType = "JUVENILE".equals(recordType)
                                 || "JUVENILE_HISTORY".equals(recordType);
                         if (juniorRecord != juniorRecordType)
                             throw new SQLException("Typed player record has the wrong model type for PID " + pid);
-                        Integer playerTid = getInteger(r, 24);
+                        Integer playerTid = getInteger(r, 23);
                         TeamPlayerRecord record = new TeamPlayerRecord(pid,
                                 playerTid == null ? tid : playerTid.intValue(), tid, juniorRecord,
-                                r.getString(3), r.getString(4), getInteger(r, 25), getInteger(r, 5), date, r.getInt(7) != 0,
-                                getInteger(r, 8), getInteger(r, 9), getInteger(r, 10), getInteger(r, 11),
-                                r.getString(12), getInteger(r, 13), getInteger(r, 14), getInteger(r, 15),
-                                getInteger(r, 16), talent, r.getInt(18) != 0, r.getString(19),
-                                r.getString(20), r.getInt(21) != 0, getInteger(r, 22),
-                                r.getInt(23) != 0, rows);
+                                r.getString(3), getInteger(r, 24), getInteger(r, 4), date, r.getInt(6) != 0,
+                                getInteger(r, 7), getInteger(r, 8), getInteger(r, 9), getInteger(r, 10),
+                                r.getString(11), getInteger(r, 12), getInteger(r, 13), getInteger(r, 14),
+                                getInteger(r, 15), talent, r.getInt(17) != 0, r.getString(18),
+                                r.getString(19), r.getInt(20) != 0, getInteger(r, 21),
+                                r.getInt(22) != 0, rows);
                         if (includeJuniorTalent) {
-                            record.linkedJuniorPid = getInteger(r, 26);
-                            record.linkedJuniorFirstRound = getInteger(r, 27);
-                            record.linkedJuniorLastRound = getInteger(r, 28);
-                            float slope = r.getFloat(29);
+                            record.linkedJuniorPid = getInteger(r, 25);
+                            record.linkedJuniorFirstRound = getInteger(r, 26);
+                            record.linkedJuniorLastRound = getInteger(r, 27);
+                            float slope = r.getFloat(28);
                             record.linkedJuniorTalentSlope = r.wasNull() ? null : Float.valueOf(slope);
                         }
                         records.put(Integer.valueOf(pid), record);
@@ -1162,7 +1161,8 @@ public final class TeamPlayerDAO {
                 if (r.next()) return Integer.valueOf(r.getInt(1));
             }
         }
-        String code = record.assistantDemarcation == null ? "OTRA" : record.assistantDemarcation;
+        String code = record.snapshots.isEmpty() ? null : record.snapshots.get(0).trainingPosition;
+        if (!"GK".equals(code) && !"DEF".equals(code) && !"MID".equals(code) && !"ATT".equals(code)) code = "OTRA";
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT group_id FROM player_group WHERE tid IS NULL AND code=?")) {
             q.setString(1, code);
