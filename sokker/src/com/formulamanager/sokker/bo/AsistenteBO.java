@@ -2232,10 +2232,36 @@ System.out.println("Limpiando selección " + tid);
 		System.out.println("OK");
 	}
 
-	private static void crear_backup_independiente(File database, String prefix) {
+	private static void crear_backup_independiente(File database, final String prefix) {
 		try {
-			if (database == null) throw new IOException("SQLite no está inicializado para " + prefix);
-			SqliteBackupService.createParts(database, database.getParentFile(), prefix);
+			if (database == null) throw new IOException("SQLite is not initialized for " + prefix);
+			SqliteBackupService.createAndConsumeParts(database, prefix,
+					new SqliteBackupService.PartConsumer() {
+						@Override
+						public void accept(String fileName, byte[] content, int partNumber) throws Exception {
+							HashMap<String, byte[]> attachment = new HashMap<String, byte[]>();
+							attachment.put(fileName, content);
+							String subject = ("asistente-backup".equals(prefix)
+									? "Sokker Asistente BACKUP " : "Sokker Factor X BACKUP ")
+									+ "part " + partNumber;
+							EmailSenderService.sendEmail("tejedor@gmail.com", subject,
+									"Backup fragment " + partNumber + ". Keep all fragments from the same generation.",
+									attachment);
+							System.out.println("Enviado backup " + fileName);
+						}
+
+						@Override
+						public void complete(String generation, int totalParts) throws Exception {
+							String subject = ("asistente-backup".equals(prefix)
+									? "Sokker Asistente BACKUP COMPLETE"
+									: "Sokker Factor X BACKUP COMPLETE");
+							String body = "Backup generation: " + generation + "\\n"
+									+ "Fragments: " + totalParts + "\\n"
+									+ "The backup is complete. Concatenate the fragment attachments in ascending "
+									+ "part-number order to reconstruct the ZIP archive.";
+							EmailSenderService.sendEmail("tejedor@gmail.com", subject, body, null);
+						}
+					});
 		} catch (Exception e) {
 			e.printStackTrace();
 			try {
