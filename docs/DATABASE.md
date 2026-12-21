@@ -158,7 +158,7 @@ Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus 
 
 - Los grupos predeterminados mantienen `tid IS NULL` y son globales.
 - Los grupos personalizados tienen un `tid` y son visibles para todas las cuentas que acceden a ese equipo.
-- La asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta.
+- La asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta. Todas las filas `(tid,pid)` del mismo jugador comparten el mismo identificador, comprobado por la migración y conservado en las escrituras incrementales.
 - `assistant_demarcation` se conserva como dato de compatibilidad y valor inicial/fallback. No es la fuente de verdad de la asignación una vez que existe `assistant_group_id`.
 - En v6 no existe `player_group_assignment`. La asignación está en el propio registro relacional del jugador.
 - Un trigger impide que un registro de equipo use un grupo personalizado perteneciente a otro equipo. La clave foránea elimina referencias al borrar un grupo; la operación normal de borrado reasigna antes a cada jugador su grupo predeterminado según `assistant_demarcation`, o a `OTRA` si no existe correspondencia.
