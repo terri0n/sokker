@@ -31,7 +31,7 @@ public final class GrupoJugadorDAO {
         List<GrupoJugador> groups = new ArrayList<GrupoJugador>();
         try (Connection c = database().openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT group_id,tid,code,name,sort_order FROM player_group " +
+                     "SELECT group_id,tid,code,name,sort_order,sumskill_rapidez,sumskill_tecnica,sumskill_pases,sumskill_porteria,sumskill_defensa,sumskill_creacion,sumskill_anotacion FROM player_group " +
                      "WHERE tid IS NULL OR tid=? ORDER BY sort_order,group_id")) {
             q.setInt(1, tid);
             try (ResultSet r = q.executeQuery()) {
@@ -52,7 +52,7 @@ public final class GrupoJugadorDAO {
         if (code == null || code.trim().isEmpty()) throw new IllegalArgumentException("Group code is required");
         try (Connection c = database().openConnection();
              PreparedStatement q = c.prepareStatement(
-                     "SELECT group_id,tid,code,name,sort_order FROM player_group WHERE tid IS NULL AND code=?")) {
+                     "SELECT group_id,tid,code,name,sort_order,sumskill_rapidez,sumskill_tecnica,sumskill_pases,sumskill_porteria,sumskill_defensa,sumskill_creacion,sumskill_anotacion FROM player_group WHERE tid IS NULL AND code=?")) {
             q.setString(1, code.trim().toUpperCase(Locale.ROOT));
             try (ResultSet r = q.executeQuery()) {
                 return r.next() ? readGroup(r) : null;
@@ -75,7 +75,7 @@ public final class GrupoJugadorDAO {
                     }
                 }
                 try (PreparedStatement insert = c.prepareStatement(
-                        "INSERT INTO player_group(tid,code,name,sort_order) VALUES(?,NULL,?,?)")) {
+                        "INSERT INTO player_group(tid,code,name,sort_order,sumskill_rapidez,sumskill_tecnica,sumskill_pases,sumskill_porteria,sumskill_defensa,sumskill_creacion,sumskill_anotacion) VALUES(?,NULL,?,?,100,100,100,100,100,100,100)")) {
                     insert.setInt(1, tid);
                     insert.setString(2, cleanName);
                     insert.setInt(3, sortOrder);
@@ -83,7 +83,7 @@ public final class GrupoJugadorDAO {
                 }
                 GrupoJugador group;
                 try (PreparedStatement q = c.prepareStatement(
-                        "SELECT group_id,tid,code,name,sort_order FROM player_group " +
+                        "SELECT group_id,tid,code,name,sort_order,sumskill_rapidez,sumskill_tecnica,sumskill_pases,sumskill_porteria,sumskill_defensa,sumskill_creacion,sumskill_anotacion FROM player_group " +
                         "WHERE tid=? AND name=? COLLATE NOCASE")) {
                     q.setInt(1, tid);
                     q.setString(2, cleanName);
@@ -116,6 +116,29 @@ public final class GrupoJugadorDAO {
             q.setInt(2, groupId);
             q.setInt(3, tid);
             if (q.executeUpdate() != 1) throw new IllegalArgumentException("Custom group does not belong to this team");
+        }
+    }
+
+    /** Updates the seven independent weights of a custom team group. */
+    public static void actualizarSumskills(int tid, int groupId, int rapidez, int tecnica,
+            int pases, int porteria, int defensa, int creacion, int anotacion)
+            throws IOException, SQLException {
+        requireTid(tid);
+        int[] values = {rapidez, tecnica, pases, porteria, defensa, creacion, anotacion};
+        for (int value : values) {
+            if (value < 0 || value > 1000)
+                throw new IllegalArgumentException("Sumskill weights must be between 0 and 1000");
+        }
+        try (Connection c = database().openConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "UPDATE player_group SET sumskill_rapidez=?,sumskill_tecnica=?,sumskill_pases=?,"
+                     + "sumskill_porteria=?,sumskill_defensa=?,sumskill_creacion=?,sumskill_anotacion=? "
+                     + "WHERE group_id=? AND tid=?")) {
+            for (int i = 0; i < values.length; i++) q.setInt(i + 1, values[i]);
+            q.setInt(8, groupId);
+            q.setInt(9, tid);
+            if (q.executeUpdate() != 1)
+                throw new IllegalArgumentException("Custom group does not belong to this team");
         }
     }
 
@@ -205,7 +228,7 @@ public final class GrupoJugadorDAO {
         requireTid(tid);
         String recordType = historico ? "PLAYER_HISTORY" : "PLAYER";
         Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
-        String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order " +
+        String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order,g.sumskill_rapidez,g.sumskill_tecnica,g.sumskill_pases,g.sumskill_porteria,g.sumskill_defensa,g.sumskill_creacion,g.sumskill_anotacion " +
                 "FROM team_player_relational p " +
                 "JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
                 "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
@@ -226,7 +249,7 @@ public final class GrupoJugadorDAO {
 
     private static GrupoJugador obtenerGrupo(Connection c, int tid, int groupId) throws SQLException {
         try (PreparedStatement q = c.prepareStatement(
-                "SELECT group_id,tid,code,name,sort_order FROM player_group " +
+                "SELECT group_id,tid,code,name,sort_order,sumskill_rapidez,sumskill_tecnica,sumskill_pases,sumskill_porteria,sumskill_defensa,sumskill_creacion,sumskill_anotacion FROM player_group " +
                 "WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
             q.setInt(1, groupId);
             q.setInt(2, tid);
@@ -244,7 +267,10 @@ public final class GrupoJugadorDAO {
         int tidValue = r.getInt(firstColumn + 1);
         Integer tid = r.wasNull() ? null : Integer.valueOf(tidValue);
         return new GrupoJugador(r.getInt(firstColumn), tid, r.getString(firstColumn + 2),
-                r.getString(firstColumn + 3), r.getInt(firstColumn + 4));
+                r.getString(firstColumn + 3), r.getInt(firstColumn + 4),
+                r.getInt(firstColumn + 5), r.getInt(firstColumn + 6), r.getInt(firstColumn + 7),
+                r.getInt(firstColumn + 8), r.getInt(firstColumn + 9), r.getInt(firstColumn + 10),
+                r.getInt(firstColumn + 11));
     }
 
     private static void requireTid(int tid) {
