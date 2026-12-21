@@ -210,6 +210,7 @@ public class Jugador implements Comparable<Jugador> {
 	private String color;
 	private DEMARCACION_ASISTENTE demarcacion;				// Legacy FactorX field; Asistente assignments are stored only in grupoId
 	private Integer grupoId;						// Identificador persistido del grupo del Asistente
+	private transient GrupoJugador grupoJugador;	// Group-specific sumskill configuration loaded from SQLite
 	
 	private Integer condicion;
 	private Integer rapidez;
@@ -324,6 +325,7 @@ public class Jugador implements Comparable<Jugador> {
 		edad = j.edad;
 		edadPersistida = j.edadPersistida;
 		grupoId = j.grupoId;
+		grupoJugador = j.grupoJugador;
 		pais = j.pais;
 		actualizado = j.actualizado;	// Si las habilidades originales eran fiables, las de la copia tb
 		
@@ -1865,7 +1867,16 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public String getDatos_grafica_suma_habilidades() {
-		return getDatos_grafica_suma_habilidades(demarcacion);
+		return getDatos_grafica_suma_habilidades(grupoJugador);
+	}
+
+	public String getDatos_grafica_suma_habilidades(GrupoJugador grupoActual) {
+		return anotacion == null ? "null" : getDatos_graficas(new Dataset[] {new Dataset(BLUE, BLUE + "55", null, this, null) {
+			@Override
+			public Float getValor(Jugador j) {
+				return Util.integerToFloat(getSuma_habilidades(j, grupoActual));
+			}
+		}}, null, Util.getTexto(getUsuario().getLocale(), "skills.sumskills") + " - " + nombre);
 	}
 
 	public String getDatos_grafica_suma_habilidades(DEMARCACION_ASISTENTE demarcacionActual) {
@@ -2028,7 +2039,27 @@ public class Jugador implements Comparable<Jugador> {
 		return resultado;
 	}
 	public Integer getSuma_habilidades() {
-		return getSuma_habilidades(this, demarcacion);
+		return grupoJugador == null ? getSuma_habilidades(this, demarcacion)
+				: getSuma_habilidades(this, grupoJugador);
+	}
+
+	private Integer getSuma_habilidades(Jugador snapshot, GrupoJugador grupoActual) {
+		if (grupoActual != null && !grupoActual.isDefault()) {
+			return snapshot.sumskills(grupoActual.getSumskillRapidez(), grupoActual.getSumskillTecnica(),
+					grupoActual.getSumskillPases(), grupoActual.getSumskillPorteria(),
+					grupoActual.getSumskillDefensa(), grupoActual.getSumskillCreacion(),
+					grupoActual.getSumskillAnotacion());
+		}
+		DEMARCACION_ASISTENTE demarcacionActual = null;
+		if (grupoActual != null && grupoActual.getCode() != null) {
+			try {
+				demarcacionActual = DEMARCACION_ASISTENTE.valueOf(grupoActual.getCode());
+			} catch (IllegalArgumentException ignored) {
+				// Non-positional built-in groups retain neutral 100% weights.
+			}
+		}
+		if (demarcacionActual == null) demarcacionActual = demarcacion;
+		return getSuma_habilidades(snapshot, demarcacionActual);
 	}
 
 	/**
@@ -2337,6 +2368,14 @@ public class Jugador implements Comparable<Jugador> {
 
 	public void setGrupoId(Integer grupoId) {
 		this.grupoId = grupoId;
+	}
+
+	public GrupoJugador getGrupoJugador() {
+		return grupoJugador;
+	}
+
+	public void setGrupoJugador(GrupoJugador grupoJugador) {
+		this.grupoJugador = grupoJugador;
 	}
 	public void setDemarcacion(DEMARCACION_ASISTENTE demarcacion) {
 		this.demarcacion = demarcacion;
