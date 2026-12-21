@@ -26,13 +26,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,Can
 <main>
 <h1>Diagnóstico de base de datos SQLite</h1>
 <p class="muted">Sokker Asistente · Herramienta de diagnóstico de solo lectura</p>
-<div class="notice"><strong>Acceso protegido:</strong> introduce la clave de diagnóstico configurada en Tomcat. No necesitas iniciar sesión en Sokker Asistente; esta herramienta funciona aunque SQLite impida arrancar la aplicación.</div>
+<div class="notice"><strong>Herramienta puntual de solo lectura:</strong> no necesitas iniciar sesión. Úsala únicamente durante el diagnóstico y retira el despliegue cuando hayas descargado el informe.</div>
 <section class="panel">
 <h2>1. Analizar base de datos</h2>
-<p>Se analizará <code>asistente.db</code> en la carpeta indicada por la variable <code>path</code> de <code>conf/server.xml</code>. No selecciones ni subas ningún fichero.</p>
+<p>Se analizará <code>asistente.db</code> en la carpeta indicada por la variable <code>path</code> que ya utiliza Sokker Asistente. No selecciones ni subas ningún fichero.</p>
 <p>La conexión utiliza el controlador Xerial SQLite JDBC en modo de solo lectura. No se ejecutan migraciones ni operaciones de reparación.</p>
-<p><label for="diagnostic-key">Clave de diagnóstico de Tomcat</label></p>
-<p><input id="diagnostic-key" type="password" autocomplete="current-password" spellcheck="false"></p>
 <button id="run">Analizar base de datos</button>
 <div id="status" role="status" aria-live="polite">Preparado para analizar la base configurada.</div>
 </section>
@@ -50,7 +48,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,Can
 "use strict";
 const run=document.getElementById("run"),download=document.getElementById("download");
 const copy=document.getElementById("copy"),status=document.getElementById("status");
-const report=document.getElementById("report"),key=document.getElementById("diagnostic-key");
+const report=document.getElementById("report");
 const csrf=document.querySelector('meta[name="csrf-token"]').content;
 let reportText="";
 run.addEventListener("click",async function(){
@@ -59,7 +57,7 @@ run.addEventListener("click",async function(){
  status.className="";reportText="";
  try{
   const response=await fetch("sqlite-diagnostic",{method:"POST",headers:{
-   "X-CSRF-Token":csrf,"X-SQLite-Diagnostic-Key":key.value,"Accept":"text/plain"
+   "X-CSRF-Token":csrf,"Accept":"text/plain"
   },credentials:"same-origin"});
   const body=await response.text();
   if(!response.ok)throw new Error(body||("HTTP "+response.status));
