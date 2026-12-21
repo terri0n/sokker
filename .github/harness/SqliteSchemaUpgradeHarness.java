@@ -185,7 +185,6 @@ public final class SqliteSchemaUpgradeHarness {
         player.setNombre("Player " + pid);
         player.setUsuario(owner);
         player.setDemarcacion_entrenamiento(com.formulamanager.sokker.entity.Jugador.DEMARCACION.DEF);
-        player.setDemarcacion(com.formulamanager.sokker.entity.Jugador.DEMARCACION.DEF);
         player.setJornada(Integer.valueOf(1200));
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
