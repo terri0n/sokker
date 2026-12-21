@@ -373,9 +373,6 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		if (dem != null && (dem.intValue() < 0 || dem.intValue() >= DEMARCACION.values().length))
 			throw new IOException("Invalid training formation code: " + dem);
 		j.setDemarcacion_entrenamiento(dem == null ? null : DEMARCACION.values()[dem.intValue()]);
-		if (j.getDemarcacion() == null) {
-			j.setDemarcacion(j.getDemarcacion_entrenamiento());
-		}
 		
 		Integer condicion = JSONUtil.getInteger(jugador, "info.skills.stamina");
 		Integer rapidez = JSONUtil.getInteger(jugador, "info.skills.pace");
