@@ -190,6 +190,14 @@ public final class AssistantGroupSchemaMigration {
             if (r.next()) throw new SQLException("Invalid assistant group in schema v7 on team "
                     + r.getInt(1) + ", player " + r.getInt(2));
         }
+        if (tableExists(c, "player_group_assignment"))
+            throw new SQLException("SQLite v7 still contains player_group_assignment");
+        try (Statement q = c.createStatement(); ResultSet r = q.executeQuery(
+                "SELECT tid,pid FROM team_player_relational GROUP BY tid,pid " +
+                "HAVING COUNT(DISTINCT assistant_group_id)<>1 LIMIT 1")) {
+            if (r.next()) throw new SQLException("Inconsistent assistant groups in schema v7 on team "
+                    + r.getInt(1) + ", player " + r.getInt(2));
+        }
     }
 
     private static void requireTable(Connection c, String name) throws SQLException {
