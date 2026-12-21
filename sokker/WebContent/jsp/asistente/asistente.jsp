@@ -2146,13 +2146,13 @@ Thank you!</textarea>
 					<button type="button" onclick="cerrar_sumskills_grupo()" aria-label="Close">×</button>
 				</div>
 				<table class="fondo_tabla tabla peque">
-					<tr><td><fmt:message key="skills.pace" /></td><td><input type="number" name="sumskill_rapidez" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.technique" /></td><td><input type="number" name="sumskill_tecnica" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.passing" /></td><td><input type="number" name="sumskill_pases" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.keeper" /></td><td><input type="number" name="sumskill_porteria" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.defender" /></td><td><input type="number" name="sumskill_defensa" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.playmaker" /></td><td><input type="number" name="sumskill_creacion" min="0" max="1000" required /></td></tr>
-					<tr><td><fmt:message key="skills.striker" /></td><td><input type="number" name="sumskill_anotacion" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.pace" /></td><td><input type="number" name="sumskill_rapidez" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.technique" /></td><td><input type="number" name="sumskill_tecnica" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.passing" /></td><td><input type="number" name="sumskill_pases" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.keeper" /></td><td><input type="number" name="sumskill_porteria" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.defender" /></td><td><input type="number" name="sumskill_defensa" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.playmaker" /></td><td><input type="number" name="sumskill_creacion" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
+					<tr><td><fmt:message key="skills.striker" /></td><td><input type="number" name="sumskill_anotacion" min="0" max="1000" style="width:58px; text-align:center;" required /></td></tr>
 				</table>
 				<div style="text-align:center; margin-top:10px;">
 					<button type="submit"><fmt:message key="common.update" /></button>
