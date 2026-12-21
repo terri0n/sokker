@@ -88,7 +88,7 @@ public final class PlayerGroupAssignmentMigrationHarness {
             s.execute("CREATE TABLE player_group_assignment(tid INTEGER NOT NULL,pid INTEGER NOT NULL," +
                     "group_id INTEGER NOT NULL REFERENCES player_group(group_id) ON DELETE CASCADE,PRIMARY KEY(tid,pid))");
             s.execute("CREATE TABLE team_player_relational(tid INTEGER NOT NULL,pid INTEGER NOT NULL," +
-                    "record_type TEXT NOT NULL,snapshot_round INTEGER NOT NULL DEFAULT 0,assistant_demarcation TEXT," +
+                    "record_type TEXT NOT NULL,snapshot_round INTEGER NOT NULL DEFAULT 0,legacy_demarcation TEXT," +
                     "PRIMARY KEY(tid,pid,snapshot_round))");
             s.execute("CREATE TABLE team_player_snapshot(tid INTEGER,pid INTEGER,record_type TEXT,snapshot_round INTEGER," +
                     "snapshot_index INTEGER,round_no INTEGER,training_position TEXT)");
