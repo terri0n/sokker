@@ -27,7 +27,7 @@ public final class SqliteSchemaUpgradeHarness {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
                 if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player".equals(result.getString(1)))
-                    throw new AssertionError("Fresh schema v3 identity is missing");
+                    throw new AssertionError("Fresh schema v6 identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
             assertColumn(connection, "team_player_relational", "player_tid");
