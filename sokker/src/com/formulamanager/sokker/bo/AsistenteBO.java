@@ -2226,8 +2226,21 @@ System.out.println("Limpiando selección " + tid);
 	 */
 	public static void crear_backups() {
 		System.out.print("Creando backups...");
-		crear_backup_independiente(SqlitePersistence.getAsistenteDatabaseFile(), "asistente-backup");
-		crear_backup_independiente(SqlitePersistence.getFactorxDatabaseFile(), "factorx-backup");
+		Exception failure = null;
+		try {
+			crear_backup_independiente(SqlitePersistence.getAsistenteDatabaseFile(), "asistente-backup");
+		} catch (RuntimeException e) {
+			failure = e;
+		}
+		try {
+			crear_backup_independiente(SqlitePersistence.getFactorxDatabaseFile(), "factorx-backup");
+		} catch (RuntimeException e) {
+			if (failure == null) failure = e;
+			else failure.addSuppressed(e);
+		}
+		if (failure != null) {
+			throw new IllegalStateException("One or more scheduled SQLite backups failed", failure);
+		}
 		System.out.println("OK");
 	}
 
@@ -2268,6 +2281,7 @@ System.out.println("Limpiando selección " + tid);
 			} catch (IOException logError) {
 				logError.printStackTrace();
 			}
+			throw new IllegalStateException("Could not complete " + prefix, e);
 		}
 	}
 
