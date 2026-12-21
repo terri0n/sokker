@@ -1866,7 +1866,7 @@ public class Jugador implements Comparable<Jugador> {
 		return anotacion == null ? "null" : getDatos_graficas(new Dataset[] {new Dataset(BLUE, BLUE + "55", null, this, null) {
 			@Override
 			public Float getValor(Jugador j) {
-				return Util.integerToFloat(j.getSuma_habilidades());
+				return Util.integerToFloat(getSuma_habilidades(j, demarcacion));
 			}
 		}}, null, Util.getTexto(getUsuario().getLocale(), "skills.sumskills") + " - " + nombre);
 	}
@@ -2019,28 +2019,27 @@ public class Jugador implements Comparable<Jugador> {
 				+ valor_anotacion * factor_anotacion;
 		int resultado = suma_ponderada / 100;
 
-		System.out.println("[sumskills] PID=" + pid + " demarcacion=" + demarcacion
-				+ " pace=" + valor_rapidez + "x" + factor_rapidez
-				+ " technique=" + valor_tecnica + "x" + factor_tecnica
-				+ " passing=" + valor_pases + "x" + factor_pases
-				+ " keeper=" + valor_porteria + "x" + factor_porteria
-				+ " defending=" + valor_defensa + "x" + factor_defensa
-				+ " playmaking=" + valor_creacion + "x" + factor_creacion
-				+ " striker=" + valor_anotacion + "x" + factor_anotacion
-				+ " weightedSum=" + suma_ponderada + " result=" + resultado);
 		return resultado;
 	}
 	public Integer getSuma_habilidades() {
-		if (demarcacion != null) {
-			switch (demarcacion) {
-				case GK:	return sumskills(usuario.getSumskills_gk_rapidez(), usuario.getSumskills_gk_tecnica(), usuario.getSumskills_gk_pases(), usuario.getSumskills_gk_porteria(), usuario.getSumskills_gk_defensa(), usuario.getSumskills_gk_creacion(), usuario.getSumskills_gk_anotacion());
-				case DEF:	return sumskills(usuario.getSumskills_def_rapidez(), usuario.getSumskills_def_tecnica(), usuario.getSumskills_def_pases(), usuario.getSumskills_def_porteria(), usuario.getSumskills_def_defensa(), usuario.getSumskills_def_creacion(), usuario.getSumskills_def_anotacion());
-				case MID:	return sumskills(usuario.getSumskills_mid_rapidez(), usuario.getSumskills_mid_tecnica(), usuario.getSumskills_mid_pases(), usuario.getSumskills_mid_porteria(), usuario.getSumskills_mid_defensa(), usuario.getSumskills_mid_creacion(), usuario.getSumskills_mid_anotacion());
-				case ATT:	return sumskills(usuario.getSumskills_att_rapidez(), usuario.getSumskills_att_tecnica(), usuario.getSumskills_att_pases(), usuario.getSumskills_att_porteria(), usuario.getSumskills_att_defensa(), usuario.getSumskills_att_creacion(), usuario.getSumskills_att_anotacion());
+		return getSuma_habilidades(this, demarcacion);
+	}
+
+	/**
+	 * Calculates the supplied snapshot using the current assistant demarcation
+	 * and the current user's sumskill factors.
+	 */
+	private Integer getSuma_habilidades(Jugador snapshot, DEMARCACION_ASISTENTE demarcacionActual) {
+		if (demarcacionActual != null && usuario != null) {
+			switch (demarcacionActual) {
+				case GK:	return snapshot.sumskills(usuario.getSumskills_gk_rapidez(), usuario.getSumskills_gk_tecnica(), usuario.getSumskills_gk_pases(), usuario.getSumskills_gk_porteria(), usuario.getSumskills_gk_defensa(), usuario.getSumskills_gk_creacion(), usuario.getSumskills_gk_anotacion());
+				case DEF:	return snapshot.sumskills(usuario.getSumskills_def_rapidez(), usuario.getSumskills_def_tecnica(), usuario.getSumskills_def_pases(), usuario.getSumskills_def_porteria(), usuario.getSumskills_def_defensa(), usuario.getSumskills_def_creacion(), usuario.getSumskills_def_anotacion());
+				case MID:	return snapshot.sumskills(usuario.getSumskills_mid_rapidez(), usuario.getSumskills_mid_tecnica(), usuario.getSumskills_mid_pases(), usuario.getSumskills_mid_porteria(), usuario.getSumskills_mid_defensa(), usuario.getSumskills_mid_creacion(), usuario.getSumskills_mid_anotacion());
+				case ATT:	return snapshot.sumskills(usuario.getSumskills_att_rapidez(), usuario.getSumskills_att_tecnica(), usuario.getSumskills_att_pases(), usuario.getSumskills_att_porteria(), usuario.getSumskills_att_defensa(), usuario.getSumskills_att_creacion(), usuario.getSumskills_att_anotacion());
 				default:
 			}
 		}
-		return sumskills(100, 100, 100, 100, 100, 100, 100);
+		return snapshot.sumskills(100, 100, 100, 100, 100, 100, 100);
 	}
 
 	public String getStr_bbcode() {
