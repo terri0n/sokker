@@ -234,6 +234,8 @@ public final class SqliteDatabase {
                     "PRIMARY KEY(tid,pid,snapshot_round))");
             statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_lookup " +
                     "ON team_player_relational(tid,record_type,pid)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_team_player_relational_group " +
+                    "ON team_player_relational(tid,assistant_group_id,pid)");
             statement.execute("CREATE TABLE IF NOT EXISTS team_player_snapshot (" +
                     "tid INTEGER NOT NULL, pid INTEGER NOT NULL, record_type TEXT NOT NULL," +
                     "snapshot_round INTEGER NOT NULL DEFAULT 0," +
