@@ -63,6 +63,10 @@ public final class PlayerGroupAssignmentMigration {
             }
             c.setAutoCommit(false);
             try {
+                // Recheck under the migration transaction so the preflight
+                // cannot become stale before the source table is retired.
+                validateV5(c);
+                validateAssignments(c);
                 int assignmentCount;
                 try (Statement q = c.createStatement();
                      ResultSet r = q.executeQuery("SELECT COUNT(*) FROM player_group_assignment")) {
