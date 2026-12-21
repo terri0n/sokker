@@ -1146,6 +1146,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	static void copiar_configuracion_personal_jugador(Jugador destino, Jugador origen) {
 		if (destino == null || origen == null) return;
 		if (origen.getDemarcacion() != null) destino.setDemarcacion(origen.getDemarcacion());
+		if (origen.getGrupoId() != null) destino.setGrupoId(origen.getGrupoId());
 		origen.addNotas(destino.getNotas());
 		destino.setNotas(origen.getNotas());
 		destino.setDestacar(origen.isDestacar());
@@ -1205,6 +1206,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			if (historico.getDemarcacion() != null) {
 				nuevo.setDemarcacion(historico.getDemarcacion());
 			}
+			if (historico.getGrupoId() != null) nuevo.setGrupoId(historico.getGrupoId());
 			historico.addNotas(nuevo.getNotas());
 			nuevo.setNotas(historico.getNotas());
 			nuevo.setOriginal(historico.getOriginal());
