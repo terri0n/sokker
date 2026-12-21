@@ -165,7 +165,7 @@ Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus 
 - La migración v4 → v5 conserva su selección de cuenta por equipo: `club_round` descendente y, después, fecha UTC de `app_user.updated_at` descendente; los empates exactos se resuelven aleatoriamente una sola vez durante esa migración.
 - La migración v5 → v6 copia a cada fila relacional la asignación explícita anterior cuando existe. Si no existe, resuelve el grupo predeterminado mediante `assistant_demarcation`; como último fallback utiliza `OTRA`.
 - La migración v5 → v6 no modifica `team_player_snapshot`, sus extensiones ni las habilidades históricas. Solo añade y rellena `assistant_group_id`, crea sus restricciones y triggers, elimina `player_group_assignment` y avanza `schema_version`/`schema_identity`, todo dentro de una única transacción.
-- Si una asignación antigua no tiene ningún registro relacional del jugador al que trasladarse, la migración aborta antes de modificar datos. También aborta ante grupos inexistentes, referencias cruzadas entre equipos o cualquier fila que no pueda recibir un grupo válido. No descarta asignaciones huérfanas silenciosamente.
+- Las asignaciones antiguas sin ningún registro relacional del jugador se ignoran: no tienen efecto funcional y no cuentan como asignaciones migradas. La migración sí aborta ante referencias cruzadas entre equipos o cualquier asignación válida que no pueda conservarse. No descarta asignaciones de jugadores existentes silenciosamente.
 - Los jugadores nuevos reciben inicialmente el grupo predeterminado correspondiente a su demarcación de entrenamiento cuando aún no tienen grupo del Asistente. Después, ambas propiedades son independientes.
 
 ## Migración y preservación de datos
