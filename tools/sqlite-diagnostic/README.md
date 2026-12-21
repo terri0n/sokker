@@ -1,50 +1,31 @@
-# Sokker Asistente - SQLite read-only diagnostic
+# Sokker Asistente - SQLite web diagnostic
 
-This standalone utility diagnoses an Asistente SQLite database without starting
-the web application or running its migrations.
+Open the browser tool deployed with Sokker Asistente:
 
-## What it checks
+`/sqlite-diagnostic.html`
 
-- SQLite engine version and internal schema/user versions.
-- Application schema metadata, when those tables exist.
+The page lets the user select a local `asistente.db` file, runs the checks in browser memory, and downloads a TXT report. The database is **not uploaded** to the application server.
+
+## Checks
+
+- SQLite engine version.
+- Application schema metadata, when present.
 - Relevant tables, indexes, and triggers for player/group migrations.
 - `PRAGMA quick_check`.
 - `PRAGMA integrity_check`.
 - `PRAGMA foreign_key_check`.
 
-The connection is opened in SQLite read-only mode and then sets
-`PRAGMA query_only=ON`. It executes no DDL, DML, migration, repair, VACUUM,
-or REINDEX commands. It checks that the database file exists before opening
-it, so a typo cannot create an empty database.
+The database is loaded into an in-memory SQLite instance in the browser and `PRAGMA query_only=ON` is enabled. The page runs no DDL, DML, migrations, repairs, VACUUM, or REINDEX commands. It does not write to the selected file.
 
-## Requirements
+## Important limitations
 
-- A JDK (the BAT file compiles the Java source with `javac`).
-- Xerial `sqlite-jdbc-3.50.3.0.jar`, matching the version used by the project.
-
-Copy the JDBC JAR next to the BAT file, or pass its full path as the second
-argument. The utility does not download a driver.
-
-## Run on Windows
-
-Stop Tomcat first, then run from CMD:
-
-```bat
-diagnostico-sqlite.bat "C:\ruta\de\datos\asistente.db"
-```
-
-Or provide the driver path explicitly:
-
-```bat
-diagnostico-sqlite.bat "C:\ruta\de\datos\asistente.db" "C:\ruta\sqlite-jdbc-3.50.3.0.jar"
-```
-
-The report is printed to the console and saved as
-`sqlite-diagnostic-YYYYMMDD-HHMMSS.txt` in this directory.
-
-## Safety notes
-
-- Stop Tomcat before running the diagnostic to avoid concurrent activity.
-- Do not delete or rename `asistente.db-wal` or `asistente.db-shm`, if present.
+- Stop Tomcat cleanly before making the copy.
+- This browser tool reads the selected main database file only. It does not load a companion `-wal` file. If `asistente.db-wal` exists and is non-empty, do not rely on the report as a complete view of the latest committed database state; preserve both files and request a JDBC/server-side diagnostic instead.
 - Keep an untouched copy of the original database.
-- Do not run SQLite repair commands as part of this diagnosis.
+- The SQLite WebAssembly engine is loaded from cdnjs, so the browser needs Internet access.
+- The file is read fully into browser memory; very large databases may exceed available memory.
+- The SQLite engine version used by sql.js may differ from the Xerial JDBC version bundled with the application. This tool is a first-line diagnostic, not a replacement for reproducing a JDBC-specific error.
+
+## Privacy
+
+The selected file is processed locally by the browser. It is not posted to Sokker Asistente or stored by the page.
