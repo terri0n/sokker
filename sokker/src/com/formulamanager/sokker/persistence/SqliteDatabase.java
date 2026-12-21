@@ -20,9 +20,9 @@ import java.util.Enumeration;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int ASISTENTE_SCHEMA_VERSION = 5;
+    private static final int ASISTENTE_SCHEMA_VERSION = 6;
     private static final int FACTORX_SCHEMA_VERSION = 2;
-    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups";
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player";
     private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
@@ -225,7 +225,8 @@ public final class SqliteDatabase {
                     "record_type TEXT NOT NULL CHECK(record_type IN ('PLAYER','PLAYER_HISTORY','JUVENILE','JUVENILE_HISTORY'))," +
                     "snapshot_round INTEGER NOT NULL DEFAULT 0," +
                     "is_junior INTEGER NOT NULL CHECK(is_junior IN (0,1))," +
-                    "name TEXT, assistant_demarcation TEXT, country_id INTEGER, updated_at INTEGER," +
+                    "name TEXT, assistant_demarcation TEXT, assistant_group_id INTEGER REFERENCES player_group(group_id) ON DELETE SET NULL," +
+                    "country_id INTEGER, updated_at INTEGER," +
                     "updated INTEGER NOT NULL CHECK(updated IN (0,1)), cards INTEGER, national_team INTEGER," +
                     "injury INTEGER, sale_status INTEGER, notes TEXT, salary INTEGER, height INTEGER, weight INTEGER," +
                     "bmi INTEGER, talent REAL, highlight INTEGER NOT NULL CHECK(highlight IN (0,1))," +
@@ -375,22 +376,18 @@ public final class SqliteDatabase {
                     "ON player_group(code) WHERE tid IS NULL");
             statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_team_name " +
                     "ON player_group(tid,lower(name)) WHERE tid IS NOT NULL");
-            statement.execute("CREATE TABLE IF NOT EXISTS player_group_assignment (" +
-                    "tid INTEGER NOT NULL CHECK(tid>0),pid INTEGER NOT NULL CHECK(pid>0)," +
-                    "group_id INTEGER NOT NULL REFERENCES player_group(group_id) ON DELETE CASCADE," +
-                    "PRIMARY KEY(tid,pid))");
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_player_group_assignment_group " +
-                    "ON player_group_assignment(group_id)");
-            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_team_insert");
-            statement.execute("DROP TRIGGER IF EXISTS trg_player_group_assignment_team_update");
-            statement.execute("CREATE TRIGGER trg_player_group_assignment_team_insert " +
-                    "BEFORE INSERT ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+            statement.execute("DROP TRIGGER IF EXISTS trg_team_player_group_insert");
+            statement.execute("DROP TRIGGER IF EXISTS trg_team_player_group_update");
+            statement.execute("CREATE TRIGGER trg_team_player_group_insert " +
+                    "BEFORE INSERT ON team_player_relational " +
+                    "WHEN NEW.assistant_group_id IS NOT NULL AND NOT EXISTS " +
+                    "(SELECT 1 FROM player_group g WHERE g.group_id=NEW.assistant_group_id " +
                     "AND (g.tid IS NULL OR g.tid=NEW.tid)) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group team mismatch'); END");
-            statement.execute("CREATE TRIGGER trg_player_group_assignment_team_update " +
-                    "BEFORE UPDATE OF tid,group_id ON player_group_assignment " +
-                    "WHEN NOT EXISTS (SELECT 1 FROM player_group g WHERE g.group_id=NEW.group_id " +
+            statement.execute("CREATE TRIGGER trg_team_player_group_update " +
+                    "BEFORE UPDATE OF assistant_group_id,tid ON team_player_relational " +
+                    "WHEN NEW.assistant_group_id IS NOT NULL AND NOT EXISTS " +
+                    "(SELECT 1 FROM player_group g WHERE g.group_id=NEW.assistant_group_id " +
                     "AND (g.tid IS NULL OR g.tid=NEW.tid)) " +
                     "BEGIN SELECT RAISE(ABORT, 'player group team mismatch'); END");
         }
