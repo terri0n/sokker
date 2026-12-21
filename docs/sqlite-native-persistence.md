@@ -1,9 +1,19 @@
 # Migración inicial desde .properties: contrato definitivo
 
-> **Documento histórico — importación inicial retirada.** Este documento conserva el diseño y las decisiones de la migración inicial desde ficheros `.properties`, pero ya no describe el runtime actual. Se han eliminado el servlet de migración, el coordinador de importación, los importadores y sus utilidades/harnesses. No se importan ficheros al arrancar. La persistencia operativa es SQLite; `SqlitePropertiesStore` sigue siendo el almacén de documentos genéricos que la aplicación ya utiliza. Para el esquema y el comportamiento vigentes consulta [DATABASE.md](DATABASE.md). La actualización de identidad v2→v3 es in-place, sin copia ni reconstrucción de tablas grandes; la reparación de edad 1221 se ejecuta al arrancar. Los backups se generan directamente comprimidos y sus fragmentos se borran solo después de confirmar el envío.
+> **Documento histórico — importación inicial retirada.** Este documento conserva el diseño y las decisiones de la migración inicial desde ficheros `.properties`, pero ya no describe el runtime actual. Se han eliminado el servlet de migración, el coordinador de importación, los importadores y sus utilidades/harnesses. No se importan ficheros al arrancar. La persistencia operativa es SQLite; `SqlitePropertiesStore` sigue siendo el almacén de documentos genéricos que la aplicación ya utiliza. Para el esquema y el comportamiento vigentes consulta [DATABASE.md](DATABASE.md). La actualización de identidad v2→v3 es in-place, sin copia ni reconstrucción de tablas grandes; la reparación de edad 1221 se ejecuta al arrancar. Los backups se comprimen en streaming y cada fragmento se envía por correo al completarse, sin acumular ZIP en disco. Consulta `SqliteBackupService` y `AsistenteBO.crear_backups()` para el flujo vigente.
 
 
 Este apartado es la especificación vigente y prevalece sobre las notas históricas de desarrollo que aparecen más abajo.
+
+## Backups SQLite por correo
+
+La tarea programada de los miércoles genera backups independientes de Asistente y Factor X. `SqliteBackupService.createAndConsumeParts()` lee la base en modo consistente, genera un único ZIP lógico y entrega fragmentos de 18 MiB al consumidor de `AsistenteBO`, que envía cada uno por correo inmediatamente. Los bytes de cada fragmento se mantienen en memoria; no se crean archivos temporales ni se acumulan todos los ZIP en el servidor.
+
+Los adjuntos usan nombres con generación y número de fragmento (`.partNNNNof0000`). El total no se conoce al enviar los primeros correos; por eso, al terminar correctamente se envía un correo `BACKUP COMPLETE` con la generación y el número total. Solo debe considerarse válido un conjunto que tenga ese mensaje de finalización. Para reconstruir el ZIP, se concatenan los adjuntos de una misma generación en orden ascendente de fragmento. `SqliteBackupService.restoreParts()` acepta este formato de total desconocido, además del formato histórico `.partNNNNofNNNN`.
+
+El tamaño se limita a 18 MiB para dejar margen a la expansión MIME/base64 del adjunto frente al límite habitual de correo. El backup se verifica con `PRAGMA integrity_check` antes de leerlo; la finalización del ZIP y el commit de la transacción preceden al correo `BACKUP COMPLETE`. Si falla un envío, no se manda el marcador de finalización y el conjunto parcial no debe restaurarse.
+
+**Impacto de concurrencia:** la lectura consistente mantiene abierta la transacción SQLite mientras se generan y envían los fragmentos. Como el modo actual es `DELETE`, los commits de escritura pueden esperar durante esta operación. El streaming elimina el espacio temporal en disco, pero no elimina esa contención; debe vigilarse la duración de los envíos y los tiempos de escritura los miércoles.
 
 ## Objetivo y límites
 
