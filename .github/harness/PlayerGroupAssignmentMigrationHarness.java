@@ -67,6 +67,15 @@ public final class PlayerGroupAssignmentMigrationHarness {
         require(preparedGroups == 7, "Expected all seven existing groups to receive sumskill defaults");
         require(PlayerGroupSumskillsMigration.migrateIfRequired(database) == -1,
                 "A completed v8 migration must not run again");
+        TeamPlayerIdentityMigration.migrateIfRequired(database);
+        require(TeamPlayerAgeRepairMigration.migrateIfRequired(database) == -1,
+                "The age migration must accept schema v8 without rerunning");
+        require(PlayerGroupTeamMigration.migrateIfRequired(database) == -1,
+                "The team-group migration must accept schema v8 without rerunning");
+        require(PlayerGroupAssignmentMigration.migrateIfRequired(database) == -1,
+                "The player-group migration must accept schema v8 without rerunning");
+        require(AssistantGroupSchemaMigration.migrateIfRequired(database) == -1,
+                "The group cleanup migration must accept schema v8 without rerunning");
         try (Connection c = database.openConnection()) {
             require(scalar(c, "SELECT version FROM schema_version") == 8,
                     "The production v5 fixture did not reach schema v8");
