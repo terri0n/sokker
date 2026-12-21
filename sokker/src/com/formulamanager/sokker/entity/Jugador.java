@@ -208,7 +208,7 @@ public class Jugador implements Comparable<Jugador> {
 	private Integer jornada_traspaso;	// Primera jornada de entrenamiento en el nuevo club; las anteriores pertenecen al club vendedor
 
 	private String color;
-	private DEMARCACION_ASISTENTE demarcacion;				// La seleccionada por el usuario
+	private DEMARCACION_ASISTENTE demarcacion;				// Legacy FactorX field; Asistente assignments are stored only in grupoId
 	private Integer grupoId;						// Identificador persistido del grupo del Asistente
 	
 	private Integer condicion;
