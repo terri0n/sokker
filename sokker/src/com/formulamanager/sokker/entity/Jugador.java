@@ -2370,10 +2370,6 @@ public class Jugador implements Comparable<Jugador> {
 		this.grupoId = grupoId;
 	}
 
-	public GrupoJugador getGrupoJugador() {
-		return grupoJugador;
-	}
-
 	public void setGrupoJugador(GrupoJugador grupoJugador) {
 		this.grupoJugador = grupoJugador;
 	}
