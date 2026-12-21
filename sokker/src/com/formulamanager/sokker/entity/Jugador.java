@@ -2045,10 +2045,23 @@ public class Jugador implements Comparable<Jugador> {
 
 	private Integer getSuma_habilidades(Jugador snapshot, GrupoJugador grupoActual) {
 		if (grupoActual != null && !grupoActual.isDefault()) {
-			return snapshot.sumskills(grupoActual.getSumskillRapidez(), grupoActual.getSumskillTecnica(),
+			int resultado = snapshot.sumskills(grupoActual.getSumskillRapidez(), grupoActual.getSumskillTecnica(),
 					grupoActual.getSumskillPases(), grupoActual.getSumskillPorteria(),
 					grupoActual.getSumskillDefensa(), grupoActual.getSumskillCreacion(),
 					grupoActual.getSumskillAnotacion());
+			System.out.println("[sumskills] SNAPSHOT pid=" + snapshot.getPid()
+					+ " round=" + snapshot.getJornada()
+					+ " groupId=" + grupoActual.getId()
+					+ " group=" + grupoActual.getName()
+					+ " pace=" + snapshot.getRapidez() + "x" + grupoActual.getSumskillRapidez()
+					+ " technique=" + snapshot.getTecnica() + "x" + grupoActual.getSumskillTecnica()
+					+ " passing=" + snapshot.getPases() + "x" + grupoActual.getSumskillPases()
+					+ " keeper=" + snapshot.getPorteria() + "x" + grupoActual.getSumskillPorteria()
+					+ " defending=" + snapshot.getDefensa() + "x" + grupoActual.getSumskillDefensa()
+					+ " playmaking=" + snapshot.getCreacion() + "x" + grupoActual.getSumskillCreacion()
+					+ " striker=" + snapshot.getAnotacion() + "x" + grupoActual.getSumskillAnotacion()
+					+ " result=" + resultado);
+			return resultado;
 		}
 		DEMARCACION_ASISTENTE demarcacionActual = null;
 		if (grupoActual != null && grupoActual.getCode() != null) {
