@@ -971,9 +971,6 @@ public static int obtener_jornada(DomNode pagina) {
 //								int rating = new Integer(((DomText) nodoJugador.getFirstByXPath("rating/text()")).asText());
 								
 								// Si el jugador a�n no tiene una demarcaci�n asignada en el asistente, le ponemos esta por defecto
-								if (j.getDemarcacion() == null) {
-									j.setDemarcacion(demarcacion);
-								}
 
 								if (number <= 11 || timeIn > 0) {
 									if (j.getDemarcacion_entrenamiento() == demarcacion) {
