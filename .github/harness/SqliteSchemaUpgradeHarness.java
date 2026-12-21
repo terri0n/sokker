@@ -37,7 +37,9 @@ public final class SqliteSchemaUpgradeHarness {
             assertColumn(connection, "player_group", "tid");
             assertColumn(connection, "team_player_relational", "assistant_group_id");
             assertAbsentColumn(connection, "team_player_relational", "assistant_demarcation");
+            assertAbsentColumn(connection, "team_player_relational", "legacy_demarcation");
             assertAbsentTable(connection, "team_junior_snapshot");
+            assertAbsentTable(connection, "team_player_record_visibility");
             assertAbsentTable(connection, "legacy_import_manifest");
             assertAbsentTable(connection, "migration_marker");
             try (Statement statement = connection.createStatement();
