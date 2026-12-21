@@ -1,0 +1,121 @@
+# Arquitectura y mapa del código
+
+## Estructura principal
+
+| Área | Ruta |
+|---|---|
+| Entidades | `sokker/src/com/formulamanager/sokker/entity/` |
+| Lógica de negocio | `sokker/src/com/formulamanager/sokker/bo/` |
+| DAOs tradicionales | `sokker/src/com/formulamanager/sokker/dao/` |
+| Persistencia SQLite | `sokker/src/com/formulamanager/sokker/persistence/` |
+| Integración y utilidades Sokker | `sokker/src/com/formulamanager/sokker/auxiliares/` |
+| Acciones web | `sokker/src/com/formulamanager/sokker/acciones/` |
+| Servlets | `sokker/src/com/formulamanager/sokker/servlets/` |
+| JSP | `sokker/WebContent/jsp/` |
+| Idiomas | `sokker/src/com/formulamanager/sokker/idiomas/` |
+| Harnesses | `.github/harness/` |
+| Android | `android/SokkerAsistente/` |
+
+## Entidades críticas
+
+### Jugador
+Archivo: `sokker/src/com/formulamanager/sokker/entity/Jugador.java`.
+
+Modelo del jugador y su evolución. Antes de cambiarlo, revisar conversiones en `TeamPlayerRecord` y `TeamPlayerDAO`, y los usos en `AsistenteDAO` y `AsistenteBO`.
+
+- `demarcacion`: campo legacy; no es la asignación efectiva del Asistente.
+- `demarcacion_entrenamiento`: posición de entrenamiento procedente de Sokker. No es la asignación de grupo.
+- `grupoId`: única asignación efectiva del Asistente; apunta a un grupo predeterminado o personalizado y es independiente de la posición de entrenamiento.
+- Los siete coeficientes de sumskills de los grupos personalizados se guardan en `player_group`; los grupos predeterminados siguen usando los coeficientes GK/DEF/MID/ATT de `Usuario`. Las gráficas históricas conservan las habilidades de cada snapshot y aplican siempre el grupo actual del jugador.
+- `getEdad()`: edad del estado del jugador.
+- `getEdadEntrenamiento()`: edad correspondiente al entrenamiento realizado; relevante al crear el snapshot de la semana recién terminada.
+
+### Usuario
+Archivo: `sokker/src/com/formulamanager/sokker/entity/Usuario.java`.
+
+Modelo crítico de cuenta, club, jornadas, configuración de entrenamiento, preferencias y compartición. Preservar todos los datos al modificar persistencia y verificar round-trip.
+
+## Lógica de negocio
+
+- `bo/AsistenteBO.java`: coordinación de carga y actualización del equipo, entrenamiento y jornadas.
+- `bo/JugadorBO.java`: operaciones de jugadores.
+- `bo/UsuarioBO.java`: operaciones de usuarios.
+- `bo/EquipoBO.java`: equipo y entrenamiento.
+
+En la tabla principal, los indicadores de POP cercano usan una proyección SQLite específica: por habilidad se leen únicamente jornadas completadas desde el nivel actual (o superior), excluyendo la primera jornada anterior con nivel inferior. La consulta se limita al TID del equipo actual y no incorpora históricos de clubes vendedores. El cálculo de puntos y factores permanece en `Jugador`, usando la configuración de entrenamiento del usuario sin duplicar fórmulas en SQL. La vista de entrenamiento detallada conserva su histórico completo.
+- `bo/GrupoBO.java`: agrupación de jugadores.
+- `dao/GrupoJugadorDAO.java`: grupos predeterminados y personalizados, asignaciones y coeficientes de sumskills.
+- `bo/FactorxBO.java` y `FactorxJugadorBO.java`: Factor X.
+- `bo/NtdbBO.java`: NTDB.
+
+Los DAOs tradicionales y los DAOs SQLite no son intercambiables sin revisar el flujo de lectura/escritura. La importación inicial desde ficheros se ha retirado: el runtime trabaja sobre las bases SQLite existentes.
+
+## Persistencia
+
+Ver [DATABASE.md](DATABASE.md) para inventario y modelo de datos.
+
+Puntos de entrada:
+- `SqlitePersistence.configure()`: configura y activa bases existentes.
+- `SqlitePersistence.initialize()`: inicialización explícita de esquemas.
+- `AsistenteUpdateDAO.saveTyped()`: guardado atómico de los conjuntos del equipo.
+- `TeamPlayerDAO`: persistencia tipada de jugadores/juveniles e históricos.
+- `UserDAO`: usuarios, cuentas y configuración.
+
+La regla de autorización previa para cualquier cambio de BD está en [WORKING_RULES.md](WORKING_RULES.md).
+
+### Arranque de SQLite
+
+El listener de Tomcat no ejecuta las migraciones ni las reparaciones de datos en el hilo de despliegue. Delega la inicialización de `SqlitePersistence.configure()` en `auxiliares/ApplicationTaskManager.java` (`ApplicationTaskManager`) y, solo cuando termina correctamente, programa las tareas diarias para las 08:00 de la hora local del servidor. El gestor mantiene un ejecutor acotado para trabajos en segundo plano y un planificador independiente; también recibe las actualizaciones de bots y la actualización de la caché de `/api/current`. No se deben crear hilos de aplicación directamente: los trabajos deben registrarse en este gestor para que el cierre pueda rechazarlos, interrumpirlos y esperar su terminación.
+
+`SqliteStartupFilter` devuelve HTTP 503 mientras SQLite no esté activado; durante la inicialización muestra una página que se actualiza automáticamente. Si la inicialización falla, las peticiones permanecen bloqueadas y el error queda registrado en el log de Tomcat. Al descargar el contexto, el gestor detiene primero el planificador y los trabajos activos. Solo cuando todos terminan se limpian las referencias de persistencia y se desregistra el driver JDBC de SQLite. `SqliteDatabase` registra el driver de forma idempotente para permitir una nueva inicialización en el mismo classloader. Las peticiones HTTP de Sokker tienen un timeout para limitar cuánto puede prolongarse una tarea durante el apagado.
+
+## Integración con Sokker
+
+- Transporte HTTP/API: `sokker/src/com/formulamanager/sokker/auxiliares/SokkerApiHttp.java`.
+- Navegación, sesión y compatibilidad heredada: `.../auxiliares/Navegador.java`.
+- Adaptadores XML heredados: clases `Sokker*Xml*` y `SokkerXmlCompat.java`.
+- Documentación oficial actual: https://sokker.org/api/doc.
+
+Preferir los endpoints JSON actuales cuando exista una API moderna para la operación. Comprobar estructura, nombres, tipos, nulls, campos opcionales y listas vacías. La jornada actual se obtiene mediante el endpoint moderno correspondiente (`/api/current`). No asumir equivalencia exacta entre JSON y XML. **Cuando una operación ya utiliza JSON, una respuesta no reconocida o incoherente debe provocar un error explícito: nunca se debe reintentar esa misma operación contra un endpoint XML obsoleto.** En particular:
+- Entrenadores: `/api/trainer`. Los ocho valores individuales se toman de `info.skills.<skill>.value`. El esquema JSON `Skill` describe los valores ordinarios de la API como 1–17; el modelo/XML histórico de Sokker Asistente utiliza niveles 0–16 para entrenadores. Por tanto, el adaptador convierte los valores ordinarios restando uno (1→0 y 17→16) y conserva el valor 0 como nivel histórico 0. No se debe confundir esta representación de transporte con la escala interna del Asistente. `value` se valida independientemente en el rango 0–17 y `percent` en el rango 0–100; no se presupone ninguna correspondencia entre ambos campos porque Sokker no documenta una relación suficientemente precisa. `averagePercent` se valida únicamente dentro del rango 0–100; no se rechazan diferencias entre este agregado y los porcentajes individuales porque no se presupone una relación exacta no documentada. El campo XML histórico `skillCoach` se estima combinando `info.skills.coach.value` (convertido a la escala histórica 0–16) y la media de los ocho porcentajes dividida por 6,25. Se calcula el punto medio de ambas estimaciones y se redondea al entero más próximo. Así se amortiguan las diferencias de redondeo que puede introducir Sokker sin descartar ninguna de las dos fuentes. Si `coach.value` no está disponible, se utiliza únicamente la media de los porcentajes.
+- Juveniles: únicamente `/api/junior`; nunca se consulta `/api/news`. El campo `formation` (`field`/`gk`) se conserva al importar y se traduce al booleano histórico `jugador_campo`. Si Sokker devuelve `null` (habilidades ocultas), el booleano histórico no puede representar ese estado y se usa `false`. La lista completa permite detectar las bajas, que se archivan sin una segunda consulta XML.
+- Partidos: `/api/team/{teamId}/match` y `/api/match/{matchId}/report`; el informe aporta la demarcación, el dorsal de alineación y los minutos exactos de cada jugador. La actualización del entrenamiento consulta los partidos de una única ventana de jornadas, desde la última jornada actualizada hasta la actual, con `filter[week]` y `filter[limit]=100`. No pagina: el volumen pendiente esperado es inferior a 100 y, si `total` supera ese límite, falla explícitamente para no omitir partidos. Las colecciones generales de noticias y otros listados sí deben recorrer `total` mediante `filter[limit]` y `filter[offset]` cuando no exista un límite funcional conocido.
+- Ligas por ID: `/api/league/{leagueId}`.
+- Autenticación de la sesión XML: `POST /start.php?session=xml` responde `OK` o `FAILED errorno=N`. La documentación actual de Sokker define `1` (bad password), `3` (user has no team), `4` (user is banned) y `5` (user is bankrupt). Estos códigos pertenecen a la autenticación XML y no deben interpretarse como equivalentes a los códigos numéricos de `/api/auth/login`.
+- Los errores de transporte y respuestas HTTP de Sokker se trasladan al usuario mediante el mensaje flash, conservando status y cuerpo de error acotado; los errores internos siguen identificándose por su tipo y detalle. Nunca mostrar ni registrar credenciales.
+
+Los adaptadores pueden construir internamente el XML mínimo que aún consumen los algoritmos históricos, pero no solicitan XML a Sokker. Si no pueden reconstruirlo con datos JSON válidos, deben lanzar una excepción. No deben usar el XML antiguo como mecanismo de recuperación. La búsqueda de liga por país/división/número de `LigaBO.obtener_equipos_liga` (`/xml/league-{country}-{division}-{number}.xml`) sigue siendo una operación XML directa independiente, no una recuperación de una consulta JSON; aún requiere una migración específica antes de poder retirarla.
+
+## Web
+
+- Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
+- Administración BD: `.../servlets/AdminDatabaseServlet.java`.
+- Acciones del asistente: `sokker/src/com/formulamanager/sokker/acciones/asistente/`.
+- JSP principal: `sokker/WebContent/jsp/asistente/`.
+- Juveniles: `sokker/WebContent/jsp/juniors/`.
+- Factor X: `sokker/WebContent/jsp/factorx/`.
+
+## Internacionalización
+
+Recursos: `sokker/src/com/formulamanager/sokker/idiomas/ApplicationResources_*.properties`.
+
+Al modificar traducciones, revisar Java, JSP y todos los idiomas disponibles, mantener las mismas claves y comprobar codificación/caracteres especiales. Para eslovaco, revisar también `ntdb_menu.jsp` cuando la funcionalidad lo implique.
+
+## Pruebas y harnesses
+
+Los harnesses están en `.github/harness/`. Localizar por dominio; entre los más relevantes:
+- Persistencia/round-trip: `JugadorPersistenceContractHarness.java`.
+- POP cercano: `NearPopTrainingHistoryHarness.java`.
+- Los resúmenes de plantilla cargan como máximo 26 snapshots por jugador (dos temporadas de 13 jornadas). `Jugador.calcular_entrenamiento2()` reutiliza esa cadena para calcular residual, talento aproximado y POP cercano; el talento exacto persistido tiene prioridad. El histórico anterior a esa ventana sigue cargándose bajo demanda al expandir el jugador.
+- Jugadores e identidad SQLite: `TeamPlayerRelationalHarness.java`, `TeamPlayerIdentityMigrationHarness.java`, `TeamPlayerRecordDatasetHarness.java`.
+- Grupos y sumskills: `PlayerGroupAssignmentMigrationHarness.java` (migración productiva v5 → v8) y `PlayerGroupSumskillsHarness.java` (round-trip y cálculo).
+- Actualización/traspasos: `AsistenteUpdateAtomicityHarness.java`, `AsistenteTransferProvenanceHarness.java`, `FormerClubHistoryPersistenceHarness.java`.
+- Edad/entrenamiento: `TrainingAgeBoundaryHarness.java`, `TrainingAgeSeasonRepairHarness.java`.
+- API: `CurrentApiHarness.java`, `ApiTransportHarness.java`.
+- Idiomas: `I18nParityHarness.java`.
+
+Ejecutar harnesses con bases temporales. Nunca apuntarlos a la BD productiva.
+
+La detección de seleccionadores nacionales usa `GET /api/teams` con `filter[type]=1` (senior) y `filter[type]=2` (U21), solicitando `fields=user`. No debe volver a depender de `/xml/team-<tid>.xml`; de este mapeo dependen `Usuario.tid_nt`, el cambio a la selección propia y el acceso de scouts a selecciones U21.
+
+La resolución de seleccionadores por `/api/teams` habilita el mapeo interno de `tid_nt` para entrenadores y scouts. No reactiva la publicación hacia servicios NTDB externos: `NtdbBO.enviar_jugadores` sigue sin implementación y el endpoint antiguo de envío responde 410. Son flujos distintos.
