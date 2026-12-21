@@ -52,6 +52,8 @@ user_training_round
 
 Tamaños comunicados: `team_player_relational` aproximadamente 80 MB; `team_player_snapshot` aproximadamente 878 MB.
 
+Este inventario describe el esquema v5 comunicado por el usuario el 17-12-2026. La migración v5 → v6 elimina `player_group_assignment` después de trasladar todas sus asignaciones a `team_player_relational.assistant_group_id`; por tanto, no debe esperarse esa tabla en una instalación ya migrada a v6.
+
 Este inventario es información aportada por el usuario, no una lectura directa de la BD productiva. Si se obtiene un inventario más reciente, actualizar este documento indicando su fecha y procedencia.
 
 ## Modelo común de jugadores y juveniles
@@ -110,7 +112,7 @@ La migración v2 → v3 no crea copias, no reconstruye las tablas grandes ni añ
 | `player_transfer_lookup_pending` | Consultas de procedencia pendientes. |
 | `player_transfer_lookup_none` | Consultas sin resultado aplicable. |
 | `player_group` | Grupos de jugadores. |
-| `player_group_assignment` | Asignación de jugadores a grupos. |
+| `player_group_assignment` | Asignación de jugadores a grupos en v5; retirada en v6 tras migrar sus datos a `team_player_relational.assistant_group_id`. |
 | `legacy_import_manifest` | Metadatos residuales de la importación inicial; no se usa en runtime. |
 | `legacy_properties_file` | Documentos genéricos de propiedades almacenados en SQLite y usados por el runtime. |
 | `legacy_properties_entry` | Claves/valores de esos documentos genéricos. |
