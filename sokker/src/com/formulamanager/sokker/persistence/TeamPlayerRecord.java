@@ -81,6 +81,7 @@ public final class TeamPlayerRecord {
     public final boolean junior;
     public final String name;
     public final String assistantDemarcation;
+    public final Integer assistantGroupId;
     public final Integer countryId;
     public final Date updatedAt;
     public final boolean updated;
@@ -109,7 +110,7 @@ public final class TeamPlayerRecord {
     public Float linkedJuniorTalentSlope;
 
     TeamPlayerRecord(int pid, int tid, int datasetTid, boolean junior, String name,
-            String assistantDemarcation, Integer countryId, Date updatedAt, boolean updated,
+            String assistantDemarcation, Integer assistantGroupId, Integer countryId, Date updatedAt, boolean updated,
             Integer cards, Integer nationalTeam, Integer injury, Integer saleStatus, String notes,
             Integer salary, Integer height, Integer weight, Integer bmi, Double talent,
             boolean highlight, String color, String formerOwnerLogin, boolean bot, Integer edition,
@@ -120,6 +121,7 @@ public final class TeamPlayerRecord {
         this.junior = junior;
         this.name = name;
         this.assistantDemarcation = assistantDemarcation;
+        this.assistantGroupId = assistantGroupId;
         this.countryId = countryId;
         this.updatedAt = copyDate(updatedAt);
         this.updated = updated;
@@ -175,7 +177,7 @@ public final class TeamPlayerRecord {
         }
         List<Snapshot> merged = new ArrayList<Snapshot>(snapshotsByRound.values());
         return new TeamPlayerRecord(updated.pid, updated.tid, updated.datasetTid, updated.junior,
-                updated.name, updated.assistantDemarcation, updated.countryId, updated.updatedAt,
+                updated.name, updated.assistantDemarcation, updated.assistantGroupId, updated.countryId, updated.updatedAt,
                 updated.updated, updated.cards, updated.nationalTeam, updated.injury, updated.saleStatus,
                 updated.notes, updated.salary, updated.height, updated.weight, updated.bmi, updated.talent,
                 updated.highlight, updated.color, updated.formerOwnerLogin, updated.bot, updated.edition,
@@ -217,7 +219,7 @@ public final class TeamPlayerRecord {
         }
         return new TeamPlayerRecord(player.getPid().intValue(), player.getTid().intValue(), datasetTid, junior,
                 player.getNombre(), player.getDemarcacion() == null ? null : player.getDemarcacion().name(),
-                player.getPais(), player.getFecha(), player.isActualizado(), player.getTarjetas(),
+                player.getGrupoId(), player.getPais(), player.getFecha(), player.isActualizado(), player.getTarjetas(),
                 player.getNt(), player.getLesion(), player.getEn_venta(), player.getNotas(),
                 player.getSalario(), player.getAltura(), player.getPeso(), player.getIMC(),
                 player.getTalento(), player.isDestacar(), player.getColor(), player.getUsuario2Login(),
@@ -228,7 +230,7 @@ public final class TeamPlayerRecord {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
         int count = Math.min(26, snapshots.size());
         TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, datasetTid, junior, name, assistantDemarcation,
-                countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
+                assistantGroupId, countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
                 salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
                 edition, fieldPlayer, snapshots.subList(0, count));
         return summary.toEntity(owner, formerOwner);
@@ -241,6 +243,7 @@ public final class TeamPlayerRecord {
         root.setTid(Integer.valueOf(tid));
         root.setDemarcacion(assistantDemarcation == null ? null
                 : DEMARCACION_ASISTENTE.valueOf(assistantDemarcation));
+        root.setGrupoId(assistantGroupId);
         root.setPais(countryId);
         root.setFecha(copyDate(updatedAt));
         root.setActualizado(updated);
@@ -290,6 +293,7 @@ public final class TeamPlayerRecord {
         entity.setNombre(name);
         entity.setDemarcacion(assistantDemarcation == null ? null
                 : DEMARCACION_ASISTENTE.valueOf(assistantDemarcation));
+        entity.setGrupoId(assistantGroupId);
         entity.setUsuario(owner);
         entity.setUsuario2(formerOwner);
         entity.setUsuario2Login(formerOwnerLogin);
@@ -331,6 +335,7 @@ public final class TeamPlayerRecord {
         return pid == other.pid && tid == other.tid && datasetTid == other.datasetTid && junior == other.junior
                 && Objects.equals(name, other.name)
                 && Objects.equals(assistantDemarcation, other.assistantDemarcation)
+                && Objects.equals(assistantGroupId, other.assistantGroupId)
                 && Objects.equals(countryId, other.countryId)
                 && Objects.equals(updatedAt, other.updatedAt)
                 && updated == other.updated
@@ -356,7 +361,7 @@ public final class TeamPlayerRecord {
     @Override
     public int hashCode() {
         return Objects.hash(Integer.valueOf(pid), Integer.valueOf(tid), Integer.valueOf(datasetTid), Boolean.valueOf(junior),
-                name, assistantDemarcation, countryId, updatedAt, Boolean.valueOf(updated), cards,
+                name, assistantDemarcation, assistantGroupId, countryId, updatedAt, Boolean.valueOf(updated), cards,
                 nationalTeam, injury, saleStatus, notes, salary, height, weight, bmi, talent,
                 Boolean.valueOf(highlight), color, formerOwnerLogin, Boolean.valueOf(bot), edition,
                 Boolean.valueOf(fieldPlayer), snapshots);
