@@ -81,6 +81,14 @@ public final class SqlitePersistence {
             } else {
                 System.out.println("[SQLite] El esquema de grupos ya está limpio.");
             }
+            System.out.println("[SQLite] Comprobando la migración de sumskills por grupo v7->v8...");
+            int migratedGroupSumskills = PlayerGroupSumskillsMigration.migrateIfRequired(asistenteDatabase);
+            if (migratedGroupSumskills >= 0) {
+                System.out.println("[SQLite] Migración v7->v8 completada. Grupos preparados: "
+                        + migratedGroupSumskills + ".");
+            } else {
+                System.out.println("[SQLite] Los sumskills por grupo ya están migrados.");
+            }
         } else {
             System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
         }
@@ -112,6 +120,7 @@ public final class SqlitePersistence {
             PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
             PlayerGroupAssignmentMigration.migrateIfRequired(asistenteDatabase);
             AssistantGroupSchemaMigration.migrateIfRequired(asistenteDatabase);
+            PlayerGroupSumskillsMigration.migrateIfRequired(asistenteDatabase);
         }
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
