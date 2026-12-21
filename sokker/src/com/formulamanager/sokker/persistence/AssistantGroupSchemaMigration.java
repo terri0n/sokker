@@ -139,7 +139,7 @@ public final class AssistantGroupSchemaMigration {
         try (Statement q = c.createStatement(); ResultSet r = q.executeQuery(
                 "SELECT j.tid,j.pid,j.round_no FROM team_junior_snapshot j " +
                 "WHERE NOT EXISTS (SELECT 1 FROM team_player_snapshot s " +
-                "WHERE s.tid=j.tid AND s.pid=j.pid AND s.snapshot_round=j.snapshot_round " +
+                "WHERE s.tid=j.tid AND s.pid=j.pid AND s.record_type=j.record_type AND s.snapshot_round=j.snapshot_round " +
                 "AND s.round_no=j.round_no AND s.age IS j.age " +
                 "AND s.junior_level IS j.junior_level AND s.junior_weeks IS j.junior_weeks) LIMIT 1")) {
             if (r.next()) throw new SQLException("Cannot retire unique junior snapshot data for team "
