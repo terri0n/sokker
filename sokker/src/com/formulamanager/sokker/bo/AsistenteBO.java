@@ -1084,12 +1084,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 				}
 			}
 		}
-		for (Jugador jugador : jugadores) {
-			if (jugador.getDemarcacion() == null) {
-				DEMARCACION demarcacion = ultima_formacion.get(Integer.valueOf(jugador.getPid()));
-				if (demarcacion != null) jugador.setDemarcacion(demarcacion);
-			}
-		}
 		if (tid > NtdbBO.MAX_ID_SELECCION) {
 			for (Jugador j : jugadores) {
 				if (j.getNt() > 0) {
@@ -1145,7 +1139,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	 */
 	static void copiar_configuracion_personal_jugador(Jugador destino, Jugador origen) {
 		if (destino == null || origen == null) return;
-		if (origen.getDemarcacion() != null) destino.setDemarcacion(origen.getDemarcacion());
 		if (origen.getGrupoId() != null) destino.setGrupoId(origen.getGrupoId());
 		origen.addNotas(destino.getNotas());
 		destino.setNotas(origen.getNotas());
@@ -1203,9 +1196,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			}
 		} else if (nuevo.getCondicion() != null) {
 			// Si el nuevo tiene habilidades pero no ha variado el valor ni la forma, solo actualizamos las habilidades
-			if (historico.getDemarcacion() != null) {
-				nuevo.setDemarcacion(historico.getDemarcacion());
-			}
 			if (historico.getGrupoId() != null) nuevo.setGrupoId(historico.getGrupoId());
 			historico.addNotas(nuevo.getNotas());
 			nuevo.setNotas(historico.getNotas());
@@ -2086,7 +2076,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 					res += "[color=" + j.getColor_demarcacion() + "][family=monospace]" + StringUtils.leftPad(i + "", 2, "0") + ". "
 						+ "[pid=" + j.getPid() + "]" + StringUtils.rightPad(j.getNombre(), 30, ".") + "[/pid] "
 						+ StringUtils.leftPad(j.getEdad() + "", 2, "0") + " &nbsp;"
-						+ (j.getDemarcacion() == null ? "" : j.getDemarcacion().name()) + "[/family][/color]\n";
+						+ (j.getDemarcacion_entrenamiento() == null ? "" : j.getDemarcacion_entrenamiento().name()) + "[/family][/color]\n";
 					i++;
 				}
 	
@@ -2497,14 +2487,20 @@ System.out.println("OK");
 
 	public static List<Jugador> filtrar_demarcacion(List<Jugador> jugadores, DEMARCACION_ASISTENTE demarcacion) {
 		List<Jugador> lista = new ArrayList<Jugador>();
-
-		for (Jugador j : jugadores) {
-			if (j.getDemarcacion() == demarcacion) {
-				lista.add(j);
+		if (jugadores == null || demarcacion == null) return lista;
+		try {
+			com.formulamanager.sokker.entity.GrupoJugador grupo =
+					com.formulamanager.sokker.dao.GrupoJugadorDAO.obtenerGrupoPredeterminado(demarcacion.name());
+			if (grupo == null) return lista;
+			for (Jugador jugador : jugadores) {
+				if (grupo.getId() == (jugador.getGrupoId() == null ? -1 : jugador.getGrupoId().intValue())) {
+					lista.add(jugador);
+				}
 			}
+			return lista;
+		} catch (Exception e) {
+			throw new IllegalStateException("Cannot resolve the default player group", e);
 		}
-
-		return lista;
 	}
 
 	
