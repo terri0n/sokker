@@ -29,7 +29,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,Can
 <div class="notice"><strong>Privacidad:</strong> el fichero se procesa íntegramente en este navegador. No se envía a Sokker Asistente ni a ningún servidor. No se ejecutan reparaciones ni cambios de datos.</div>
 <section class="panel">
 <h2>1. Seleccionar base de datos</h2>
-<p>Selecciona una copia de <code>asistente.db</code>. Por seguridad, detén Tomcat antes de copiarla y conserva intacto el original.</p>
+<p>Selecciona una copia de <code>asistente.db</code>. Por seguridad, detén Tomcat limpiamente antes de copiarla y conserva intacto el original.</p><p class="notice"><strong>Importante:</strong> esta versión analiza solo el fichero principal. Si existe un <code>asistente.db-wal</code> no vacío, el informe puede no incluir las últimas transacciones confirmadas. En ese caso conserva ambos ficheros y no uses este resultado como diagnóstico definitivo.</p>
 <input id="database" type="file" accept=".db,.sqlite,.sqlite3,application/octet-stream">
 <button id="run" disabled>Analizar base de datos</button>
 <div id="status" role="status" aria-live="polite">Selecciona un fichero SQLite para continuar.</div>
