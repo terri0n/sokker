@@ -9,7 +9,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
-/** Verifies the fresh SQLite v6 schema and typed player-group round-trip. */
+/** Verifies the fresh SQLite v7 schema and typed player-group round-trip. */
 public final class SqliteSchemaUpgradeHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("sqlite-schema-bootstrap-");
@@ -20,14 +20,14 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-                if (!result.next() || result.getInt(1) != 6)
-                    throw new AssertionError("A fresh installation must create schema 6 directly");
+                if (!result.next() || result.getInt(1) != 7)
+                    throw new AssertionError("A fresh installation must create schema 7 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
                 if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player".equals(result.getString(1)))
-                    throw new AssertionError("Fresh schema v6 identity is missing");
+                    throw new AssertionError("Fresh schema v7 identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
             assertColumn(connection, "team_player_relational", "player_tid");
@@ -36,10 +36,14 @@ public final class SqliteSchemaUpgradeHarness {
             assertColumn(connection, "app_user", "account_deletion_requested_at");
             assertColumn(connection, "player_group", "tid");
             assertColumn(connection, "team_player_relational", "assistant_group_id");
+            assertAbsentColumn(connection, "team_player_relational", "assistant_demarcation");
+            assertAbsentTable(connection, "team_junior_snapshot");
+            assertAbsentTable(connection, "legacy_import_manifest");
+            assertAbsentTable(connection, "migration_marker");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='player_group_assignment'")) {
                 if (!result.next() || result.getInt(1) != 0)
-                    throw new AssertionError("Schema v6 must not contain player_group_assignment");
+                    throw new AssertionError("Schema v7 must not contain player_group_assignment");
             }
             int transferKeyColumns = 0;
             try (Statement statement = connection.createStatement();
@@ -186,6 +190,24 @@ public final class SqliteSchemaUpgradeHarness {
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
         return TeamPlayerRecord.fromEntity(player);
+    }
+
+    private static void assertAbsentColumn(Connection connection, String table, String column) throws Exception {
+        try (Statement statement = connection.createStatement();
+             java.sql.ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) if (column.equalsIgnoreCase(columns.getString("name")))
+                throw new AssertionError("Fresh schema must not contain " + table + "." + column);
+        }
+    }
+
+    private static void assertAbsentTable(Connection connection, String table) throws Exception {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            query.setString(1, table);
+            try (java.sql.ResultSet result = query.executeQuery()) {
+                if (result.next()) throw new AssertionError("Fresh schema must not contain " + table);
+            }
+        }
     }
 
     private static void assertColumn(Connection connection, String table, String expected) throws Exception {
