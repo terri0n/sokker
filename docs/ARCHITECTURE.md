@@ -25,6 +25,7 @@ Modelo del jugador y su evolución. Antes de cambiarlo, revisar conversiones en 
 
 - `demarcacion`: etiqueta de agrupación/clasificación del Asistente.
 - `demarcacion_entrenamiento`: posición de entrenamiento de Sokker. No son intercambiables.
+- `grupoId`: identificador persistido del grupo del Asistente; puede apuntar a un grupo predeterminado o personalizado. No sustituye a `demarcacion_entrenamiento`.
 - `getEdad()`: edad del estado del jugador.
 - `getEdadEntrenamiento()`: edad correspondiente al entrenamiento realizado; relevante al crear el snapshot de la semana recién terminada.
 
