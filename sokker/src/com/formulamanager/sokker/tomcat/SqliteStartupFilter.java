@@ -42,9 +42,8 @@ public final class SqliteStartupFilter implements Filter {
             throws IOException, ServletException {
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         String requestPath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
-        // The protected diagnostic endpoint must remain reachable when SQLite
-        // startup/migration fails; the servlet enforces administrator access
-        // and opens the configured database read-only.
+        // The temporary read-only diagnostic endpoint must remain reachable
+        // when SQLite startup/migration fails.
         if ("/admin/sqlite-diagnostic".equals(requestPath)
                 || SqlitePersistence.isInitialized()) {
             chain.doFilter(request, response);
