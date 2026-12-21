@@ -124,7 +124,7 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									// Conservamos el +1 histórico del jueves, pero nunca aplicamos el -1 al estado actual.
 									j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, ajuste_edad > 0, _usuario, navegador);
 									if (j_nuevo == null) {
-										throw new IOException("Sokker no ha devuelto el jugador " + pid);
+										throw new IOException("Sokker did not return player " + pid);
 									}
 
 									// Las selecciones no tienen entrenamiento de club ni endpoint
@@ -207,8 +207,8 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 					} catch (Exception e) {
 						e.printStackTrace();
 						mensaje[0] = jugadorGuardado[0]
-							? "Error updating player group: " + e.toString()
-							: "Error connecting to Sokker: " + e.toString();
+							? "Error updating player group: " + describeException(e)
+							: "Error saving player: " + describeException(e);
 					}
 				}
 			};
@@ -217,6 +217,19 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 		if (mensaje[0].startsWith("Error")) FlashMessage.error(request, "/asistente", mensaje[0]);
 		else FlashMessage.success(request, "/asistente", mensaje[0]);
 		response.sendRedirect(request.getContextPath() + "/asistente");
+	}
+
+	private static String describeException(Throwable error) {
+		StringBuilder description = new StringBuilder();
+		Throwable current = error;
+		while (current != null) {
+			if (description.length() > 0) description.append(" <- ");
+			String message = current.getMessage();
+			description.append(current.getClass().getSimpleName());
+			if (message != null && !message.trim().isEmpty()) description.append(": ").append(message);
+			current = current.getCause();
+		}
+		return description.toString();
 	}
 
 	/**
