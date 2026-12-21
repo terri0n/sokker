@@ -77,6 +77,8 @@ public final class PlayerGroupAssignmentMigration {
                 try (Statement s = c.createStatement()) {
                     s.execute("ALTER TABLE team_player_relational ADD COLUMN assistant_group_id " +
                             "INTEGER REFERENCES player_group(group_id) ON DELETE SET NULL");
+                    s.execute("CREATE INDEX idx_team_player_relational_group " +
+                            "ON team_player_relational(tid,assistant_group_id,pid)");
                 }
 
                 // Explicit assignments win. Otherwise retain the default group
