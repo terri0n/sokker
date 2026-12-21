@@ -45,8 +45,11 @@ public final class PlayerGroupAssignmentMigration {
                 validateV6(c);
                 return -1;
             }
-            if (version == 7) {
-                if (!"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source".equals(identity))
+            if (version == 7 || version == 8) {
+                String expectedIdentity = version == 7
+                        ? "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source"
+                        : "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills";
+                if (!expectedIdentity.equals(identity))
                     throw new SQLException("Incompatible SQLite schema identity: " + identity);
                 validateV6(c);
                 return -1;
