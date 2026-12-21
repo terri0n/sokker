@@ -128,13 +128,8 @@ public final class GrupoJugadorDAO {
                 if (group == null || group.getTid() == null)
                     throw new IllegalArgumentException("Custom group does not belong to this team");
                 try (PreparedStatement update = c.prepareStatement(
-                        "UPDATE team_player_relational AS p SET assistant_group_id=COALESCE(" +
-                        "(SELECT d.group_id FROM team_player_relational src " +
-                        "JOIN player_group d ON d.tid IS NULL AND d.code=src.assistant_demarcation " +
-                        "WHERE src.tid=p.tid AND src.pid=p.pid " +
-                        "ORDER BY CASE WHEN src.snapshot_round=0 AND src.record_type IN ('PLAYER','JUVENILE') THEN 0 " +
-                        "WHEN src.snapshot_round=0 THEN 1 ELSE 2 END,src.snapshot_round DESC LIMIT 1)," +
-                        "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
+                        "UPDATE team_player_relational AS p SET assistant_group_id=" +
+                        "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA') " +
                         "WHERE p.tid=? AND p.assistant_group_id=?")) {
                     update.setInt(1, tid);
                     update.setInt(2, groupId);
@@ -213,8 +208,6 @@ public final class GrupoJugadorDAO {
         String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order " +
                 "FROM team_player_relational p " +
                 "JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
-                "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL " +
-                "AND d.code=p.assistant_demarcation)," +
                 "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
                 "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=0 ORDER BY p.pid";
         try (Connection c = database().openConnection();
