@@ -287,14 +287,20 @@ public final class SqliteBackupService {
             int partNumber = Integer.parseInt(matcher.group(2));
             int declaredTotal = Integer.parseInt(matcher.group(3));
             if (totalParts < 0) totalParts = declaredTotal;
-            if (declaredTotal != totalParts || totalParts < 1)
+            if (declaredTotal != totalParts || (totalParts < 1 && totalParts != 0))
                 throw new IOException("Inconsistent SQLite backup fragment count: " + part);
             if (partNumber != expectedPart++) throw new IOException("Missing or duplicated SQLite backup part: " + part);
             if (!part.isFile() || part.length() > MAX_EMAIL_PART_BYTES)
                 throw new IOException("Invalid SQLite backup part size: " + part);
         }
-        if (ordered.size() != totalParts) {
+        // Streamed email backups use of0000 because the final fragment count
+        // is not known when earlier fragments are sent. Their completeness is
+        // established by the separate BACKUP COMPLETE email.
+        if (totalParts > 0 && ordered.size() != totalParts) {
             throw new IOException("Incomplete SQLite backup: expected " + totalParts + " fragments, received " + ordered.size());
+        }
+        if (totalParts == 0 && ordered.isEmpty()) {
+            throw new IOException("Incomplete streamed SQLite backup");
         }
         File temporaryArchive = File.createTempFile("sokker-restore-", ".zip",
                 destination.getAbsoluteFile().getParentFile());
