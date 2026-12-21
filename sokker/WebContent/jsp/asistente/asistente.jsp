@@ -531,7 +531,24 @@
 			document.body.appendChild(form);
 			form.submit();
 		}
-				function cambiar_color(span) {
+				function editar_sumskills_grupo(groupId, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion) {
+			const modal = document.getElementById('sumskills_group_modal');
+			const form = document.getElementById('sumskills_group_form');
+			form.elements['groupId'].value = groupId;
+			form.elements['sumskill_rapidez'].value = rapidez;
+			form.elements['sumskill_tecnica'].value = tecnica;
+			form.elements['sumskill_pases'].value = pases;
+			form.elements['sumskill_porteria'].value = porteria;
+			form.elements['sumskill_defensa'].value = defensa;
+			form.elements['sumskill_creacion'].value = creacion;
+			form.elements['sumskill_anotacion'].value = anotacion;
+			modal.style.display = 'flex';
+		}
+		function cerrar_sumskills_grupo() {
+			document.getElementById('sumskills_group_modal').style.display = 'none';
+		}
+
+		function cambiar_color(span) {
 		    // Buscar el input de color dentro del mismo div .boton
 		    let colorInput = $(span).closest('.boton').find('input[type="color"]');
 		    let color = colorInput.val(); // tomamos el color ya seleccionado
@@ -2103,6 +2120,7 @@ Thank you!</textarea>
 							</fmt:param>
 						</fmt:message>
 						<c:if test="${empty grupo.code}">
+							<span class="material-icons vertical" title='<fmt:message key="skills.sumskills" />' onclick="event.stopPropagation(); editar_sumskills_grupo(${grupo.id}, ${grupo.sumskillRapidez}, ${grupo.sumskillTecnica}, ${grupo.sumskillPases}, ${grupo.sumskillPorteria}, ${grupo.sumskillDefensa}, ${grupo.sumskillCreacion}, ${grupo.sumskillAnotacion})">tune</span>
 							<span class="material-icons vertical" title='<fmt:message key="players.groups.rename" />' onclick="event.stopPropagation(); gestionar_grupo('renombrar', ${grupo.id})">edit</span>
 							<span class="material-icons vertical" title='<fmt:message key="players.groups.delete" />' onclick="event.stopPropagation(); gestionar_grupo('eliminar', ${grupo.id})">delete</span>
 						</c:if>
@@ -2117,6 +2135,31 @@ Thank you!</textarea>
 			</div>
 		</div>
 	</c:if>
+
+	<div id="sumskills_group_modal" style="display:none; position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.55); align-items:center; justify-content:center;">
+		<div class="menu sombra" style="position:relative; display:block; padding:12px; min-width:280px; max-width:95vw;">
+			<form id="sumskills_group_form" method="post" action="${pageContext.request.contextPath}/asistente/gestionar_grupo_jugadores">
+				<input type="hidden" name="operacion" value="sumskills" />
+				<input type="hidden" name="groupId" value="" />
+				<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+					<b><fmt:message key="skills.sumskills" /></b>
+					<button type="button" onclick="cerrar_sumskills_grupo()" aria-label="Close">×</button>
+				</div>
+				<table class="fondo_tabla tabla peque">
+					<tr><td><fmt:message key="skills.pace" /></td><td><input type="number" name="sumskill_rapidez" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.technique" /></td><td><input type="number" name="sumskill_tecnica" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.passing" /></td><td><input type="number" name="sumskill_pases" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.keeper" /></td><td><input type="number" name="sumskill_porteria" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.defender" /></td><td><input type="number" name="sumskill_defensa" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.playmaker" /></td><td><input type="number" name="sumskill_creacion" min="0" max="1000" required /></td></tr>
+					<tr><td><fmt:message key="skills.striker" /></td><td><input type="number" name="sumskill_anotacion" min="0" max="1000" required /></td></tr>
+				</table>
+				<div style="text-align:center; margin-top:10px;">
+					<button type="submit"><fmt:message key="common.update" /></button>
+				</div>
+			</form>
+		</div>
+	</div>
 
 	<!-- INSTALACIÓN -->
 	<div class="sombra" style="position:absolute; display: none; padding: 5px; background-color: white;" id="editar_instalacion">
