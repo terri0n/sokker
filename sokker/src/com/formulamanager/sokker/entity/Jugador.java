@@ -2039,8 +2039,7 @@ public class Jugador implements Comparable<Jugador> {
 		return resultado;
 	}
 	public Integer getSuma_habilidades() {
-		return grupoJugador == null ? getSuma_habilidades(this, demarcacion)
-				: getSuma_habilidades(this, grupoJugador);
+		return getSuma_habilidades(this, grupoJugador);
 	}
 
 	private Integer getSuma_habilidades(Jugador snapshot, GrupoJugador grupoActual) {
@@ -2071,7 +2070,6 @@ public class Jugador implements Comparable<Jugador> {
 				// Non-positional built-in groups retain neutral 100% weights.
 			}
 		}
-		if (demarcacionActual == null) demarcacionActual = demarcacion;
 		return getSuma_habilidades(snapshot, demarcacionActual);
 	}
 
