@@ -209,7 +209,7 @@ public final class GrupoJugadorDAO {
         Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
         String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order " +
                 "FROM team_player_relational p " +
-                "LEFT JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
+                "JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
                 "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL " +
                 "AND d.code=p.assistant_demarcation)," +
                 "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
