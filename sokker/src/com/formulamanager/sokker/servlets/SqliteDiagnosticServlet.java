@@ -1,8 +1,8 @@
 package com.formulamanager.sokker.servlets;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.File;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.Connection;
@@ -21,29 +21,20 @@ import javax.servlet.http.HttpSession;
 import org.sqlite.SQLiteConfig;
 
 import com.formulamanager.sokker.auxiliares.SystemUtil;
-import com.formulamanager.sokker.persistence.SqlitePersistence;
 
 /**
- * Runs integrity diagnostics against the application's own database location.
- * The endpoint is restricted to authenticated administrators and opens SQLite
- * with the Xerial driver in read-only mode.
+ * Read-only SQLite diagnostics. This servlet deliberately does not depend on
+ * SqlitePersistence: it must remain usable when application DB initialization fails.
  */
 public final class SqliteDiagnosticServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final String CSRF = SqliteDiagnosticServlet.class.getName() + ".csrf";
+    private static final String DIAGNOSTIC_KEY = "sqliteDiagnosticKey";
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        HttpSession session = request.getSession(false);
-        if (!isAdminSession(session)) {
-            if (session == null || session.getAttribute("usuario") == null) {
-                response.sendRedirect(request.getContextPath() + "/asistente?error=1&mensaje=session_expired");
-            } else {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            }
-            return;
-        }
+        HttpSession session = request.getSession(true);
         String token = (String) session.getAttribute(CSRF);
         if (token == null) {
             byte[] bytes = new byte[32];
@@ -68,23 +59,26 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
         response.setHeader("X-Content-Type-Options", "nosniff");
 
         HttpSession session = request.getSession(false);
-        if (!isAdminSession(session)) {
-            response.sendError(session == null || session.getAttribute("usuario") == null
-                    ? HttpServletResponse.SC_UNAUTHORIZED : HttpServletResponse.SC_FORBIDDEN);
+        Object token = session == null ? null : session.getAttribute(CSRF);
+        String suppliedToken = request.getHeader("X-CSRF-Token");
+        if (!(token instanceof String) || suppliedToken == null || !MessageDigest.isEqual(
+                ((String) token).getBytes("UTF-8"), suppliedToken.getBytes("UTF-8"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid CSRF token");
             return;
         }
-        Object token = session.getAttribute(CSRF);
-        String supplied = request.getHeader("X-CSRF-Token");
-        if (!(token instanceof String) || supplied == null || !MessageDigest.isEqual(
-                ((String) token).getBytes("UTF-8"), supplied.getBytes("UTF-8"))) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid CSRF token");
+
+        // A normal administrator session remains convenient, but the configured
+        // Tomcat key is the recovery path when SQLite prevents login.
+        if (!isAdminSession(session) && !hasValidDiagnosticKey(request)) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                    "A valid SQLite diagnostic key is required");
             return;
         }
 
         PrintWriter out = response.getWriter();
         try {
             runDiagnostic(out);
-        } catch (SQLException e) {
+        } catch (Exception e) {
             getServletContext().log("SQLite diagnostic failed", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             out.println("FATAL ERROR: " + safeMessage(e));
@@ -96,11 +90,32 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
                 && session.getAttribute("admin") != null;
     }
 
+    private static boolean hasValidDiagnosticKey(HttpServletRequest request) {
+        String supplied = request.getHeader("X-SQLite-Diagnostic-Key");
+        if (supplied == null || supplied.isEmpty()) return false;
+        try {
+            String configured = SystemUtil.getVar(DIAGNOSTIC_KEY);
+            return configured != null && !configured.trim().isEmpty()
+                    && MessageDigest.isEqual(configured.trim().getBytes("UTF-8"),
+                            supplied.getBytes("UTF-8"));
+        } catch (Exception e) {
+            request.getServletContext().log(
+                    "SQLite diagnostic key is not configured in Tomcat server.xml", e);
+            return false;
+        }
+    }
+
     private static void runDiagnostic(PrintWriter out) throws SQLException, IOException {
-        File database = SqlitePersistence.getAsistenteDatabaseFile();
-        if (database == null) {
-            File root = new File(SystemUtil.getVar(SystemUtil.PATH)).getCanonicalFile();
-            database = new File(root, "asistente.db").getCanonicalFile();
+        // Resolve the exact same data root used by ServletContextListener, without
+        // consulting SqlitePersistence (which is unavailable after startup failure).
+        String configuredPath = SystemUtil.getVar(SystemUtil.PATH);
+        if (configuredPath == null || configuredPath.trim().isEmpty()) {
+            throw new IOException("Tomcat path environment entry is empty");
+        }
+        File root = new File(configuredPath).getCanonicalFile();
+        File database = new File(root, "asistente.db").getCanonicalFile();
+        if (!database.toPath().startsWith(root.toPath())) {
+            throw new IOException("Configured database path is invalid");
         }
         if (!database.isFile() || !database.canRead()) {
             throw new SQLException("Configured Asistente database is missing or unreadable");
@@ -112,7 +127,7 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
         out.println("Size: " + database.length() + " bytes");
         out.println("Engine: Xerial SQLite JDBC (same driver as the application)");
         out.println("Mode: READ ONLY; PRAGMA query_only=ON");
-        out.println("The database is read directly from the configured application data directory.");
+        out.println("Database root resolved from Tomcat conf/server.xml path entry.");
         out.println("No DDL, DML, migrations, repairs, VACUUM or REINDEX are executed.");
         out.println();
 
@@ -124,9 +139,9 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
              Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA query_only=ON");
             statement.execute("PRAGMA busy_timeout=10000");
-            // Keep every check on the same SQLite read snapshot.
             connection.setAutoCommit(false);
-            appendQuery(out, statement, "SQLITE VERSION", "SELECT sqlite_version() AS sqlite_version");
+            appendQuery(out, statement, "SQLITE VERSION",
+                    "SELECT sqlite_version() AS sqlite_version");
             appendQuery(out, statement, "APPLICATION SCHEMA VERSION",
                     "SELECT version FROM schema_version");
             appendQuery(out, statement, "SCHEMA IDENTITY",
@@ -155,7 +170,7 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
                 for (int i = 1; i <= columns; i++) {
                     if (i > 1) out.print(" | ");
                     String value = result.getString(i);
-                    out.print(value == null ? "<NULL>" : value.replace("\\r", " ").replace("\\n", " "));
+                    out.print(value == null ? "<NULL>" : value.replace('\r', ' ').replace('\n', ' '));
                 }
                 out.println();
             }
@@ -169,6 +184,6 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
     private static String safeMessage(Exception error) {
         String message = error.getMessage();
         return message == null ? error.getClass().getSimpleName()
-                : message.replace("\\r", " ").replace("\\n", " ");
+                : message.replace('\r', ' ').replace('\n', ' ');
     }
 }
