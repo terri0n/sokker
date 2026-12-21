@@ -1863,10 +1863,14 @@ public class Jugador implements Comparable<Jugador> {
 	}
 
 	public String getDatos_grafica_suma_habilidades() {
+		return getDatos_grafica_suma_habilidades(demarcacion);
+	}
+
+	public String getDatos_grafica_suma_habilidades(DEMARCACION_ASISTENTE demarcacionActual) {
 		return anotacion == null ? "null" : getDatos_graficas(new Dataset[] {new Dataset(BLUE, BLUE + "55", null, this, null) {
 			@Override
 			public Float getValor(Jugador j) {
-				return Util.integerToFloat(getSuma_habilidades(j, demarcacion));
+				return Util.integerToFloat(getSuma_habilidades(j, demarcacionActual));
 			}
 		}}, null, Util.getTexto(getUsuario().getLocale(), "skills.sumskills") + " - " + nombre);
 	}
