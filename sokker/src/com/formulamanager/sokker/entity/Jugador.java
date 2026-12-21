@@ -209,6 +209,7 @@ public class Jugador implements Comparable<Jugador> {
 
 	private String color;
 	private DEMARCACION_ASISTENTE demarcacion;				// La seleccionada por el usuario
+	private Integer grupoId;						// Identificador persistido del grupo del Asistente
 	
 	private Integer condicion;
 	private Integer rapidez;
@@ -322,6 +323,7 @@ public class Jugador implements Comparable<Jugador> {
 		fecha = j.fecha;
 		edad = j.edad;
 		edadPersistida = j.edadPersistida;
+		grupoId = j.grupoId;
 		pais = j.pais;
 		actualizado = j.actualizado;	// Si las habilidades originales eran fiables, las de la copia tb
 		
@@ -2327,6 +2329,14 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	public DEMARCACION_ASISTENTE getDemarcacion() {
 		return demarcacion;
+	}
+
+	public Integer getGrupoId() {
+		return grupoId;
+	}
+
+	public void setGrupoId(Integer grupoId) {
+		this.grupoId = grupoId;
 	}
 	public void setDemarcacion(DEMARCACION_ASISTENTE demarcacion) {
 		this.demarcacion = demarcacion;
