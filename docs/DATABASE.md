@@ -152,18 +152,19 @@ La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 
 
 Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus snapshots históricos modernos se calculan en memoria a partir de la jornada y edad del snapshot más reciente (`AsistenteBO.calcular_edad_jornada`). El valor de edad leído de SQLite se conserva por separado y `fromEntity` vuelve a guardar ese valor original. Así, el cálculo del entrenamiento reproduce la edad con la que se completó cada semana sin modificar snapshots cerrados ni perder información en un round-trip.
 
-## Grupos de jugadores por equipo (esquema v5)
+## Grupos de jugadores por equipo (esquema v6)
 
 - Los grupos predeterminados mantienen `tid IS NULL` y son globales.
 - Los grupos personalizados tienen un `tid` y son visibles para todas las cuentas que acceden a ese equipo.
-- Las asignaciones se identifican por `(tid,pid)`; ya no contienen `user_id`.
-- Un trigger impide asignar a un equipo un grupo personalizado perteneciente a otro equipo.
-- La migración v4 → v5 elige una cuenta por equipo ordenando por `club_round` descendente y, después, por la fecha UTC de `app_user.updated_at` descendente. Si ambos valores coinciden, elige aleatoriamente una cuenta una sola vez durante la migración.
-- Se conservan las asignaciones de la cuenta elegida, con las asignaciones compartidas antiguas como fallback cuando esa cuenta no tenía una asignación para el jugador. Se conservan también los grupos personalizados sin asignaciones de la cuenta elegida, asociados a su equipo.
-- Si una cuenta utiliza un grupo personalizado en otro equipo, se crea una copia específica para ese equipo cuando esa cuenta resulta elegida para él.
-- Las asignaciones de cuentas perdedoras en conflictos se descartan intencionadamente; no se fusionan grupos de cuentas distintas.
-- Los grupos de usuarios de prueba o grupos sin equipo resoluble hacen abortar la migración para evitar perder datos silenciosamente.
-- El cambio de tablas, la copia de grupos/asignaciones y el avance de `schema_version`/ `schema_identity` se confirman en una única transacción. Una inconsistencia revierte toda la migración.
+- La asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta.
+- `assistant_demarcation` se conserva como dato de compatibilidad y valor inicial/fallback. No es la fuente de verdad de la asignación una vez que existe `assistant_group_id`.
+- En v6 no existe `player_group_assignment`. La asignación está en el propio registro relacional del jugador.
+- Un trigger impide que un registro de equipo use un grupo personalizado perteneciente a otro equipo. La clave foránea elimina referencias al borrar un grupo; la operación normal de borrado reasigna antes a cada jugador su grupo predeterminado según `assistant_demarcation`, o a `OTRA` si no existe correspondencia.
+- La migración v4 → v5 conserva su selección de cuenta por equipo: `club_round` descendente y, después, fecha UTC de `app_user.updated_at` descendente; los empates exactos se resuelven aleatoriamente una sola vez durante esa migración.
+- La migración v5 → v6 copia a cada fila relacional la asignación explícita anterior cuando existe. Si no existe, resuelve el grupo predeterminado mediante `assistant_demarcation`; como último fallback utiliza `OTRA`.
+- La migración v5 → v6 no modifica `team_player_snapshot`, sus extensiones ni las habilidades históricas. Solo añade y rellena `assistant_group_id`, crea sus restricciones y triggers, elimina `player_group_assignment` y avanza `schema_version`/`schema_identity`, todo dentro de una única transacción.
+- Si una asignación antigua no tiene ningún registro relacional del jugador al que trasladarse, la migración aborta antes de modificar datos. También aborta ante grupos inexistentes, referencias cruzadas entre equipos o cualquier fila que no pueda recibir un grupo válido. No descarta asignaciones huérfanas silenciosamente.
+- Los jugadores nuevos reciben inicialmente el grupo predeterminado correspondiente a su demarcación de entrenamiento cuando aún no tienen grupo del Asistente. Después, ambas propiedades son independientes.
 
 ## Migración y preservación de datos
 
