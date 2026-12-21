@@ -84,8 +84,9 @@ public final class PlayerGroupAssignmentMigration {
                             "WHERE a.tid=p.tid AND a.pid=p.pid)," +
                             "(SELECT g.group_id FROM team_player_relational src " +
                             "JOIN player_group g ON g.tid IS NULL AND g.code=src.assistant_demarcation " +
-                            "WHERE src.tid=p.tid AND src.pid=p.pid AND src.snapshot_round=0 " +
-                            "ORDER BY CASE WHEN src.record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1)," +
+                            "WHERE src.tid=p.tid AND src.pid=p.pid " +
+                            "ORDER BY CASE WHEN src.snapshot_round=0 AND src.record_type IN ('PLAYER','JUVENILE') THEN 0 " +
+                            "WHEN src.snapshot_round=0 THEN 1 ELSE 2 END,src.snapshot_round DESC LIMIT 1)," +
                             "(SELECT g.group_id FROM player_group g WHERE g.tid IS NULL AND g.code='OTRA'))");
                 }
 
