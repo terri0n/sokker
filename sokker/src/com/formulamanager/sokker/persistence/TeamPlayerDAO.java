@@ -140,9 +140,6 @@ public final class TeamPlayerDAO {
                 || "PLAYER_HISTORY".equals(sourceType) && "PLAYER".equals(targetType);
         if (!juniorPair && !playerPair) throw new IllegalArgumentException("Incompatible record type pair");
 
-        try (java.sql.Statement pragma = c.createStatement()) {
-            pragma.execute("PRAGMA defer_foreign_keys=ON");
-        }
         for (Integer pid : expectedSource.keySet()) {
             if (expectedTarget.containsKey(pid))
                 throw new SQLException("PID " + pid + " exists in both " + sourceType + " and " + targetType
@@ -154,6 +151,9 @@ public final class TeamPlayerDAO {
                         + " for TID " + tid);
         }
 
+        try (java.sql.Statement pragma = c.createStatement()) {
+            pragma.execute("PRAGMA defer_foreign_keys=ON");
+        }
         for (Integer pid : expectedSource.keySet()) {
             if (updatedSource.containsKey(pid)) continue;
             if (!updatedTarget.containsKey(pid)) {
@@ -405,7 +405,7 @@ public final class TeamPlayerDAO {
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
                 "ON CONFLICT DO UPDATE SET " +
                 "is_junior=excluded.is_junior,name=excluded.name," +
                 "assistant_group_id=excluded.assistant_group_id," +
@@ -448,6 +448,267 @@ public final class TeamPlayerDAO {
                         || record.datasetTid != tid || record.junior != ("JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType)) || record.snapshots.isEmpty()) {
                     throw new IllegalArgumentException("Invalid typed player record for TID " + tid
                             + " and record type " + recordType);
+                }
+                core.setInt(1, tid);
+                core.setInt(2, record.pid);
+                core.setString(3, recordType);
+                core.setInt(4, record.junior ? 1 : 0);
+                core.setString(5, record.name);
+                setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 7, record.countryId);
+                if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
+                else core.setLong(8, record.updatedAt.getTime());
+                core.setInt(9, record.updated ? 1 : 0);
+                setInteger(core, 10, record.cards);
+                setInteger(core, 11, record.nationalTeam);
+                setInteger(core, 12, record.injury);
+                setInteger(core, 13, record.saleStatus);
+                core.setString(14, record.notes);
+                setInteger(core, 15, record.salary);
+                setInteger(core, 16, record.height);
+                setInteger(core, 17, record.weight);
+                setInteger(core, 18, record.bmi);
+                if (record.talent == null) core.setNull(19, java.sql.Types.REAL);
+                else core.setDouble(19, record.talent.doubleValue());
+                core.setInt(20, record.highlight ? 1 : 0);
+                core.setString(21, record.color);
+                core.setString(22, record.formerOwnerLogin);
+                core.setInt(23, record.bot ? 1 : 0);
+                setInteger(core, 24, record.edition);
+                core.setInt(25, record.fieldPlayer ? 1 : 0);
+                core.setInt(26, record.tid);
+                core.executeUpdate();
+                Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
+                find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
+                find.setInt(4, lastUpdatedRound);
+                try (ResultSet rows = find.executeQuery()) {
+                    while (rows.next()) {
+                        int index = rows.getInt(1);
+                        int round = rows.getInt(2);
+                        if (rows.wasNull()) throw new SQLException("Snapshot without round for PID " + record.pid);
+                        if (indexesByRound.put(Integer.valueOf(round), Integer.valueOf(index)) != null)
+                            throw new SQLException("Duplicate snapshot round " + round + " for PID " + record.pid);
+                    }
+                }
+                maxIndex.setInt(1, tid); maxIndex.setInt(2, record.pid); maxIndex.setString(3, recordType);
+                int nextIndex;
+                try (ResultSet row = maxIndex.executeQuery()) {
+                    nextIndex = row.next() ? row.getInt(1) + 1 : 0;
+                }
+                java.util.Set<Integer> seenRounds = new java.util.HashSet<Integer>();
+                for (TeamPlayerRecord.Snapshot row : record.snapshots) {
+                    if (row == null || row.round == null)
+                        throw new SQLException("Snapshot without round for PID " + record.pid);
+                    // Ignore closed weeks before consulting the database or validating duplicate rounds.
+                    if (row.round.intValue() < lastUpdatedRound) continue;
+                    Integer roundKey = row.round;
+                    if (!seenRounds.add(roundKey))
+                        throw new SQLException("Duplicate incoming snapshot round " + row.round + " for PID " + record.pid);
+                    Integer existingIndex = indexesByRound.get(roundKey);
+                    boolean isNew = existingIndex == null;
+                    int index = isNew ? nextIndex++ : existingIndex.intValue();
+
+                    snapshot.setInt(1, tid); snapshot.setInt(2, record.pid); snapshot.setString(3, recordType);
+                    snapshot.setInt(4, 0); snapshot.setInt(5, index); setInteger(snapshot, 6, row.round);
+                    setInteger(snapshot, 7, row.age); setInteger(snapshot, 8, row.value);
+                    setInteger(snapshot, 9, row.condition); setInteger(snapshot, 10, row.speed);
+                    setInteger(snapshot, 11, row.technique); setInteger(snapshot, 12, row.passing);
+                    setInteger(snapshot, 13, row.goalkeeping); setInteger(snapshot, 14, row.defending);
+                    setInteger(snapshot, 15, row.playmaking); setInteger(snapshot, 16, row.scoring);
+                    setInteger(snapshot, 17, row.injury); setInteger(snapshot, 18, row.form);
+                    snapshot.setString(19, row.trainingPosition);
+                    if (row.trainingMinutes == null) snapshot.setNull(20, java.sql.Types.REAL);
+                    else snapshot.setFloat(20, row.trainingMinutes.floatValue());
+                    setInteger(snapshot, 21, row.experience); setInteger(snapshot, 22, row.tacticalDiscipline);
+                    setInteger(snapshot, 23, row.teamwork); snapshot.setInt(24, row.advancedTraining ? 1 : 0);
+                    setInteger(snapshot, 25, row.juniorLevel); setInteger(snapshot, 26, row.juniorWeeks);
+                    snapshot.executeUpdate();
+
+                    if (!isNew) {
+                        deleteExtensions.setInt(1, tid); deleteExtensions.setInt(2, record.pid);
+                        deleteExtensions.setString(3, recordType); deleteExtensions.setInt(4, index);
+                        deleteExtensions.executeUpdate();
+                    }
+                    for (int ordinal = 0; ordinal < row.extensions.size(); ordinal++) {
+                        extension.setInt(1, tid); extension.setInt(2, record.pid);
+                        extension.setString(3, recordType); extension.setInt(4, index);
+                        extension.setInt(5, ordinal); extension.setString(6, row.extensions.get(ordinal));
+                        extension.addBatch();
+                    }
+                }
+                extension.executeBatch();
+            }
+        }
+        upsertTeamPlayerDocument(c, tid, recordType, 0);
+    }
+
+    /**
+     * Replaces one live dataset with typed rows and updates its document
+     * metadata in the same transaction. Document-level extensions are retained.
+     */
+    public void saveRelationalSnapshot(int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> sellerTids) throws SQLException {
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveRelationalSnapshotWithinTransaction(c, tid, recordType, records,
+                        transferRounds, sellerTids, false);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Typed cutover for one dataset. The caller may defer provenance cleanup
+     * until all four player/junior datasets have been replaced.
+     */
+    /** Compare-and-swap for a complete typed snapshot dataset. */
+    public boolean replaceRelationalSnapshotIfUnchanged(int tid, String recordType, int snapshotRound,
+            Map<Integer, TeamPlayerRecord> expected, Map<Integer, TeamPlayerRecord> updated)
+            throws SQLException {
+        validate(tid, recordType, snapshotRound);
+        if (expected == null || updated == null)
+            throw new IllegalArgumentException("Expected and updated typed player maps are required");
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Map<Integer, TeamPlayerRecord> current =
+                        loadRelational(connection, tid, recordType, snapshotRound, null);
+                if (!current.equals(expected)) {
+                    connection.rollback();
+                    return false;
+                }
+                saveRelationalWithinTransaction(connection, tid, recordType, snapshotRound, updated);
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
+    public void saveRelationalSnapshotWithinTransaction(Connection c, int tid, String recordType,
+            Map<Integer, TeamPlayerRecord> records, Map<Integer, Integer> transferRounds,
+            Map<Integer, Integer> sellerTids, boolean deferTransferCleanup) throws SQLException {
+        boolean playerDataset = "PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType);
+        if (!playerDataset && (transferRounds != null || sellerTids != null)) {
+            throw new IllegalArgumentException("Transfer provenance belongs to player datasets");
+        }
+        saveTransferProvenanceWithinTransaction(c, tid, transferRounds, sellerTids, true);
+        saveRelationalWithinTransaction(c, tid, recordType, 0, records);
+        if ("PLAYER".equals(recordType) && !deferTransferCleanup) {
+            cleanupTransferProvenanceWithinTransaction(c, tid);
+        }
+    }
+
+
+    /** Updates incoming-transfer episodes without touching player payload tables. */
+    public void saveTransferProvenanceWithinTransaction(Connection c, int tid,
+            Map<Integer, Integer> transferRounds, Map<Integer, Integer> sellerTids,
+            boolean deferTransferCleanup) throws SQLException {
+        if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
+        if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
+        if (!deferTransferCleanup) cleanupTransferProvenanceWithinTransaction(c, tid);
+        if (transferRounds != null) {
+            try (PreparedStatement insert = c.prepareStatement(
+                    "INSERT OR IGNORE INTO player_transfer_provenance(destination_tid,pid,transfer_round,updated_at) VALUES(?,?,?,?)");
+                 PreparedStatement update = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET updated_at=? WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
+                for (Map.Entry<Integer, Integer> transfer : transferRounds.entrySet()) {
+                    if (transfer.getKey() == null || transfer.getKey().intValue() <= 0
+                            || transfer.getValue() == null || transfer.getValue().intValue() < 0)
+                        throw new IllegalArgumentException("Invalid player transfer provenance");
+                    long now = System.currentTimeMillis();
+                    insert.setInt(1, tid); insert.setInt(2, transfer.getKey().intValue());
+                    insert.setInt(3, transfer.getValue().intValue()); insert.setLong(4, now); insert.addBatch();
+                    update.setLong(1, now); update.setInt(2, tid);
+                    update.setInt(3, transfer.getKey().intValue());
+                    update.setInt(4, transfer.getValue().intValue()); update.addBatch();
+                }
+                insert.executeBatch();
+                update.executeBatch();
+            }
+        }
+        if (sellerTids != null) {
+            try (PreparedStatement update = c.prepareStatement(
+                    "UPDATE player_transfer_provenance SET seller_tid=?,updated_at=? " +
+                    "WHERE destination_tid=? AND pid=? AND transfer_round=?")) {
+                for (Map.Entry<Integer, Integer> seller : sellerTids.entrySet()) {
+                    if (seller.getKey() == null || seller.getKey().intValue() <= 0
+                            || seller.getValue() == null || seller.getValue().intValue() <= 0
+                            || transferRounds == null || !transferRounds.containsKey(seller.getKey()))
+                        throw new IllegalArgumentException("Invalid or incomplete seller team provenance");
+                    update.setInt(1, seller.getValue().intValue());
+                    update.setLong(2, System.currentTimeMillis());
+                    update.setInt(3, tid); update.setInt(4, seller.getKey().intValue());
+                    update.setInt(5, transferRounds.get(seller.getKey()).intValue());
+                    update.addBatch();
+                }
+                int[] updated = update.executeBatch();
+                for (int count : updated) if (count == 0)
+                    throw new SQLException("Seller provenance has no matching transfer boundary");
+            }
+        }
+    }
+
+    private void upsertTeamPlayerDocument(Connection c, int tid, String recordType, int snapshotRound)
+            throws SQLException {
+        try (PreparedStatement document = c.prepareStatement(
+                "INSERT OR REPLACE INTO team_player_document(source_path,tid,record_type,snapshot_round,updated_at) " +
+                "VALUES(?,?,?,?,?)")) {
+            document.setString(1, canonicalPath(tid, recordType, snapshotRound));
+            document.setInt(2, tid);
+            document.setString(3, recordType);
+            document.setInt(4, snapshotRound);
+            document.setLong(5, System.currentTimeMillis());
+            document.executeUpdate();
+        }
+    }
+
+    private void insertRelationalRecords(Connection c, int tid, String recordType, int snapshotRound,
+            Map<Integer, TeamPlayerRecord> records) throws SQLException {
+        if (records == null) throw new IllegalArgumentException("Player records are required");
+        String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
+                "assistant_demarcation,assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
+                "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
+                "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
+                "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
+                "junior_level,junior_weeks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String extensionSql = "INSERT INTO team_player_snapshot_extension(tid,pid,record_type,snapshot_round,snapshot_index,ordinal,value) " +
+                "VALUES(?,?,?,?,?,?,?)";
+        try (PreparedStatement existingType = c.prepareStatement(
+                    "SELECT record_type FROM team_player_relational WHERE tid=? AND pid=? LIMIT 1");
+             PreparedStatement core = c.prepareStatement(coreSql);
+             PreparedStatement snapshot = c.prepareStatement(snapshotSql);
+             PreparedStatement extension = c.prepareStatement(extensionSql)) {
+            for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
+                TeamPlayerRecord record = entry.getValue();
+                boolean juniorRecordType = "JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType);
+                if (entry.getKey() == null || record == null || entry.getKey().intValue() != record.pid
+                        || record.datasetTid != tid || record.snapshots.isEmpty()
+                        || record.junior != juniorRecordType) {
+                    throw new IllegalArgumentException("Invalid typed player record for TID " + tid
+                            + " and record type " + recordType);
+                }
+                existingType.setInt(1, tid);
+                existingType.setInt(2, record.pid);
+                try (ResultSet existing = existingType.executeQuery()) {
+                    if (existing.next() && !recordType.equals(existing.getString(1))) {
+                        throw new SQLException("PID " + record.pid + " already exists in "
+                                + existing.getString(1) + " for TID " + tid
+                                + "; reconcile the record type before saving " + recordType);
+                    }
                 }
                 core.setInt(1, tid);
                 core.setInt(2, record.pid);
