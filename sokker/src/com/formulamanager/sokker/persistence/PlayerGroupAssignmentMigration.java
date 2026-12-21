@@ -200,7 +200,6 @@ public final class PlayerGroupAssignmentMigration {
         requireTable(c, "team_player_relational");
         requireTable(c, "player_group");
         requireTable(c, "player_group_assignment");
-        requireColumn(c, "team_player_relational", "assistant_demarcation");
         requireColumn(c, "player_group_assignment", "tid");
         requireColumn(c, "player_group_assignment", "pid");
         requireColumn(c, "player_group_assignment", "group_id");
