@@ -175,6 +175,12 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
 									jugadores.remove(j_anterior);
 								}
+
+								// Editing notes, color or other local metadata is not a value refresh.
+								// Keep the value already stored until an explicit team update reads Sokker.
+								if (j_anterior != null) {
+									j_nuevo.setValor(j_anterior.getValor());
+								}
 								
 								// Estos valores los pongo tal cual me llegan. Los antiguos no me interesan
 								if (demarcacion != null) {
