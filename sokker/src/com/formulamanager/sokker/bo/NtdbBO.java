@@ -337,7 +337,7 @@ public class NtdbBO {
 			poner_valor(page, "skillScoring", j.getAnotacion()+"_unknown");
 			//---------
 		} else {
-			poner_valor(page, "position", j.getDemarcacion() == null ? "_unknown" : j.getDemarcacion().name());
+			poner_valor(page, "position", j.getDemarcacion_entrenamiento() == null ? "_unknown" : j.getDemarcacion_entrenamiento().name());
 		}
 
 		HtmlSubmitInput input = ((HtmlSubmitInput)page.getFirstByXPath("//input[@type='submit']"));
