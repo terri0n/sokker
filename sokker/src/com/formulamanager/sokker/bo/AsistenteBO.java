@@ -819,15 +819,15 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(
 			List<? extends Jugador> jugadores, int datasetTid, boolean allowUnknownClubTid) {
-		if (datasetTid <= 0) throw new IllegalArgumentException("Dataset ID inválido: " + datasetTid);
+		if (datasetTid <= 0) throw new IllegalArgumentException("Dataset ID must be positive: " + datasetTid);
 		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
 		for (Jugador jugador : jugadores) {
 			if (jugador == null || jugador.getPid() == null)
-				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional del dataset " + datasetTid);
+				throw new IllegalArgumentException("Player without PID in relational dataset " + datasetTid);
 			try {
 				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
 			} catch (IllegalArgumentException e) {
-				throw new IllegalArgumentException("Jugador inválido en dataset " + datasetTid
+				throw new IllegalArgumentException("Invalid player record in dataset " + datasetTid
 						+ ": PID=" + jugador.getPid() + ", TID=" + jugador.getTid()
 						+ ", allowUnknownClubTid=" + allowUnknownClubTid, e);
 			}
@@ -844,15 +844,13 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
 			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
-            Map<Integer, TeamPlayerRecord> records = ntdbDataset
-                    ? crear_registros_relacionales(jugadores, tid, true)
-                    : crear_registros_relacionales(jugadores);
+            Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(jugadores, tid, ntdbDataset);
             team_player_dao().saveRelationalSnapshot(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", records, transferRounds, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores del equipo " + tid, e);
 		} catch (IllegalArgumentException e) {
-			throw new IOException("Datos de jugador inválidos al guardar el equipo " + tid, e);
+			throw new IOException("Invalid player data while saving team " + tid, e);
 		}
 	}
 
