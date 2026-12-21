@@ -42,6 +42,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 ### Web
 - Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
 - Administración BD: `.../servlets/AdminDatabaseServlet.java`.
+- Diagnóstico SQLite de solo lectura (solo administradores): `.../servlets/SqliteDiagnosticServlet.java`, URL `/admin/sqlite-diagnostic`.
 - Acciones: `sokker/src/com/formulamanager/sokker/acciones/`.
 - JSP: `sokker/WebContent/jsp/`.
 
