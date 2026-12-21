@@ -131,7 +131,9 @@ public final class PlayerGroupAssignmentMigration {
              ResultSet r = q.executeQuery(
                      "SELECT a.tid,a.pid FROM player_group_assignment a " +
                      "JOIN player_group g ON g.group_id=a.group_id " +
-                     "WHERE g.tid IS NOT NULL AND g.tid<>a.tid LIMIT 1")) {
+                     "WHERE g.tid IS NOT NULL AND g.tid<>a.tid " +
+                     "AND EXISTS (SELECT 1 FROM team_player_relational p " +
+                     "WHERE p.tid=a.tid AND p.pid=a.pid) LIMIT 1")) {
             if (r.next()) throw new SQLException("Cannot migrate player-group assignment with a team mismatch for team "
                     + r.getInt(1) + ", player " + r.getInt(2));
         }
