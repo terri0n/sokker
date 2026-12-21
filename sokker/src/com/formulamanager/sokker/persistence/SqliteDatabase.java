@@ -22,7 +22,7 @@ import java.util.Enumeration;
 public final class SqliteDatabase {
     private static final int ASISTENTE_SCHEMA_VERSION = 7;
     private static final int FACTORX_SCHEMA_VERSION = 2;
-    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player";
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source";
     private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
