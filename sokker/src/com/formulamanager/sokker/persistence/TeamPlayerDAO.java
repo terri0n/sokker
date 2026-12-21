@@ -1155,7 +1155,7 @@ public final class TeamPlayerDAO {
         }
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT assistant_group_id FROM team_player_relational WHERE tid=? AND pid=? " +
-                "AND assistant_group_id IS NOT NULL ORDER BY CASE record_type WHEN 'PLAYER' THEN 0 ELSE 1 END LIMIT 1")) {
+                "AND assistant_group_id IS NOT NULL ORDER BY CASE WHEN record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1")) {
             q.setInt(1, tid);
             q.setInt(2, record.pid);
             try (ResultSet r = q.executeQuery()) {
