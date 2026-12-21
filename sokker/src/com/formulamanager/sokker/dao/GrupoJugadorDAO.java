@@ -131,8 +131,9 @@ public final class GrupoJugadorDAO {
                         "UPDATE team_player_relational AS p SET assistant_group_id=COALESCE(" +
                         "(SELECT d.group_id FROM team_player_relational src " +
                         "JOIN player_group d ON d.tid IS NULL AND d.code=src.assistant_demarcation " +
-                        "WHERE src.tid=p.tid AND src.pid=p.pid AND src.snapshot_round=0 " +
-                        "ORDER BY CASE WHEN src.record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1)," +
+                        "WHERE src.tid=p.tid AND src.pid=p.pid " +
+                        "ORDER BY CASE WHEN src.snapshot_round=0 AND src.record_type IN ('PLAYER','JUVENILE') THEN 0 " +
+                        "WHEN src.snapshot_round=0 THEN 1 ELSE 2 END,src.snapshot_round DESC LIMIT 1)," +
                         "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
                         "WHERE p.tid=? AND p.assistant_group_id=?")) {
                     update.setInt(1, tid);
