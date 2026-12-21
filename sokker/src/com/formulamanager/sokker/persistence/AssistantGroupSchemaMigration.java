@@ -112,9 +112,6 @@ public final class AssistantGroupSchemaMigration {
     private static void validateV6(Connection c) throws SQLException {
         requireTable(c, "team_player_relational");
         requireTable(c, "player_group");
-        if (!columnExists(c, "team_player_relational", "assistant_demarcation")
-                && !columnExists(c, "team_player_relational", "legacy_demarcation"))
-            throw new SQLException("SQLite v6 player records are missing the legacy demarcation column");
         requireColumn(c, "team_player_relational", "assistant_group_id");
         try (Statement q = c.createStatement(); ResultSet r = q.executeQuery(
                 "SELECT p.tid,p.pid FROM team_player_relational p " +
