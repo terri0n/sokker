@@ -133,8 +133,7 @@ public final class SqliteDatabase {
                     }
                     if (currentVersion != schemaVersion) {
                         throw new SQLException("Unsupported SQLite schema " + currentVersion
-                                + ". This release creates schema " + schemaVersion
-                                + " directly from legacy .properties files; remove only the disposable test database.");
+                                + ". Run the ordered SQLite migrations before initialization; never remove an existing player database.");
                     }
                     String existingSchemaId = null;
                     try (PreparedStatement query = connection.prepareStatement(
