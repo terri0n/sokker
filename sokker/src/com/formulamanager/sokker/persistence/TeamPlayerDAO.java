@@ -151,11 +151,6 @@ public final class TeamPlayerDAO {
                         + " for TID " + tid);
         }
 
-        boolean juniorSnapshotTable = tableExists(c, "team_junior_snapshot");
-        boolean legacyVisibilityTable = tableExists(c, "team_player_record_visibility");
-        try (java.sql.Statement pragma = c.createStatement()) {
-            pragma.execute("PRAGMA defer_foreign_keys=ON");
-        }
         for (Integer pid : expectedSource.keySet()) {
             if (updatedSource.containsKey(pid)) continue;
             if (!updatedTarget.containsKey(pid)) {
@@ -176,16 +171,6 @@ public final class TeamPlayerDAO {
             updateRecordType(c, "team_player_relational", tid, pid.intValue(), sourceType, targetType);
             updateRecordType(c, "team_player_snapshot", tid, pid.intValue(), sourceType, targetType);
             updateRecordType(c, "team_player_snapshot_extension", tid, pid.intValue(), sourceType, targetType);
-            // Older databases may predate this optional junior progression table.
-            // Never create or migrate it during a roster update; reconcile it only
-            // when it already exists in the current database.
-            if (juniorSnapshotTable)
-                updateRecordType(c, "team_junior_snapshot", tid, pid.intValue(), sourceType, targetType);
-            // Existing installations may still have the retired visibility table.
-            // It is no longer read or written as application state, but its FK
-            // must follow the parent key until that legacy table is retired separately.
-            if (legacyVisibilityTable)
-                updateRecordType(c, "team_player_record_visibility", tid, pid.intValue(), sourceType, targetType);
         }
     }
 
@@ -417,7 +402,7 @@ public final class TeamPlayerDAO {
         final String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+                "VALUES(?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
                 "ON CONFLICT DO UPDATE SET " +
                 "is_junior=excluded.is_junior,name=excluded.name," +
                 "assistant_group_id=excluded.assistant_group_id," +
@@ -465,20 +450,20 @@ public final class TeamPlayerDAO {
                 core.setInt(4, record.junior ? 1 : 0); core.setString(5, record.name);
                 setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
                 setInteger(core, 7, record.countryId);
-                if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
-                else core.setLong(9, record.updatedAt.getTime());
-                core.setInt(10, record.updated ? 1 : 0);
-                setInteger(core, 11, record.cards); setInteger(core, 12, record.nationalTeam);
-                setInteger(core, 13, record.injury); setInteger(core, 14, record.saleStatus);
-                core.setString(15, record.notes); setInteger(core, 16, record.salary);
-                setInteger(core, 17, record.height); setInteger(core, 18, record.weight);
-                setInteger(core, 19, record.bmi);
-                if (record.talent == null) core.setNull(20, java.sql.Types.REAL);
+                if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
+                else core.setLong(8, record.updatedAt.getTime());
+                core.setInt(9, record.updated ? 1 : 0);
+                setInteger(core, 10, record.cards); setInteger(core, 11, record.nationalTeam);
+                setInteger(core, 12, record.injury); setInteger(core, 13, record.saleStatus);
+                core.setString(15, record.notes); setInteger(core, 15, record.salary);
+                setInteger(core, 16, record.height); setInteger(core, 17, record.weight);
+                setInteger(core, 18, record.bmi);
+                if (record.talent == null) core.setNull(19, java.sql.Types.REAL);
                 else core.setDouble(20, record.talent.doubleValue());
-                core.setInt(21, record.highlight ? 1 : 0); core.setString(22, record.color);
-                core.setString(23, record.formerOwnerLogin); core.setInt(24, record.bot ? 1 : 0);
-                setInteger(core, 25, record.edition); core.setInt(26, record.fieldPlayer ? 1 : 0);
-                core.setInt(27, record.tid); core.executeUpdate();
+                core.setInt(20, record.highlight ? 1 : 0); core.setString(22, record.color);
+                core.setString(23, record.formerOwnerLogin); core.setInt(23, record.bot ? 1 : 0);
+                setInteger(core, 24, record.edition); core.setInt(25, record.fieldPlayer ? 1 : 0);
+                core.setInt(26, record.tid); core.executeUpdate();
                 Map<Integer, Integer> indexesByRound = new HashMap<Integer, Integer>();
                 find.setInt(1, tid); find.setInt(2, record.pid); find.setString(3, recordType);
                 find.setInt(4, lastUpdatedRound);
@@ -681,7 +666,7 @@ public final class TeamPlayerDAO {
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
                 "notes,salary,height,weight,bmi,talent,highlight,color,former_owner_login,bot,edition,field_player,player_tid) " +
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         String snapshotSql = "INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,value," +
                 "condition_skill,speed,technique,passing,goalkeeping,defending,playmaking,scoring,injury,form," +
                 "training_position,training_minutes,experience,tactical_discipline,teamwork,advanced_training," +
@@ -711,35 +696,35 @@ public final class TeamPlayerDAO {
                                 + "; reconcile the record type before saving " + recordType);
                     }
                 }
-                core.setInt(1, tid);
-                core.setInt(2, record.pid);
+                core.setInt(0, tid);
+                core.setInt(1, record.pid);
                 core.setString(3, recordType);
-                core.setInt(4, snapshotRound);
-                core.setInt(5, record.junior ? 1 : 0);
+                core.setInt(3, snapshotRound);
+                core.setInt(4, record.junior ? 1 : 0);
                 core.setString(6, record.name);
-                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
-                setInteger(core, 8, record.countryId);
-                if (record.updatedAt == null) core.setNull(10, java.sql.Types.BIGINT);
-                else core.setLong(10, record.updatedAt.getTime());
-                core.setInt(11, record.updated ? 1 : 0);
-                setInteger(core, 12, record.cards);
-                setInteger(core, 13, record.nationalTeam);
-                setInteger(core, 14, record.injury);
-                setInteger(core, 15, record.saleStatus);
+                setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 7, record.countryId);
+                if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
+                else core.setLong(9, record.updatedAt.getTime());
+                core.setInt(10, record.updated ? 1 : 0);
+                setInteger(core, 11, record.cards);
+                setInteger(core, 12, record.nationalTeam);
+                setInteger(core, 13, record.injury);
+                setInteger(core, 14, record.saleStatus);
                 core.setString(16, record.notes);
-                setInteger(core, 17, record.salary);
-                setInteger(core, 18, record.height);
-                setInteger(core, 19, record.weight);
-                setInteger(core, 20, record.bmi);
-                if (record.talent == null) core.setNull(21, java.sql.Types.REAL);
+                setInteger(core, 16, record.salary);
+                setInteger(core, 17, record.height);
+                setInteger(core, 18, record.weight);
+                setInteger(core, 19, record.bmi);
+                if (record.talent == null) core.setNull(20, java.sql.Types.REAL);
                 else core.setDouble(21, record.talent.doubleValue());
-                core.setInt(22, record.highlight ? 1 : 0);
+                core.setInt(21, record.highlight ? 1 : 0);
                 core.setString(23, record.color);
                 core.setString(24, record.formerOwnerLogin);
-                core.setInt(25, record.bot ? 1 : 0);
-                setInteger(core, 26, record.edition);
-                core.setInt(27, record.fieldPlayer ? 1 : 0);
-                core.setInt(28, record.tid);
+                core.setInt(24, record.bot ? 1 : 0);
+                setInteger(core, 25, record.edition);
+                core.setInt(26, record.fieldPlayer ? 1 : 0);
+                core.setInt(27, record.tid);
                 core.executeUpdate();
 
                 for (int i = 0; i < record.snapshots.size(); i++) {
