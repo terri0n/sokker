@@ -291,12 +291,13 @@ public class Servlet extends SERVLET_ASISTENTE {
 				case "experiencia":			return j.getDatos_grafica_experiencia();
 				case "disciplina_tactica":	return j.getDatos_grafica_disciplina_tactica();
 				case "trabajo_en_equipo":	return j.getDatos_grafica_trabajo_en_equipo();
-				case "suma_habilidades":
+				case "suma_habilidades": {
 					// In historical view the loaded player belongs to PLAYER_HISTORY.
 					// Resolve the current roster entry separately for its current demarcation.
 					Jugador jugadorActual = historico ? AsistenteBO.buscar_jugador(request, pid, false, false) : j;
 					return j.getDatos_grafica_suma_habilidades(
 							jugadorActual == null ? j.getDemarcacion() : jugadorActual.getDemarcacion());
+				}
 				// Juveniles
 				case "talento":				
 					((Juvenil)j).calcular_niveles();
