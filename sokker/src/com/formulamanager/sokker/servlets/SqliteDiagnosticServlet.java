@@ -124,6 +124,8 @@ public final class SqliteDiagnosticServlet extends HttpServlet {
              Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA query_only=ON");
             statement.execute("PRAGMA busy_timeout=10000");
+            // Keep every check on the same SQLite read snapshot.
+            connection.setAutoCommit(false);
             appendQuery(out, statement, "SQLITE VERSION", "SELECT sqlite_version() AS sqlite_version");
             appendQuery(out, statement, "APPLICATION SCHEMA VERSION",
                     "SELECT version FROM schema_version");
