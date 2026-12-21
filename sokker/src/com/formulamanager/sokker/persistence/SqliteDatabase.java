@@ -20,9 +20,9 @@ import java.util.Enumeration;
  * are imported directly into their typed relational tables.
  */
 public final class SqliteDatabase {
-    private static final int ASISTENTE_SCHEMA_VERSION = 7;
+    private static final int ASISTENTE_SCHEMA_VERSION = 8;
     private static final int FACTORX_SCHEMA_VERSION = 2;
-    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source";
+    private static final String ASISTENTE_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills";
     private static final String FACTORX_SCHEMA_ID = "sokker-native-relational-import-ntdb-aware";
     private final File databaseFile;
     private final boolean playerGroupsEnabled;
@@ -360,6 +360,10 @@ public final class SqliteDatabase {
                     "group_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "tid INTEGER CHECK(tid IS NULL OR tid>0)," +
                     "code TEXT,name TEXT NOT NULL,sort_order INTEGER NOT NULL," +
+                    "sumskill_rapidez INTEGER NOT NULL DEFAULT 100,sumskill_tecnica INTEGER NOT NULL DEFAULT 100," +
+                    "sumskill_pases INTEGER NOT NULL DEFAULT 100,sumskill_porteria INTEGER NOT NULL DEFAULT 100," +
+                    "sumskill_defensa INTEGER NOT NULL DEFAULT 100,sumskill_creacion INTEGER NOT NULL DEFAULT 100," +
+                    "sumskill_anotacion INTEGER NOT NULL DEFAULT 100," +
                     "CHECK ((tid IS NULL AND code IS NOT NULL) OR (tid IS NOT NULL AND code IS NULL)))");
             statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_player_group_default_code " +
                     "ON player_group(code) WHERE tid IS NULL");
