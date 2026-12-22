@@ -122,7 +122,9 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									
 								} else {
 									// Conservamos el +1 histórico del jueves, pero nunca aplicamos el -1 al estado actual.
-									j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, ajuste_edad > 0, _usuario, navegador);
+									j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION,
+											jornada_actual, ajuste_edad > 0, _usuario, navegador,
+											tid > NtdbBO.MAX_ID_SELECCION ? tid : null);
 									if (j_nuevo == null) {
 										throw new IOException("Sokker did not return player " + pid);
 									}
