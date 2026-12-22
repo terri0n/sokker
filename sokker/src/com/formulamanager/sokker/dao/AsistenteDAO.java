@@ -62,6 +62,17 @@ public class AsistenteDAO {
 		return value;
 	}
 
+
+	/** Fails at the Sokker boundary that supplied an invalid club TID. */
+	private static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source, Usuario usuario) throws IOException {
+		if (playerTid == null || playerTid.intValue() <= 0) {
+			Integer accountTid = usuario == null ? null : usuario.getDef_tid();
+			throw new IOException("Invalid player club TID from " + source + ": PID=" + pid
+					+ ", TID=" + playerTid + ", account TID=" + accountTid);
+		}
+		return playerTid;
+	}
+
 	private static Integer requiredInteger(LinkedHashMap<String, Object> object, String path) throws IOException {
 		Integer value = JSONUtil.getInteger(object, path);
 		if (value == null) throw new IOException("Incomplete Sokker JSON payload: missing " + path);
@@ -75,7 +86,8 @@ public class AsistenteDAO {
 		Integer edad = Integer.valueOf(requiredInteger(jugador, "info.characteristics.age").intValue() + (incrementar_edad ? 1 : 0));
 		// NOTA: con la api, el valor viene en la moneda del usuario. La guardamos en euros para compatibilizar los valores anteriores
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
-		Integer tid = requiredInteger(jugador, "info.team.id");
+		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
+				Integer.valueOf(pid), "/api/player/{pid} JSON info.team.id", usuario);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
@@ -340,8 +352,9 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		Integer edad = Integer.valueOf(requiredInteger(jugador, "info.characteristics.age").intValue() + (incrementar_edad ? 1 : 0));
 		// NOTA: con la api, el valor viene en la moneda del usuario. La guardamos en euros para compatibilizar los valores anteriores
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
-		Integer tid = requiredInteger(jugador, "info.team.id");
 		Integer pid = requiredInteger(jugador, "id");
+		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
+				pid, "/api/training/players " + (avanzado ? "$.advanced" : "$.general") + " info.team.id", usuario);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
@@ -478,6 +491,13 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 	}
 
 	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+		if (tid <= 0) throw new IOException("Invalid club TID while loading historical training: " + tid);
+		for (Jugador player : jugadores) {
+			if (player == null || player.getTid() == null || player.getTid().intValue() <= 0)
+				throw new IOException("Invalid player TID before historical training report: PID="
+						+ (player == null ? null : player.getPid()) + ", TID="
+						+ (player == null ? null : player.getTid()) + ", dataset TID=" + tid);
+		}
 		/***************************************************************************
 		** NOTA: pido una jornada más para evitar un bug de Sokker que me manda los datos vacíos en la primera jornada al filtrar las jornadas
 		* 17/03/2024: /api/training/[pid]/report es solo para pluses
