@@ -37,8 +37,10 @@ public final class PlayerGroupAssignmentMigrationHarness {
                     "The explicit custom group was not migrated to the current player");
             require(groupId(c, 500, 10, 1) == 7,
                     "The explicit current group was not applied to the player's historical row");
-            require(groupId(c, 500, 11, 0) == 3,
-                    "The default group was not resolved from the current Sokker training position");
+            require(groupId(c, 500, 11, 0) == 6,
+                    "A player without an explicit assistant assignment did not receive OTRA");
+            require(groupId(c, 10, 10, 0) == 6,
+                    "A player in another dataset inherited an assignment with the same PID");
             require(groupId(c, 500, 11, 1) == 3,
                     "A backup row did not inherit the player's single current assistant group");
             require(groupId(c, 500, 12, 0) == 6,
@@ -149,6 +151,7 @@ public final class PlayerGroupAssignmentMigrationHarness {
             s.execute("INSERT INTO team_player_relational VALUES(500,11,'PLAYER',0,'DEF')");
             s.execute("INSERT INTO team_player_relational VALUES(500,11,'PLAYER_HISTORY',1,'ATT')");
             s.execute("INSERT INTO team_player_relational VALUES(500,12,'PLAYER',0,NULL)");
+            s.execute("INSERT INTO team_player_relational VALUES(10,10,'PLAYER',0,'ATT')");
             s.execute("INSERT INTO team_player_snapshot VALUES(500,10,'PLAYER',0,0,1200,'GK')");
             s.execute("INSERT INTO team_player_snapshot VALUES(500,10,'PLAYER_HISTORY',1,0,1199,'ATT')");
             s.execute("INSERT INTO team_player_snapshot VALUES(500,11,'PLAYER',0,0,1200,'MID')");
