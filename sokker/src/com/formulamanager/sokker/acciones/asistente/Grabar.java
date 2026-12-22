@@ -177,6 +177,12 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                     j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
                                     // Editing local metadata must not refresh the market value.
                                     j_nuevo.setValor(j_anterior.getValor());
+                                } else {
+                                    // A player first added through this editor needs an explicit initial group.
+                                    com.formulamanager.sokker.entity.Jugador.DEMARCACION position =
+                                            j_nuevo.getDemarcacion_entrenamiento();
+                                    AsistenteBO.asignarGrupoInicial(j_nuevo,
+                                            position == null ? "OTRA" : position.name());
                                 }
 
                                 j_nuevo.setColor(color);
