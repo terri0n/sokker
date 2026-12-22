@@ -105,10 +105,10 @@ public class Registro extends SERVLET_ASISTENTE {
 							// The version captured before loading prevents a concurrent update
 							// from being overwritten by this account migration.
 							UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
-						usuario.setLogin(login);
-						SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
+							SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
 						}
 
+						usuario.setLogin(login);
 						usuario.setPassword(Util.getMD5(ipassword));
 						usuario.setLogin_sokker(ilogin);
 						usuario.setJornada(jornada_actual - 100);	// Para recuperar del histórico de entrenamientos
