@@ -1306,6 +1306,11 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 		}
 	}
 
+	private static boolean juvenilNuevo(Set<Integer> nuevosPids, Juvenil juvenil) {
+		return juvenil != null && nuevosPids != null
+				&& nuevosPids.contains(Integer.valueOf(juvenil.getPid()));
+	}
+
 	static boolean debe_actualizar_juveniles(int tid) {
 		return tid > NtdbBO.MAX_ID_SELECCION;
 	}
@@ -1628,13 +1633,9 @@ if (nuevo.getLesion() > 0) {
 			// Los juveniles no tienen asignación funcional de grupo en la interfaz;
 			// las altas nuevas reciben explícitamente OTRA, sin inferencias del DAO.
 			for (Juvenil juvenil : juveniles_actualizados) {
-				if (juvenialNuevo(nuevosPidsJuveniles, juvenil)) asignarGrupoInicial(juvenil, "OTRA");
+				if (juvenil != null && nuevosPidsJuveniles.contains(Integer.valueOf(juvenil.getPid()))) asignarGrupoInicial(juvenil, "OTRA");
 			}
 
-	private static boolean juvenilNuevo(Set<Integer> nuevosPids, Juvenil juvenil) {
-		return juvenil != null && nuevosPids != null
-				&& nuevosPids.contains(Integer.valueOf(juvenil.getPid()));
-	}
 
 			// Archivamos los juveniles desaparecidos
 			juveniles.removeAll(juveniles_actualizados);
