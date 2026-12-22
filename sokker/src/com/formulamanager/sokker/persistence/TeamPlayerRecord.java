@@ -73,7 +73,7 @@ public final class TeamPlayerRecord {
     }
 
     public final int pid;
-    /** Actual Sokker club TID carried by the player payload; every persisted player must have a real club TID. */
+    /** Actual Sokker club TID carried by the player payload; zero is allowed when an NT dataset has no club TID. */
     public final int tid;
     /** Dataset key: a club TID for club rosters, or a country/selection ID for NTDB. */
     public final int datasetTid;
@@ -198,10 +198,12 @@ public final class TeamPlayerRecord {
         if (player == null) {
             throw new IllegalArgumentException("A persisted player is required");
         }
-        if (player.getPid() == null || player.getTid() == null
-                || player.getPid().intValue() < 0 || player.getTid().intValue() <= 0
-                || datasetTid <= 0) {
-            throw new IllegalArgumentException("A persisted player requires a valid PID, dataset ID and club TID");
+        if (player.getPid() == null || player.getPid().intValue() < 0
+                || datasetTid <= 0
+                || (player.getTid() == null && !allowUnknownClubTid)
+                || (player.getTid() != null && player.getTid().intValue() < 0)
+                || (player.getTid() != null && player.getTid().intValue() == 0 && !allowUnknownClubTid)) {
+            throw new IllegalArgumentException("A persisted player requires a valid PID and dataset ID; club TID must be positive unless unknown club TIDs are allowed");
         }
         boolean junior = player instanceof Juvenil;
         List<Snapshot> snapshots = new ArrayList<Snapshot>();
@@ -213,7 +215,7 @@ public final class TeamPlayerRecord {
             if (cursor.isOriginalCompartido()) break;
             cursor = cursor.getOriginal();
         }
-        return new TeamPlayerRecord(player.getPid().intValue(), player.getTid().intValue(), datasetTid, junior,
+        return new TeamPlayerRecord(player.getPid().intValue(), player.getTid() == null ? 0 : player.getTid().intValue(), datasetTid, junior,
                 player.getNombre(), player.getGrupoId(), player.getPais(), player.getFecha(), player.isActualizado(), player.getTarjetas(),
                 player.getNt(), player.getLesion(), player.getEn_venta(), player.getNotas(),
                 player.getSalario(), player.getAltura(), player.getPeso(), player.getIMC(),
