@@ -12,6 +12,7 @@ public final class PlayerIdentityHarness {
     public static void main(String[] args) throws Exception {
         rosterTidMustOverridePlayerPayload();
         unknownNtClubTidMustRemainZero();
+        formerRosterTidIsOnlyAFallback();
         requestedPidMustOverridePayloadId();
         missingClubTidOutsideNtMustFail();
     }
@@ -19,7 +20,7 @@ public final class PlayerIdentityHarness {
     private static void rosterTidMustOverridePlayerPayload() throws IOException {
         Usuario account = new Usuario(Integer.valueOf(18639), "Test club");
         Integer actual = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(0), Integer.valueOf(40445726),
-                "/api/player/{pid}", account, Integer.valueOf(18639), false);
+                "/api/player/{pid}", account, Integer.valueOf(18639), false, false);
         require(Integer.valueOf(18639).equals(actual),
                 "A roster-scoped player must use the requested club TID instead of info.team.id=0");
 
@@ -32,9 +33,22 @@ public final class PlayerIdentityHarness {
     private static void unknownNtClubTidMustRemainZero() throws IOException {
         Usuario account = new Usuario(Integer.valueOf(10), "Test NT");
         Integer actual = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(0), Integer.valueOf(40445726),
-                "/api/player/{pid}", account, null, true);
+                "/api/player/{pid}", account, null, true, false);
         require(Integer.valueOf(0).equals(actual),
                 "An unknown club TID in an NT dataset must remain zero, not become the selection TID");
+    }
+
+    private static void formerRosterTidIsOnlyAFallback() throws IOException {
+        Usuario account = new Usuario(Integer.valueOf(18639), "Test club");
+        Integer fallback = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(0), Integer.valueOf(40445726),
+                "/api/player/{pid}", account, Integer.valueOf(18639), false, true);
+        require(Integer.valueOf(18639).equals(fallback),
+                "A former roster player with info.team.id=0 must retain its known dataset club TID");
+
+        Integer current = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(99999), Integer.valueOf(40445726),
+                "/api/player/{pid}", account, Integer.valueOf(18639), false, true);
+        require(Integer.valueOf(99999).equals(current),
+                "A positive current club TID from Sokker must be preserved for a former roster player");
     }
 
     private static void requestedPidMustOverridePayloadId() throws IOException {
@@ -68,7 +82,7 @@ public final class PlayerIdentityHarness {
     private static void missingClubTidOutsideNtMustFail() {
         try {
             AsistenteDAO.requirePlayerClubTid(null, Integer.valueOf(40445726),
-                    "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false);
+                    "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false, false);
             throw new AssertionError("A missing club TID outside an NT dataset must be rejected");
         } catch (IOException expected) {
             // Expected: missing is different from an explicit NT team.id=0.
