@@ -815,6 +815,20 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return lista;
 	}*/
 	
+    private static void asignarGrupoInicial(Jugador jugador, String code) throws IOException {
+        if (jugador == null || jugador.getGrupoId() != null) return;
+        String normalized = code == null ? "OTRA" : code.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"GK".equals(normalized) && !"DEF".equals(normalized)
+                && !"MID".equals(normalized) && !"ATT".equals(normalized)) normalized = "OTRA";
+        try {
+            GrupoJugador group = GrupoJugadorDAO.obtenerGrupoPredeterminado(normalized);
+            if (group == null) throw new IOException("Default player group is missing: " + normalized);
+            jugador.setGrupoId(Integer.valueOf(group.getId()));
+        } catch (SQLException e) {
+            throw new IOException("Cannot load default player group: " + normalized, e);
+        }
+    }
+
 	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(List<? extends Jugador> jugadores) {
 		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
 		for (Jugador jugador : jugadores) {
@@ -1281,6 +1295,7 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 	
 	public static Juvenil combinar_juveniles(Juvenil nuevo, Juvenil historico) {
+		if (historico.getGrupoId() != null) nuevo.setGrupoId(historico.getGrupoId());
 		if (!nuevo.getJornada().equals(historico.getJornada())) {
 			nuevo.setOriginal(historico);
 			return nuevo;
@@ -1348,6 +1363,16 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 			jugadores_nuevos = AsistenteDAO.obtener_entrenamiento(_usuario, jornada_actual, incrementar_edad, navegador);
 		} else {
 			jugadores_nuevos = AsistenteDAO.obtener_jugadores(tid, jornada_actual, incrementar_edad, _usuario, navegador);
+		}
+
+		// Solo los PID que no existen ni en la plantilla ni en el histórico son altas reales.
+		Set<Integer> nuevosPids = new HashSet<Integer>();
+		for (Jugador nuevo : jugadores_nuevos) {
+			if (nuevo != null && nuevo.getPid() != null
+					&& !expectedTypedCurrentPlayers.containsKey(nuevo.getPid())
+					&& !expectedTypedHistoricalPlayers.containsKey(nuevo.getPid())) {
+				nuevosPids.add(nuevo.getPid());
+			}
 		}
 
 		// La experiencia del jugador solo se consulta al incorporarse a la plantilla.
@@ -1528,6 +1553,15 @@ if (nuevo.getLesion() > 0) {
 			}
 		}
 		
+		// La posición de entrenamiento solo inicializa el grupo de altas reales.
+		// A partir de este momento, grupoId es independiente y se conserva en cada actualización.
+		for (Jugador jugador : jugadores_actualizados) {
+			if (jugador != null && nuevosPids.contains(jugador.getPid())) {
+				DEMARCACION posicion = jugador.getDemarcacion_entrenamiento();
+				asignarGrupoInicial(jugador, posicion == null ? "OTRA" : posicion.name());
+			}
+		}
+
 		// Actualizamos jornada, país, nombre del equipo y tipo de entrenamiento
 		int jornada_anterior = _usuario.getDef_jornada();
 		EquipoBO.obtener_datos_equipo(_usuario, jornada_anterior, jornada_actual, navegadorXML);
@@ -1544,6 +1578,13 @@ if (nuevo.getLesion() > 0) {
 			// historical Thursday +1 correction, but never subtract a year here:
 			// doing so makes every current junior appear one year younger.
 			List<Juvenil> juveniles_nuevos = obtener_juveniles(jornada_actual, incrementar_edad, _usuario, navegadorXML);
+			Set<Integer> nuevosPidsJuveniles = new HashSet<Integer>();
+			for (Juvenil nuevo : juveniles_nuevos) {
+				if (nuevo != null && !expectedTypedCurrentJuniors.containsKey(Integer.valueOf(nuevo.getPid()))
+						&& !expectedTypedHistoricalJuniors.containsKey(Integer.valueOf(nuevo.getPid()))) {
+					nuevosPidsJuveniles.add(Integer.valueOf(nuevo.getPid()));
+				}
+			}
 	        List<Juvenil> juveniles = new ArrayList<Juvenil>();
 	        for (TeamPlayerRecord record : expectedTypedCurrentJuniors.values()) {
 	            if (!record.junior) throw new IllegalStateException("Non-junior record in current junior dataset: " + record.pid);
@@ -1584,6 +1625,17 @@ if (nuevo.getLesion() > 0) {
 	//			}
 			}
 			
+			// Los juveniles no tienen asignación funcional de grupo en la interfaz;
+			// las altas nuevas reciben explícitamente OTRA, sin inferencias del DAO.
+			for (Juvenil juvenil : juveniles_actualizados) {
+				if (juvenialNuevo(nuevosPidsJuveniles, juvenil)) asignarGrupoInicial(juvenil, "OTRA");
+			}
+
+	private static boolean juvenilNuevo(Set<Integer> nuevosPids, Juvenil juvenil) {
+		return juvenil != null && nuevosPids != null
+				&& nuevosPids.contains(Integer.valueOf(juvenil.getPid()));
+	}
+
 			// Archivamos los juveniles desaparecidos
 			juveniles.removeAll(juveniles_actualizados);
 			juveniles_historico.addAll(juveniles);
