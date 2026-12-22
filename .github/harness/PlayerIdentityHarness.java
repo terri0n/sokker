@@ -25,7 +25,7 @@ public final class PlayerIdentityHarness {
                 "A roster-scoped player must use the requested club TID instead of info.team.id=0");
 
         actual = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(99999), Integer.valueOf(40445726),
-                "/api/player/{pid}", account, Integer.valueOf(18639), false);
+                "/api/player/{pid}", account, Integer.valueOf(18639), false, false);
         require(Integer.valueOf(18639).equals(actual),
                 "A roster-scoped player must not inherit a different TID from the player payload");
     }
