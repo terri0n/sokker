@@ -359,7 +359,7 @@ public final class FormerClubHistoryPersistenceHarness {
         return user;
     }
 
-    private static Jugador player(Usuario owner, int round) {
+    private static Jugador player(Usuario owner, int round) throws Exception {
         return player(owner, round, PID);
     }
 
