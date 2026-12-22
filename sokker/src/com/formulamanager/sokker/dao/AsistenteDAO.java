@@ -71,10 +71,17 @@ public class AsistenteDAO {
 	 * For lookups without roster context (for example NT players), the API
 	 * value is still required and validated.
 	 */
-	private static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
-			Usuario usuario, Integer rosterTid) throws IOException {
+	static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
+			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid) throws IOException {
+		// A roster request is authoritative for the club membership. Never replace
+		// its TID with the possibly stale/empty team embedded in an individual player.
 		if (rosterTid != null && rosterTid.intValue() > 0) {
 			return rosterTid;
+		}
+		// NT datasets contain players from many clubs. Sokker may explicitly return
+		// team.id=0 when the player's club is unknown; preserve that value.
+		if (allowUnknownClubTid && playerTid != null && playerTid.intValue() == 0) {
+			return Integer.valueOf(0);
 		}
 		if (playerTid == null || playerTid.intValue() <= 0) {
 			Integer accountTid = usuario == null ? null : usuario.getDef_tid();
@@ -103,8 +110,9 @@ public class AsistenteDAO {
 		Integer edad = Integer.valueOf(requiredInteger(jugador, "info.characteristics.age").intValue() + (incrementar_edad ? 1 : 0));
 		// NOTA: con la api, el valor viene en la moneda del usuario. La guardamos en euros para compatibilizar los valores anteriores
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
-		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
-				Integer.valueOf(pid), "/api/player/{pid} JSON info.team.id", usuario, rosterTid);
+		if (pid == null || pid.intValue() <= 0) throw new IOException("Invalid requested player PID: " + pid);
+		Integer tid = requirePlayerClubTid(JSONUtil.getInteger(jugador, "info.team.id"),
+				pid, "/api/player/{pid} JSON info.team.id", usuario, rosterTid, nt);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
@@ -181,9 +189,15 @@ public class AsistenteDAO {
 		return obtener_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, navegador, null);
 	}
 
-	private static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual,
+	/**
+	 * Reads a player by the requested PID. When the call belongs to a known
+	 * club roster, rosterTid is authoritative and overrides info.team.id.
+	 */
+	public static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual,
 			boolean incrementar_edad, Usuario usuario, WebClient navegador, Integer rosterTid)
 			throws MalformedURLException, IOException {
+		if (pid == null || pid.intValue() <= 0) throw new IOException("Invalid requested player PID: " + pid);
+		if (rosterTid != null && rosterTid.intValue() <= 0) throw new IOException("Invalid roster TID: " + rosterTid);
 		try {
 			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
 			LinkedHashMap<String, Object> jugador = JsonPath.read(pagina, "$");
@@ -331,6 +345,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		for (LinkedHashMap<String, Object> jugador : jugadores) {
 
 			Integer id = requiredInteger(jugador, "id");
+			if (id.intValue() <= 0) throw new IOException("Invalid player PID in Sokker roster: " + id);
 			Jugador j;
 			
 			if (tid > NtdbBO.MAX_ID_SELECCION) {
@@ -379,8 +394,13 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		// NOTA: con la api, el valor viene en la moneda del usuario. La guardamos en euros para compatibilizar los valores anteriores
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
 		Integer pid = requiredInteger(jugador, "id");
-		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
-				pid, "/api/training/players " + (avanzado ? "$.advanced" : "$.general") + " info.team.id", usuario, null);
+		Integer rosterTid = usuario == null ? null : usuario.getDef_tid();
+		if (rosterTid == null || rosterTid.intValue() <= 0)
+			throw new IOException("Invalid account team TID while reading training players");
+		// /api/training/players is scoped to the authenticated club. Its TID is
+		// authoritative; info.team.id is not needed to identify this membership.
+		Integer tid = rosterTid;
+		if (pid.intValue() <= 0) throw new IOException("Invalid player PID in training roster: " + pid);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
