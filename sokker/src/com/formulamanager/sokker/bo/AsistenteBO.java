@@ -815,7 +815,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return lista;
 	}*/
 	
-    static void asignarGrupoInicial(Jugador jugador, String code) throws IOException {
+    public static void asignarGrupoInicial(Jugador jugador, String code) throws IOException {
         if (jugador == null || jugador.getGrupoId() != null) return;
         String normalized = code == null ? "OTRA" : code.trim().toUpperCase(java.util.Locale.ROOT);
         if (!"GK".equals(normalized) && !"DEF".equals(normalized)
