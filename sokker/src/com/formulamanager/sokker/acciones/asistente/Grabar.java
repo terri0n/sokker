@@ -181,15 +181,8 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 j_nuevo.setDestacar(destacar);
                                 j_nuevo.setNotas(notas[0]);
 
-                                if (pid != null && pid.intValue() > 0) {
-                                    AsistenteBO.grabar_jugador(j_nuevo, tid, jornada_actual, false);
-                                } else {
-                                    // Test players are the only PID 0 records and retain
-                                    // their dedicated persistence flow.
-                                    AsistenteBO.grabar_jugadores(
-                                            java.util.Collections.singletonList(j_nuevo), tid,
-                                            jornada_actual, false);
-                                }
+                                AsistenteBO.grabar_jugador(j_nuevo, tid, jornada_actual, false);
+                                jugadorGuardado[0] = true;
 
 								// The group selector is submitted with this form; an omitted value
 								// means keep the existing assignment unchanged.
