@@ -374,6 +374,11 @@ public final class TeamPlayerDAO {
         validate(tid, recordType, snapshotRound);
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         if (records == null) throw new IllegalArgumentException("Player records are required");
+        // Capture the persisted assistant assignments before replacing this dataset.
+        // The DELETE below would otherwise make an existing player indistinguishable
+        // from a genuinely new Sokker player during group resolution.
+        Map<Integer, ExistingAssistantGroup> previousGroups =
+                loadExistingAssistantGroups(c, tid, records.keySet());
         try (PreparedStatement d = c.prepareStatement(
                 "DELETE FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=?")) {
             d.setInt(1, tid);
@@ -381,7 +386,7 @@ public final class TeamPlayerDAO {
             d.setInt(3, snapshotRound);
             d.executeUpdate();
         }
-        insertRelationalRecords(c, tid, recordType, snapshotRound, records);
+        insertRelationalRecords(c, tid, recordType, snapshotRound, records, previousGroups);
         upsertTeamPlayerDocument(c, tid, recordType, snapshotRound);
     }
 
@@ -454,7 +459,9 @@ public final class TeamPlayerDAO {
                 core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0);
                 core.setString(5, record.name);
-                setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
+                ExistingAssistantGroup previous = previousGroups == null
+                        ? null : previousGroups.get(Integer.valueOf(record.pid));
+                setInteger(core, 6, resolveAssistantGroupId(c, tid, record, previous));
                 setInteger(core, 7, record.countryId);
                 if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
                 else core.setLong(8, record.updatedAt.getTime());
@@ -702,7 +709,8 @@ public final class TeamPlayerDAO {
     }
 
     private void insertRelationalRecords(Connection c, int tid, String recordType, int snapshotRound,
-            Map<Integer, TeamPlayerRecord> records) throws SQLException {
+            Map<Integer, TeamPlayerRecord> records,
+            Map<Integer, ExistingAssistantGroup> previousGroups) throws SQLException {
         if (records == null) throw new IllegalArgumentException("Player records are required");
         String coreSql = "INSERT INTO team_player_relational(tid,pid,record_type,snapshot_round,is_junior,name," +
                 "assistant_group_id,country_id,updated_at,updated,cards,national_team,injury,sale_status," +
@@ -743,7 +751,7 @@ public final class TeamPlayerDAO {
                 core.setInt(4, snapshotRound);
                 core.setInt(5, record.junior ? 1 : 0);
                 core.setString(6, record.name);
-                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
+                setInteger(core, 7, resolveAssistantGroupId(c, tid, record, loadExistingAssistantGroup(c, tid, record.pid)));
                 setInteger(core, 8, record.countryId);
                 if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
                 else core.setLong(9, record.updatedAt.getTime());
@@ -1165,30 +1173,60 @@ public final class TeamPlayerDAO {
         }
     }
 
-    private static Integer resolveAssistantGroupId(Connection c, int tid, TeamPlayerRecord record) throws SQLException {
-        if (record.assistantGroupId != null) {
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT 1 FROM player_group WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
-                q.setInt(1, record.assistantGroupId.intValue());
-                q.setInt(2, tid);
-                try (ResultSet r = q.executeQuery()) {
-                    if (!r.next()) throw new SQLException("Player group does not belong to team " + tid
-                            + " for PID " + record.pid);
-                }
-            }
-            return record.assistantGroupId;
+    private static final class ExistingAssistantGroup {
+        final boolean existed;
+        final Integer groupId;
+        ExistingAssistantGroup(boolean existed, Integer groupId) {
+            this.existed = existed;
+            this.groupId = groupId;
         }
+    }
+
+    private static Map<Integer, ExistingAssistantGroup> loadExistingAssistantGroups(
+            Connection c, int tid, java.util.Set<Integer> pids) throws SQLException {
+        Map<Integer, ExistingAssistantGroup> result = new HashMap<Integer, ExistingAssistantGroup>();
+        for (Integer pid : pids) {
+            if (pid == null) continue;
+            result.put(pid, loadExistingAssistantGroup(c, tid, pid.intValue()));
+        }
+        return result;
+    }
+
+    private static ExistingAssistantGroup loadExistingAssistantGroup(Connection c, int tid, int pid)
+            throws SQLException {
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT assistant_group_id FROM team_player_relational WHERE tid=? AND pid=? " +
-                "AND assistant_group_id IS NOT NULL ORDER BY CASE WHEN record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1")) {
+                "ORDER BY CASE WHEN assistant_group_id IS NOT NULL THEN 0 ELSE 1 END, " +
+                "CASE WHEN record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1")) {
             q.setInt(1, tid);
-            q.setInt(2, record.pid);
+            q.setInt(2, pid);
             try (ResultSet r = q.executeQuery()) {
-                if (r.next()) return Integer.valueOf(r.getInt(1));
+                if (!r.next()) return new ExistingAssistantGroup(false, null);
+                return new ExistingAssistantGroup(true, getInteger(r, 1));
             }
         }
-        String code = record.snapshots.isEmpty() ? null : record.snapshots.get(0).trainingPosition;
-        if (!"GK".equals(code) && !"DEF".equals(code) && !"MID".equals(code) && !"ATT".equals(code)) code = "OTRA";
+    }
+
+    private static Integer resolveAssistantGroupId(Connection c, int tid, TeamPlayerRecord record,
+            ExistingAssistantGroup previous) throws SQLException {
+        if (record.assistantGroupId != null) {
+            validateAssistantGroup(c, tid, record.pid, record.assistantGroupId);
+            return record.assistantGroupId;
+        }
+        if (previous != null && previous.groupId != null) {
+            validateAssistantGroup(c, tid, record.pid, previous.groupId);
+            return previous.groupId;
+        }
+
+        // A missing assignment on an existing player is not permission to infer
+        // one from Sokker's training position. Only genuinely new players may
+        // receive the initial default group from that position.
+        String code = "OTRA";
+        if (previous == null || !previous.existed) {
+            code = record.snapshots.isEmpty() ? null : record.snapshots.get(0).trainingPosition;
+            if (!"GK".equals(code) && !"DEF".equals(code) && !"MID".equals(code) && !"ATT".equals(code))
+                code = "OTRA";
+        }
         try (PreparedStatement q = c.prepareStatement(
                 "SELECT group_id FROM player_group WHERE tid IS NULL AND code=?")) {
             q.setString(1, code);
@@ -1203,6 +1241,19 @@ public final class TeamPlayerDAO {
             }
         }
         throw new SQLException("Default player group is missing for team " + tid);
+    }
+
+    private static void validateAssistantGroup(Connection c, int tid, int pid, Integer groupId)
+            throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT 1 FROM player_group WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
+            q.setInt(1, groupId.intValue());
+            q.setInt(2, tid);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) throw new SQLException("Player group does not belong to team " + tid
+                        + " for PID " + pid);
+            }
+        }
     }
 
     private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
