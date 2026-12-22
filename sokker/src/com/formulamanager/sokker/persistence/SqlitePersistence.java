@@ -101,6 +101,10 @@ public final class SqlitePersistence {
     private static boolean isCurrentAsistenteSchema(SqliteDatabase database) throws SQLException {
         try (java.sql.Connection connection = database.openConnection();
              java.sql.Statement statement = connection.createStatement()) {
+            try (java.sql.ResultSet result = statement.executeQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version'")) {
+                if (!result.next()) return false;
+            }
             int version;
             try (java.sql.ResultSet result = statement.executeQuery(
                     "SELECT version FROM schema_version LIMIT 1")) {
@@ -113,9 +117,6 @@ public final class SqlitePersistence {
                 return result.next() && "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills"
                         .equals(result.getString(1));
             }
-        } catch (SQLException e) {
-            // Missing or unreadable markers must never be treated as a completed migration.
-            throw e;
         }
     }
 
