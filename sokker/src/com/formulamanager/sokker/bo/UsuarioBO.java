@@ -127,7 +127,7 @@ public class UsuarioBO {
 		}
 	}
 
-public static long obtener_ultima_actualizacion(String login) {
+	public static long obtener_ultima_actualizacion(String login) {
 		try {
 			UserDAO.UserRecord record = load_user_record(login);
 			return record == null ? 0L : record.getUpdatedAt();
