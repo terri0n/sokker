@@ -1153,6 +1153,13 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
+		// Validate both inputs before any public-field copy can propagate a bad TID.
+		if (nuevo == null || nuevo.getTid() == null || nuevo.getTid().intValue() <= 0)
+			throw new IllegalArgumentException("Invalid incoming player TID while combining PID "
+					+ (nuevo == null ? null : nuevo.getPid()) + ": " + (nuevo == null ? null : nuevo.getTid()));
+		if (historico == null || historico.getTid() == null || historico.getTid().intValue() <= 0)
+			throw new IllegalArgumentException("Invalid existing player TID while combining PID "
+					+ (historico == null ? null : historico.getPid()) + ": " + (historico == null ? null : historico.getTid()));
 		// A new transfer boundary starts a new tenure. Its seller reference is
 		// authoritative even when the seller account is not configured locally;
 		// never inherit the previous tenure's account in that case.
