@@ -383,7 +383,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
 		Integer pid = requiredInteger(jugador, "id");
 		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
-				pid, "/api/training/players " + (avanzado ? "$.advanced" : "$.general") + " info.team.id", usuario);
+				pid, "/api/training/players " + (avanzado ? "$.advanced" : "$.general") + " info.team.id", usuario, null);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
