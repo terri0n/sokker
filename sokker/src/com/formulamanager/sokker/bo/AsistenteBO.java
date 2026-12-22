@@ -846,13 +846,38 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 
 
     /**
+     * Loads the complete persisted record for one editor operation, including
+     * its full snapshot chain and extension data.
+     */
+    public static Jugador leer_jugador_para_edicion(Integer tid, String equipo,
+            Usuario usuario, Integer pid) throws IOException {
+        if (tid == null || pid == null || tid.intValue() <= 0 || pid.intValue() < 0) return null;
+        try {
+            TeamPlayerDAO dao = team_player_dao();
+            TeamPlayerRecord record = dao.loadRelationalPlayer(tid.intValue(), "PLAYER", pid.intValue());
+            if (record == null) return null;
+            Usuario formerOwner = record.formerOwnerLogin == null ? null
+                    : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+            Jugador jugador = record.toEntity(usuario, formerOwner);
+            jugador.setGrupoJugador(GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), false)
+                    .get(Integer.valueOf(pid.intValue())));
+            Integer transferRound = dao.loadTransferRounds(tid.intValue()).get(Integer.valueOf(pid.intValue()));
+            if (transferRound != null) jugador.setJornada_traspaso(transferRound);
+            if (equipo != null) jugador.setEquipo(equipo);
+            return jugador;
+        } catch (SQLException e) {
+            throw new IOException("Error reading player " + pid + " from dataset " + tid, e);
+        }
+    }
+
+    /**
      * Persists one edited player. Unlike a roster refresh, an editor save must
      * never rewrite unrelated players in the same dataset.
      */
     public static void grabar_jugador(Jugador jugador, int tid, int jornada_actual,
             boolean historico) throws IOException {
         try {
-            if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0)
+            if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() < 0)
                 throw new IllegalArgumentException("A valid player PID is required");
             boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
             TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid, ntdbDataset);
