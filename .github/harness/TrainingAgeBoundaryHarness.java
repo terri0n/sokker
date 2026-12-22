@@ -57,7 +57,8 @@ public final class TrainingAgeBoundaryHarness {
                 "Club training snapshots must preserve the historical Thursday +1 path");
         require(bo.contains("AsistenteDAO.obtener_jugadores(tid, jornada_actual, incrementar_edad, _usuario, navegador)"),
                 "National-team snapshots must preserve the historical Thursday +1 path");
-        require(bo.contains("AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, incrementar_edad, _usuario, navegador)"),
+        require(bo.contains("AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION,")
+                        && bo.contains("jornada_actual, incrementar_edad, _usuario, navegador)"),
                 "Individually refreshed players must preserve the historical Thursday +1 path");
         require(!bo.contains("juvenil.setEdad(juvenil.getEdad() + ajuste_edad)"),
                 "Current junior age must not be reduced to the previous training week's age");
@@ -75,7 +76,9 @@ public final class TrainingAgeBoundaryHarness {
         String source = read("sokker/src/com/formulamanager/sokker/acciones/asistente/Grabar.java");
         require(source.contains("final int ajuste_edad = getAjuste_edad();"),
                 "Manual player save must keep the season-boundary signal so Thursday +1 is not lost");
-        require(source.contains("j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, ajuste_edad > 0, _usuario, navegador)"),
+        require(source.contains("j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION,")
+                        && source.contains("jornada_actual, ajuste_edad > 0, _usuario, navegador,")
+                        && source.contains("tid > NtdbBO.MAX_ID_SELECCION ? tid : null"),
                 "Manual player save must preserve the historical Thursday +1 path");
         require(!source.contains("j_nuevo.setEdad(j_nuevo.getEdad() + ajuste_edad)"),
                 "Manual player save must not apply the negative signal to the live age");
