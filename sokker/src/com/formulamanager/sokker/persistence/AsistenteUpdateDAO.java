@@ -36,10 +36,6 @@ public final class AsistenteUpdateDAO {
             Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
             Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
             int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
-        saveTyped(tid, expectedTransferRounds, expectedTransferSellerTids, transferRounds, transferSellerTids,
-                expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers, expectedTypedCurrentJuniors,
-                expectedTypedHistoricalJuniors, typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors,
-                typedHistoricalJuniors, lastUpdatedRound, user, expectedUserUpdatedAt, false);
     }
 
     public void saveTyped(int tid,
@@ -55,8 +51,7 @@ public final class AsistenteUpdateDAO {
             Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
             Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
             Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
-            int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt,
-            boolean skipAccountVersionCheck) throws SQLException {
+            int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
         if (expectedTransferRounds == null || expectedTransferSellerTids == null
@@ -84,10 +79,8 @@ public final class AsistenteUpdateDAO {
                 assertTransferRoundsUnchanged(connection, tid, expectedTransferRounds);
                 phase = "checking transfer seller TIDs";
                 assertTransferSellerTidsUnchanged(connection, tid, expectedTransferSellerTids);
-                if (!skipAccountVersionCheck) {
-                    phase = "checking account version";
-                    assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
-                }
+                phase = "checking account version";
+                assertUserUnchanged(connection, user.getLogin(), expectedUserUpdatedAt);
 
                 Map<Integer, TeamPlayerRecord> safeCurrentPlayers =
                         preserveClosedPlayerSnapshots(typedCurrentPlayers, expectedTypedCurrentPlayers,
@@ -223,7 +216,12 @@ public final class AsistenteUpdateDAO {
                 "SELECT updated_at FROM app_user WHERE login=?")) {
             query.setString(1, login);
             try (java.sql.ResultSet result = query.executeQuery()) {
-                if (!result.next() || result.getLong(1) != expectedUpdatedAt) {
+                boolean accountExists = result.next();
+                if (expectedUpdatedAt == 0L) {
+                    if (accountExists) {
+                        throw new SQLException("Account data changed during update: " + login);
+                    }
+                } else if (!accountExists || result.getLong(1) != expectedUpdatedAt) {
                     throw new SQLException("Account data changed during update: " + login);
                 }
             }
