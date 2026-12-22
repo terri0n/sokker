@@ -2109,9 +2109,6 @@ Thank you!</textarea>
 				<div class="boton" onclick="borrar_jugadores_click($(this))">
 					<fmt:message key="common.remove" />
 				</div>
-				<div class="boton" onclick="gestionar_grupo('crear')">
-					<fmt:message key="players.groups.create" />
-				</div>
 				<c:forEach items="${grupos_jugadores}" var="grupo">
 					<div class="boton" onclick="cambiar_grupo($(this), ${grupo.id})">
 						<fmt:message key="menu.set_as">
