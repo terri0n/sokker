@@ -543,6 +543,33 @@ public final class TeamPlayerDAO {
     }
 
     /**
+     * Saves exactly one player's live record without replacing or validating
+     * the rest of the dataset. Closed snapshots remain immutable.
+     */
+    public void saveRelationalPlayer(int tid, String recordType, TeamPlayerRecord record,
+            int lastUpdatedRound) throws SQLException {
+        validate(tid, recordType, 0);
+        if (record == null || record.pid <= 0 || record.datasetTid != tid
+                || record.junior != ("JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType))) {
+            throw new IllegalArgumentException("Invalid typed player record for TID " + tid);
+        }
+        Map<Integer, TeamPlayerRecord> single = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        single.put(Integer.valueOf(record.pid), record);
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                saveTrainingSnapshotsWithinTransaction(c, tid, recordType, single, lastUpdatedRound);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
      * Replaces one live dataset with typed rows and updates its document
      * metadata in the same transaction. Document-level extensions are retained.
      */
