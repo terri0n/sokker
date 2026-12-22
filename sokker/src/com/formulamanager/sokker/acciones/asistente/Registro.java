@@ -97,12 +97,14 @@ public class Registro extends SERVLET_ASISTENTE {
 							// Reuse the newest account for this team, retaining its user_id,
 							// settings, training history, extensions and scout relationships.
 							String login_anterior = cuentas_equipo.get(0);
+							long version = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
 							usuario = UsuarioBO.leer_usuario(login_anterior, true);
 							if (usuario == null) {
 								throw new IOException("Existing team account could not be loaded: " + login_anterior);
 							}
-						long version = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
-						UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
+							// The version captured before loading prevents a concurrent update
+							// from being overwritten by this account migration.
+							UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
 						usuario.setLogin(login);
 						SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
 						}
