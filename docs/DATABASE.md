@@ -132,6 +132,23 @@ La tabla antigua `team_player_record_visibility` tampoco aparece en el inventari
 
 Estas discrepancias se documentan para guiar la revisión. **No autorizan a cambiar el DDL ni a ejecutar operaciones de BD.**
 
+## Renombrado de cuenta durante el registro
+
+Cuando se registra un nuevo login de Sokker Asistente para un equipo que ya tiene una cuenta,
+el servidor primero autentica las credenciales de Sokker y obtiene el TID mediante `/api/current`.
+Solo después busca la cuenta real más reciente asociada a ese `club_tid`.
+
+La cuenta existente se renombra actualizando únicamente `app_user.login` y su versión
+`updated_at`, dentro de una transacción que comprueba el TID, la versión leída y que el login
+de destino no exista. No se crea una identidad nueva ni se elimina la anterior: se conserva
+el mismo `user_id`, por lo que permanecen enlazados los datos de cuenta, extensiones,
+entrenamiento, propiedades, scouts y relaciones por clave foránea.
+
+Si el login de destino ya existe, si la cuenta origen ha cambiado desde que se leyó o si ya
+no corresponde al TID autenticado, el renombrado aborta. La versión resultante del renombrado
+se pasa como versión esperada a la transacción de actualización del equipo, evitando que una
+actualización concurrente de la cuenta se sobrescriba durante el registro.
+
 ## Reparación administrativa de la última jornada
 
 La acción `/asistente/revertir_ultima_jornada_equipo` está reservada a administradores y toma el conjunto de datos activo desde `Usuario.def_tid`. Esto permite distinguir el equipo personal de la selección nacional.
