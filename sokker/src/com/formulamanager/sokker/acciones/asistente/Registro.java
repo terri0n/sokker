@@ -64,7 +64,7 @@ public class Registro extends SERVLET_ASISTENTE {
 			String ilogin = request.getParameter("ilogin");
 			String ipassword = request.getParameter("ipassword");
 			
-			if (login.length() == 0 || UsuarioBO.leer_usuario(login, false) != null) {
+			if (login.length() == 0) {
 				throw new LoginException(Util.getTexto(request.getLocale().getLanguage(), "messages.user_already_exists"));
 			}
 	
@@ -82,15 +82,36 @@ public class Registro extends SERVLET_ASISTENTE {
 							throw new LoginException("Error when logging in to Sokker: user has no team");
 						}
 
-						usuario = new Usuario(tid, null);
-						usuario.inicializar();
+						// Sokker credentials have already been authenticated by Navegador.
+						// Only now is the verified team identity used to find an existing account.
+						if (UsuarioBO.leer_usuario(login, false) != null) {
+							throw new LoginException(Util.getTexto(request.getLocale().getLanguage(), "messages.user_already_exists"));
+						}
+
+						List<String> cuentas_equipo = UsuarioBO.obtener_logins_por_tid(tid);
+						if (cuentas_equipo.isEmpty()) {
+							usuario = new Usuario(tid, null);
+							usuario.inicializar();
+							usuario.setLocale(request.getLocale().getLanguage());
+						} else {
+							// Reuse the newest account for this team, retaining its user_id,
+							// settings, training history, extensions and scout relationships.
+							String login_anterior = cuentas_equipo.get(0);
+							usuario = UsuarioBO.leer_usuario(login_anterior, true);
+							if (usuario == null) {
+								throw new IOException("Existing team account could not be loaded: " + login_anterior);
+							}
+						long version = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
+						UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
 						usuario.setLogin(login);
+						SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
+						}
+
 						usuario.setPassword(Util.getMD5(ipassword));
 						usuario.setLogin_sokker(ilogin);
 						usuario.setJornada(jornada_actual - 100);	// Para recuperar del histórico de entrenamientos
 						usuario.setJornada_nt(jornada_actual - 1);	// Esto es porque la NT no se actualiza al registrarte?
 						usuario.setIntentos_fallidos(0);
-						usuario.setLocale(request.getLocale().getLanguage());
 				
 _log(request, "");
 
