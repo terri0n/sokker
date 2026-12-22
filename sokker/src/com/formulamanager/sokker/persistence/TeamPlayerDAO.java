@@ -549,7 +549,7 @@ public final class TeamPlayerDAO {
     public void saveRelationalPlayer(int tid, String recordType, TeamPlayerRecord record,
             int lastUpdatedRound) throws SQLException {
         validate(tid, recordType, 0);
-        if (record == null || record.pid <= 0 || record.datasetTid != tid
+        if (record == null || record.pid < 0 || record.datasetTid != tid
                 || record.junior != ("JUVENILE".equals(recordType) || "JUVENILE_HISTORY".equals(recordType))) {
             throw new IllegalArgumentException("Invalid typed player record for TID " + tid);
         }
