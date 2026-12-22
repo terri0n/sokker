@@ -1247,10 +1247,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 
 	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, int ajuste_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
-		return actualizar_equipo(_usuario, jornada_actual, ajuste_edad, registro, navegadorXML, navegador, false);
-	}
-
-	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, int ajuste_edad, boolean registro, WebClient navegadorXML, WebClient navegador, boolean skipAccountVersionCheck) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		List<Jugador> jugadores_actualizados = new ArrayList<Jugador>();
 		boolean incrementar_edad = ajuste_edad > 0;
 		
@@ -1555,7 +1551,7 @@ if (nuevo.getLesion() > 0) {
                     expectedTypedCurrentPlayers, expectedTypedHistoricalPlayers,
                     expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
                     typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
-                    jornada_anterior, userData, expectedUserUpdatedAt, skipAccountVersionCheck);
+                    jornada_anterior, userData, expectedUserUpdatedAt);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("Could not commit the complete team update for team " + tid + ": " + e.getMessage(), e);
