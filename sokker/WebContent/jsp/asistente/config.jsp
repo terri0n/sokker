@@ -297,6 +297,11 @@
 							<td><input type="number" min="0" max="1000" id="sumskills_att_anotacion" name="sumskills_att_anotacion" value="<fmt:parseNumber value="${sessionScope.usuario.sumskills_att_anotacion}" />" /></td>
 						</tr>
 					</table>
+					<c:if test="${empty sessionScope.juveniles}">
+						<div style="margin-top: 8px; text-align: center;">
+							<input type="button" value="<fmt:message key="players.groups.create" />" onclick="gestionar_grupo('crear')" />
+						</div>
+					</c:if>
 				</div>
 				
 				<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
