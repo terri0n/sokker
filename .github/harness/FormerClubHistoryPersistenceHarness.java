@@ -13,6 +13,7 @@ import java.util.List;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.bo.UsuarioBO;
+import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -363,10 +364,11 @@ public final class FormerClubHistoryPersistenceHarness {
         return player(owner, round, PID);
     }
 
-    private static Jugador player(Usuario owner, int round, int pid) {
+    private static Jugador player(Usuario owner, int round, int pid) throws Exception {
         Jugador player = new Jugador(Integer.valueOf(pid), "Player " + pid, Integer.valueOf(16),
                 Integer.valueOf(1000), owner.getTid(), owner);
         player.setJornada(Integer.valueOf(round));
+        player.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         player.setPais(Integer.valueOf(34));
         player.setFecha(new Date(0L));
         return player;
