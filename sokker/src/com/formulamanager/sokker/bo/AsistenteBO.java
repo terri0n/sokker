@@ -1306,10 +1306,6 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 		}
 	}
 
-	private static boolean juvenilNuevo(Set<Integer> nuevosPids, Juvenil juvenil) {
-		return juvenil != null && nuevosPids != null
-				&& nuevosPids.contains(Integer.valueOf(juvenil.getPid()));
-	}
 
 	static boolean debe_actualizar_juveniles(int tid) {
 		return tid > NtdbBO.MAX_ID_SELECCION;
