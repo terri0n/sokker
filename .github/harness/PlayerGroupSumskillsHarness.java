@@ -4,9 +4,11 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 
+import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Jugador.DEMARCACION;
 
 /** Verifies custom group weights, persistence and the live sumskill calculation. */
 public final class PlayerGroupSumskillsHarness {
@@ -14,6 +16,21 @@ public final class PlayerGroupSumskillsHarness {
         File root = Files.createTempDirectory("player-group-sumskills-").toFile();
         try {
             SqlitePersistence.initialize(new File(root, "asistente"), new File(root, "factorx"));
+
+            Jugador initialized = new Jugador();
+            AsistenteBO.asignarGrupoInicial(initialized, DEMARCACION.GK.name());
+            int initialGroupId = initialized.getGrupoId().intValue();
+            require(initialGroupId == GrupoJugadorDAO.obtenerGrupoPredeterminado("GK").getId(),
+                    "A new player must receive the default group matching its initial training position");
+            AsistenteBO.asignarGrupoInicial(initialized, DEMARCACION.ATT.name());
+            require(initialized.getGrupoId().intValue() == initialGroupId,
+                    "A later training-position change must not replace the player's assistant group");
+
+            Jugador withoutPosition = new Jugador();
+            AsistenteBO.asignarGrupoInicial(withoutPosition, null);
+            require(withoutPosition.getGrupoId().intValue()
+                            == GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId(),
+                    "A new player without a valid training position must receive OTRA");
 
             GrupoJugador created = GrupoJugadorDAO.crearGrupo(500, "Custom sumskills");
             require(created.getSumskillRapidez() == 100 && created.getSumskillTecnica() == 100
