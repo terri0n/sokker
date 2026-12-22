@@ -369,6 +369,7 @@ public abstract class Navegador {
 
 		LinkedHashMap<String, Object> actual = (LinkedHashMap<String, Object>) JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/current");
 		int jornada_actual = calcular_jornada_actual(actual);
+		AsistenteBO.registrar_jornada_actual_cacheada(Integer.valueOf(jornada_actual));
 		setJornada(jornada_actual);
 
 		ajuste_edad = calcular_ajuste_edad(actual);
