@@ -89,27 +89,22 @@ public class Registro extends SERVLET_ASISTENTE {
 						}
 
 						List<String> cuentas_equipo = UsuarioBO.obtener_logins_por_tid(tid);
-						long version_cuenta = 0L;
+						String login_anterior = null;
 						if (cuentas_equipo.isEmpty()) {
 							usuario = new Usuario(tid, null);
 							usuario.inicializar();
 							usuario.setLocale(request.getLocale().getLanguage());
+							usuario.setLogin(login);
 						} else {
 							// Reuse the newest account for this team, retaining its user_id,
 							// settings, training history, extensions and scout relationships.
-							String login_anterior = cuentas_equipo.get(0);
-							long version = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
+							login_anterior = cuentas_equipo.get(0);
 							usuario = UsuarioBO.leer_usuario(login_anterior, true);
 							if (usuario == null) {
 								throw new IOException("Existing team account could not be loaded: " + login_anterior);
 							}
-							// The version captured before loading prevents a concurrent update
-							// from being overwritten by this account migration.
-							version_cuenta = UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
-							SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
 						}
 
-						usuario.setLogin(login);
 						usuario.setPassword(Util.getMD5(ipassword));
 						usuario.setLogin_sokker(ilogin);
 						usuario.setJornada(jornada_actual - 100);	// Para recuperar del histórico de entrenamientos
@@ -118,8 +113,16 @@ public class Registro extends SERVLET_ASISTENTE {
 				
 _log(request, "");
 
-						List<Jugador> jugadores_actualizados = AsistenteBO.actualizar_equipo(usuario, jornada_actual,
-								getAjuste_edad(), true, navegador, navegador, Long.valueOf(version_cuenta));
+						List<Jugador> jugadores_actualizados = AsistenteBO.actualizar_equipo(usuario,
+								jornada_actual, getAjuste_edad(), true, navegador, navegador);
+						if (login_anterior != null) {
+							// Rename only after the complete team/account update commits. If that
+							// update fails, the existing login remains usable and unchanged.
+							long updatedVersion = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
+							UsuarioBO.renombrar_cuenta(login_anterior, login, tid, updatedVersion);
+							usuario.setLogin(login);
+							SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
+						}
 						AsistenteDAO.obtener_datos_NT(navegador, usuario);
 					
 						request.getSession().setAttribute("usuario", usuario);
