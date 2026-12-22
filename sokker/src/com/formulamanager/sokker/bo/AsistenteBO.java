@@ -1247,25 +1247,13 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 
 	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, int ajuste_edad, boolean registro, WebClient navegadorXML, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
-		return actualizar_equipo(_usuario, jornada_actual, ajuste_edad, registro, navegadorXML, navegador, null);
-	}
-
-	/**
-	 * Allows registration to carry the exact account version produced by a
-	 * verified login rename into the atomic team/account update.
-	 */
-	public static List<Jugador> actualizar_equipo(Usuario _usuario, int jornada_actual, int ajuste_edad,
-			boolean registro, WebClient navegadorXML, WebClient navegador, Long expectedUserUpdatedAtOverride)
-			throws FailingHttpStatusCodeException, MalformedURLException, IOException, LoginException, ParseException {
 		List<Jugador> jugadores_actualizados = new ArrayList<Jugador>();
 		boolean incrementar_edad = ajuste_edad > 0;
 		
 		int tid = _usuario.getDef_tid();
 		File database = SqlitePersistence.getAsistenteDatabaseFile();
 		if (database == null) throw new IOException("Asistente SQLite no está inicializado");
-		long expectedUserUpdatedAt = expectedUserUpdatedAtOverride == null
-				? UsuarioBO.obtener_ultima_actualizacion(_usuario.getLogin())
-				: expectedUserUpdatedAtOverride.longValue();
+		long expectedUserUpdatedAt = UsuarioBO.obtener_ultima_actualizacion(_usuario.getLogin());
 		TeamPlayerDAO playerDao = new TeamPlayerDAO(new SqliteDatabase(database, true));
         Map<Integer, Integer> expectedTransferRounds;
         Map<Integer, Integer> expectedTransferSellerTids;
