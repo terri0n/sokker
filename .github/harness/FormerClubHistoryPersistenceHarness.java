@@ -13,7 +13,6 @@ import java.util.List;
 import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.bo.UsuarioBO;
-import com.formulamanager.sokker.entity.GrupoJugador;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
