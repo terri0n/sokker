@@ -29,6 +29,8 @@ El tamaño máximo de cada fragmento es de 20 MiB, igual que el límite que ya s
 
 El arranque normal de Tomcat solo configura las rutas de datos y comprueba si ya existen dos bases migradas que puedan activarse. No crea ficheros SQLite ni inicializa esquemas. La creación de `asistente.db`, `factorx.db` y sus esquemas definitivos pertenece exclusivamente a la operación explícita de `POST /admin/migracion-sqlite`. Un fallo de esa operación debe quedar como `FAILED` y mostrar el mensaje y las causas de la excepción; nunca puede confundirse con una migración completada.
 
+Para la base Asistente, `schema_version=8` junto con el `schema_identity` definitivo constituye el marcador de finalización de la cadena v2→v8. Si ambos coinciden, `SqlitePersistence.configure()` activa la base sin volver a ejecutar las validaciones estructurales y de datos de cada migración anterior. Si falta el marcador, la versión es anterior o la identidad no coincide, se conserva la ruta de comprobación/migración y los errores no se ocultan. Esto evita repetir en cada reinicio consultas de validación sobre las tablas grandes sin convertir un esquema desconocido en uno aceptado.
+
 ## Secuencia obligatoria
 
 1. **Inventario y protección**: enumerar los ficheros de ambos dominios, clasificarlos por formato/ruta, detectar colisiones y documentos no reconocidos, calcular hashes y conservar los originales. No marcar como migrado un documento sin clasificar.
