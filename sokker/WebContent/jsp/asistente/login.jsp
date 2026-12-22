@@ -139,35 +139,33 @@
 		}
 
 		function form_submit(form) {
-			if ($("form[name='" + form + "'] input[name='confirmed']").val() == '1') {
-				mostrar_actualizando();
-				return true;
-			} else {
-				if ($("form[name='" + form + "'] input[name='ipassword']").val() != $("form[name='" + form + "'] input[name='password2']").val()) {
-					$("form[name='" + form + "'] input[name='ipassword']").select().focus();
-					alert("<fmt:message key='login.passwords_error' />");
-				} else {
-					$("form[name='" + form + "'] input[type='submit']").attr("disabled", true);
-					var data = 'ilogin=' + encodeURIComponent($("form[name='" + form + "'] input[name='ilogin']").val()) + '&ipassword=' + encodeURIComponent($("form[name='" + form + "'] input[name='ipassword']").val());
-					sokkerPost('https://sokker.org/start.php?session=xml&' + data, data).done(
-				        function(data) {
-							$("form[name='" + form + "'] input[type='submit']").attr("disabled", false);
-				        	if (data.startsWith('OK')) {
-				        		$("form[name='" + form + "'] input[name='confirmed']").val('1');
-								$("form[name='" + form + "'] input[type='submit']").click();
-				            } else {
-				            	alert('<fmt:message key="messages.login_error" var="var"/>${fn:replace(var, "'", "\\'")}');
-				            }
-				        } 
-				    ).fail(function() {
-				    	alert('<fmt:message key="messages.cors" />');
-				    });
-				}
-
+			var $form = $("form[name='" + form + "']");
+			if ($form.find("input[name='ipassword']").val() != $form.find("input[name='password2']").val()) {
+				$form.find("input[name='ipassword']").select().focus();
+				alert("<fmt:message key='login.passwords_error' />");
 				return false;
 			}
+			if ($form.find("input[name='confirmed']").val() == '1') {
+				mostrar_actualizando();
+				return true;
+			}
+			$form.find("input[type='submit']").attr("disabled", true);
+			var data = 'ilogin=' + encodeURIComponent($form.find("input[name='ilogin']").val()) + '&ipassword=' + encodeURIComponent($form.find("input[name='ipassword']").val());
+			sokkerPost('https://sokker.org/start.php?session=xml&' + data, data).done(
+		        function(data) {
+				$form.find("input[type='submit']").attr("disabled", false);
+		        	if (data.startsWith('OK')) {
+		        		$form.find("input[name='confirmed']").val('1');
+					$form.find("input[type='submit']").click();
+		            } else {
+		            	alert('<fmt:message key="messages.login_error" var="var"/>${fn:replace(var, "'", "\\'")}');
+		            }
+		        }
+		    ).fail(function() {
+		    	alert('<fmt:message key="messages.cors" />');
+		    });
+			return false;
 		}
-		
 		function idioma_change() {
 			location.href = '${pageContext.request.contextPath}/asistente/idioma?juveniles=${param.juveniles}&historico=${param.historico}&lang=' + $('.dropdown').attr('data-toggle');
 		}
@@ -249,7 +247,7 @@
 
 				<div class="inicio_bloque fin_bloque doble" style="text-align: right; display: none;" id="registro">
 					<form name="form_registro" method="post" action="${pageContext.request.contextPath}/asistente/registro" onsubmit="return form_submit('form_registro')">
-						<input type="hidden" name="confirmed">
+						<input type="hidden" name="confirmed" value="${pageContext.request.serverName == 'localhost' ? '1' : ''}">
 						<fmt:message key="common.login" /> <input type="text" name="login" required="required"><br/>
 						<fmt:message key="login.sokker_login" /> <input type="text" name="ilogin" required="required"><br/>
 						<fmt:message key="login.sokker_password" /> <input type="password" name="ipassword" required="required"><br/>
