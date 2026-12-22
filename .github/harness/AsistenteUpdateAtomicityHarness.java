@@ -11,6 +11,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
@@ -237,13 +238,14 @@ public final class AsistenteUpdateAtomicityHarness {
         System.out.println("AsistenteUpdateAtomicityHarness: OK");
     }
 
-    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round) {
+    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round) throws Exception {
         Usuario owner = new Usuario(Integer.valueOf(tid), "Owner");
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
         player.setNombre("Player " + pid);
         player.setUsuario(owner);
+        player.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         player.setJornada(Integer.valueOf(round));
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000 + pid));
@@ -252,10 +254,11 @@ public final class AsistenteUpdateAtomicityHarness {
         return result;
     }
 
-    private static Map<Integer, TeamPlayerRecord> typedJunior(int tid, int pid, int round) {
+    private static Map<Integer, TeamPlayerRecord> typedJunior(int tid, int pid, int round) throws Exception {
         Usuario owner = new Usuario(Integer.valueOf(tid), "Owner");
         Juvenil junior = new Juvenil(pid, "Junior " + pid, round, 16, 8, 2, true, owner);
         junior.setTid(Integer.valueOf(tid));
+        junior.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
         result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(junior));
         return result;
