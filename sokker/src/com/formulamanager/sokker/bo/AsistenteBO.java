@@ -1474,7 +1474,9 @@ if (nuevo.getLesion() > 0) {
 			boolean ascender = j.getPid() > 0 && tid < NtdbBO.MAX_ID_SELECCION && tid > NtdbBO.DIF_NT_U21 && j.getEdad() > 21;
 			
 			if (j.getPid() > 0 && !jugadores_nuevos.contains(j) || ascender) {
-				Jugador actualizado = AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION, jornada_actual, incrementar_edad, _usuario, navegador);
+				Jugador actualizado = AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION,
+									jornada_actual, incrementar_edad, _usuario, navegador,
+									tid > NtdbBO.MAX_ID_SELECCION ? Integer.valueOf(tid) : null);
 				if (actualizado == null) {
 					// Archivo los jugadores despedidos
 					jugadores_historico.add(j);
