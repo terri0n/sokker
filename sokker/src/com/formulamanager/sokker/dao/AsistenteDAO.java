@@ -72,10 +72,12 @@ public class AsistenteDAO {
 	 * player may explicitly have TID 0 when Sokker does not know their club.
 	 */
 	static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
-			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid) throws IOException {
-		// A roster request is authoritative for the club membership. Never replace
-		// its TID with the possibly stale/empty team embedded in an individual player.
-		if (rosterTid != null && rosterTid.intValue() > 0) {
+			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid, boolean fallbackOnly) throws IOException {
+		// A current roster request is authoritative. For a player being checked
+		// after leaving the roster, the previous club TID is only a fallback when
+		// Sokker returns no usable club; a positive new club TID must be preserved.
+		if (rosterTid != null && rosterTid.intValue() > 0
+				&& (!fallbackOnly || playerTid == null || playerTid.intValue() <= 0)) {
 			return rosterTid;
 		}
 		// NT datasets contain players from many clubs. Sokker may explicitly return
@@ -99,12 +101,12 @@ public class AsistenteDAO {
 
 	// Leemos los datos de un jugador a partir de un JSON, tanto si viene de la página del jugador como de la del equipo
 	public static Jugador leer_jugador(Integer pid, boolean nt, int jornada_actual, boolean incrementar_edad, Usuario usuario, LinkedHashMap<String, Object> jugador) throws IOException {
-		return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, null);
+		return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, null, false);
 	}
 
 	private static Jugador leer_jugador(Integer pid, boolean nt, int jornada_actual,
 			boolean incrementar_edad, Usuario usuario, LinkedHashMap<String, Object> jugador,
-			Integer rosterTid) throws IOException {
+			Integer rosterTid, boolean fallbackOnly) throws IOException {
 		String nombre = requiredString(jugador, "info.name.full");
 		// NOTA: el jueves de la jornada 0 el jugador todavía no ha cumplido años. Le sumamos un año
 		Integer edad = Integer.valueOf(requiredInteger(jugador, "info.characteristics.age").intValue() + (incrementar_edad ? 1 : 0));
@@ -112,7 +114,7 @@ public class AsistenteDAO {
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
 		if (pid == null || pid.intValue() <= 0) throw new IOException("Invalid requested player PID: " + pid);
 		Integer tid = requirePlayerClubTid(JSONUtil.getInteger(jugador, "info.team.id"),
-				pid, "/api/player/{pid} JSON info.team.id", usuario, rosterTid, nt);
+				pid, "/api/player/{pid} JSON info.team.id", usuario, rosterTid, nt, fallbackOnly);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
@@ -186,7 +188,7 @@ public class AsistenteDAO {
 	}
 	
 	public static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual, boolean incrementar_edad, Usuario usuario, WebClient navegador) throws MalformedURLException, IOException {
-		return obtener_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, navegador, null);
+		return obtener_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, navegador, null, false);
 	}
 
 	/**
@@ -196,6 +198,17 @@ public class AsistenteDAO {
 	public static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual,
 			boolean incrementar_edad, Usuario usuario, WebClient navegador, Integer rosterTid)
 			throws MalformedURLException, IOException {
+		return obtener_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, navegador, rosterTid, false);
+	}
+
+	/**
+	 * fallbackOnly is used for a player previously owned by this dataset but
+	 * absent from the current roster: retain its known former-club TID only when
+	 * Sokker returns 0/null, while preserving a positive new club TID.
+	 */
+	public static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual,
+			boolean incrementar_edad, Usuario usuario, WebClient navegador, Integer rosterTid,
+			boolean fallbackOnly) throws MalformedURLException, IOException {
 		if (pid == null || pid.intValue() <= 0) throw new IOException("Invalid requested player PID: " + pid);
 		if (rosterTid != null && rosterTid.intValue() <= 0) throw new IOException("Invalid roster TID: " + rosterTid);
 		try {
@@ -206,7 +219,7 @@ public class AsistenteDAO {
 				return null;
 			}
 			
-			return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, rosterTid);
+			return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, rosterTid, fallbackOnly);
 		} catch (SokkerApiHttp.HttpStatusException e) {
 			if (e.getStatusCode() == 404) {
 				// La API JSON usa el transporte HTTP propio, no la excepción de HtmlUnit.
