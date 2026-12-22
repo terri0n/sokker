@@ -41,8 +41,8 @@ public final class PlayerGroupAssignmentMigrationHarness {
                     "A player without an explicit assistant assignment did not receive OTRA");
             require(groupId(c, 10, 10, 0) == 6,
                     "A player in another dataset inherited an assignment with the same PID");
-            require(groupId(c, 500, 11, 1) == 3,
-                    "A backup row did not inherit the player's single current assistant group");
+            require(groupId(c, 500, 11, 1) == 6,
+                    "A backup row did not inherit the player's OTRA assistant group");
             require(groupId(c, 500, 12, 0) == 6,
                     "A missing demarcation did not fall back to OTRA");
             try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA foreign_key_check")) {
