@@ -844,6 +844,29 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 	}
 
 
+
+    /**
+     * Persists one edited player. Unlike a roster refresh, an editor save must
+     * never rewrite unrelated players in the same dataset.
+     */
+    public static void grabar_jugador(Jugador jugador, int tid, int jornada_actual,
+            boolean historico) throws IOException {
+        try {
+            if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0)
+                throw new IllegalArgumentException("A valid player PID is required");
+            boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
+            TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid, ntdbDataset);
+            team_player_dao().saveRelationalPlayer(tid,
+                    historico ? "PLAYER_HISTORY" : "PLAYER", record, jornada_actual);
+        } catch (SQLException e) {
+            throw new IOException("Error saving player " + (jugador == null ? null : jugador.getPid())
+                    + " in dataset " + tid, e);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid player data while saving PID "
+                    + (jugador == null ? null : jugador.getPid()) + " in dataset " + tid, e);
+        }
+    }
+
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
 		try {
