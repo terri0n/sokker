@@ -145,9 +145,11 @@ el mismo `user_id`, por lo que permanecen enlazados los datos de cuenta, extensi
 entrenamiento, propiedades, scouts y relaciones por clave foránea.
 
 Si el login de destino ya existe, si la cuenta origen ha cambiado desde que se leyó o si ya
-no corresponde al TID autenticado, el renombrado aborta. La versión resultante del renombrado
-se pasa como versión esperada a la transacción de actualización del equipo, evitando que una
-actualización concurrente de la cuenta se sobrescriba durante el registro.
+no corresponde al TID autenticado, el renombrado aborta. La actualización completa del equipo
+y de las credenciales se confirma primero bajo el login anterior; solo después se renombra la
+cuenta usando su versión recién guardada. Así, si falla la actualización del equipo, el login
+anterior sigue siendo válido, y el renombrado no reescribe los datos de cuenta ni puede
+sobrescribir una actualización concurrente.
 
 ## Reparación administrativa de la última jornada
 
