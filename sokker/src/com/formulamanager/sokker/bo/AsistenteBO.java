@@ -1475,8 +1475,7 @@ if (nuevo.getLesion() > 0) {
 			
 			if (j.getPid() > 0 && !jugadores_nuevos.contains(j) || ascender) {
 				Jugador actualizado = AsistenteDAO.obtener_jugador(j.getPid(), tid < NtdbBO.MAX_ID_SELECCION,
-									jornada_actual, incrementar_edad, _usuario, navegador,
-									tid > NtdbBO.MAX_ID_SELECCION ? Integer.valueOf(tid) : null);
+									jornada_actual, incrementar_edad, _usuario, navegador);
 				if (actualizado == null) {
 					// Archivo los jugadores despedidos
 					jugadores_historico.add(j);
