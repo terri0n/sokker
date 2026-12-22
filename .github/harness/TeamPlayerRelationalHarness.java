@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -38,6 +39,16 @@ public final class TeamPlayerRelationalHarness {
                 "An NTDB selection dataset was exposed as a club team ID");
         require(!dao.hasClubAccountForTid(14),
                 "An NTDB dataset ID was mistaken for a club account");
+
+        Jugador missingGroup = player(9204, 12345, "Missing group", 20, 1500, user(12345, "club"));
+        missingGroup.setGrupoId(null);
+        boolean missingGroupRejected = false;
+        try {
+            dao.saveRelational(14, "PLAYER", singleton(TeamPlayerRecord.fromEntity(missingGroup, 14, false)));
+        } catch (SQLException expected) {
+            missingGroupRejected = true;
+        }
+        require(missingGroupRejected, "A player without an explicit assistant group was persisted");
 
         try (Connection connection = database.openConnection();
              Statement statement = connection.createStatement()) {
@@ -99,7 +110,7 @@ public final class TeamPlayerRelationalHarness {
         return user;
     }
 
-    private static Jugador player(int pid, int tid, String name, int age, int value, Usuario owner) {
+    private static Jugador player(int pid, int tid, String name, int age, int value, Usuario owner) throws Exception {
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
@@ -108,6 +119,7 @@ public final class TeamPlayerRelationalHarness {
         player.setValor(Integer.valueOf(value));
         player.setJornada(Integer.valueOf(1220));
         player.setUsuario(owner);
+        player.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         player.setActualizado(true);
         player.setPais(Integer.valueOf(56));
         player.setCondicion(Integer.valueOf(12));
