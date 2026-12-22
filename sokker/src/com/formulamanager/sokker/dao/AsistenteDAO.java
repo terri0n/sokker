@@ -64,25 +64,22 @@ public class AsistenteDAO {
 
 
 	/**
-	 * Validates the player's real club. A roster query filtered by team is
-	 * authoritative membership evidence: some /api/player/{pid} responses
-	 * expose info.team.id=0 even though the player was returned by that club's
-	 * roster. In that one case, use the roster TID; never do this for an
-	 * arbitrary player lookup.
+	 * When players are read from a roster requested for a specific team, that
+	 * request defines their club TID. Do not trust info.team.id from the
+	 * individual player endpoint in this context.
+	 *
+	 * For lookups without roster context (for example NT players), the API
+	 * value is still required and validated.
 	 */
 	private static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
 			Usuario usuario, Integer rosterTid) throws IOException {
+		if (rosterTid != null && rosterTid.intValue() > 0) {
+			return rosterTid;
+		}
 		if (playerTid == null || playerTid.intValue() <= 0) {
-			if (Integer.valueOf(0).equals(playerTid) && rosterTid != null && rosterTid.intValue() > 0) {
-				return rosterTid;
-			}
 			Integer accountTid = usuario == null ? null : usuario.getDef_tid();
 			throw new IOException("Invalid player club TID from " + source + ": PID=" + pid
 					+ ", TID=" + playerTid + ", account TID=" + accountTid);
-		}
-		if (rosterTid != null && rosterTid.intValue() > 0 && !rosterTid.equals(playerTid)) {
-			throw new IOException("Player club TID does not match requested roster from " + source
-					+ ": PID=" + pid + ", TID=" + playerTid + ", roster TID=" + rosterTid);
 		}
 		return playerTid;
 	}
