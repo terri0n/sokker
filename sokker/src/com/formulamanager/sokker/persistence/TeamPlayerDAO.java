@@ -454,7 +454,8 @@ public final class TeamPlayerDAO {
                 core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0);
                 core.setString(5, record.name);
-                setInteger(core, 6, resolveAssistantGroupId(c, tid, record));
+                validateAssistantGroupId(c, tid, record);
+                setInteger(core, 6, record.assistantGroupId);
                 setInteger(core, 7, record.countryId);
                 if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
                 else core.setLong(8, record.updatedAt.getTime());
@@ -743,7 +744,8 @@ public final class TeamPlayerDAO {
                 core.setInt(4, snapshotRound);
                 core.setInt(5, record.junior ? 1 : 0);
                 core.setString(6, record.name);
-                setInteger(core, 7, resolveAssistantGroupId(c, tid, record));
+                validateAssistantGroupId(c, tid, record);
+                setInteger(core, 7, record.assistantGroupId);
                 setInteger(core, 8, record.countryId);
                 if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
                 else core.setLong(9, record.updatedAt.getTime());
@@ -1165,44 +1167,18 @@ public final class TeamPlayerDAO {
         }
     }
 
-    private static Integer resolveAssistantGroupId(Connection c, int tid, TeamPlayerRecord record) throws SQLException {
-        if (record.assistantGroupId != null) {
-            try (PreparedStatement q = c.prepareStatement(
-                    "SELECT 1 FROM player_group WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
-                q.setInt(1, record.assistantGroupId.intValue());
-                q.setInt(2, tid);
-                try (ResultSet r = q.executeQuery()) {
-                    if (!r.next()) throw new SQLException("Player group does not belong to team " + tid
-                            + " for PID " + record.pid);
-                }
-            }
-            return record.assistantGroupId;
-        }
+    private static void validateAssistantGroupId(Connection c, int tid, TeamPlayerRecord record) throws SQLException {
+        if (record.assistantGroupId == null)
+            throw new SQLException("Player group is required for team " + tid + " and PID " + record.pid);
         try (PreparedStatement q = c.prepareStatement(
-                "SELECT assistant_group_id FROM team_player_relational WHERE tid=? AND pid=? " +
-                "AND assistant_group_id IS NOT NULL ORDER BY CASE WHEN record_type IN ('PLAYER','JUVENILE') THEN 0 ELSE 1 END LIMIT 1")) {
-            q.setInt(1, tid);
-            q.setInt(2, record.pid);
+                "SELECT 1 FROM player_group WHERE group_id=? AND (tid IS NULL OR tid=?)")) {
+            q.setInt(1, record.assistantGroupId.intValue());
+            q.setInt(2, tid);
             try (ResultSet r = q.executeQuery()) {
-                if (r.next()) return Integer.valueOf(r.getInt(1));
+                if (!r.next()) throw new SQLException("Player group does not belong to team " + tid
+                        + " for PID " + record.pid);
             }
         }
-        String code = record.snapshots.isEmpty() ? null : record.snapshots.get(0).trainingPosition;
-        if (!"GK".equals(code) && !"DEF".equals(code) && !"MID".equals(code) && !"ATT".equals(code)) code = "OTRA";
-        try (PreparedStatement q = c.prepareStatement(
-                "SELECT group_id FROM player_group WHERE tid IS NULL AND code=?")) {
-            q.setString(1, code);
-            try (ResultSet r = q.executeQuery()) {
-                if (r.next()) return Integer.valueOf(r.getInt(1));
-            }
-        }
-        try (PreparedStatement q = c.prepareStatement(
-                "SELECT group_id FROM player_group WHERE tid IS NULL AND code='OTRA'")) {
-            try (ResultSet r = q.executeQuery()) {
-                if (r.next()) return Integer.valueOf(r.getInt(1));
-            }
-        }
-        throw new SQLException("Default player group is missing for team " + tid);
     }
 
     private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
