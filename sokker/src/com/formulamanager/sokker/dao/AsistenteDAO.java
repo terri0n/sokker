@@ -68,8 +68,8 @@ public class AsistenteDAO {
 	 * request defines their club TID. Do not trust info.team.id from the
 	 * individual player endpoint in this context.
 	 *
-	 * For lookups without roster context (for example NT players), the API
-	 * value is still required and validated.
+	 * Without roster context, the API's positive club TID is used. A national-team
+	 * player may explicitly have TID 0 when Sokker does not know their club.
 	 */
 	static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
 			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid) throws IOException {
