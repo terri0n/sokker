@@ -100,6 +100,33 @@ public class UsuarioBO {
 		}
 	}
 
+	/**
+ * Returns persisted Asistente accounts for a Sokker club, newest account first.
+ */
+public static List<String> obtener_logins_por_tid(int tid) throws IOException {
+    try {
+        Map<Integer, List<String>> accounts = user_dao().loadAccountLoginsByClubTids(
+                Collections.singleton(Integer.valueOf(tid)));
+        List<String> logins = accounts.get(Integer.valueOf(tid));
+        return logins == null ? Collections.<String>emptyList() : logins;
+    } catch (java.sql.SQLException e) {
+        throw new IOException("Error buscando cuentas del equipo " + tid, e);
+    }
+}
+
+/**
+ * Changes only the login key of an existing account. All account data and
+ * relations remain attached to the same user_id.
+ */
+public static void renombrar_cuenta(String oldLogin, String newLogin, int tid,
+        long expectedUpdatedAt) throws IOException {
+    try {
+        user_dao().renameAccountLogin(oldLogin, newLogin, tid, expectedUpdatedAt);
+    } catch (java.sql.SQLException e) {
+        throw new IOException("Error renaming account " + oldLogin + " to " + newLogin, e);
+    }
+}
+
 	public static long obtener_ultima_actualizacion(String login) {
 		try {
 			UserDAO.UserRecord record = load_user_record(login);
