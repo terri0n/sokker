@@ -90,6 +90,7 @@ public class Registro extends SERVLET_ASISTENTE {
 
 						List<String> cuentas_equipo = UsuarioBO.obtener_logins_por_tid(tid);
 						String login_anterior = null;
+						long version_cuenta = 0L;
 						if (cuentas_equipo.isEmpty()) {
 							usuario = new Usuario(tid, null);
 							usuario.inicializar();
@@ -99,6 +100,7 @@ public class Registro extends SERVLET_ASISTENTE {
 							// Reuse the newest account for this team, retaining its user_id,
 							// settings, training history, extensions and scout relationships.
 							login_anterior = cuentas_equipo.get(0);
+							version_cuenta = UsuarioBO.obtener_ultima_actualizacion(login_anterior);
 							usuario = UsuarioBO.leer_usuario(login_anterior, true);
 							if (usuario == null) {
 								throw new IOException("Existing team account could not be loaded: " + login_anterior);
@@ -114,7 +116,7 @@ public class Registro extends SERVLET_ASISTENTE {
 _log(request, "");
 
 						List<Jugador> jugadores_actualizados = AsistenteBO.actualizar_equipo(usuario,
-								jornada_actual, getAjuste_edad(), true, navegador, navegador);
+								jornada_actual, getAjuste_edad(), true, navegador, navegador, Long.valueOf(version_cuenta));
 						if (login_anterior != null) {
 							// Rename only after the complete team/account update commits. If that
 							// update fails, the existing login remains usable and unchanged.
