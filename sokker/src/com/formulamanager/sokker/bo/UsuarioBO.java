@@ -118,10 +118,10 @@ public class UsuarioBO {
 	 * Changes only the login key of an existing account. All account data and
 	 * relations remain attached to the same user_id.
 	 */
-	public static long renombrar_cuenta(String oldLogin, String newLogin, int tid,
+	public static void renombrar_cuenta(String oldLogin, String newLogin, int tid,
 			long expectedUpdatedAt) throws IOException {
 		try {
-			return user_dao().renameAccountLogin(oldLogin, newLogin, tid, expectedUpdatedAt);
+			user_dao().renameAccountLogin(oldLogin, newLogin, tid, expectedUpdatedAt);
 		} catch (java.sql.SQLException e) {
 			throw new IOException("Error renaming account " + oldLogin + " to " + newLogin, e);
 		}
