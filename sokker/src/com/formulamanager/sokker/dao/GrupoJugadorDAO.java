@@ -230,8 +230,7 @@ public final class GrupoJugadorDAO {
         Map<Integer, GrupoJugador> groups = new LinkedHashMap<Integer, GrupoJugador>();
         String sql = "SELECT p.pid,g.group_id,g.tid,g.code,g.name,g.sort_order,g.sumskill_rapidez,g.sumskill_tecnica,g.sumskill_pases,g.sumskill_porteria,g.sumskill_defensa,g.sumskill_creacion,g.sumskill_anotacion " +
                 "FROM team_player_relational p " +
-                "JOIN player_group g ON g.group_id=COALESCE(p.assistant_group_id," +
-                "(SELECT d.group_id FROM player_group d WHERE d.tid IS NULL AND d.code='OTRA')) " +
+                "LEFT JOIN player_group g ON g.group_id=p.assistant_group_id AND (g.tid IS NULL OR g.tid=p.tid) " +
                 "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=0 ORDER BY p.pid";
         try (Connection c = database().openConnection();
              PreparedStatement q = c.prepareStatement(sql)) {
@@ -239,8 +238,11 @@ public final class GrupoJugadorDAO {
             q.setString(2, recordType);
             try (ResultSet r = q.executeQuery()) {
                 while (r.next()) {
+                    if (r.getObject(2) == null)
+                        throw new SQLException("Missing or invalid assistant group for team " + tid
+                                + " and PID " + r.getInt(1));
                     GrupoJugador group = readGroup(r, 2);
-                    if (group != null) groups.put(Integer.valueOf(r.getInt(1)), group);
+                    groups.put(Integer.valueOf(r.getInt(1)), group);
                 }
             }
         }
