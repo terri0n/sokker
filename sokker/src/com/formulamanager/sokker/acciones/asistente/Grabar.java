@@ -138,8 +138,8 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 // Load only the edited player. A manual edit must not
                                 // rebuild and replace the complete team/NT dataset.
                                 Jugador j_anterior = pid == null ? null
-                                        : AsistenteBO.leer_jugador_resumen(tid, _usuario.getDef_equipo(),
-                                                false, _usuario, pid);
+                                        : AsistenteBO.leer_jugador_para_edicion(tid, _usuario.getDef_equipo(),
+                                                _usuario, pid);
 
                                 // Update NT skills only when the submitted values actually differ.
                                 if (tid < NtdbBO.MAX_ID_SELECCION
