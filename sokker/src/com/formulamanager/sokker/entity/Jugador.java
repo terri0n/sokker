@@ -2048,18 +2048,7 @@ public class Jugador implements Comparable<Jugador> {
 					grupoActual.getSumskillPases(), grupoActual.getSumskillPorteria(),
 					grupoActual.getSumskillDefensa(), grupoActual.getSumskillCreacion(),
 					grupoActual.getSumskillAnotacion());
-			System.out.println("[sumskills] SNAPSHOT pid=" + snapshot.getPid()
-					+ " round=" + snapshot.getJornada()
-					+ " groupId=" + grupoActual.getId()
-					+ " group=" + grupoActual.getName()
-					+ " pace=" + snapshot.getRapidez() + "x" + grupoActual.getSumskillRapidez()
-					+ " technique=" + snapshot.getTecnica() + "x" + grupoActual.getSumskillTecnica()
-					+ " passing=" + snapshot.getPases() + "x" + grupoActual.getSumskillPases()
-					+ " keeper=" + snapshot.getPorteria() + "x" + grupoActual.getSumskillPorteria()
-					+ " defending=" + snapshot.getDefensa() + "x" + grupoActual.getSumskillDefensa()
-					+ " playmaking=" + snapshot.getCreacion() + "x" + grupoActual.getSumskillCreacion()
-					+ " striker=" + snapshot.getAnotacion() + "x" + grupoActual.getSumskillAnotacion()
-					+ " result=" + resultado);
+			
 			return resultado;
 		}
 		DEMARCACION_ASISTENTE demarcacionActual = null;
@@ -2110,27 +2099,9 @@ public class Jugador implements Comparable<Jugador> {
 				default: break;
 			}
 		}
-		int weightedSum = Util.invl(snapshot.rapidez) * factorRapidez
-				+ Util.invl(snapshot.tecnica) * factorTecnica
-				+ Util.invl(snapshot.pases) * factorPases
-				+ Util.invl(snapshot.porteria) * factorPorteria
-				+ Util.invl(snapshot.defensa) * factorDefensa
-				+ Util.invl(snapshot.creacion) * factorCreacion
-				+ Util.invl(snapshot.anotacion) * factorAnotacion;
 		int resultado = snapshot.sumskills(factorRapidez, factorTecnica, factorPases, factorPorteria,
 				factorDefensa, factorCreacion, factorAnotacion);
-		System.out.println("[sumskills] SNAPSHOT pid=" + snapshot.getPid()
-				+ " round=" + snapshot.getJornada()
-				+ " date=" + snapshot.getFecha()
-				+ " demarcacion=" + demarcacionActual
-				+ " pace=" + snapshot.getRapidez() + "x" + factorRapidez
-				+ " technique=" + snapshot.getTecnica() + "x" + factorTecnica
-				+ " passing=" + snapshot.getPases() + "x" + factorPases
-				+ " keeper=" + snapshot.getPorteria() + "x" + factorPorteria
-				+ " defending=" + snapshot.getDefensa() + "x" + factorDefensa
-				+ " playmaking=" + snapshot.getCreacion() + "x" + factorCreacion
-				+ " striker=" + snapshot.getAnotacion() + "x" + factorAnotacion
-				+ " weightedSum=" + weightedSum + " result=" + resultado);
+		
 		return resultado;
 	}
 
