@@ -73,7 +73,7 @@ public final class TeamPlayerRecord {
     }
 
     public final int pid;
-    /** Actual Sokker club TID carried by the player payload (zero is valid for NTDB records). */
+    /** Actual Sokker club TID carried by the player payload; every persisted player must have a real club TID. */
     public final int tid;
     /** Dataset key: a club TID for club rosters, or a country/selection ID for NTDB. */
     public final int datasetTid;
@@ -199,8 +199,7 @@ public final class TeamPlayerRecord {
             throw new IllegalArgumentException("A persisted player is required");
         }
         if (player.getPid() == null || player.getTid() == null
-                || player.getPid().intValue() < 0 || player.getTid().intValue() < 0
-                || (!allowUnknownClubTid && player.getTid().intValue() == 0)
+                || player.getPid().intValue() < 0 || player.getTid().intValue() <= 0
                 || datasetTid <= 0) {
             throw new IllegalArgumentException("A persisted player requires a valid PID, dataset ID and club TID");
         }
