@@ -1729,6 +1729,57 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 			return jornada;
 		}
 
+		/*
+		 * After a Tomcat restart the cache is empty. The first request performs
+		 * the lookup synchronously; concurrent first requests wait for that same
+		 * lookup instead of rendering a false "Not updated" indicator.
+		 */
+		if (jornada == null) {
+			synchronized (AsistenteBO.class) {
+				while (jornada_actual_refresh_in_progress && jornada_actual_cache == null) {
+					try {
+						AsistenteBO.class.wait();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						return null;
+					}
+				}
+				jornada = jornada_actual_cache;
+				if (jornada != null) return jornada;
+				ahora = System.currentTimeMillis();
+				if (ahora < jornada_actual_retry_after) return null;
+				jornada_actual_refresh_in_progress = true;
+			}
+
+			try {
+				final Integer[] obtenida = { null };
+				new Navegador(false, SystemUtil.getVar(SystemUtil.LOGIN),
+						SystemUtil.getVar(SystemUtil.PASSWORD), null) {
+					@Override
+					protected void execute(WebClient navegador) throws FailingHttpStatusCodeException,
+							MalformedURLException, IOException, LoginException {
+						obtenida[0] = obtener_jornada(navegador);
+					}
+				};
+				if (obtenida[0] != null) registrar_jornada_actual_cacheada(obtenida[0]);
+			} catch (Exception e) {
+				synchronized (AsistenteBO.class) {
+					jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
+				}
+				try {
+					SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
+							"Error obtaining initial /api/current for update indicator: " + e);
+				} catch (IOException ignored) { }
+			} finally {
+				synchronized (AsistenteBO.class) {
+					jornada_actual_refresh_in_progress = false;
+					AsistenteBO.class.notifyAll();
+				}
+			}
+			return jornada_actual_cache;
+		}
+
+		// A stale but known value can be shown immediately while it is refreshed.
 		synchronized (AsistenteBO.class) {
 			ahora = System.currentTimeMillis();
 			jornada = jornada_actual_cache;
@@ -1745,7 +1796,6 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 				public void run() {
 					try {
 						final Integer[] obtenida = { null };
-						// /api/current usa la sesión JSON; no es necesario abrir la sesión XML.
 						new Navegador(false, SystemUtil.getVar(SystemUtil.LOGIN),
 								SystemUtil.getVar(SystemUtil.PASSWORD), null) {
 							@Override
@@ -1754,24 +1804,19 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 								obtenida[0] = obtener_jornada(navegador);
 							}
 						};
-						if (obtenida[0] != null) {
-							synchronized (AsistenteBO.class) {
-								jornada_actual_cache = obtenida[0];
-								jornada_actual_cache_timestamp = System.currentTimeMillis();
-								jornada_actual_retry_after = 0L;
-							}
-						}
-					} catch (Exception e) {
+						if (obtenida[0] != null) registrar_jornada_actual_cacheada(obtenida[0]);
+				} catch (Exception e) {
 						synchronized (AsistenteBO.class) {
 							jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
 						}
 						try {
 							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-									"Error actualizando /api/current en segundo plano: " + e);
+									"Error refreshing /api/current in background: " + e);
 						} catch (IOException ignored) { }
 					} finally {
 						synchronized (AsistenteBO.class) {
 							jornada_actual_refresh_in_progress = false;
+							AsistenteBO.class.notifyAll();
 						}
 					}
 				}
@@ -1779,11 +1824,11 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 			if (!submitted) {
 				jornada_actual_refresh_in_progress = false;
 				jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
+				AsistenteBO.class.notifyAll();
 			}
 		}
 		return jornada;
 	}
-
 	public static void setActualizado(HttpServletRequest request, Usuario usuario, Integer jornada_actual) {
 		if (jornada_actual == null) {
 			jornada_actual = obtener_jornada_actual_cacheada();
