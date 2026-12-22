@@ -383,6 +383,67 @@ public final class UserDAO {
         }
     }
 
+    /**
+     * Renames an existing account without changing its identity or any of its
+     * related rows. The team and optimistic version are checked in the same
+     * transaction as the unique-login update.
+     */
+    public long renameAccountLogin(String oldLogin, String newLogin, int expectedClubTid,
+            long expectedUpdatedAt) throws SQLException {
+        String oldNormalized = normalizeLogin(oldLogin);
+        String newNormalized = normalizeLogin(newLogin);
+        if (expectedClubTid <= 0) throw new IllegalArgumentException("club TID must be positive");
+        if (oldNormalized.equals(newNormalized)) throw new IllegalArgumentException("New login must be different");
+
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                long userId;
+                long previousUpdatedAt;
+                try (PreparedStatement q = c.prepareStatement(
+                        "SELECT u.user_id,u.updated_at FROM app_user u " +
+                        "JOIN app_user_account a ON a.user_id=u.user_id " +
+                        "WHERE u.login=? AND u.user_type='ACCOUNT' AND CAST(a.club_tid AS INTEGER)=?")) {
+                    q.setString(1, oldNormalized);
+                    q.setInt(2, expectedClubTid);
+                    try (ResultSet r = q.executeQuery()) {
+                        if (!r.next()) throw new SQLException("Source account no longer belongs to team " + expectedClubTid);
+                        userId = r.getLong(1);
+                        previousUpdatedAt = r.getLong(2);
+                    }
+                }
+                if (previousUpdatedAt != expectedUpdatedAt)
+                    throw new SQLException("Account data changed during rename: " + oldNormalized);
+
+                try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM app_user WHERE login=?")) {
+                    q.setString(1, newNormalized);
+                    try (ResultSet r = q.executeQuery()) {
+                        if (r.next()) throw new SQLException("Target account login already exists: " + newNormalized);
+                    }
+                }
+
+                long nextUpdatedAt = previousUpdatedAt == Long.MAX_VALUE
+                        ? Long.MAX_VALUE : Math.max(System.currentTimeMillis(), previousUpdatedAt + 1L);
+                try (PreparedStatement u = c.prepareStatement(
+                        "UPDATE app_user SET login=?,updated_at=? WHERE user_id=? AND login=? AND updated_at=?")) {
+                    u.setString(1, newNormalized);
+                    u.setLong(2, nextUpdatedAt);
+                    u.setLong(3, userId);
+                    u.setString(4, oldNormalized);
+                    u.setLong(5, expectedUpdatedAt);
+                    if (u.executeUpdate() != 1) throw new SQLException("Account changed during rename: " + oldNormalized);
+                }
+                c.commit();
+                return nextUpdatedAt;
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     public void setUpdatedAt(String login, long updatedAt) throws SQLException {
         try (Connection c = database.openConnection();
              PreparedStatement u = c.prepareStatement("UPDATE app_user SET updated_at=? WHERE login=?")) {
