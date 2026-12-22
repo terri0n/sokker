@@ -44,50 +44,21 @@ public final class SqlitePersistence {
         System.out.println("[SQLite] Preparando las bases de datos...");
         configureDatabaseObjects(asistenteRoot, factorxDataRoot);
 
-        // Apply the ordered schema/data migrations before exposing the database.
-        // They are transactional and do not create a separate database copy.
+        // Schema v8 is the completion marker for the ordered migration chain.
+        // Once its version and identity are present, the transactional migrations
+        // have already committed; avoid repeating their full structural/data checks
+        // on every normal Tomcat restart.
         if (asistenteDatabaseFile.isFile()) {
-            System.out.println("[SQLite] Comprobando la migración de identidad de jugadores...");
-            TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
-            System.out.println("[SQLite] Migración de identidad comprobada.");
-            System.out.println("[SQLite] Comprobando la migración de reparación de edades v3->v4...");
-            int correctedAges = TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
-            if (correctedAges >= 0) {
-                System.out.println("[SQLite] Migración v3->v4 completada. Snapshots corregidos: "
-                        + correctedAges + ".");
+            if (isCurrentAsistenteSchema(asistenteDatabase)) {
+                System.out.println("[SQLite] Esquema v8 ya completado; se omiten las comprobaciones de migración.");
             } else {
-                System.out.println("[SQLite] Reparación de edades ya aplicada.");
-            }
-            System.out.println("[SQLite] Comprobando la migración de grupos por equipo v4->v5...");
-            int migratedAssignments = PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
-            if (migratedAssignments >= 0) {
-                System.out.println("[SQLite] Migración v4->v5 completada. Asignaciones conservadas: "
-                        + migratedAssignments + ".");
-            } else {
-                System.out.println("[SQLite] Los grupos por equipo ya están migrados.");
-            }
-            System.out.println("[SQLite] Comprobando la migración de asignaciones al jugador v5->v6...");
-            int migratedPlayerGroups = PlayerGroupAssignmentMigration.migrateIfRequired(asistenteDatabase);
-            if (migratedPlayerGroups >= 0) {
-                System.out.println("[SQLite] Migración v5->v6 completada. Asignaciones conservadas: "
-                        + migratedPlayerGroups + ".");
-            } else {
-                System.out.println("[SQLite] Las asignaciones de grupo ya están migradas.");
-            }
-            System.out.println("[SQLite] Comprobando la limpieza del esquema v6->v7...");
-            int removedLegacyObjects = AssistantGroupSchemaMigration.migrateIfRequired(asistenteDatabase);
-            if (removedLegacyObjects >= 0) {
-                System.out.println("[SQLite] Migración v6->v7 completada. Objetos legacy retirados: " + removedLegacyObjects + ".");
-            } else {
-                System.out.println("[SQLite] El esquema de grupos ya está limpio.");
-            }
-            System.out.println("[SQLite] Comprobando la migración de sumskills por grupo v7->v8...");
-            int migratedGroupSumskills = PlayerGroupSumskillsMigration.migrateIfRequired(asistenteDatabase);
-            if (migratedGroupSumskills >= 0) {
-                System.out.println("[SQLite] Migración v7->v8 completada. Grupos preparados: "
-                        + migratedGroupSumskills + ".");
-            } else {
-                System.out.println("[SQLite] Los sumskills por grupo ya están migrados.");
+                System.out.println("[SQLite] Aplicando comprobaciones/migraciones de esquema pendientes...");
+                TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
+                TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
+                PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
+                PlayerGroupAssignmentMigration.migrateIfRequired(asistenteDatabase);
+                AssistantGroupSchemaMigration.migrateIfRequired(asistenteDatabase);
+                PlayerGroupSumskillsMigration.migrateIfRequired(asistenteDatabase);
             }
         } else {
             System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
@@ -125,6 +96,27 @@ public final class SqlitePersistence {
         asistenteDatabase.initialize();
         factorxDatabase.initialize();
         activateConfiguredDatabases();
+    }
+
+    private static boolean isCurrentAsistenteSchema(SqliteDatabase database) throws SQLException {
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.Statement statement = connection.createStatement()) {
+            int version;
+            try (java.sql.ResultSet result = statement.executeQuery(
+                    "SELECT version FROM schema_version LIMIT 1")) {
+                if (!result.next()) return false;
+                version = result.getInt(1);
+            }
+            if (version != 8) return false;
+            try (java.sql.ResultSet result = statement.executeQuery(
+                    "SELECT schema_id FROM schema_identity LIMIT 1")) {
+                return result.next() && "sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills"
+                        .equals(result.getString(1));
+            }
+        } catch (SQLException e) {
+            // Missing or unreadable markers must never be treated as a completed migration.
+            throw e;
+        }
     }
 
     private static void configureDatabaseObjects(File asistenteRoot, File factorxDataRoot)
