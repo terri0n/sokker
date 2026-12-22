@@ -1683,6 +1683,21 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 	private static boolean jornada_actual_refresh_in_progress;
 
 	/**
+	 * Registra la jornada obtenida en una consulta real a /api/current.
+	 * Así, las actualizaciones iniciadas por un usuario también alimentan la
+	 * caché compartida que consulta el indicador del menú, sin depender de que
+	 * la tarea de refresco en segundo plano haya podido autenticarse.
+	 */
+	public static void registrar_jornada_actual_cacheada(Integer jornada) {
+		if (jornada == null) return;
+		synchronized (AsistenteBO.class) {
+			jornada_actual_cache = jornada;
+			jornada_actual_cache_timestamp = System.currentTimeMillis();
+			jornada_actual_retry_after = 0L;
+		}
+	}
+
+	/**
 	 * Devuelve inmediatamente la última jornada conocida y actualiza la caché
 	 * fuera de la petición web. La disponibilidad de Sokker nunca debe retrasar
 	 * la carga de la plantilla.
