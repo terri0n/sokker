@@ -118,10 +118,10 @@ public static List<String> obtener_logins_por_tid(int tid) throws IOException {
  * Changes only the login key of an existing account. All account data and
  * relations remain attached to the same user_id.
  */
-public static void renombrar_cuenta(String oldLogin, String newLogin, int tid,
+public static long renombrar_cuenta(String oldLogin, String newLogin, int tid,
         long expectedUpdatedAt) throws IOException {
     try {
-        user_dao().renameAccountLogin(oldLogin, newLogin, tid, expectedUpdatedAt);
+        return user_dao().renameAccountLogin(oldLogin, newLogin, tid, expectedUpdatedAt);
     } catch (java.sql.SQLException e) {
         throw new IOException("Error renaming account " + oldLogin + " to " + newLogin, e);
     }
