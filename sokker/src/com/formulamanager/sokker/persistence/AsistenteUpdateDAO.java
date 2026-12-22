@@ -36,22 +36,6 @@ public final class AsistenteUpdateDAO {
             Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
             Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
             int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
-    }
-
-    public void saveTyped(int tid,
-            Map<Integer, Integer> expectedTransferRounds,
-            Map<Integer, Integer> expectedTransferSellerTids,
-            Map<Integer, Integer> transferRounds,
-            Map<Integer, Integer> transferSellerTids,
-            Map<Integer, TeamPlayerRecord> expectedTypedCurrentPlayers,
-            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalPlayers,
-            Map<Integer, TeamPlayerRecord> expectedTypedCurrentJuniors,
-            Map<Integer, TeamPlayerRecord> expectedTypedHistoricalJuniors,
-            Map<Integer, TeamPlayerRecord> typedCurrentPlayers,
-            Map<Integer, TeamPlayerRecord> typedHistoricalPlayers,
-            Map<Integer, TeamPlayerRecord> typedCurrentJuniors,
-            Map<Integer, TeamPlayerRecord> typedHistoricalJuniors,
-            int lastUpdatedRound, UserDAO.SaveData user, long expectedUserUpdatedAt) throws SQLException {
         if (tid <= 0) throw new IllegalArgumentException("tid must be positive");
         if (user == null) throw new IllegalArgumentException("user save data is required");
         if (expectedTransferRounds == null || expectedTransferSellerTids == null
