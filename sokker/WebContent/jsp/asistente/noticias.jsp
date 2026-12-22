@@ -27,6 +27,12 @@
 	
 	<div class="login-news-content" style="text-align: justify; max-height: 300px; overflow: auto;">
 		<div class="bloque">
+			<span class="fecha peque">2026-12-19</span>
+			<b>Change of password in Sokker</b>
+			<p>As a reminder, when you change your password in your Sokker account, SA still doesn't know about your new password. Start your account with your old password and login to Sokker with your new password. From this moment, your SA account will be updated to the same as Sokker.</p>
+		</div>
+
+		<div class="bloque">
 			<span class="fecha peque">2026-12-16</span>
 			<b>Sokker Asistente Turbo!</b>
 			<p>Between other optimisations, Sokker Asistente has been successfully migrated from text files to a database, resulting in a significant performance improvement. Enjoy it!</p>
