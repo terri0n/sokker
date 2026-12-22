@@ -135,63 +135,61 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									}
 								}
 								
-								// Leo los jugadores y busco la versión anterior
-								List<Jugador> jugadores = AsistenteBO.leer_jugadores(tid, _usuario.getDef_equipo(), false, _usuario);
-								Jugador j_anterior;
-								if (jugadores.contains(j_nuevo)) {
-									j_anterior = jugadores.get(jugadores.indexOf(j_nuevo));
-								} else {
-									j_anterior = null;
-								}
-								
-								// Actualizo los valores de los jugadores NT para que se cree una nueva semana en caso de que cambien
-								if (tid < NtdbBO.MAX_ID_SELECCION && Util.invl(j_nuevo.getEn_venta()) == 0 && (Util.invl(condicion) != 0 || Util.invl(rapidez) != 0 || Util.invl(tecnica) != 0 || Util.invl(pases) != 0 || Util.invl(porteria) != 0 || Util.invl(defensa) != 0 || Util.invl(creacion) != 0 || Util.invl(anotacion) != 0)
-										|| pid == null) {	 // Jugador de prueba
-									// Solo actualizo la fecha si ha cambiado el valor de alguna habilidad
-									if (j_anterior == null || !rapidez.equals(j_anterior.getRapidez()) || !tecnica.equals(j_anterior.getTecnica()) || !pases.equals(j_anterior.getPases()) || !porteria.equals(j_anterior.getPorteria()) || !defensa.equals(j_anterior.getDefensa()) || !creacion.equals(j_anterior.getCreacion()) || !condicion.equals(j_anterior.getCondicion()) || !anotacion.equals(j_anterior.getAnotacion())) {
-										j_nuevo.setCondicion(condicion);
-										j_nuevo.setRapidez(rapidez);
-										j_nuevo.setTecnica(tecnica);
-										j_nuevo.setPases(pases);
-										j_nuevo.setPorteria(porteria);
-										j_nuevo.setDefensa(defensa);
-										j_nuevo.setCreacion(creacion);
-										j_nuevo.setAnotacion(anotacion);
-										j_nuevo.setActualizado(fiable);
-										j_nuevo.setFecha(new Date());
-									}
-								}
-								
-								// Repesca del histórico
-								List<Jugador> jugadores_historico = AsistenteBO.leer_jugadores(tid, _usuario.getDef_equipo(), true, _usuario);
-								if (jugadores_historico.contains(j_nuevo)) {
-									Jugador historico = jugadores_historico.get(jugadores_historico.indexOf(j_nuevo));
-									j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, historico);
-									jugadores_historico.remove(historico);
-								}
-								
-								// Actualizar actual
-								if (j_anterior != null) {
-									j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
-									jugadores.remove(j_anterior);
-								}
+                                // Load only the edited player. A manual edit must not
+                                // rebuild and replace the complete team/NT dataset.
+                                Jugador j_anterior = pid == null ? null
+                                        : AsistenteBO.leer_jugador_resumen(tid, _usuario.getDef_equipo(),
+                                                false, _usuario, pid);
 
-								// Editing notes, color or other local metadata is not a value refresh.
-								// Keep the value already stored until an explicit team update reads Sokker.
-								if (j_anterior != null) {
-									j_nuevo.setValor(j_anterior.getValor());
-								}
-								
-								// Estos valores los pongo tal cual me llegan. Los antiguos no me interesan
-								j_nuevo.setColor(color);
-								j_nuevo.setDestacar(destacar);
-								j_nuevo.setNotas(notas[0]);
-								
-								jugadores.add(j_nuevo);
-								
-								AsistenteBO.grabar_jugadores(jugadores, tid, jornada_actual, false);
-								AsistenteBO.grabar_jugadores(jugadores_historico, tid, jornada_actual, true);
-								jugadorGuardado[0] = true;
+                                // Update NT skills only when the submitted values actually differ.
+                                if (tid < NtdbBO.MAX_ID_SELECCION
+                                        && Util.invl(j_nuevo.getEn_venta()) == 0
+                                        && (Util.invl(condicion) != 0 || Util.invl(rapidez) != 0
+                                            || Util.invl(tecnica) != 0 || Util.invl(pases) != 0
+                                            || Util.invl(porteria) != 0 || Util.invl(defensa) != 0
+                                            || Util.invl(creacion) != 0 || Util.invl(anotacion) != 0)
+                                        || pid == null) {
+                                    if (j_anterior == null
+                                            || !java.util.Objects.equals(rapidez, j_anterior.getRapidez())
+                                            || !java.util.Objects.equals(tecnica, j_anterior.getTecnica())
+                                            || !java.util.Objects.equals(pases, j_anterior.getPases())
+                                            || !java.util.Objects.equals(porteria, j_anterior.getPorteria())
+                                            || !java.util.Objects.equals(defensa, j_anterior.getDefensa())
+                                            || !java.util.Objects.equals(creacion, j_anterior.getCreacion())
+                                            || !java.util.Objects.equals(condicion, j_anterior.getCondicion())
+                                            || !java.util.Objects.equals(anotacion, j_anterior.getAnotacion())) {
+                                        j_nuevo.setCondicion(condicion);
+                                        j_nuevo.setRapidez(rapidez);
+                                        j_nuevo.setTecnica(tecnica);
+                                        j_nuevo.setPases(pases);
+                                        j_nuevo.setPorteria(porteria);
+                                        j_nuevo.setDefensa(defensa);
+                                        j_nuevo.setCreacion(creacion);
+                                        j_nuevo.setAnotacion(anotacion);
+                                        j_nuevo.setActualizado(fiable);
+                                        j_nuevo.setFecha(new Date());
+                                    }
+                                }
+
+                                if (j_anterior != null) {
+                                    j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
+                                    // Editing local metadata must not refresh the market value.
+                                    j_nuevo.setValor(j_anterior.getValor());
+                                }
+
+                                j_nuevo.setColor(color);
+                                j_nuevo.setDestacar(destacar);
+                                j_nuevo.setNotas(notas[0]);
+
+                                if (pid != null && pid.intValue() > 0) {
+                                    AsistenteBO.grabar_jugador(j_nuevo, tid, jornada_actual, false);
+                                } else {
+                                    // Test players are the only PID 0 records and retain
+                                    // their dedicated persistence flow.
+                                    AsistenteBO.grabar_jugadores(
+                                            java.util.Collections.singletonList(j_nuevo), tid,
+                                            jornada_actual, false);
+                                }
 
 								// The group selector is submitted with this form; an omitted value
 								// means keep the existing assignment unchanged.
