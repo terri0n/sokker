@@ -411,6 +411,9 @@ public class NtdbBO {
 				Jugador antiguo = jugadores.get(jugadores.indexOf(j));
 				j = AsistenteBO.combinar_jugadores(j, antiguo);
 				jugadores.remove(antiguo);
+			} else {
+				DEMARCACION posicion = j.getDemarcacion_entrenamiento();
+				AsistenteBO.asignarGrupoInicial(j, posicion == null ? "OTRA" : posicion.name());
 			}
 			jugadores.add(j);
 
