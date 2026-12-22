@@ -10,7 +10,6 @@ import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 
@@ -21,10 +20,11 @@ public final class TeamPlayerRelationalHarness {
         SqliteDatabase database = new SqliteDatabase(new File(root, "asistente.db"), true);
         database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
+        int otherGroupId = defaultGroupId(database);
 
-        Jugador current = player(9201, 12345, "Current NTDB player", 20, 1500, user(12345, "club"));
+        Jugador current = player(9201, 12345, "Current NTDB player", 20, 1500, user(12345, "club"), otherGroupId);
         dao.saveRelational(14, "PLAYER", singleton(TeamPlayerRecord.fromEntity(current, 14, false)));
-        Jugador history = player(9202, 0, "Historical NTDB player", 19, 900, user(0, "unknown"));
+        Jugador history = player(9202, 0, "Historical NTDB player", 19, 900, user(0, "unknown"), otherGroupId);
         dao.saveRelational(14, "PLAYER_HISTORY", singleton(TeamPlayerRecord.fromEntity(history, 14, true)));
 
         TeamPlayerRecord loaded = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9201));
@@ -40,7 +40,7 @@ public final class TeamPlayerRelationalHarness {
         require(!dao.hasClubAccountForTid(14),
                 "An NTDB dataset ID was mistaken for a club account");
 
-        Jugador missingGroup = player(9204, 12345, "Missing group", 20, 1500, user(12345, "club"));
+        Jugador missingGroup = player(9204, 12345, "Missing group", 20, 1500, user(12345, "club"), otherGroupId);
         missingGroup.setGrupoId(null);
         boolean missingGroupRejected = false;
         try {
@@ -67,7 +67,7 @@ public final class TeamPlayerRelationalHarness {
                 account.executeUpdate();
             }
         }
-        Jugador lowIdClub = player(9203, 456, "Low-ID club account", 18, 700, user(456, "club456"));
+        Jugador lowIdClub = player(9203, 456, "Low-ID club account", 18, 700, user(456, "club456"), otherGroupId);
         dao.saveRelational(456, "PLAYER", singleton(TeamPlayerRecord.fromEntity(lowIdClub, 456, false)));
         require(dao.hasClubAccountForTid(456) && dao.listTeamIds().contains(Integer.valueOf(456)),
                 "A real low-ID club account was misclassified as an NTDB selection");
@@ -104,13 +104,23 @@ public final class TeamPlayerRelationalHarness {
         return result;
     }
 
+    private static int defaultGroupId(SqliteDatabase database) throws Exception {
+        try (Connection connection = database.openConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT group_id FROM player_group WHERE tid IS NULL AND code='OTRA'");
+             ResultSet result = query.executeQuery()) {
+            if (!result.next()) throw new SQLException("Default OTRA player group is missing");
+            return result.getInt(1);
+        }
+    }
+
     private static Usuario user(int tid, String login) {
         Usuario user = new Usuario(Integer.valueOf(tid), login);
         user.setLogin(login);
         return user;
     }
 
-    private static Jugador player(int pid, int tid, String name, int age, int value, Usuario owner) throws Exception {
+    private static Jugador player(int pid, int tid, String name, int age, int value, Usuario owner, int groupId) {
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
@@ -119,7 +129,7 @@ public final class TeamPlayerRelationalHarness {
         player.setValor(Integer.valueOf(value));
         player.setJornada(Integer.valueOf(1220));
         player.setUsuario(owner);
-        player.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
+        player.setGrupoId(Integer.valueOf(groupId));
         player.setActualizado(true);
         player.setPais(Integer.valueOf(56));
         player.setCondicion(Integer.valueOf(12));
