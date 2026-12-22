@@ -79,7 +79,9 @@ public final class NtBotUpdater {
             }
 
             Integer tid_jugador = obtener_tid(navegador, jugador.getPid());
-            if (tid_jugador != null) {
+            // NT datasets may contain players whose club is unknown (TID 0).
+            // Never query /api/team/0/owner or classify an unknown club as a bot.
+            if (tid_jugador != null && tid_jugador.intValue() > 0) {
                 tids.put(jugador.getPid(), tid_jugador);
                 bots.put(jugador.getPid(), es_bot(navegador, tid_jugador));
             }
@@ -103,7 +105,8 @@ public final class NtBotUpdater {
     static Integer obtener_tid(WebClient navegador, Integer pid)
             throws FailingHttpStatusCodeException, MalformedURLException, IOException {
         Object json = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
-        return JsonPath.read(json, "$.info.team.id");
+        Integer teamTid = JsonPath.read(json, "$.info.team.id");
+        return teamTid == null || teamTid.intValue() <= 0 ? null : teamTid;
     }
 
     static boolean es_bot(WebClient navegador, Integer tid)
