@@ -89,6 +89,7 @@ public class Registro extends SERVLET_ASISTENTE {
 						}
 
 						List<String> cuentas_equipo = UsuarioBO.obtener_logins_por_tid(tid);
+						long version_cuenta = 0L;
 						if (cuentas_equipo.isEmpty()) {
 							usuario = new Usuario(tid, null);
 							usuario.inicializar();
@@ -104,7 +105,7 @@ public class Registro extends SERVLET_ASISTENTE {
 							}
 							// The version captured before loading prevents a concurrent update
 							// from being overwritten by this account migration.
-							UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
+							version_cuenta = UsuarioBO.renombrar_cuenta(login_anterior, login, tid, version);
 							SERVLET_ASISTENTE._log_linea("_REGISTRO", "Renamed account " + login_anterior + " to " + login + " for team " + tid);
 						}
 
@@ -117,7 +118,8 @@ public class Registro extends SERVLET_ASISTENTE {
 				
 _log(request, "");
 
-						List<Jugador> jugadores_actualizados = AsistenteBO.actualizar_equipo(usuario, jornada_actual, getAjuste_edad(), true, navegador, navegador);
+						List<Jugador> jugadores_actualizados = AsistenteBO.actualizar_equipo(usuario, jornada_actual,
+								getAjuste_edad(), true, navegador, navegador, Long.valueOf(version_cuenta));
 						AsistenteDAO.obtener_datos_NT(navegador, usuario);
 					
 						request.getSession().setAttribute("usuario", usuario);
