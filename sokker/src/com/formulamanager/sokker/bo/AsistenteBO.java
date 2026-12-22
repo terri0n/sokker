@@ -278,7 +278,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
      */
     private static boolean cargar_historial_compartido_traspaso(Jugador jugador, Integer sellerTidPersistido,
             Map<Integer, Integer> jornadasEntradaVisitadas) throws IOException {
-        if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0) return false;
+        if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() < 0) return false;
         if (jugador.getJornada_traspaso() == null) {
             if (sellerTidPersistido != null || jugador.getUsuario2() != null || jugador.getUsuario2Login() != null) {
                 throw new IOException("El jugador " + jugador.getPid()
