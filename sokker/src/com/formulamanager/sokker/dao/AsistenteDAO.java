@@ -63,12 +63,26 @@ public class AsistenteDAO {
 	}
 
 
-	/** Fails at the Sokker boundary that supplied an invalid club TID. */
-	private static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source, Usuario usuario) throws IOException {
+	/**
+	 * Validates the player's real club. A roster query filtered by team is
+	 * authoritative membership evidence: some /api/player/{pid} responses
+	 * expose info.team.id=0 even though the player was returned by that club's
+	 * roster. In that one case, use the roster TID; never do this for an
+	 * arbitrary player lookup.
+	 */
+	private static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
+			Usuario usuario, Integer rosterTid) throws IOException {
 		if (playerTid == null || playerTid.intValue() <= 0) {
+			if (Integer.valueOf(0).equals(playerTid) && rosterTid != null && rosterTid.intValue() > 0) {
+				return rosterTid;
+			}
 			Integer accountTid = usuario == null ? null : usuario.getDef_tid();
 			throw new IOException("Invalid player club TID from " + source + ": PID=" + pid
 					+ ", TID=" + playerTid + ", account TID=" + accountTid);
+		}
+		if (rosterTid != null && rosterTid.intValue() > 0 && !rosterTid.equals(playerTid)) {
+			throw new IOException("Player club TID does not match requested roster from " + source
+					+ ": PID=" + pid + ", TID=" + playerTid + ", roster TID=" + rosterTid);
 		}
 		return playerTid;
 	}
@@ -81,13 +95,19 @@ public class AsistenteDAO {
 
 	// Leemos los datos de un jugador a partir de un JSON, tanto si viene de la página del jugador como de la del equipo
 	public static Jugador leer_jugador(Integer pid, boolean nt, int jornada_actual, boolean incrementar_edad, Usuario usuario, LinkedHashMap<String, Object> jugador) throws IOException {
+		return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, null);
+	}
+
+	private static Jugador leer_jugador(Integer pid, boolean nt, int jornada_actual,
+			boolean incrementar_edad, Usuario usuario, LinkedHashMap<String, Object> jugador,
+			Integer rosterTid) throws IOException {
 		String nombre = requiredString(jugador, "info.name.full");
 		// NOTA: el jueves de la jornada 0 el jugador todavía no ha cumplido años. Le sumamos un año
 		Integer edad = Integer.valueOf(requiredInteger(jugador, "info.characteristics.age").intValue() + (incrementar_edad ? 1 : 0));
 		// NOTA: con la api, el valor viene en la moneda del usuario. La guardamos en euros para compatibilizar los valores anteriores
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
 		Integer tid = requirePlayerClubTid(requiredInteger(jugador, "info.team.id"),
-				Integer.valueOf(pid), "/api/player/{pid} JSON info.team.id", usuario);
+				Integer.valueOf(pid), "/api/player/{pid} JSON info.team.id", usuario, rosterTid);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
@@ -161,6 +181,12 @@ public class AsistenteDAO {
 	}
 	
 	public static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual, boolean incrementar_edad, Usuario usuario, WebClient navegador) throws MalformedURLException, IOException {
+		return obtener_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, navegador, null);
+	}
+
+	private static Jugador obtener_jugador(Integer pid, boolean nt, int jornada_actual,
+			boolean incrementar_edad, Usuario usuario, WebClient navegador, Integer rosterTid)
+			throws MalformedURLException, IOException {
 		try {
 			Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player/" + pid);
 			LinkedHashMap<String, Object> jugador = JsonPath.read(pagina, "$");
@@ -169,7 +195,7 @@ public class AsistenteDAO {
 				return null;
 			}
 			
-			return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador);
+			return leer_jugador(pid, nt, jornada_actual, incrementar_edad, usuario, jugador, rosterTid);
 		} catch (SokkerApiHttp.HttpStatusException e) {
 			if (e.getStatusCode() == 404) {
 				// La API JSON usa el transporte HTTP propio, no la excepción de HtmlUnit.
@@ -312,7 +338,10 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 			
 			if (tid > NtdbBO.MAX_ID_SELECCION) {
 				// En equipos leemos cada jugador uno a uno porque desde aquí no podemos acceder al tipo de entrenamiento
-				j = obtener_jugador(id, false, jornada_actual, incrementar_edad, usuario, navegador);
+				// The filtered roster proves this player belongs to tid even if
+				// the individual endpoint reports info.team.id=0.
+				j = obtener_jugador(id, false, jornada_actual, incrementar_edad, usuario, navegador,
+						Integer.valueOf(tid));
 			} else {
 				j = leer_jugador(id, true, jornada_actual, incrementar_edad, usuario, jugador);
 			}
