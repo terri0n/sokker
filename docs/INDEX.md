@@ -16,7 +16,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 - Configuración y activación SQLite: `.../persistence/SqlitePersistence.java` (sin importaciones iniciales).
 - Identidad de jugadores y limpieza de duplicados: `.../persistence/TeamPlayerIdentityMigration.java` (migración in-place, sin copia).
 - Corrección de edades prematuras en jornada 1221: `.../persistence/TeamPlayerAgeRepair.java`.
-- Grupos de jugadores por equipo: `.../persistence/PlayerGroupTeamMigration.java` (v4 → v5) y `.../persistence/PlayerGroupAssignmentMigration.java` (v5 → v6).
+- Grupos de jugadores por equipo: migraciones versionadas explícitas en `.../persistence/PlayerGroupTeamMigration.java` (v4 → v5), `.../persistence/PlayerGroupAssignmentMigration.java` (v5 → v6), `.../persistence/AssistantGroupSchemaMigration.java` (v6 → v7) y `.../persistence/PlayerGroupSumskillsMigration.java` (v7 → v8). No se ejecutan durante el arranque normal: `SqlitePersistence.configure()` solo acepta y activa el esquema v8; las actualizaciones quedan reservadas a `SqlitePersistence.initialize()`.
 - Backups SQLite comprimidos y enviados por fragmentos en streaming: `.../persistence/SqliteBackupService.java` y `.../bo/AsistenteBO.java`; contrato y limitaciones en `sqlite-native-persistence.md`.
 - Jugadores, juveniles e históricos: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
 - Actualización atómica del equipo: `.../persistence/AsistenteUpdateDAO.java`.
