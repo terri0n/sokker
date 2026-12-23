@@ -238,7 +238,7 @@ public final class TeamPlayerDAO {
         }
         try (PreparedStatement collision = c.prepareStatement(
                 "SELECT 1 FROM team_player_relational WHERE tid=? AND pid=? " +
-                "AND record_type=? AND snapshot_round=0 LIMIT 1")) {
+                "AND record_type=? LIMIT 1")) {
             collision.setInt(1, tid);
             collision.setInt(2, pid);
             collision.setString(3, targetType);
