@@ -250,6 +250,11 @@ public final class TeamPlayerDAO {
                 }
             }
         }
+        // Older production schemas retain record_type in physical foreign keys.
+        // Defer those checks until all three related tables have been reclassified.
+        try (java.sql.Statement pragma = c.createStatement()) {
+            pragma.execute("PRAGMA defer_foreign_keys=ON");
+        }
         updateRecordType(c, "team_player_relational", tid, pid, existingType, targetType);
         updateRecordType(c, "team_player_snapshot", tid, pid, existingType, targetType);
         updateRecordType(c, "team_player_snapshot_extension", tid, pid, existingType, targetType);
