@@ -199,6 +199,63 @@ public final class TeamPlayerDAO {
         }
     }
 
+    /**
+     * Reclassifies a player only inside the same dataset. The three player-owned
+     * tables move together so every snapshot and extension remains attached to
+     * the same (tid,pid); club and NT records can never be combined by PID alone.
+     */
+    private static void reconcileIncomingPlayerRecordTypesWithinTransaction(Connection c, int tid,
+            String targetType, Map<Integer, TeamPlayerRecord> records) throws SQLException {
+        if (!"PLAYER".equals(targetType) && !"PLAYER_HISTORY".equals(targetType)) return;
+        if (records == null) throw new IllegalArgumentException("Player records are required");
+        for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getKey().intValue() != entry.getValue().pid
+                    || entry.getValue().datasetTid != tid) {
+                throw new IllegalArgumentException("Invalid player record for TID " + tid);
+            }
+            reconcileSinglePlayerRecordTypeWithinTransaction(c, tid, entry.getKey().intValue(), targetType);
+        }
+    }
+
+    private static void reconcileSinglePlayerRecordTypeWithinTransaction(Connection c, int tid,
+            int pid, String targetType) throws SQLException {
+        if (!"PLAYER".equals(targetType) && !"PLAYER_HISTORY".equals(targetType)) return;
+        String existingType = null;
+        try (PreparedStatement query = c.prepareStatement(
+                "SELECT record_type FROM team_player_relational " +
+                "WHERE tid=? AND pid=? AND snapshot_round=0")) {
+            query.setInt(1, tid);
+            query.setInt(2, pid);
+            try (ResultSet result = query.executeQuery()) {
+                if (result.next()) existingType = result.getString(1);
+            }
+        }
+        if (existingType == null || targetType.equals(existingType)) return;
+        boolean compatiblePair = ("PLAYER".equals(existingType) || "PLAYER_HISTORY".equals(existingType));
+        if (!compatiblePair) {
+            throw new SQLException("PID " + pid + " already exists as " + existingType
+                    + " for TID " + tid + "; player record types cannot be mixed");
+        }
+        try (PreparedStatement collision = c.prepareStatement(
+                "SELECT 1 FROM team_player_relational WHERE tid=? AND pid=? " +
+                "AND record_type=? AND snapshot_round=0 LIMIT 1")) {
+            collision.setInt(1, tid);
+            collision.setInt(2, pid);
+            collision.setString(3, targetType);
+            try (ResultSet result = collision.executeQuery()) {
+                if (result.next()) {
+                    throw new SQLException("Cannot move PID " + pid + " from " + existingType
+                            + " to " + targetType + " for TID " + tid
+                            + ": destination record already exists");
+                }
+            }
+        }
+        updateRecordType(c, "team_player_relational", tid, pid, existingType, targetType);
+        updateRecordType(c, "team_player_snapshot", tid, pid, existingType, targetType);
+        updateRecordType(c, "team_player_snapshot_extension", tid, pid, existingType, targetType);
+    }
+
     public Map<Integer,Integer> loadTransferRounds(int destinationTid) throws SQLException {
         if (destinationTid <= 0) throw new IllegalArgumentException("destination tid must be positive");
         Map<Integer,Integer> result = new LinkedHashMap<Integer,Integer>();
@@ -428,8 +485,6 @@ public final class TeamPlayerDAO {
                 "advanced_training=excluded.advanced_training,junior_level=excluded.junior_level,junior_weeks=excluded.junior_weeks";
         try (PreparedStatement core = c.prepareStatement(coreSql);
              PreparedStatement snapshot = c.prepareStatement(snapshotSql);
-             PreparedStatement existingType = c.prepareStatement(
-                     "SELECT record_type FROM team_player_relational WHERE tid=? AND pid=? AND snapshot_round=0");
              PreparedStatement find = c.prepareStatement(
                      "SELECT snapshot_index,round_no FROM team_player_snapshot " +
                      "WHERE tid=? AND pid=? AND record_type=? AND snapshot_round=0 AND round_no>=?");
@@ -559,6 +614,7 @@ public final class TeamPlayerDAO {
         try (Connection c = database.openConnection()) {
             c.setAutoCommit(false);
             try {
+                reconcileSinglePlayerRecordTypeWithinTransaction(c, tid, record.pid, recordType);
                 saveTrainingSnapshotsWithinTransaction(c, tid, recordType, single, lastUpdatedRound);
                 c.commit();
             } catch (SQLException | RuntimeException e) {
@@ -632,6 +688,7 @@ public final class TeamPlayerDAO {
             throw new IllegalArgumentException("Transfer provenance belongs to player datasets");
         }
         saveTransferProvenanceWithinTransaction(c, tid, transferRounds, sellerTids, true);
+        reconcileIncomingPlayerRecordTypesWithinTransaction(c, tid, recordType, records);
         saveRelationalWithinTransaction(c, tid, recordType, 0, records);
         if ("PLAYER".equals(recordType) && !deferTransferCleanup) {
             cleanupTransferProvenanceWithinTransaction(c, tid);
