@@ -25,10 +25,13 @@
 
 	<%
 List<Jugador> lista;
-if (grupoId != null) {
+List<Jugador> jugadores = (List<Jugador>) request.getAttribute("jugadores");
+if (session.getAttribute("juveniles") != null) {
+    // Juniors are displayed as one complete list; they are not assigned to player groups.
+    lista = jugadores == null ? new ArrayList<Jugador>() : new ArrayList<Jugador>(jugadores);
+} else if (grupoId != null) {
     Map<Integer, GrupoJugador> asignaciones = (Map<Integer, GrupoJugador>) request.getAttribute("asignaciones_grupos_jugadores");
     lista = new ArrayList<Jugador>();
-    List<Jugador> jugadores = (List<Jugador>) request.getAttribute("jugadores");
     if (jugadores != null) {
         for (Jugador jugador : jugadores) {
             GrupoJugador grupoAsignado = asignaciones == null ? null : asignaciones.get(Integer.valueOf(jugador.getPid()));
@@ -36,7 +39,7 @@ if (grupoId != null) {
         }
     }
 } else {
-    lista = AsistenteBO.filtrar_demarcacion((List<Jugador>)request.getAttribute("jugadores"), demarcacion);
+    lista = AsistenteBO.filtrar_demarcacion(jugadores, demarcacion);
 }
 request.setAttribute("lista", lista);
 %>
