@@ -82,6 +82,8 @@ Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots 
 - Los cambios entre actual e histórico solo corresponden a `PLAYER ↔ PLAYER_HISTORY` o `JUVENILE ↔ JUVENILE_HISTORY`.
 - El usuario ha establecido que cada PID se asocia a un único jugador; no crear históricos duplicados para un PID.
 - La identidad persistida de un jugador depende del dataset y del PID, nunca de un usuario de Sokker Asistente. Varios usuarios pueden enlazar el mismo equipo/selección y compartir sus registros. `Jugador.usuario` es contexto de ejecución para cálculos y presentación, no una relación de propiedad ni un requisito para insertar o guardar el jugador.
+- Cuando un jugador vuelve a un equipo/selección y existe como `PLAYER_HISTORY` en ese mismo dataset, se recupera ese histórico y se reclasifica como `PLAYER`. La coincidencia se busca exclusivamente por `(tid,pid)`; el mismo PID en otro TID (por ejemplo, club y NT) es otra identidad de persistencia y nunca se fusiona.
+- La reactivación mueve conjuntamente el registro principal, sus snapshots y sus extensiones de snapshot dentro de la transacción. Antes de reemplazar un conjunto completo, la capa de negocio fusiona la cadena histórica con el estado entrante, conserva las anotaciones del Asistente y no inventa jornadas para el intervalo pasado fuera del equipo. Las extensiones de documento son metadatos del conjunto, no del jugador, y no se trasladan por PID.
 
 ### Claves de snapshots
 
