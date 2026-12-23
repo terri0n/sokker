@@ -206,7 +206,7 @@ public final class TeamPlayerDAO {
      */
     private static void reconcileIncomingPlayerRecordTypesWithinTransaction(Connection c, int tid,
             String targetType, Map<Integer, TeamPlayerRecord> records) throws SQLException {
-        if (!"PLAYER".equals(targetType) && !"PLAYER_HISTORY".equals(targetType)) return;
+        if (!"PLAYER".equals(targetType)) return;
         if (records == null) throw new IllegalArgumentException("Player records are required");
         for (Map.Entry<Integer, TeamPlayerRecord> entry : records.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null
@@ -220,7 +220,7 @@ public final class TeamPlayerDAO {
 
     private static void reconcileSinglePlayerRecordTypeWithinTransaction(Connection c, int tid,
             int pid, String targetType) throws SQLException {
-        if (!"PLAYER".equals(targetType) && !"PLAYER_HISTORY".equals(targetType)) return;
+        if (!"PLAYER".equals(targetType)) return;
         String existingType = null;
         try (PreparedStatement query = c.prepareStatement(
                 "SELECT record_type FROM team_player_relational " +
@@ -232,8 +232,7 @@ public final class TeamPlayerDAO {
             }
         }
         if (existingType == null || targetType.equals(existingType)) return;
-        boolean compatiblePair = ("PLAYER".equals(existingType) || "PLAYER_HISTORY".equals(existingType));
-        if (!compatiblePair) {
+        if (!"PLAYER_HISTORY".equals(existingType)) {
             throw new SQLException("PID " + pid + " already exists as " + existingType
                     + " for TID " + tid + "; player record types cannot be mixed");
         }
