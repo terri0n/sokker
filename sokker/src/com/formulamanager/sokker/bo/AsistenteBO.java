@@ -857,6 +857,28 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		return records;
 	}
 
+    /**
+     * A returning player may reuse history only from this exact dataset TID.
+     * Merge the old chain and its Asistente annotations before the destination
+     * dataset is replaced; the DAO then changes record_type transactionally.
+     */
+    private static List<Jugador> recuperar_historico_del_mismo_dataset(
+            List<Jugador> jugadores, int tid) throws SQLException {
+        if (jugadores == null || jugadores.isEmpty()) return jugadores;
+        Map<Integer, TeamPlayerRecord> historical = team_player_dao().loadRelational(tid, "PLAYER_HISTORY");
+        if (historical.isEmpty()) return jugadores;
+        List<Jugador> result = new ArrayList<Jugador>(jugadores);
+        for (int i = 0; i < result.size(); i++) {
+            Jugador incoming = result.get(i);
+            if (incoming == null || incoming.getPid() == null) continue;
+            TeamPlayerRecord archived = historical.get(incoming.getPid());
+            if (archived == null) continue;
+            Jugador previous = archived.toEntity(incoming.getUsuario(), null);
+            result.set(i, combinar_jugadores(incoming, previous));
+        }
+        return result;
+    }
+
 
 
     /**
@@ -893,6 +915,14 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
         try {
             if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() < 0)
                 throw new IllegalArgumentException("A valid player PID is required");
+            if (!historico) {
+                TeamPlayerRecord archived = team_player_dao().loadRelationalPlayer(
+                        tid, "PLAYER_HISTORY", jugador.getPid().intValue());
+                if (archived != null) {
+                    Jugador previous = archived.toEntity(jugador.getUsuario(), null);
+                    jugador = combinar_jugadores(jugador, previous);
+                }
+            }
             boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
             TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid, ntdbDataset);
             team_player_dao().saveRelationalPlayer(tid,
@@ -909,12 +939,14 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
 		try {
-			for (Jugador jugador : jugadores) {
+            List<Jugador> playersToSave = historico ? jugadores
+                    : recuperar_historico_del_mismo_dataset(jugadores, tid);
+			for (Jugador jugador : playersToSave) {
 				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
 			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
-            Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(jugadores, tid, ntdbDataset);
+            Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(playersToSave, tid, ntdbDataset);
             team_player_dao().saveRelationalSnapshot(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", records, transferRounds, null);
 		} catch (SQLException e) {
@@ -929,12 +961,14 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		if (!TeamPlayerDAO.isNtdbSelectionId(selectionId))
 			throw new IOException("Identificador de selección NTDB inválido: " + selectionId);
 		try {
+            List<Jugador> playersToSave = historico ? jugadores
+                    : recuperar_historico_del_mismo_dataset(jugadores, selectionId);
 			if (team_player_dao().hasClubAccountForTid(selectionId))
 				throw new IOException("El identificador NTDB " + selectionId
 						+ " coincide con el TID de un club; se evita sobrescribir su plantilla");
 			team_player_dao().saveRelationalSnapshot(selectionId,
 					historico ? "PLAYER_HISTORY" : "PLAYER",
-					crear_registros_relacionales(jugadores, selectionId, true),
+					crear_registros_relacionales(playersToSave, selectionId, true),
 				new LinkedHashMap<Integer, Integer>(), null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores NTDB " + selectionId, e);
