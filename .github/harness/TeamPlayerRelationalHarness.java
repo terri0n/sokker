@@ -82,7 +82,7 @@ public final class TeamPlayerRelationalHarness {
         require(duplicateRejected,
                 "The same PID was accepted in current and historical datasets for one team");
 
-        verifyHistoryReactivation(dao, otherGroupId);
+        verifyHistoryReactivation(dao, database, otherGroupId);
 
         require(TeamPlayerDAO.isNtdbDocumentPath("14.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("14_historico.properties")
@@ -100,7 +100,7 @@ public final class TeamPlayerRelationalHarness {
         System.out.println("TeamPlayerRelationalHarness: OK");
     }
 
-    private static void verifyHistoryReactivation(TeamPlayerDAO dao, int groupId) throws Exception {
+    private static void verifyHistoryReactivation(TeamPlayerDAO dao, SqliteDatabase database, int groupId) throws Exception {
         int pid = 9205;
         TeamPlayerRecord ntHistory = TeamPlayerRecord.fromEntity(
                 player(pid, 0, "NT archived player", 19, 900, user(0, "nt"), groupId), 14, true);
@@ -112,8 +112,9 @@ public final class TeamPlayerRelationalHarness {
                 player(pid, 456, "Club archived player", 20, 950, user(456, "club456"), groupId), 456, false);
         dao.saveRelational(456, "PLAYER_HISTORY", singleton(clubHistory));
 
-        TeamPlayerRecord returning = TeamPlayerRecord.fromEntity(
-                player(pid, 0, "NT returning player", 19, 1000, user(0, "nt"), groupId), 14, true);
+        Jugador returningPlayer = player(pid, 0, "NT returning player", 19, 1000, user(0, "nt"), groupId);
+        returningPlayer.setJornada(Integer.valueOf(1222));
+        TeamPlayerRecord returning = TeamPlayerRecord.fromEntity(returningPlayer, 14, true);
         dao.saveRelationalPlayer(14, "PLAYER", returning, 1222);
 
         require(dao.loadRelationalPlayer(14, "PLAYER_HISTORY", pid) == null,
@@ -124,7 +125,7 @@ public final class TeamPlayerRelationalHarness {
         require(dao.loadRelationalPlayer(456, "PLAYER_HISTORY", pid) != null
                         && dao.loadRelationalPlayer(456, "PLAYER", pid) == null,
                 "Reactivating an NT player changed the same PID in a different club dataset");
-        try (Connection connection = daoDatabase(dao);
+        try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT value FROM team_player_snapshot_extension " +
                      "WHERE tid=14 AND pid=? AND record_type='PLAYER'")) {
@@ -141,6 +142,7 @@ public final class TeamPlayerRelationalHarness {
         bulkHistory.snapshots.get(0).extensions.add("bulk-history-extension");
         dao.saveRelational(14, "PLAYER_HISTORY", singleton(bulkHistory));
         Jugador incoming = player(bulkPid, 0, "NT bulk returning player", 19, 1010, user(0, "nt"), groupId);
+        incoming.setJornada(Integer.valueOf(1221));
         incoming.fusionar_historial_sin_rellenar(bulkHistory.toEntity(user(0, "nt"), null));
         dao.saveRelationalSnapshot(14, "PLAYER",
                 singleton(TeamPlayerRecord.fromEntity(incoming, 14, true)),
@@ -149,7 +151,7 @@ public final class TeamPlayerRelationalHarness {
         require(bulkCurrent != null && bulkCurrent.snapshots.size() == 2
                         && dao.loadRelationalPlayer(14, "PLAYER_HISTORY", bulkPid) == null,
                 "Bulk reactivation did not preserve the archived snapshot chain");
-        try (Connection connection = daoDatabase(dao);
+        try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT value FROM team_player_snapshot_extension " +
                      "WHERE tid=14 AND pid=? AND record_type='PLAYER'")) {
@@ -159,12 +161,6 @@ public final class TeamPlayerRelationalHarness {
                         "Bulk reactivation lost historical snapshot extensions");
             }
         }
-    }
-
-    private static Connection daoDatabase(TeamPlayerDAO dao) throws Exception {
-        java.lang.reflect.Field field = TeamPlayerDAO.class.getDeclaredField("database");
-        field.setAccessible(true);
-        return ((SqliteDatabase) field.get(dao)).openConnection();
     }
 
     private static Map<Integer, TeamPlayerRecord> singleton(TeamPlayerRecord record) {
