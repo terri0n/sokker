@@ -8,8 +8,9 @@ import java.util.Properties;
 
 /**
  * Owns the two independent persistence domains used by the application.
- * Startup configures database locations and applies versioned schema upgrades
- * and narrowly scoped data repairs. Legacy import is no longer part of the runtime.
+ * Startup only validates and activates the current schema. Versioned schema
+ * upgrades remain available through the explicit initialize() operation.
+ * Legacy import is no longer part of the runtime.
  */
 public final class SqlitePersistence {
     private static volatile SqlitePropertiesStore asistente;
@@ -24,9 +25,9 @@ public final class SqlitePersistence {
     private SqlitePersistence() {}
 
     /**
-     * Configures the two persistence roots. Existing Asistente databases receive
-     * supported schema upgrades and approved data repairs before they are exposed to the app.
-     * Initial schema creation is separate; no legacy files are imported.
+     * Configures and activates existing databases without running schema migrations
+     * or data repairs. The Asistente database must already have the current v8 schema.
+     * Schema upgrades are reserved for the explicit initialize() operation.
      */
     public static synchronized void configure(File asistenteDirectory, File factorxDirectory)
             throws IOException, SQLException {
@@ -44,25 +45,14 @@ public final class SqlitePersistence {
         System.out.println("[SQLite] Preparando las bases de datos...");
         configureDatabaseObjects(asistenteRoot, factorxDataRoot);
 
-        // Schema v8 is the completion marker for the ordered migration chain.
-        // Once its version and identity are present, the transactional migrations
-        // have already committed; avoid repeating their full structural/data checks
-        // on every normal Tomcat restart.
-        if (asistenteDatabaseFile.isFile()) {
-            if (isCurrentAsistenteSchema(asistenteDatabase)) {
-                System.out.println("[SQLite] Esquema v8 ya completado; se omiten las comprobaciones de migración.");
-            } else {
-                System.out.println("[SQLite] Aplicando comprobaciones/migraciones de esquema pendientes...");
-                TeamPlayerIdentityMigration.migrateIfRequired(asistenteDatabase);
-                TeamPlayerAgeRepairMigration.migrateIfRequired(asistenteDatabase);
-                PlayerGroupTeamMigration.migrateIfRequired(asistenteDatabase);
-                PlayerGroupAssignmentMigration.migrateIfRequired(asistenteDatabase);
-                AssistantGroupSchemaMigration.migrateIfRequired(asistenteDatabase);
-                PlayerGroupSumskillsMigration.migrateIfRequired(asistenteDatabase);
-            }
-        } else {
-            System.out.println("[SQLite] No existe una base de datos Asistente previa; se omiten migraciones de datos.");
+        if (!asistenteDatabaseFile.isFile()) {
+            throw new IOException("Asistente SQLite database does not exist: " + asistenteDatabaseFile);
         }
+        if (!isCurrentAsistenteSchema(asistenteDatabase)) {
+            throw new SQLException("Unsupported Asistente SQLite schema. "
+                    + "Startup migrations are disabled; upgrade the database explicitly to schema v8.");
+        }
+        System.out.println("[SQLite] Esquema v8 validado; no se ejecutan migraciones en el arranque.");
 
         System.out.println("[SQLite] Activando persistencia...");
         activateConfiguredDatabases();
