@@ -82,6 +82,8 @@ public final class TeamPlayerRelationalHarness {
         require(duplicateRejected,
                 "The same PID was accepted in current and historical datasets for one team");
 
+        verifyHistoryReactivation(dao, otherGroupId);
+
         require(TeamPlayerDAO.isNtdbDocumentPath("14.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("14_historico.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("414.properties")
@@ -96,6 +98,73 @@ public final class TeamPlayerRelationalHarness {
                     "Relational player database failed integrity_check");
         }
         System.out.println("TeamPlayerRelationalHarness: OK");
+    }
+
+    private static void verifyHistoryReactivation(TeamPlayerDAO dao, int groupId) throws Exception {
+        int pid = 9205;
+        TeamPlayerRecord ntHistory = TeamPlayerRecord.fromEntity(
+                player(pid, 0, "NT archived player", 19, 900, user(0, "nt"), groupId), 14, true);
+        ntHistory.snapshots.get(0).extensions.add("nt-history-extension");
+        dao.saveRelational(14, "PLAYER_HISTORY", singleton(ntHistory));
+
+        // The same PID may independently exist in a club dataset.
+        TeamPlayerRecord clubHistory = TeamPlayerRecord.fromEntity(
+                player(pid, 456, "Club archived player", 20, 950, user(456, "club456"), groupId), 456, false);
+        dao.saveRelational(456, "PLAYER_HISTORY", singleton(clubHistory));
+
+        TeamPlayerRecord returning = TeamPlayerRecord.fromEntity(
+                player(pid, 0, "NT returning player", 19, 1000, user(0, "nt"), groupId), 14, true);
+        dao.saveRelationalPlayer(14, "PLAYER", returning, 1222);
+
+        require(dao.loadRelationalPlayer(14, "PLAYER_HISTORY", pid) == null,
+                "The reactivated NT player remained in PLAYER_HISTORY");
+        TeamPlayerRecord currentNt = dao.loadRelationalPlayer(14, "PLAYER", pid);
+        require(currentNt != null && currentNt.snapshots.size() == 2,
+                "Reactivation did not retain the NT history snapshot and append the current snapshot");
+        require(dao.loadRelationalPlayer(456, "PLAYER_HISTORY", pid) != null
+                        && dao.loadRelationalPlayer(456, "PLAYER", pid) == null,
+                "Reactivating an NT player changed the same PID in a different club dataset");
+        try (Connection connection = daoDatabase(dao);
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT value FROM team_player_snapshot_extension " +
+                     "WHERE tid=14 AND pid=? AND record_type='PLAYER'")) {
+            query.setInt(1, pid);
+            try (ResultSet result = query.executeQuery()) {
+                require(result.next() && "nt-history-extension".equals(result.getString(1)),
+                        "Reactivation did not move snapshot extensions with the player");
+            }
+        }
+
+        int bulkPid = 9206;
+        TeamPlayerRecord bulkHistory = TeamPlayerRecord.fromEntity(
+                player(bulkPid, 0, "NT bulk archived player", 19, 910, user(0, "nt"), groupId), 14, true);
+        bulkHistory.snapshots.get(0).extensions.add("bulk-history-extension");
+        dao.saveRelational(14, "PLAYER_HISTORY", singleton(bulkHistory));
+        Jugador incoming = player(bulkPid, 0, "NT bulk returning player", 19, 1010, user(0, "nt"), groupId);
+        incoming.fusionar_historial_sin_rellenar(bulkHistory.toEntity(user(0, "nt"), null));
+        dao.saveRelationalSnapshot(14, "PLAYER",
+                singleton(TeamPlayerRecord.fromEntity(incoming, 14, true)),
+                java.util.Collections.<Integer, Integer>emptyMap(), null);
+        TeamPlayerRecord bulkCurrent = dao.loadRelationalPlayer(14, "PLAYER", bulkPid);
+        require(bulkCurrent != null && bulkCurrent.snapshots.size() == 2
+                        && dao.loadRelationalPlayer(14, "PLAYER_HISTORY", bulkPid) == null,
+                "Bulk reactivation did not preserve the archived snapshot chain");
+        try (Connection connection = daoDatabase(dao);
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT value FROM team_player_snapshot_extension " +
+                     "WHERE tid=14 AND pid=? AND record_type='PLAYER'")) {
+            query.setInt(1, bulkPid);
+            try (ResultSet result = query.executeQuery()) {
+                require(result.next() && "bulk-history-extension".equals(result.getString(1)),
+                        "Bulk reactivation lost historical snapshot extensions");
+            }
+        }
+    }
+
+    private static Connection daoDatabase(TeamPlayerDAO dao) throws Exception {
+        java.lang.reflect.Field field = TeamPlayerDAO.class.getDeclaredField("database");
+        field.setAccessible(true);
+        return ((SqliteDatabase) field.get(dao)).openConnection();
     }
 
     private static Map<Integer, TeamPlayerRecord> singleton(TeamPlayerRecord record) {
