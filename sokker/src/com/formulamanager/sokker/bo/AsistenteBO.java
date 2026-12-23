@@ -863,7 +863,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
      * dataset is replaced; the DAO then changes record_type transactionally.
      */
     private static List<Jugador> recuperar_historico_del_mismo_dataset(
-            List<Jugador> jugadores, int tid) throws SQLException {
+            List<Jugador> jugadores, int tid) throws SQLException, IOException {
         if (jugadores == null || jugadores.isEmpty()) return jugadores;
         Map<Integer, TeamPlayerRecord> historical = team_player_dao().loadRelational(tid, "PLAYER_HISTORY");
         if (historical.isEmpty()) return jugadores;
