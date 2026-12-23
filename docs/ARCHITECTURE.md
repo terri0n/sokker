@@ -54,8 +54,8 @@ Los DAOs tradicionales y los DAOs SQLite no son intercambiables sin revisar el f
 Ver [DATABASE.md](DATABASE.md) para inventario y modelo de datos.
 
 Puntos de entrada:
-- `SqlitePersistence.configure()`: configura y activa bases existentes.
-- `SqlitePersistence.initialize()`: inicialización explícita de esquemas.
+- `SqlitePersistence.configure()`: valida el esquema v8 existente y activa las bases; no ejecuta migraciones ni reparaciones.
+- `SqlitePersistence.initialize()`: operación explícita de inicialización/actualización de esquemas; no forma parte del arranque normal.
 - `AsistenteUpdateDAO.saveTyped()`: guardado atómico de los conjuntos del equipo.
 - `TeamPlayerDAO`: persistencia tipada de jugadores/juveniles e históricos.
 - `UserDAO`: usuarios, cuentas y configuración.
@@ -64,7 +64,7 @@ La regla de autorización previa para cualquier cambio de BD está en [WORKING_R
 
 ### Arranque de SQLite
 
-El listener de Tomcat no ejecuta las migraciones ni las reparaciones de datos en el hilo de despliegue. Delega la inicialización de `SqlitePersistence.configure()` en `auxiliares/ApplicationTaskManager.java` (`ApplicationTaskManager`) y, solo cuando termina correctamente, programa las tareas diarias para las 08:00 de la hora local del servidor. El gestor mantiene un ejecutor acotado para trabajos en segundo plano y un planificador independiente; también recibe las actualizaciones de bots y la actualización de la caché de `/api/current`. No se deben crear hilos de aplicación directamente: los trabajos deben registrarse en este gestor para que el cierre pueda rechazarlos, interrumpirlos y esperar su terminación.
+El listener de Tomcat delega la inicialización de `SqlitePersistence.configure()` en `auxiliares/ApplicationTaskManager.java` (`ApplicationTaskManager`). `configure()` únicamente valida que la BD Asistente ya tenga el esquema v8 y activa las bases: no ejecuta migraciones ni reparaciones de datos. Si el esquema no es v8, el arranque falla de forma segura y requiere una actualización explícita fuera del arranque. Las migraciones permanecen en `SqlitePersistence.initialize()`, operación explícita que no se invoca desde el listener. Solo cuando la activación termina correctamente se programan las tareas diarias para las 08:00 de la hora local del servidor. El gestor mantiene un ejecutor acotado para trabajos en segundo plano y un planificador independiente; también recibe las actualizaciones de bots y la actualización de la caché de `/api/current`. No se deben crear hilos de aplicación directamente: los trabajos deben registrarse en este gestor para que el cierre pueda rechazarlos, interrumpirlos y esperar su terminación.
 
 `SqliteStartupFilter` devuelve HTTP 503 mientras SQLite no esté activado; durante la inicialización muestra una página que se actualiza automáticamente. Si la inicialización falla, las peticiones permanecen bloqueadas y el error queda registrado en el log de Tomcat. Al descargar el contexto, el gestor detiene primero el planificador y los trabajos activos. Solo cuando todos terminan se limpian las referencias de persistencia y se desregistra el driver JDBC de SQLite. `SqliteDatabase` registra el driver de forma idempotente para permitir una nueva inicialización en el mismo classloader. Las peticiones HTTP de Sokker tienen un timeout para limitar cuánto puede prolongarse una tarea durante el apagado.
 
