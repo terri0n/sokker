@@ -874,7 +874,9 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
             TeamPlayerRecord archived = historical.get(incoming.getPid());
             if (archived == null) continue;
             Jugador previous = archived.toEntity(incoming.getUsuario(), null);
-            result.set(i, combinar_jugadores(incoming, previous));
+            copiar_configuracion_personal_jugador(incoming, previous);
+            incoming.fusionar_historial_sin_rellenar(previous);
+            result.set(i, incoming);
         }
         return result;
     }
@@ -920,7 +922,8 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
                         tid, "PLAYER_HISTORY", jugador.getPid().intValue());
                 if (archived != null) {
                     Jugador previous = archived.toEntity(jugador.getUsuario(), null);
-                    jugador = combinar_jugadores(jugador, previous);
+                    copiar_configuracion_personal_jugador(jugador, previous);
+                    jugador.fusionar_historial_sin_rellenar(previous);
                 }
             }
             boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
