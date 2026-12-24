@@ -16,6 +16,18 @@ public final class JugadorPersistenceContractHarness {
         require(Integer.valueOf(42).equals(current.getJornada_traspaso()),
                 "Transfer boundary did not round-trip");
 
+        com.formulamanager.sokker.entity.Usuario playerOwner =
+                new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(501), "PlayerOwner");
+        Jugador clubless = new Jugador(Integer.valueOf(9401), "Clubless", Integer.valueOf(20),
+                Integer.valueOf(1000), null, playerOwner);
+        clubless.setPais(Integer.valueOf(56));
+        clubless.setJornada(Integer.valueOf(1220));
+        List<String> serializedClubless = Arrays.asList(clubless.serializar(true).split(",", -1));
+        Jugador restoredClubless = new Jugador(Integer.valueOf(9401), serializedClubless, true,
+                null, null, playerOwner, null, null);
+        require(restoredClubless.getTid() == null,
+                "A missing player TID must survive legacy serialization and parsing");
+
         Jugador formerOwner = new Jugador();
         formerOwner.setUsuario2Login("former-account");
         require("former-account".equals(formerOwner.getUsuario2Login()),
