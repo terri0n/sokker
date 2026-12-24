@@ -68,11 +68,10 @@ public class AsistenteDAO {
 	 * Sokker's club TID when supplied, but do not require it: player datasets
 	 * remain valid when the current club is unknown.
 	 *
-	 * allowUnknownClubTid is retained for source compatibility; an absent/zero
-	 * player club TID is valid regardless of dataset type.
+	 * An absent/zero player club TID is valid regardless of dataset type.
 	 */
 	static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
-			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid, boolean fallbackOnly) throws IOException {
+			Usuario usuario, Integer rosterTid, boolean fallbackOnly) throws IOException {
 		if (rosterTid != null && rosterTid.intValue() > 0
 				&& (!fallbackOnly || playerTid == null || playerTid.intValue() <= 0)) {
 			return rosterTid;
@@ -106,7 +105,7 @@ public class AsistenteDAO {
 		Integer value = usuario.convertir_euros(requiredInteger(jugador, "info.value.value"));
 		if (pid == null || pid.intValue() <= 0) throw new IOException("Invalid requested player PID: " + pid);
 		Integer tid = requirePlayerClubTid(JSONUtil.getInteger(jugador, "info.team.id"),
-				pid, "/api/player/{pid} JSON info.team.id", usuario, rosterTid, nt, fallbackOnly);
+				pid, "/api/player/{pid} JSON info.team.id", usuario, rosterTid, fallbackOnly);
 		
 		Jugador j = new Jugador(pid, nombre, edad, value, tid, usuario);
 
