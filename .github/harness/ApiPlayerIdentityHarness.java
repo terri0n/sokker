@@ -7,7 +7,7 @@ import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 
 public final class ApiPlayerIdentityHarness {
-    private PlayerIdentityHarness() {}
+    private ApiPlayerIdentityHarness() {}
 
     public static void main(String[] args) throws Exception {
         rosterTidMustOverridePlayerPayload();
@@ -15,6 +15,7 @@ public final class ApiPlayerIdentityHarness {
         formerRosterTidIsOnlyAFallback();
         requestedPidMustOverridePayloadId();
         missingClubTidOutsideNtMustBeOptional();
+        negativeClubTidMustRemainInvalid();
     }
 
     private static void rosterTidMustOverridePlayerPayload() throws IOException {
@@ -88,6 +89,16 @@ public final class ApiPlayerIdentityHarness {
                 "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false);
         require(Integer.valueOf(0).equals(unknown),
                 "An unknown player club TID must be accepted outside NT datasets too");
+    }
+
+    private static void negativeClubTidMustRemainInvalid() {
+        try {
+            AsistenteDAO.requirePlayerClubTid(Integer.valueOf(-1), Integer.valueOf(40445726),
+                    "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false);
+            throw new AssertionError("A negative player club TID must remain invalid");
+        } catch (IOException expected) {
+            // Negative IDs are malformed; only null and zero represent unknown.
+        }
     }
 
     private static void require(boolean condition, String message) {
