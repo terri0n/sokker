@@ -1342,7 +1342,7 @@ request.setAttribute("j", new Jugador());
 					</div>
 					
 					<div class="boton grande" id="boton_notas" onclick="notas_click($(this))">
-						<span class="material-icons md-32 blanco" style="opacity: 0.8;">chat_bubble_outline</span>
+						<span class="material-icons md-32" style="opacity: 0.8;">chat_bubble_outline</span>
 						<div class="peque">
 							<fmt:message key="common.notes" />
 						</div>
