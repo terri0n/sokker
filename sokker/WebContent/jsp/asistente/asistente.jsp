@@ -621,7 +621,7 @@
 				url: "${pageContext.request.contextPath}/servlet/guardar_notas?" + encodeURI($('#editar_notas').find('textarea').val())
 			}).done(function(resp) {
 				$('#editar_notas').slideUp('fast');
-				$('#boton_notas .material-icons').text($('#editar_notas').find('textarea').val().trim().length > 0 ? 'chat_bubble' : 'chat_bubble_outline');
+				$('#boton_notas .material-icons').text('chat_bubble_outline');
 			});
 		}
 
@@ -1342,7 +1342,7 @@ request.setAttribute("j", new Jugador());
 					</div>
 					
 					<div class="boton grande" id="boton_notas" onclick="notas_click($(this))">
-						<span class="material-icons md-32 blanco" style="opacity: 0.8;"><c:out value="${empty sessionScope.usuario.notas ? 'chat_bubble_outline' : 'chat_bubble'}" /></span>
+						<span class="material-icons md-32 blanco" style="opacity: 0.8;">chat_bubble_outline</span>
 						<div class="peque">
 							<fmt:message key="common.notes" />
 						</div>
