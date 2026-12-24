@@ -50,10 +50,11 @@ public final class SokkerTrainerMapping {
                             + "', percent='" + rawPercent + "')");
                 }
 
-                // The JSON Skill schema numbers ordinary values 1..17. The historical
-                // Asistente model/XML uses 0..16, so convert that representation
-                // explicitly; Sokker also emits (0, 0) for an absolute-zero skill.
-                values[i] = toLegacySkillLevel(skillValue.intValue());
+                // The API's value is already the actual training-skill level. Preserve
+                // values 1..16; the legacy model cannot represent API level 17,
+                // so cap that exceptional value at its maximum. Sokker also emits
+                // (0, 0) for an absolute-zero skill.
+                values[i] = toLegacyTrainingSkillLevel(skillValue.intValue());
                 percentSum += percent.intValue();
             }
 
@@ -111,6 +112,18 @@ public final class SokkerTrainerMapping {
         // Sokker does not document a reliable correspondence between
         // value and percent. Validate each field's range independently.
         return true;
+    }
+
+    private static int toLegacyTrainingSkillLevel(int apiValue) throws IOException {
+        // /api/trainer already reports the actual training-skill level (1..17).
+        // The legacy model is capped at 16, so preserve levels 1..16 and
+        // saturate the exceptional API value 17 at the legacy maximum.
+        int legacyValue = Math.min(apiValue, LEGACY_MAX_SKILL_VALUE);
+        if (legacyValue < 0) {
+            throw new IOException("Invalid /api/trainer response: skill value " + apiValue
+                    + " cannot be represented in the legacy 0-16 scale");
+        }
+        return legacyValue;
     }
 
     private static int toLegacySkillLevel(int apiValue) throws IOException {
