@@ -209,9 +209,9 @@
 			}
 		}
 
-		// Restaura la posición de la ventana después de insertar el entrenamiento.
-		// La altura de las tablas cambia al llegar el HTML y no debe desplazar
-		// visualmente al usuario lejos del jugador que acaba de desplegar.
+		// Restaura la posición capturada antes de modificar el DOM.
+		// No se debe volver a leer el scroll en los callbacks AJAX: el navegador
+		// puede haberlo desplazado ya como consecuencia del cambio de altura.
 		function restaurar_scroll_entrenamiento(scrollTop, scrollLeft) {
 			window.requestAnimationFrame(function() {
 				window.scrollTo(scrollLeft, scrollTop);
@@ -219,48 +219,51 @@
 		}
 
 		function desplegar_click(pid, recalcular) {
-			var posicionScrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
-			var posicionScrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
+			var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+			var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 			var span = $('#span' + pid);
-			var desplegar = span.html() == '▶';
-			span.html(desplegar ? '▼' : '▶');
+			var desplegar = span.text() == '▶';
+			span.text(desplegar ? '▼' : '▶');
 
 			var tbody = $('#tbody' + pid);
 			if (desplegar && tbody.attr('data-loaded') != 'true') {
 				if (!tbody.data('loading')) {
 					tbody.data('loading', true);
-					tbody.empty().append($('<tr>').append($('<td colspan="100" style="padding: 8px; color: #666;">').text('Cargando entrenamiento…'))).show();
+					tbody.empty().append(
+						$('<tr>').append(
+							$('<td colspan="100" style="padding: 8px; color: #666;">').text('Loading training...')
+						)
+					).show();
+
 					$.ajax({
-						url: "${pageContext.request.contextPath}/servlet/entrenamiento?pid=" + encodeURIComponent(pid),
-						dataType: "html",
+						url: "\${pageContext.request.contextPath}/servlet/entrenamiento?pid=" + encodeURIComponent(pid),
+						dataType: 'html',
 						timeout: 30000
 					}).done(function(html) {
-						// HTTP 200 with an empty body (or an HTML error page) is not a
-						// successful expansion. Do not cache it as loaded: allow retry.
+						// Do not cache an empty response or an HTML error page.
 						if (typeof html !== 'string' || !/<tr(?:\s|>)/i.test(html)) {
-							var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
-							var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
-							tbody.attr('data-loaded', 'false').empty()
-								.append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
-								.text('The server returned no training rows for player (PID ' + pid + ').')))
-								.show();
-							if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
-							restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
+							tbody.attr('data-loaded', 'false').empty().append(
+								$('<tr>').append(
+									$('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">')
+										.text('The server returned no training rows for player (PID ' + pid + ').')
+								)
+							);
+							if (span.text() == '▼') span.text('▶');
 							console.error('Empty training response for PID ' + pid);
-							return;
+						} else {
+							tbody.html(html).attr('data-loaded', 'true');
 						}
-						var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
-						var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
-						tbody.html(html).attr('data-loaded', 'true');
-						if ($('#span' + pid).html() == '▼') tbody.show();
+
+						// The user may have collapsed this player while the request
+						// was pending. Keep the loaded rows hidden in that case.
+						tbody.toggle(span.text() == '▼');
 						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 					}).fail(function(xhr, status) {
 						if (xhr.status == 401) {
-							location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
+							location.href = "\${pageContext.request.contextPath}/asistente?mensaje=session_expired";
 							return;
 						}
-						var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
-						var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
+
 						var mensaje = xhr.responseText ? $.trim(xhr.responseText) : '';
 						if (status == 'timeout') {
 							mensaje = 'Training failed to load after 30 seconds. You can try again.';
@@ -269,8 +272,14 @@
 						} else {
 							mensaje = 'Could not load training: ' + mensaje;
 						}
-						tbody.attr('data-loaded', 'false').empty().append($('<tr>').append($('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje))).show();
-						if ($('#span' + pid).html() == '▼') $('#span' + pid).html('▶');
+
+						tbody.attr('data-loaded', 'false').empty().append(
+							$('<tr>').append(
+								$('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje)
+							)
+						);
+						if (span.text() == '▼') span.text('▶');
+						tbody.hide();
 						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 						console.error('Training expansion failed for PID ' + pid, xhr.status, status, xhr.responseText);
 					}).always(function() {
@@ -282,16 +291,15 @@
 			}
 
 			var hayDesplegados = $('span[id^=span]').filter(function() {
-				return $(this).html() == '▼';
+				return $(this).text() == '▼';
 			}).length > 0;
 			if (!hayDesplegados && $('tbody[id^=tbody]:visible').length == 0) {
-			    desplegar_menu_click();
+				desplegar_menu_click();
 			} else {
 				$('.noentr').hide();
 				$('#menu').hide();
 				$('#desplegar_menu').show();
 			}
-			restaurar_scroll_entrenamiento(posicionScrollTop, posicionScrollLeft);
 		}
 
 		function desplegar_menu_click() {
