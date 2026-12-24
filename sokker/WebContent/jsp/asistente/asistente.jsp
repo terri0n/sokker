@@ -1357,7 +1357,7 @@ request.setAttribute("j", new Jugador());
 
 					<c:if test="${empty sessionScope.juveniles}">
 						<div class="boton grande" onclick="acciones_click($(this))">
-							<span class="material-icons md-24 borde-cuadrado" style="display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; vertical-align: top; margin-bottom: 5px;">check</span>
+							<span class="material-icons md-24 borde-cuadrado" style="display: inline-block; width: 29px; height: 29px; line-height: 29px; text-align: center; vertical-align: top; position: relative; top: 2px; margin-bottom: 5px;">check</span>
 							<div class="peque">
 								<fmt:message key="menu.actions" />
 							</div>
