@@ -21,7 +21,7 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 - Jugadores, juveniles e históricos: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
 - Actualización atómica del equipo: `.../persistence/AsistenteUpdateDAO.java`.
 - Usuarios/cuentas: `.../persistence/UserDAO.java`, `UserAccountCodec.java`.
-- Entrenamiento: `.../persistence/UserTrainingRoundCodec.java`.
+- Entrenamiento: `.../persistence/UserTrainingRoundCodec.java`; corrección histórica de niveles de entrenadores, de una sola ejecución por cuenta: `.../persistence/TrainerHistoryRepair.java`.
 - Scouts: `.../persistence/UserScoutDAO.java`.
 - Backups: `.../persistence/SqliteBackupService.java`.
 - Factor X: `.../persistence/FactorxDAO.java`.
