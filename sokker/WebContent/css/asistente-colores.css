@@ -170,7 +170,6 @@
   background: #539bcd;
 }
 
-
 /* El login utiliza las mismas bandas suaves que el fondo de las noticias. */
 .page-login .login-logo-shell {
   background: #539bcd;
@@ -351,7 +350,6 @@
   color: #164f78 !important;
 }
 
-
 /* Cabeceras de tabla y filas conservan bandas graduadas, no planos aislados. */
 .page-assistant .fondo_tabla thead th,
 .page-assistant .fondo_tabla tfoot th,
@@ -459,7 +457,6 @@ body.page-assistant {
   background-color: #d8e9f6;
 }
 
-
 /* El separador es una fila independiente: el espacio queda fuera de la
    cabecera y no aumenta su padding ni desplaza su contenido. */
 .page-assistant #jugadores thead.separador-grupo::before {
@@ -474,7 +471,6 @@ body.page-assistant {
   color: #ff0000 !important;
   -webkit-text-fill-color: #ff0000 !important;
 }
-
 
 /* Ajustes finales del asistente: el selector anterior del logo tenía
    menos especificidad que la regla histórica del primer menú. */
@@ -589,7 +585,6 @@ body.page-assistant {
   font-weight: 700;
 }
 
-
 /* Las noticias del login alternan dos tonos claros, como en el diseño original.
    Se aplica a todos los bloques div directos, incluido el último fin_bloque.
    Esta regla prevalece sobre el fondo común definido para .login-news .bloque. */
@@ -602,7 +597,6 @@ body.page-assistant {
   color: #263746;
 }
 
-
 /* Las habilidades parten de la paleta azul original y se oscurecen ligeramente
    respecto al resto de las celdas. Esta hoja se carga después de asistente.css. */
 .page-assistant #jugadores tr.par td.habilidad {
@@ -611,7 +605,6 @@ body.page-assistant {
 .page-assistant #jugadores tr.impar td.habilidad {
   background-color: #c8deef;
 }
-
 
 /* El icono de proyección es un botón, pero conserva su color rosa propio.
    Esta hoja se carga después de asistente.css y debe prevalecer sobre
@@ -622,18 +615,3 @@ body.page-assistant {
   -webkit-text-fill-color: #f8bbd0 !important;
 }
 
-/* Los botones del menú lateral usan un único primer plano azul oscuro,
-   coherente con la paleta de cabeceras y enlaces del asistente. */
-.page-assistant #menu .boton,
-.page-assistant #menu button,
-.page-assistant #menu input[type="button"],
-.page-assistant #menu input[type="submit"] {
-  color: #173e5b !important;
-}
-
-/* Los accesos del menú de jugadores usan iconos con colores inline en el JSP.
-   Unificamos también esos iconos: la regla sobre .boton no podía sobrescribirlos. */
-.page-assistant #menu .fin_bloque.doble .boton.grande .material-icons {
-  color: #173e5b !important;
-  -webkit-text-fill-color: #173e5b !important;
-}
