@@ -35,6 +35,16 @@ public final class TeamPlayerRelationalHarness {
         require(old != null && old.datasetTid == 14 && old.tid == 0
                         && Integer.valueOf(0).equals(old.toEntity(null, null).getTid()),
                 "Unknown (zero) actual club TID was not preserved");
+
+        Jugador missingClub = player(9207, 0, "Missing club TID", 20, 1000, user(0, "nt"), otherGroupId);
+        missingClub.setTid(null);
+        dao.saveRelational(14, "PLAYER", singleton(TeamPlayerRecord.fromEntity(missingClub, 14)));
+        TeamPlayerRecord missingClubRecord = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9207));
+        require(missingClubRecord != null && missingClubRecord.datasetTid == 14
+                        && missingClubRecord.tid == 0
+                        && Integer.valueOf(0).equals(missingClubRecord.toEntity(null, null).getTid()),
+                "A player without a club TID must persist as unknown without changing dataset ownership");
+
         require(!dao.listTeamIds().contains(Integer.valueOf(14)),
                 "An NTDB selection dataset was exposed as a club team ID");
         require(!dao.hasClubAccountForTid(14),
