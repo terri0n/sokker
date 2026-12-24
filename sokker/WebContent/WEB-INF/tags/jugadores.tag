@@ -231,7 +231,7 @@ request.setAttribute("lista", lista);
 					<td nowrap class="nt negrita nojuv" style="color: green"><c:out value="${j.actualizado ? '&#10004;' : ''}" escapeXml="false" /></td>
 					<td class="nojuv acciones-jugador" style="white-space: nowrap;"><%--
 					--%><c:if test="${empty j.notas}">
-							<span class="material-icons borde vertical" style="opacity: 0.5;">chat_bubble</span><%--
+							<span class="material-icons blanco borde vertical" style="opacity: 0.5;">chat_bubble</span><%--
 					--%></c:if><%--
 					--%><c:if test="${not empty j.notas}">
 							<span class="material-icons borde vertical" style="opacity: 0.5;" title="${j.notas}">message</span><%--
