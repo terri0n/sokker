@@ -90,8 +90,8 @@ public final class TrainerMappingHarness {
         require(SokkerTrainerMapping.buildXml(response(null, 50, 9)).contains("<job>4</job>"),
                 "Nullable trainer assignment must map to the ignored legacy role");
 
-        // 56% corresponds to aggregate level 8.96, so the legacy
-        // skillCoach field must contain the lower integer level 8.
+        // 56% corresponds to aggregate level 8.96. Combined with API
+        // coach.value=9, the midpoint rounds to legacy level 9.
         Object boundaryResponse = response("first", 56, 9);
         setAllSkillPercents(boundaryResponse, 56);
         String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
