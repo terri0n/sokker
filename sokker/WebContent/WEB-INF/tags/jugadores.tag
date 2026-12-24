@@ -174,7 +174,7 @@ request.setAttribute("lista", lista);
 				<td>${j.total_semanas}</td>
 				<td>${j.nivel - j.nivel_inicial}</td>
 <%-- 				<c:if test="${not empty sessionScope.admin}"> --%>
-					<td class="nohist"><span title="<fmt:message key="common.edit" />" class="material-icons boton" style="color: darkblue;" onclick="editar_juvenil_click($(this), ${j.pid}, '${j.nombre}', '${j.getNiveles(null)}')">edit</span></td>
+					<td class="nohist"><span title="<fmt:message key="common.edit" />" class="material-icons boton" onclick="editar_juvenil_click($(this), ${j.pid}, '${j.nombre}', '${j.getNiveles(null)}')">edit</span></td>
 <%-- 				</c:if> --%>
 			</c:if>
 			<c:if test="${empty sessionScope.juveniles}">
@@ -231,19 +231,19 @@ request.setAttribute("lista", lista);
 					<td nowrap class="nt negrita nojuv" style="color: green"><c:out value="${j.actualizado ? '&#10004;' : ''}" escapeXml="false" /></td>
 					<td class="nojuv acciones-jugador" style="white-space: nowrap;"><%--
 					--%><c:if test="${empty j.notas}">
-							<span class="material-icons blanco borde vertical" style="opacity: 0.5;">chat_bubble</span><%--
+							<span class="material-icons borde vertical" style="opacity: 0.5;">chat_bubble</span><%--
 					--%></c:if><%--
 					--%><c:if test="${not empty j.notas}">
-							<span class="material-icons blanco borde vertical" style="opacity: 0.5;" title="${j.notas}">message</span><%--
+							<span class="material-icons borde vertical" style="opacity: 0.5;" title="${j.notas}">message</span><%--
 					--%></c:if><%--
 	
 					--%><span class="material-icons boton nohist vertical" title="<fmt:message key="common.edit" />" style="color: darkblue;" onclick="editar_click($(this), ${j.pid})">edit</span><%--
 						
-					--%><span class="material-icons borde-morado boton vertical" style="color: #f8bbd0;" title="<fmt:message key="players.project_skills" />" onclick="proyectar_jugador_click($(this), ${j.edad}, ${j.jornadaProyeccion}, '${j.condicion}', '${j.rapidez}', '${j.tecnica}', '${j.pases}', '${j.porteria}', '${j.defensa}', '${j.creacion}', '${j.anotacion}', '<fmt:formatNumber value="${j.talento_medio}" minFractionDigits="${sessionScope.usuario.numero_decimales}" maxFractionDigits="${sessionScope.usuario.numero_decimales}" />')">calculate</span><%--
+					--%><span class="material-icons borde-morado boton vertical" title="<fmt:message key="players.project_skills" />" onclick="proyectar_jugador_click($(this), ${j.edad}, ${j.jornadaProyeccion}, '${j.condicion}', '${j.rapidez}', '${j.tecnica}', '${j.pases}', '${j.porteria}', '${j.defensa}', '${j.creacion}', '${j.anotacion}', '<fmt:formatNumber value="${j.talento_medio}" minFractionDigits="${sessionScope.usuario.numero_decimales}" maxFractionDigits="${sessionScope.usuario.numero_decimales}" />')">calculate</span><%--
 	
 					--%><span class="material-icons boton vertical" title="<fmt:message key="menu.export" />" onclick="exportar_jugador_click($(this), ${j.pid});">code</span><%--
 	
-					--%><c:if test="${j.pid <= 0 || sessionScope.usuario.def_tid < MAX_ID_SELECCION}"><span class="material-icons boton gris vertical" title="<fmt:message key="common.remove" />" onclick="if (confirm('<fmt:message key="players.remove_player"><fmt:param value="${j.nombre}"/></fmt:message>')) location.href='${pageContext.request.contextPath}/asistente/borrar_jugadores?pids=${j.pid},';">delete</span></c:if><%--
+					--%><c:if test="${j.pid <= 0 || sessionScope.usuario.def_tid < MAX_ID_SELECCION}"><span class="material-icons boton vertical" title="<fmt:message key="common.remove" />" onclick="if (confirm('<fmt:message key="players.remove_player"><fmt:param value="${j.nombre}"/></fmt:message>')) location.href='${pageContext.request.contextPath}/asistente/borrar_jugadores?pids=${j.pid},';">delete</span></c:if><%--
 					
 					--%><%-- El editor se solicita bajo demanda al abrirlo. --%><%--
 						
