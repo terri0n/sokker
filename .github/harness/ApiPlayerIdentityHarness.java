@@ -78,6 +78,12 @@ public final class ApiPlayerIdentityHarness {
                 "The requested /api/player/{pid} PID must be the persisted player identity");
         require(Integer.valueOf(0).equals(player.getTid()),
                 "The unknown NT club TID must not be replaced by the NT dataset TID");
+
+        info.remove("team");
+        Jugador withoutClub = AsistenteDAO.leer_jugador(Integer.valueOf(40445726), false, 1200,
+                false, account, root);
+        require(withoutClub.getTid() == null,
+                "A player payload without info.team.id must still be parsed successfully");
     }
 
     private static void missingClubTidOutsideNtMustBeOptional() throws IOException {
