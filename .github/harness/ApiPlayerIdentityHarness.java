@@ -14,7 +14,7 @@ public final class ApiPlayerIdentityHarness {
         unknownNtClubTidMustRemainZero();
         formerRosterTidIsOnlyAFallback();
         requestedPidMustOverridePayloadId();
-        missingClubTidOutsideNtMustFail();
+        missingClubTidOutsideNtMustBeOptional();
     }
 
     private static void rosterTidMustOverridePlayerPayload() throws IOException {
@@ -79,14 +79,15 @@ public final class ApiPlayerIdentityHarness {
                 "The unknown NT club TID must not be replaced by the NT dataset TID");
     }
 
-    private static void missingClubTidOutsideNtMustFail() {
-        try {
-            AsistenteDAO.requirePlayerClubTid(null, Integer.valueOf(40445726),
-                    "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false, false);
-            throw new AssertionError("A missing club TID outside an NT dataset must be rejected");
-        } catch (IOException expected) {
-            // Expected: missing is different from an explicit NT team.id=0.
-        }
+    private static void missingClubTidOutsideNtMustBeOptional() throws IOException {
+        Integer missing = AsistenteDAO.requirePlayerClubTid(null, Integer.valueOf(40445726),
+                "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false, false);
+        require(missing == null, "A missing player club TID must remain optional outside NT datasets");
+
+        Integer unknown = AsistenteDAO.requirePlayerClubTid(Integer.valueOf(0), Integer.valueOf(40445726),
+                "/api/player/{pid}", new Usuario(Integer.valueOf(18639), "Test club"), null, false, false);
+        require(Integer.valueOf(0).equals(unknown),
+                "An unknown player club TID must be accepted outside NT datasets too");
     }
 
     private static void require(boolean condition, String message) {
