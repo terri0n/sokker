@@ -1367,7 +1367,7 @@ request.setAttribute("j", new Jugador());
 
 					<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
 						<div class="boton grande" onclick="skmail_click($(this))">
-							<span class="material-icons md-32 blanco borde-negro" style="opacity: 0.8;">email</span>
+							<span class="material-icons md-32 borde-negro" style="opacity: 0.8;">email</span>
 							<div class="peque">
 								<fmt:message key="common.skmail" />
 							</div>
