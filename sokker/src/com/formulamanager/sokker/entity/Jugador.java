@@ -395,7 +395,8 @@ public class Jugador implements Comparable<Jugador> {
 	
 			if (primero) {
 				this.nombre = valores.get(i++);
-				tid = Integer.valueOf(valores.get(i++));
+				String playerTid = valores.get(i++);
+				tid = playerTid == null || playerTid.trim().isEmpty() ? null : Integer.valueOf(playerTid);
 				this.demarcacion = valores.get(i++).equals("") ? null : DEMARCACION_ASISTENTE.valueOf(valores.get(i-1));
 				pais = Integer.valueOf(valores.get(i++));
                 String fechaLegacy = valores.get(i++);
@@ -669,7 +670,7 @@ public class Jugador implements Comparable<Jugador> {
 		List<String> valores = new ArrayList<String>();
 		if (primero) {
 			valores.add(nombre);
-			valores.add(tid+"");
+			valores.add(Util.nvl(tid));
 			valores.add(demarcacion == null ? "" : demarcacion.name());
 			valores.add(pais+"");
 			valores.add(Util.dateTimeToString(fecha));
