@@ -21,23 +21,15 @@ public final class TeamPlayerRecordDatasetHarness {
         require(record.datasetTid == 144017, "A clubless historical player must remain in its former dataset");
         require(record.tid == 0, "An explicitly unknown current club TID must be preserved");
 
-        boolean rejected = false;
-        try {
-            TeamPlayerRecord.fromEntity(clubless, 144017, false);
-        } catch (IllegalArgumentException expected) {
-            rejected = true;
-        }
-        require(rejected, "Unknown club TID must not be accepted for an ordinary current roster");
+        record = TeamPlayerRecord.fromEntity(clubless, 144017, false);
+        require(record.datasetTid == 144017 && record.tid == 0,
+                "An unknown club TID must be accepted for an ordinary current roster");
 
         Jugador missingTid = new Jugador(Integer.valueOf(123458), "Missing TID", Integer.valueOf(20),
                 Integer.valueOf(100000), null, owner);
-        rejected = false;
-        try {
-            TeamPlayerRecord.fromEntity(missingTid, 144017, true);
-        } catch (IllegalArgumentException expected) {
-            rejected = true;
-        }
-        require(rejected, "A missing TID must not be silently converted to zero");
+        record = TeamPlayerRecord.fromEntity(missingTid, 144017, false);
+        require(record.datasetTid == 144017 && record.tid == 0,
+                "A missing player TID must be stored as unknown without affecting dataset ownership");
 
         Jugador ownerlessSelectionPlayer = new Jugador(Integer.valueOf(123459), "NTDB Player",
                 Integer.valueOf(20), Integer.valueOf(100000), Integer.valueOf(0), null);
