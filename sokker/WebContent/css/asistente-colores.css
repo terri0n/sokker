@@ -621,3 +621,12 @@ body.page-assistant {
   color: #f8bbd0 !important;
   -webkit-text-fill-color: #f8bbd0 !important;
 }
+
+/* Los botones del menú lateral usan un único primer plano azul oscuro,
+   coherente con la paleta de cabeceras y enlaces del asistente. */
+.page-assistant #menu .boton,
+.page-assistant #menu button,
+.page-assistant #menu input[type="button"],
+.page-assistant #menu input[type="submit"] {
+  color: #173e5b !important;
+}
