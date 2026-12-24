@@ -624,30 +624,23 @@ tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 	box-shadow: 0px 0px 0px 2px #164f78;
 }
 
-/* Icono de Acciones compuesto únicamente por glifos Material Icons.
- * La cuadrícula superpone el marco y la marca sin dibujar trazos con CSS. */
+/* Icono de Acciones: mismo glifo y tamaño que los demás iconos del menú.
+ * El marco es Material Icon; la marca se superpone como texto, sin alterar
+ * las dimensiones ni la línea base del icono. */
 .actions-menu-icon {
-	display: inline-grid;
-	grid-template: 1fr / 1fr;
-	place-items: center;
-	box-sizing: border-box;
-	width: 32px;
-	height: 32px;
-	line-height: 1;
-	vertical-align: top;
+	position: relative;
 	color: #164f78;
 }
-.actions-menu-icon > .material-icons {
-	grid-area: 1 / 1;
-	display: block;
-	line-height: 1;
+.actions-menu-icon::after {
+	content: "✓";
+	position: absolute;
+	left: 6px;
+	top: -1px;
+	font-family: Arial, sans-serif;
+	font-size: 23px;
+	font-weight: 700;
+	line-height: 32px;
 	color: inherit;
-}
-.actions-menu-icon-frame {
-	font-size: 30px;
-}
-.actions-menu-icon-check {
-	font-size: 18px;
 }
 .help {
 	margin: 5px;
