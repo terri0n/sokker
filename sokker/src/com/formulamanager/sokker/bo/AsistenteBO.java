@@ -1602,9 +1602,13 @@ if (nuevo.getLesion() > 0) {
 
 		// Actualizamos jornada, país, nombre del equipo y tipo de entrenamiento
 		int jornada_anterior = _usuario.getDef_jornada();
+		boolean repararHistoricoEntrenadores = tid > NtdbBO.MAX_ID_SELECCION
+				&& jornada_anterior == jornada_actual;
 		EquipoBO.obtener_datos_equipo(_usuario, jornada_anterior, jornada_actual, navegadorXML);
 		
-		// Actualizamos entrenadores
+		// Actualizamos entrenadores desde Sokker. La jornada actual conserva los
+		// niveles reales de la API; la reparación se aplica al histórico anterior
+		// al preparar el guardado atómico, y solo si ya estábamos en esta jornada.
 		AsistenteBO.leer_entrenadores(_usuario, jornada_anterior, navegadorXML);
 
 		Map<Integer, TeamPlayerRecord> typedCurrentJuniors;
@@ -1695,7 +1699,7 @@ if (nuevo.getLesion() > 0) {
 			UserDAO.SaveData userData;
 			_usuario.setDef_jornada(jornada_actual);
 			try {
-				userData = UsuarioBO.preparar_guardado(_usuario);
+				userData = UsuarioBO.preparar_guardado(_usuario, repararHistoricoEntrenadores, jornada_actual);
 			} finally {
 				_usuario.setDef_jornada(jornada_anterior);
 			}
