@@ -2107,8 +2107,11 @@ public class Jugador implements Comparable<Jugador> {
 
 	public String getStr_bbcode() {
 		try {
+			String club = Util.getTexto(usuario.getLocale(), "common.club") + ": "
+					+ (tid != null && tid.intValue() > 0 ? "[tid=" + tid + "]" + equipo + "[/tid]"
+							: (equipo == null ? "" : equipo));
 			return "[b][pid=" + pid + "]" + nombre + "[/pid][/b], " + Util.getTexto(usuario.getLocale(), "skills.age").toLowerCase() + ": [b]" + edad + "[/b]\n" +
-					Util.getTexto(usuario.getLocale(), "common.club") + ": [tid=" + tid + "]" + equipo + "[/tid], " + Util.getTexto(usuario.getLocale(), "common.country").toLowerCase() + ": [url=country/ID_country/" + pais + "]" + NtdbBO.paises[pais - 1] + "[/url]\n" +
+					club + ", " + Util.getTexto(usuario.getLocale(), "common.country").toLowerCase() + ": [url=country/ID_country/" + pais + "]" + NtdbBO.paises[pais - 1] + "[/url]\n" +
 					Util.getTexto(usuario.getLocale(), "skills.value").toLowerCase() + ": " + getValor_bbcode() + ", " + Util.getTexto(usuario.getLocale(), "skills.wage").toLowerCase() + ": [money=" + usuario.getCountryID() + "]" + getSalario_pais() + "[/money]\n" +
 					getHabilidad_bbcode(forma, null/*original == null ? null : original.forma*/, "form", false) + " " + Util.getTexto(usuario.getLocale(), "skills.form").toLowerCase() + ", " +
 					getHabilidad_bbcode(disciplina_tactica, null/*original == null ? null : original.disciplina_tactica*/, "tactical_discipline", false) + " " + Util.getTexto(usuario.getLocale(), "skills.tactical_discipline").toLowerCase() + "\n" +
