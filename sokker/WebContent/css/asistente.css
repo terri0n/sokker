@@ -623,6 +623,35 @@ tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 .borde-cuadrado {
 	box-shadow: 0px 0px 0px 2px #164f78;
 }
+
+/* Icono de Acciones: conserva el glifo check y dibuja el marco cuadrado
+ * como parte del mismo contenedor que los iconos de 32px del menú. */
+.actions-menu-icon {
+	position: relative;
+	display: inline-block;
+	box-sizing: border-box;
+	width: 32px;
+	height: 32px;
+	line-height: 32px;
+	text-align: center;
+	vertical-align: top;
+	color: #164f78;
+}
+.actions-menu-icon::before {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border: 2px solid currentColor;
+	box-sizing: border-box;
+}
+.actions-menu-icon > .material-icons {
+	position: relative;
+	display: inline-block;
+	font-size: 22px;
+	line-height: 32px;
+	vertical-align: top;
+	color: inherit;
+}
 .help {
 	margin: 5px;
 }
