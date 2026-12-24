@@ -273,7 +273,7 @@ public class NtdbBO {
 			url = new URL("https://ntdb.sokker.cz/redir.php");
 			
 			parametros = "teamname=" + j.getEquipo()
-			+ "&tid=" + j.getTid()
+			+ (j.getTid() == null || j.getTid().intValue() <= 0 ? "" : "&tid=" + j.getTid())
 			+ "&playername=" + j.getNombre()
 			+ "&countryid=" + j.getPais()
 			+ "&pid=" + j.getPid()
@@ -296,7 +296,7 @@ public class NtdbBO {
 			;
 		} else {
 			parametros = "teamname=" + usuario.getEquipo()
-				+ "&tid=" + j.getTid()
+				+ (j.getTid() == null || j.getTid().intValue() <= 0 ? "" : "&tid=" + j.getTid())
 				+ "&playername=" + j.getNombre()
 				+ "&countryid=" + j.getPais()
 				+ "&pid=" + j.getPid()
