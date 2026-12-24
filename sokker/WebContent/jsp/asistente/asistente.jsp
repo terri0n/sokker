@@ -231,7 +231,7 @@
 					tbody.data('loading', true);
 					tbody.empty().append(
 						$('<tr>').append(
-							$('<td colspan="100" style="padding: 8px; color: #666;">').text('Loading training...')
+							$('<td colspan="100" style="padding: 8px; color: #666;">').text('Cargando entrenamiento…')
 						)
 					).show();
 
