@@ -22,12 +22,9 @@ public final class TrainerHistoryRepair {
 
         for (int i = 0; i < result.coachSkills.length; i++) {
             Integer value = result.coachSkills[i];
-            if (value != null) {
-                int corrected = Math.min(16, value.intValue() + 1);
-                if (corrected != value.intValue()) {
-                    result.coachSkills[i] = Integer.valueOf(corrected);
-                    changed = true;
-                }
+            if (value != null && value.intValue() >= 0 && value.intValue() < 16) {
+                result.coachSkills[i] = Integer.valueOf(value.intValue() + 1);
+                changed = true;
             }
         }
 
@@ -73,7 +70,7 @@ public final class TrainerHistoryRepair {
         try {
             BigDecimal value = new BigDecimal(raw.trim());
             // Zero represents the absence of assistants/junior trainer.
-            if (value.signum() <= 0) return raw;
+            if (value.signum() <= 0 || value.compareTo(maximum) >= 0) return raw;
             BigDecimal corrected = value.add(ONE).min(maximum);
             return corrected.toString();
         } catch (NumberFormatException e) {
@@ -105,8 +102,12 @@ public final class TrainerHistoryRepair {
             String number = token.substring(start, end);
             try {
                 int value = Integer.parseInt(number);
-                int corrected = Math.min(16, value + 1);
-                String replacement = corrected < 0 ? number : Integer.toString(corrected);
+                if (value < 0 || value >= 16) {
+                    result.append(token);
+                    continue;
+                }
+                int corrected = value + 1;
+                String replacement = Integer.toString(corrected);
                 int signOffset = number.startsWith("+") ? 1 : 0;
                 int originalDigits = number.length() - signOffset;
                 while (replacement.length() < originalDigits) replacement = "0" + replacement;
