@@ -248,7 +248,6 @@
 										.text('The server returned no training rows for player (PID ' + pid + ').')
 								)
 							);
-							if (span.text() == '▼') span.text('▶');
 							console.error('Empty training response for PID ' + pid);
 						} else {
 							tbody.html(html).attr('data-loaded', 'true');
@@ -278,13 +277,14 @@
 								$('<td colspan="100" class="error_entrenamiento" style="color: #b00020; font-weight: bold; padding: 8px;">').text(mensaje)
 							)
 						);
-						if (span.text() == '▼') span.text('▶');
-						tbody.hide();
+						tbody.toggle(span.text() == '▼');
 						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 						console.error('Training expansion failed for PID ' + pid, xhr.status, status, xhr.responseText);
 					}).always(function() {
 						tbody.removeData('loading');
 					});
+				} else {
+					tbody.show();
 				}
 			} else {
 				tbody.toggle(desplegar);
