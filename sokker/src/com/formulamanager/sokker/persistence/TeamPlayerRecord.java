@@ -73,7 +73,7 @@ public final class TeamPlayerRecord {
     }
 
     public final int pid;
-    /** Actual Sokker club TID carried by the player payload; zero is allowed when an NT dataset has no club TID. */
+    /** Optional actual Sokker club TID; zero represents an unknown club in the relational record. */
     public final int tid;
     /** Dataset key: a club TID for club rosters, or a country/selection ID for NTDB. */
     public final int datasetTid;
@@ -181,29 +181,19 @@ public final class TeamPlayerRecord {
                 updated.fieldPlayer, merged);
     }
 
-    public static TeamPlayerRecord fromEntity(Jugador player) {
-        if (player == null || player.getTid() == null) {
-            throw new IllegalArgumentException("A persisted player requires a TID");
-        }
-        return fromEntity(player, player.getTid().intValue(), false);
-    }
-
     /**
-     * A player belongs to a dataset, not to an Asistente account. Usuario is
-     * optional runtime context used by some calculations and UI operations;
-     * it is never a persistence prerequisite.
+     * A player belongs to a dataset, not to an Asistente account or necessarily
+     * to a currently known Sokker club. The dataset ID is explicit; player.getTid()
+     * is optional metadata and is stored as zero when unknown.
      */
-    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid,
-            boolean allowUnknownClubTid) {
+    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid) {
         if (player == null) {
             throw new IllegalArgumentException("A persisted player is required");
         }
         if (player.getPid() == null || player.getPid().intValue() < 0
                 || datasetTid <= 0
-                || (player.getTid() == null && !allowUnknownClubTid)
-                || (player.getTid() != null && player.getTid().intValue() < 0)
-                || (player.getTid() != null && player.getTid().intValue() == 0 && !allowUnknownClubTid)) {
-            throw new IllegalArgumentException("A persisted player requires a valid PID and dataset ID; club TID must be positive unless unknown club TIDs are allowed");
+                || (player.getTid() != null && player.getTid().intValue() < 0)) {
+            throw new IllegalArgumentException("A persisted player requires a valid PID and dataset ID");
         }
         boolean junior = player instanceof Juvenil;
         List<Snapshot> snapshots = new ArrayList<Snapshot>();
@@ -221,6 +211,12 @@ public final class TeamPlayerRecord {
                 player.getSalario(), player.getAltura(), player.getPeso(), player.getIMC(),
                 player.getTalento(), player.isDestacar(), player.getColor(), player.getUsuario2Login(),
                 player.isBot(), player.getEdicion(), junior && ((Juvenil) player).isJugador_campo(), snapshots);
+    }
+
+    /** @deprecated The club TID is optional for every dataset; use the two-argument overload. */
+    @Deprecated
+    public static TeamPlayerRecord fromEntity(Jugador player, int datasetTid, boolean allowUnknownClubTid) {
+        return fromEntity(player, datasetTid);
     }
 
     public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
