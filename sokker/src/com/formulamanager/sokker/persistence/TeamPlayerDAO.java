@@ -1206,7 +1206,7 @@ public final class TeamPlayerDAO {
                             throw new SQLException("Typed player record has the wrong model type for PID " + pid);
                         Integer playerTid = getInteger(r, 23);
                         TeamPlayerRecord record = new TeamPlayerRecord(pid,
-                                playerTid == null ? tid : playerTid.intValue(), tid, juniorRecord,
+                                playerTid == null ? 0 : playerTid.intValue(), tid, juniorRecord,
                                 r.getString(3), getInteger(r, 24), getInteger(r, 4), date, r.getInt(6) != 0,
                                 getInteger(r, 7), getInteger(r, 8), getInteger(r, 9), getInteger(r, 10),
                                 r.getString(11), getInteger(r, 12), getInteger(r, 13), getInteger(r, 14),
