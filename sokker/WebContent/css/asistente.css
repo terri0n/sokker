@@ -765,11 +765,7 @@ body.page-selection {
 	margin-bottom: 13px;
 }
 
-/* El borde del icono de cálculo se conserva; el color lo hereda del botón. */
-.page-assistant .borde-morado {
-	text-shadow: -2px 0 #c2185b, 0 2px #c2185b, 2px 0 #c2185b, 0 -2px #c2185b,
-		-2px -2px #c2185b, 2px 2px #c2185b, 2px -2px #c2185b, -2px 2px #c2185b !important;
-}
+
 
 /* Los saltos HTML entre bloques añadían una segunda separación vertical. */
 .page-assistant #menu > br {
