@@ -630,3 +630,10 @@ body.page-assistant {
 .page-assistant #menu input[type="submit"] {
   color: #173e5b !important;
 }
+
+/* Los accesos del menú de jugadores usan iconos con colores inline en el JSP.
+   Unificamos también esos iconos: la regla sobre .boton no podía sobrescribirlos. */
+.page-assistant #menu .fin_bloque.doble .boton.grande .material-icons {
+  color: #173e5b !important;
+  -webkit-text-fill-color: #173e5b !important;
+}
