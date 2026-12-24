@@ -77,7 +77,7 @@
 	<link rel="icon" href="favicon.ico" type="image/x-icon" />
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/desplegable.css">
 	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente.css?35">
-	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?22">
+	<link rel="stylesheet" type="text/css" href="${pageContext.request.contextPath}/css/asistente-colores.css?23">
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta http-equiv=”Content-Language” content=”${sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language}”/>
 	<c:if test="${pageContext.request.serverName != 'localhost'}">
@@ -1286,7 +1286,7 @@ request.setAttribute("j", new Jugador());
 				<div class="fin_bloque doble">
 					<c:if test="${sessionScope.usuario.def_tid > MAX_ID_SELECCION}">
 						<div class="boton grande" onclick="location.href='${pageContext.request.contextPath}/asistente/cambiar_vista?juveniles=${1 - sessionScope.juveniles}'">
-							<span class="material-icons md-32" style="color: ${empty sessionScope.juveniles ? 'black' : 'brown'}"><c:out value="${empty sessionScope.juveniles ? 'school' : 'directions_run'}" /></span>
+							<span class="material-icons md-32"><c:out value="${empty sessionScope.juveniles ? 'school' : 'directions_run'}" /></span>
 							<div class="peque">
 								<c:if test="${empty sessionScope.juveniles}">
 									<fmt:message key="common.juniors" />
@@ -1300,7 +1300,7 @@ request.setAttribute("j", new Jugador());
 					
 					<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
 						<div class="boton grande" onclick="nuevo_jugador_click($(this));">
-							<span class="material-icons md-32" style="color: brown">directions_run</span>
+							<span class="material-icons md-32">directions_run</span>
 							<div class="peque">
 								<fmt:message key="menu.new_player" />
 							</div>
@@ -1309,7 +1309,7 @@ request.setAttribute("j", new Jugador());
 					
 					<c:if test="${sessionScope.usuario.def_tid > MAX_ID_SELECCION}">
 						<div class="boton grande" onclick="nuevo_jugador_click($(this));">
-							<span class="material-icons md-32" style="color: gray">biotech</span>
+							<span class="material-icons md-32">biotech</span>
 							<div class="peque">
 								<fmt:message key="menu.test_player" />
 							</div>
@@ -1329,28 +1329,28 @@ request.setAttribute("j", new Jugador());
 					</div>
 
 					<div class="boton grande" onclick="filtros_click($(this));">
-						<span class="material-icons md-32" style="color: green">filter_alt</span>
+						<span class="material-icons md-32">filter_alt</span>
 						<div class="peque">
 							<fmt:message key="common.filters" />
 						</div>
 					</div>
 					
 					<div class="boton grande" onclick="proyectar_nuevo_click($(this))">
- 						<span class="material-icons md-32 borde-morado" style="color: #f8bbd0;">calculate</span>
+ 						<span class="material-icons md-32">calculate</span>
 						<div class="peque">
 							<fmt:message key="common.projection" />
 						</div>
 					</div>
 					
 					<div class="boton grande" id="boton_notas" onclick="notas_click($(this))">
-						<span class="material-icons md-32 blanco borde-negro" style="opacity: 0.8;"><c:out value="${empty sessionScope.historico ? 'chat_bubble' : 'textsms'}" /></span>
+						<span class="material-icons md-32 borde-negro" style="opacity: 0.8;"><c:out value="${empty sessionScope.historico ? 'chat_bubble' : 'textsms'}" /></span>
 						<div class="peque">
 							<fmt:message key="common.notes" />
 						</div>
 					</div>
  
 					<div class="boton grande" id="boton_notas" onclick="instalacion_click($(this))">
-						<span class="material-icons md-32 azul">download</span>
+						<span class="material-icons md-32">download</span>
 						<div class="peque">
 							<fmt:message key="menu.installation" />
 						</div>
