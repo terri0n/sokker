@@ -239,7 +239,7 @@ request.setAttribute("lista", lista);
 	
 					--%><span class="material-icons boton nohist vertical" title="<fmt:message key="common.edit" />" style="color: darkblue;" onclick="editar_click($(this), ${j.pid})">edit</span><%--
 						
-					--%><span class="material-icons borde-morado boton vertical" title="<fmt:message key="players.project_skills" />" onclick="proyectar_jugador_click($(this), ${j.edad}, ${j.jornadaProyeccion}, '${j.condicion}', '${j.rapidez}', '${j.tecnica}', '${j.pases}', '${j.porteria}', '${j.defensa}', '${j.creacion}', '${j.anotacion}', '<fmt:formatNumber value="${j.talento_medio}" minFractionDigits="${sessionScope.usuario.numero_decimales}" maxFractionDigits="${sessionScope.usuario.numero_decimales}" />')">calculate</span><%--
+					--%><span class="material-icons boton vertical" title="<fmt:message key="players.project_skills" />" onclick="proyectar_jugador_click($(this), ${j.edad}, ${j.jornadaProyeccion}, '${j.condicion}', '${j.rapidez}', '${j.tecnica}', '${j.pases}', '${j.porteria}', '${j.defensa}', '${j.creacion}', '${j.anotacion}', '<fmt:formatNumber value="${j.talento_medio}" minFractionDigits="${sessionScope.usuario.numero_decimales}" maxFractionDigits="${sessionScope.usuario.numero_decimales}" />')">calculate</span><%--
 	
 					--%><span class="material-icons boton vertical" title="<fmt:message key="menu.export" />" onclick="exportar_jugador_click($(this), ${j.pid});">code</span><%--
 	
