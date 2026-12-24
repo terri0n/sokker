@@ -23,6 +23,7 @@ import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.UserDAO;
+import com.formulamanager.sokker.persistence.TrainerHistoryRepair;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.UserScoutDAO;
 
@@ -30,6 +31,7 @@ public class UsuarioBO {
 	public static final String ACCOUNT_DELETION_REQUESTED_AT = "account_deletion_requested_at";
 	public static final String FORMER_CLUB_SHARING_PROPERTY = "training.former_club_sharing";
 	public static final String COMPACT_TABLES_PROPERTY = "ui.compact_tables";
+	private static final String TRAINER_HISTORY_REPAIR_PROPERTY = "training.trainer_history_level_repair_v1";
 
 	private static UserDAO user_dao() throws IOException {
 		File database = SqlitePersistence.getAsistenteDatabaseFile();
@@ -274,6 +276,17 @@ public class UsuarioBO {
 	}
 
 	public static UserDAO.SaveData preparar_guardado(Usuario usuario) throws IOException {
+		return preparar_guardado(usuario, false, -1);
+	}
+
+	/**
+	 * Builds the atomic user update and, when explicitly requested by a same-round
+	 * team refresh, repairs the immediately preceding historical trainer round
+	 * once per account. The live round is intentionally not adjusted: it has just
+	 * been refreshed from Sokker's current trainer API.
+	 */
+	public static UserDAO.SaveData preparar_guardado(Usuario usuario, boolean repairTrainerHistory,
+			int currentRound) throws IOException {
 		String login = usuario.getLogin();
 		UserDAO.UserRecord previous = load_user_record(login);
 		List<String> accountFields = new ArrayList<String>(usuario.serializar_campos());
@@ -292,6 +305,12 @@ public class UsuarioBO {
 		extensions.setProperty(FORMER_CLUB_SHARING_PROPERTY,
 				Boolean.toString(usuario.isCompartir_entrenamiento_traspasados()));
 		extensions.setProperty(COMPACT_TABLES_PROPERTY, Boolean.toString(usuario.isCompact_tables()));
+		boolean applyTrainerHistoryRepair = repairTrainerHistory && currentRound > 1
+				&& (previous == null || !"1".equals(previous.getExtensions()
+						.getProperty(TRAINER_HISTORY_REPAIR_PROPERTY)));
+		if (applyTrainerHistoryRepair) {
+			extensions.setProperty(TRAINER_HISTORY_REPAIR_PROPERTY, "1");
+		}
 
 		Map<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> previousRounds =
 				previous == null ? Collections.<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData>emptyMap()
@@ -348,11 +367,15 @@ public class UsuarioBO {
 			java.math.BigDecimal assistant = usuario.getNivel_asistentes().get(jornada);
 			java.math.BigDecimal junior = usuario.getNivel_juveniles().get(jornada);
 
-			trainingRounds.put(jornada,
+			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData roundData =
 					com.formulamanager.sokker.persistence.UserTrainingRoundCodec.create(
 							legacyFormat ? 0 : 1, 5, types, overflow, demarcation, coachSkills,
 							coachFallback, assistant == null ? null : assistant.toString(),
-							junior == null ? null : junior.toString(), unknown));
+							junior == null ? null : junior.toString(), unknown);
+			if (applyTrainerHistoryRepair && jornada.intValue() == currentRound - 1) {
+				roundData = TrainerHistoryRepair.increment(roundData);
+			}
+			trainingRounds.put(jornada, roundData);
 		}
 
 		String principalLogin = usuario.getUsuario_principal();
