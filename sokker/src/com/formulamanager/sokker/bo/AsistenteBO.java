@@ -1710,6 +1710,9 @@ if (nuevo.getLesion() > 0) {
                     expectedTypedCurrentJuniors, expectedTypedHistoricalJuniors,
                     typedCurrentPlayers, typedHistoricalPlayers, typedCurrentJuniors, typedHistoricalJuniors,
                     jornada_anterior, userData, expectedUserUpdatedAt);
+				// The repair is serialized from detached RoundData. Refresh the
+				// active session only after the team/account transaction commits.
+				UsuarioBO.recargar_historial_entrenadores(_usuario);
 				_usuario.setDef_jornada(jornada_actual);
 			} catch (SQLException e) {
 				throw new IOException("Could not commit the complete team update for team " + tid + ": " + e.getMessage(), e);
