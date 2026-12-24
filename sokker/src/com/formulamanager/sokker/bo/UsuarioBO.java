@@ -385,6 +385,49 @@ public class UsuarioBO {
 				trainingRounds, extensions);
 	}
 
+	/**
+	 * Refreshes only the trainer history maps from the committed SQLite record.
+	 * Team refreshes can repair a detached RoundData snapshot; the session's
+	 * Usuario must see those same values immediately after the transaction commits.
+	 */
+	public static synchronized void recargar_historial_entrenadores(Usuario usuario) throws IOException {
+		if (usuario == null || usuario.getLogin() == null) return;
+		UserDAO.UserRecord record = load_user_record(usuario.getLogin());
+		if (record == null) throw new IOException("User not found while refreshing trainer history");
+
+		Map<Integer, Jugador> coaches = new java.util.HashMap<Integer, Jugador>();
+		Map<Integer, BigDecimal> assistants = new java.util.HashMap<Integer, BigDecimal>();
+		Map<Integer, BigDecimal> juniors = new java.util.HashMap<Integer, BigDecimal>();
+		for (Entry<Integer, com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData> entry
+				: record.getTrainingRounds().entrySet()) {
+			Integer round = entry.getKey();
+			com.formulamanager.sokker.persistence.UserTrainingRoundCodec.RoundData data = entry.getValue();
+			Integer[] skills = data.getCoachSkills();
+			boolean hasCoach = false;
+			for (Integer skill : skills) {
+				if (skill != null) { hasCoach = true; break; }
+			}
+			if (hasCoach) {
+				coaches.put(round, new Jugador(skills));
+			} else if (Util.nnvl(data.getCoachPayloadFallback()) != null) {
+				coaches.put(round, new Jugador(data.getCoachPayloadFallback()));
+			}
+			if (Util.nnvl(data.getAssistantLevel()) != null) {
+				assistants.put(round, Util.stringToBigDecimal(data.getAssistantLevel()));
+			}
+			if (Util.nnvl(data.getJuniorLevel()) != null) {
+				juniors.put(round, Util.stringToBigDecimal(data.getJuniorLevel()));
+			}
+		}
+
+		usuario.getEntrenador_principal().clear();
+		usuario.getEntrenador_principal().putAll(coaches);
+		usuario.getNivel_asistentes().clear();
+		usuario.getNivel_asistentes().putAll(assistants);
+		usuario.getNivel_juveniles().clear();
+		usuario.getNivel_juveniles().putAll(juniors);
+	}
+
 	public static synchronized void grabar_usuario(Usuario usuario) throws IOException {
 		UserDAO.SaveData data = preparar_guardado(usuario);
 		try {
