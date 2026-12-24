@@ -829,29 +829,18 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
         }
     }
 
-	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(List<? extends Jugador> jugadores) {
-		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-		for (Jugador jugador : jugadores) {
-			if (jugador == null || jugador.getPid() == null)
-				throw new IllegalArgumentException("Jugador sin PID en la persistencia relacional");
-			records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador));
-		}
-		return records;
-	}
-
 	private static Map<Integer, TeamPlayerRecord> crear_registros_relacionales(
-			List<? extends Jugador> jugadores, int datasetTid, boolean allowUnknownClubTid) {
+			List<? extends Jugador> jugadores, int datasetTid) {
 		if (datasetTid <= 0) throw new IllegalArgumentException("Dataset ID must be positive: " + datasetTid);
 		Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
 		for (Jugador jugador : jugadores) {
 			if (jugador == null || jugador.getPid() == null)
 				throw new IllegalArgumentException("Player without PID in relational dataset " + datasetTid);
 			try {
-				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid, allowUnknownClubTid));
+				records.put(jugador.getPid(), TeamPlayerRecord.fromEntity(jugador, datasetTid));
 			} catch (IllegalArgumentException e) {
 				throw new IllegalArgumentException("Invalid player record in dataset " + datasetTid
-						+ ": PID=" + jugador.getPid() + ", TID=" + jugador.getTid()
-						+ ", allowUnknownClubTid=" + allowUnknownClubTid, e);
+						+ ": PID=" + jugador.getPid() + ", TID=" + jugador.getTid(), e);
 			}
 		}
 		return records;
@@ -927,7 +916,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
                 }
             }
             boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
-            TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid, ntdbDataset);
+            TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid);
             team_player_dao().saveRelationalPlayer(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", record, jornada_actual);
         } catch (SQLException e) {
@@ -949,7 +938,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
 			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
-            Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(playersToSave, tid, ntdbDataset);
+            Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(playersToSave, tid);
             team_player_dao().saveRelationalSnapshot(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", records, transferRounds, null);
 		} catch (SQLException e) {
@@ -971,7 +960,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 						+ " coincide con el TID de un club; se evita sobrescribir su plantilla");
 			team_player_dao().saveRelationalSnapshot(selectionId,
 					historico ? "PLAYER_HISTORY" : "PLAYER",
-					crear_registros_relacionales(playersToSave, selectionId, true),
+					crear_registros_relacionales(playersToSave, selectionId),
 				new LinkedHashMap<Integer, Integer>(), null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando jugadores NTDB " + selectionId, e);
@@ -984,7 +973,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 		try {
 			team_player_dao().saveRelationalSnapshot(tid,
 					historico ? "JUVENILE_HISTORY" : "JUVENILE",
-					crear_registros_relacionales(juveniles), null, null);
+					crear_registros_relacionales(juveniles, tid), null, null);
 		} catch (SQLException e) {
 			throw new IOException("Error guardando juveniles del equipo " + tid, e);
 		} catch (IllegalArgumentException e) {
@@ -1677,8 +1666,8 @@ if (nuevo.getLesion() > 0) {
 			// Archivamos los juveniles desaparecidos
 			juveniles.removeAll(juveniles_actualizados);
 			juveniles_historico.addAll(juveniles);
-			typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados);
-			typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico);
+			typedCurrentJuniors = crear_registros_relacionales(juveniles_actualizados, tid);
+			typedHistoricalJuniors = crear_registros_relacionales(juveniles_historico, tid);
 		} else {
 			// Las selecciones no tienen escuela de juveniles: no alteramos sus snapshots tipados.
 			typedCurrentJuniors = expectedTypedCurrentJuniors;
@@ -1690,9 +1679,9 @@ if (nuevo.getLesion() > 0) {
 		// legitimately have no club TID because their dataset is a national selection.
 		boolean ntdbDataset = tid <= NtdbBO.MAX_ID_SELECCION;
 		Map<Integer, TeamPlayerRecord> typedCurrentPlayers =
-				crear_registros_relacionales(jugadores_actualizados, tid, ntdbDataset);
+				crear_registros_relacionales(jugadores_actualizados, tid);
 		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers =
-				crear_registros_relacionales(jugadores_historico, tid, true);
+				crear_registros_relacionales(jugadores_historico, tid);
 
         // Commit all known provenance, including players archived in PLAYER_HISTORY.
 		synchronized (UsuarioBO.class) {
