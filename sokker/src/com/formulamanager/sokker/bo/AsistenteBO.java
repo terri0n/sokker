@@ -1672,8 +1672,7 @@ if (nuevo.getLesion() > 0) {
 		}
 		// Los cuatro conjuntos tipados y el marcador de jornada se confirman en una única transacción.
 		// The dataset key is the account being updated, not the player's current club.
-		// Historical players may have moved to another club or become clubless (TID 0); NTDB players may also
-		// legitimately have no club TID because their dataset is a national selection.
+		// The player's current club TID is optional metadata in both current and historical datasets.
 		Map<Integer, TeamPlayerRecord> typedCurrentPlayers =
 				crear_registros_relacionales(jugadores_actualizados, tid);
 		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers =
