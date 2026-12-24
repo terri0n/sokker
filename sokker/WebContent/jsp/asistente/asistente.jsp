@@ -621,8 +621,7 @@
 				url: "${pageContext.request.contextPath}/servlet/guardar_notas?" + encodeURI($('#editar_notas').find('textarea').val())
 			}).done(function(resp) {
 				$('#editar_notas').slideUp('fast');
-				$('#boton_notas i:last').removeClass("far fa-comment fas fa-comment-dots");
-				$('#boton_notas i:last').addClass($('#editar_notas').find('textarea').val().length > 0 ? "fas fa-comment-dots" : "far fa-comment");
+				$('#boton_notas .material-icons').text($('#editar_notas').find('textarea').val().trim().length > 0 ? 'chat_bubble' : 'chat_bubble_outline');
 			});
 		}
 
@@ -1343,7 +1342,7 @@ request.setAttribute("j", new Jugador());
 					</div>
 					
 					<div class="boton grande" id="boton_notas" onclick="notas_click($(this))">
-						<span class="material-icons md-32 borde-negro" style="opacity: 0.8;"><c:out value="${empty sessionScope.historico ? 'chat_bubble' : 'textsms'}" /></span>
+						<span class="material-icons md-32 borde-negro" style="opacity: 0.8;"><c:out value="${empty sessionScope.usuario.notas ? 'chat_bubble_outline' : 'chat_bubble'}" /></span>
 						<div class="peque">
 							<fmt:message key="common.notes" />
 						</div>
