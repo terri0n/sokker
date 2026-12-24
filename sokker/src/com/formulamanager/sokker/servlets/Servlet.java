@@ -419,10 +419,13 @@ public class Servlet extends SERVLET_ASISTENTE {
 											e.printStackTrace();
 										}
 									}
-									j.setLogin_duenyo(EquipoBO.obtener_login(j.getTid(), navegador_xml));
-									//j.setLogin_duenyo("terrion");
-									if (j.getLogin_duenyo() != null) {
-										AsistenteBO.mandar_skmail(navegador, asunto, mensaje, j);
+									// Sokker's former owner lookup requires a positive club TID.
+									// Player data remains valid when that optional metadata is absent.
+									if (j.getTid() != null && j.getTid().intValue() > 0) {
+										j.setLogin_duenyo(EquipoBO.obtener_login(j.getTid(), navegador_xml));
+										if (j.getLogin_duenyo() != null) {
+											AsistenteBO.mandar_skmail(navegador, asunto, mensaje, j);
+										}
 									}
 								}
 							}
