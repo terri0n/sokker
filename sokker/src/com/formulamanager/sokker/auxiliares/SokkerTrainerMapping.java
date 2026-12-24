@@ -127,9 +127,12 @@ public final class SokkerTrainerMapping {
     }
 
     private static int toLegacySkillLevel(int apiValue) throws IOException {
-        int legacyValue = apiValue == 0 ? 0 : apiValue - 1;
-        if (legacyValue < 0 || legacyValue > LEGACY_MAX_SKILL_VALUE) {
-            throw new IOException("Invalid /api/trainer response: skill value " + apiValue
+        // The separate coach skill follows the same API 1..17 value contract
+        // as the eight individual skills. Keep zero for absolute-zero trainers
+        // and cap API level 17 at the legacy model's maximum of 16.
+        int legacyValue = Math.min(apiValue, LEGACY_MAX_SKILL_VALUE);
+        if (legacyValue < 0) {
+            throw new IOException("Invalid /api/trainer response: coach skill value " + apiValue
                     + " cannot be represented in the legacy 0-16 scale");
         }
         return legacyValue;
