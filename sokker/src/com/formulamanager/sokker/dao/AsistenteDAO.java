@@ -64,28 +64,20 @@ public class AsistenteDAO {
 
 
 	/**
-	 * When players are read from a roster requested for a specific team, that
-	 * request defines their club TID. Do not trust info.team.id from the
-	 * individual player endpoint in this context.
+	 * The requested roster is authoritative when available. Otherwise preserve
+	 * Sokker's club TID when supplied, but do not require it: player datasets
+	 * remain valid when the current club is unknown.
 	 *
-	 * Without roster context, the API's positive club TID is used. A national-team
-	 * player may explicitly have TID 0 when Sokker does not know their club.
+	 * allowUnknownClubTid is retained for source compatibility; an absent/zero
+	 * player club TID is valid regardless of dataset type.
 	 */
 	static Integer requirePlayerClubTid(Integer playerTid, Integer pid, String source,
 			Usuario usuario, Integer rosterTid, boolean allowUnknownClubTid, boolean fallbackOnly) throws IOException {
-		// A current roster request is authoritative. For a player being checked
-		// after leaving the roster, the previous club TID is only a fallback when
-		// Sokker returns no usable club; a positive new club TID must be preserved.
 		if (rosterTid != null && rosterTid.intValue() > 0
 				&& (!fallbackOnly || playerTid == null || playerTid.intValue() <= 0)) {
 			return rosterTid;
 		}
-		// NT datasets contain players from many clubs. Sokker may explicitly return
-		// team.id=0 when the player's club is unknown; preserve that value.
-		if (allowUnknownClubTid && playerTid != null && playerTid.intValue() == 0) {
-			return Integer.valueOf(0);
-		}
-		if (playerTid == null || playerTid.intValue() <= 0) {
+		if (playerTid != null && playerTid.intValue() < 0) {
 			Integer accountTid = usuario == null ? null : usuario.getDef_tid();
 			throw new IOException("Invalid player club TID from " + source + ": PID=" + pid
 					+ ", TID=" + playerTid + ", account TID=" + accountTid);
@@ -551,12 +543,6 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 
 	public static void obtener_entrenamientos_pasados(int tid, Usuario usuario, int jornada_actual, List<Jugador> jugadores, WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
 		if (tid <= 0) throw new IOException("Invalid club TID while loading historical training: " + tid);
-		for (Jugador player : jugadores) {
-			if (player == null || player.getTid() == null || player.getTid().intValue() <= 0)
-				throw new IOException("Invalid player TID before historical training report: PID="
-						+ (player == null ? null : player.getPid()) + ", TID="
-						+ (player == null ? null : player.getTid()) + ", dataset TID=" + tid);
-		}
 		/***************************************************************************
 		** NOTA: pido una jornada más para evitar un bug de Sokker que me manda los datos vacíos en la primera jornada al filtrar las jornadas
 		* 17/03/2024: /api/training/[pid]/report es solo para pluses
@@ -599,7 +585,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString
 								? Integer.valueOf(j.getEdadEntrenamiento())
 								: AsistenteBO.calcular_edad_jornada(j, week);
 						jug_semana = new Jugador(j.getPid(), j.getNombre(),
-								edadSemana == null ? j.getEdad() : edadSemana, valor, tid, usuario);
+								edadSemana == null ? j.getEdad() : edadSemana, valor, j.getTid(), usuario);
 						jug_semana.setJornada(week);
 						j = AsistenteBO.combinar_jugadores(j, jug_semana);
 					}
