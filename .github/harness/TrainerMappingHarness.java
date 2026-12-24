@@ -15,7 +15,7 @@ public final class TrainerMappingHarness {
 
     public static void main(String[] args) throws Exception {
         String first = SokkerTrainerMapping.buildXml(response("first", 50, 9));
-        require(first.contains("<job>1</job>") && first.contains("<skillCoach>8</skillCoach>"),
+        require(first.contains("<job>1</job>") && first.contains("<skillCoach>9</skillCoach>"),
                 "Known first-coach mapping failed");
         require(first.contains("<skillStamina>9</skillStamina>"),
                 "API skill value 9 must retain legacy training level 9");
@@ -95,12 +95,12 @@ public final class TrainerMappingHarness {
         Object boundaryResponse = response("first", 56, 9);
         setAllSkillPercents(boundaryResponse, 56);
         String boundary = SokkerTrainerMapping.buildXml(boundaryResponse);
-        require(boundary.contains("<skillCoach>8</skillCoach>"),
+        require(boundary.contains("<skillCoach>9</skillCoach>"),
                 "Overlapping rounding intervals must be accepted");
 
         Object independentAveragePercent = response("assistant", 10, 9);
         require(SokkerTrainerMapping.buildXml(independentAveragePercent)
-                        .contains("<skillCoach>8</skillCoach>"),
+                        .contains("<skillCoach>9</skillCoach>"),
                 "An in-range averagePercent must not be rejected for differing from individual percentages");
 
         // The separate API coach skill can differ from the aggregate mean;
@@ -108,18 +108,17 @@ public final class TrainerMappingHarness {
         Object differentCoachResponse = response("first", 56, 11);
         setAllSkillPercents(differentCoachResponse, 56);
         String differentCoachXml = SokkerTrainerMapping.buildXml(differentCoachResponse);
-        require(differentCoachXml.contains("<skillCoach>9</skillCoach>"),
+        require(differentCoachXml.contains("<skillCoach>10</skillCoach>"),
                 "Legacy coach level must average the separate coach value and skill percentage estimate");
 
-        // Reproduce the reported mismatch: API coach.value=10 maps to
-        // legacy level 9, while the eight skill percentages average to 11.06.
-        // Their midpoint is 10.03, which rounds to legacy level 10.
+        // API coach.value=10 remains 10, while the eight skill percentages
+        // average to approximately 11.06. Their midpoint rounds to 11.
         Object reportedMismatch = response("assistant", 69, 10);
         setSkills(reportedMismatch,
                 new int[] {12, 12, 12, 12, 12, 12, 12, 12},
                 new int[] {69, 69, 69, 69, 69, 69, 69, 70});
         String reportedMismatchXml = SokkerTrainerMapping.buildXml(reportedMismatch);
-        require(reportedMismatchXml.contains("<skillCoach>10</skillCoach>"),
+        require(reportedMismatchXml.contains("<skillCoach>11</skillCoach>"),
                 "Legacy coach level must average coach.value and the eight-skill percentage estimate");
 
         Object mixedZeroSkill = response("assistant", 44, 0);
