@@ -236,7 +236,7 @@
 					).show();
 
 					$.ajax({
-						url: "\${pageContext.request.contextPath}/servlet/entrenamiento?pid=" + encodeURIComponent(pid),
+						url: "${pageContext.request.contextPath}/servlet/entrenamiento?pid=" + encodeURIComponent(pid),
 						dataType: 'html',
 						timeout: 30000
 					}).done(function(html) {
@@ -259,7 +259,7 @@
 						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 					}).fail(function(xhr, status) {
 						if (xhr.status == 401) {
-							location.href = "\${pageContext.request.contextPath}/asistente?mensaje=session_expired";
+							location.href = "${pageContext.request.contextPath}/asistente?mensaje=session_expired";
 							return;
 						}
 
