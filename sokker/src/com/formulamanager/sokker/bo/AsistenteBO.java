@@ -915,7 +915,6 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
                     jugador.fusionar_historial_sin_rellenar(previous);
                 }
             }
-            boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
             TeamPlayerRecord record = TeamPlayerRecord.fromEntity(jugador, tid);
             team_player_dao().saveRelationalPlayer(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", record, jornada_actual);
@@ -937,7 +936,6 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 				if (jugador.getPid() > 0 && jugador.getJornada_traspaso() != null)
 					transferRounds.put(jugador.getPid(), jugador.getJornada_traspaso());
 			}
-			boolean ntdbDataset = TeamPlayerDAO.isNtdbSelectionId(tid);
             Map<Integer, TeamPlayerRecord> records = crear_registros_relacionales(playersToSave, tid);
             team_player_dao().saveRelationalSnapshot(tid,
                     historico ? "PLAYER_HISTORY" : "PLAYER", records, transferRounds, null);
@@ -1241,9 +1239,8 @@ SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "\t" + j.getPid() + " " + week 
 	}
 
 	public static Jugador combinar_jugadores(Jugador nuevo, Jugador historico) {
-		// player_tid may legitimately be zero for players whose club is unknown,
-		// especially players stored in national-team datasets. Dataset identity
-		// is tracked separately and must not be inferred from this field.
+		// player_tid is optional metadata and may be null or zero when Sokker does
+		// not expose the player's current club. Dataset identity is independent.
 		if (nuevo == null || historico == null)
 			throw new IllegalArgumentException("Cannot combine null player records");
 		// A new transfer boundary starts a new tenure. Its seller reference is
@@ -1677,7 +1674,6 @@ if (nuevo.getLesion() > 0) {
 		// The dataset key is the account being updated, not the player's current club.
 		// Historical players may have moved to another club or become clubless (TID 0); NTDB players may also
 		// legitimately have no club TID because their dataset is a national selection.
-		boolean ntdbDataset = tid <= NtdbBO.MAX_ID_SELECCION;
 		Map<Integer, TeamPlayerRecord> typedCurrentPlayers =
 				crear_registros_relacionales(jugadores_actualizados, tid);
 		Map<Integer, TeamPlayerRecord> typedHistoricalPlayers =
