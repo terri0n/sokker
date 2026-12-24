@@ -38,7 +38,7 @@ public final class TeamPlayerRelationalHarness {
 
         Jugador missingClub = player(9207, 0, "Missing club TID", 20, 1000, user(0, "nt"), otherGroupId);
         missingClub.setTid(null);
-        dao.saveRelational(14, "PLAYER", singleton(TeamPlayerRecord.fromEntity(missingClub, 14)));
+        dao.saveRelationalPlayer(14, "PLAYER", TeamPlayerRecord.fromEntity(missingClub, 14), 1220);
         TeamPlayerRecord missingClubRecord = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9207));
         require(missingClubRecord != null && missingClubRecord.datasetTid == 14
                         && missingClubRecord.tid == 0
