@@ -1342,7 +1342,7 @@ request.setAttribute("j", new Jugador());
 					</div>
 					
 					<div class="boton grande" id="boton_notas" onclick="notas_click($(this))">
-						<span class="material-icons md-32 borde-negro" style="opacity: 0.8;"><c:out value="${empty sessionScope.usuario.notas ? 'chat_bubble_outline' : 'chat_bubble'}" /></span>
+						<span class="material-icons md-32" style="opacity: 0.8; text-shadow: -0.5px 0 black, 0 0.5px black, 0.5px 0 black, 0 -0.5px black;"><c:out value="${empty sessionScope.usuario.notas ? 'chat_bubble_outline' : 'chat_bubble'}" /></span>
 						<div class="peque">
 							<fmt:message key="common.notes" />
 						</div>
