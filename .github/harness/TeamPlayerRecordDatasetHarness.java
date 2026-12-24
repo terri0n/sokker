@@ -11,33 +11,33 @@ public final class TeamPlayerRecordDatasetHarness {
 
         Jugador transferred = new Jugador(Integer.valueOf(123456), "Player", Integer.valueOf(20),
                 Integer.valueOf(100000), Integer.valueOf(200001), owner);
-        TeamPlayerRecord record = TeamPlayerRecord.fromEntity(transferred, 144017, false);
+        TeamPlayerRecord record = TeamPlayerRecord.fromEntity(transferred, 144017);
         require(record.datasetTid == 144017, "The record must remain owned by the destination dataset");
         require(record.tid == 200001, "The player's current Sokker club TID must be preserved");
 
         Jugador clubless = new Jugador(Integer.valueOf(123457), "Clubless", Integer.valueOf(20),
                 Integer.valueOf(100000), Integer.valueOf(0), owner);
-        record = TeamPlayerRecord.fromEntity(clubless, 144017, true);
+        record = TeamPlayerRecord.fromEntity(clubless, 144017);
         require(record.datasetTid == 144017, "A clubless historical player must remain in its former dataset");
         require(record.tid == 0, "An explicitly unknown current club TID must be preserved");
 
-        record = TeamPlayerRecord.fromEntity(clubless, 144017, false);
+        record = TeamPlayerRecord.fromEntity(clubless, 144017);
         require(record.datasetTid == 144017 && record.tid == 0,
                 "An unknown club TID must be accepted for an ordinary current roster");
 
         Jugador missingTid = new Jugador(Integer.valueOf(123458), "Missing TID", Integer.valueOf(20),
                 Integer.valueOf(100000), null, owner);
-        record = TeamPlayerRecord.fromEntity(missingTid, 144017, false);
+        record = TeamPlayerRecord.fromEntity(missingTid, 144017);
         require(record.datasetTid == 144017 && record.tid == 0,
                 "A missing player TID must be stored as unknown without affecting dataset ownership");
 
         Jugador ownerlessSelectionPlayer = new Jugador(Integer.valueOf(123459), "NTDB Player",
                 Integer.valueOf(20), Integer.valueOf(100000), Integer.valueOf(0), null);
-        record = TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 10, true);
+        record = TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 10);
         require(record.datasetTid == 10, "An ownerless player must remain in its national selection dataset");
         require(record.tid == 0, "An ownerless NTDB player must preserve an unknown club TID");
 
-        record = TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 144017, true);
+        record = TeamPlayerRecord.fromEntity(ownerlessSelectionPlayer, 144017);
         require(record.datasetTid == 144017, "A player without an Asistente account must also be valid in a club dataset");
         require(record.tid == 0, "The player's Sokker club TID must be preserved independently of account context");
     }
