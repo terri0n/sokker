@@ -621,7 +621,7 @@ tr[id^="jugadores"]:hover td .tarjeta-amarilla,
 	box-shadow: 0.05em 0.05em 0.05em black;
 }
 .borde-cuadrado {
-	box-shadow: 0px 0px 0px 2px black;
+	box-shadow: 0px 0px 0px 2px #164f78;
 }
 .help {
 	margin: 5px;
