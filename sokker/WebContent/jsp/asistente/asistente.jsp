@@ -1438,7 +1438,7 @@ request.setAttribute("j", new Jugador());
 												</select>
 											</c:when>
 											<c:otherwise>
-												<fmt:message key="common.position" />: <c:out value="${j.despDemarcacion_asistente(null, sessionScope.usuario)}" escapeXml="false"/>
+												<fmt:message key="common.position" />: <fmt:message key="common.other_position" /><input type="hidden" name="demarcacion" value="OTRA" />
 											</c:otherwise>
 										</c:choose>
 										<fmt:message key="common.color" />: <input type="color" name="color" />
