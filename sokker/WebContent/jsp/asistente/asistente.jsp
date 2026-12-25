@@ -1429,7 +1429,11 @@ request.setAttribute("j", new Jugador());
 								</tr>
 								<tr style="background-color: transparent; font-size: initial;">
 									<td colspan="4">
-										<fmt:message key="common.position" />: <c:out value="${j.despDemarcacion_asistente(null, sessionScope.usuario)}" escapeXml="false"/>
+										<fmt:message key="players.groups.name" />: <select name="groupId" required="required">
+											<c:forEach items="${grupos_jugadores}" var="grupo">
+												<option value="${grupo.id}" <c:if test="${grupo.code eq 'OTRA'}">selected="selected"</c:if>><c:choose><c:when test="${not empty grupo.code}"><fmt:message key="${grupo.name}" /></c:when><c:otherwise><c:out value="${grupo.name}" /></c:otherwise></c:choose></option>
+											</c:forEach>
+										</select>
 										<fmt:message key="common.color" />: <input type="color" name="color" />
 										<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
 											<label for="fiable">
