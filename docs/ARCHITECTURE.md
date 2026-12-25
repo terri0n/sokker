@@ -26,7 +26,7 @@ Modelo del jugador y su evolución. Antes de cambiarlo, revisar conversiones en 
 - `demarcacion`: etiqueta de agrupación/clasificación del Asistente.
 - `demarcacion_entrenamiento`: posición de entrenamiento de Sokker. No son intercambiables.
 - `grupoId`: identificador persistido del grupo del Asistente; puede apuntar a un grupo predeterminado o personalizado. No sustituye a `demarcacion_entrenamiento`.
-- El grupo se inicializa para altas nuevas en `AsistenteBO.actualizar_equipo()`, `NtdbBO.actualizar_jugador_local()` y el alta desde `/asistente/grabar`; las actualizaciones conservan el valor existente. La persistencia valida y copia `grupoId` tal cual, sin inferirlo desde snapshots ni desde la posición de entrenamiento.
+- En altas manuales desde `/asistente/grabar`, el grupo seleccionado explícitamente en el formulario tiene prioridad y se valida contra los grupos accesibles del equipo. Solo las altas antiguas sin `groupId` recurren a la posición de entrenamiento de Sokker como fallback. En las altas detectadas durante una sincronización automática (`AsistenteBO.actualizar_equipo()` y `NtdbBO.actualizar_jugador_local()`), la posición de entrenamiento sigue inicializando el grupo predeterminado. Las actualizaciones conservan el valor existente. La persistencia valida y copia `grupoId` tal cual, sin inferirlo desde snapshots ni desde la posición de entrenamiento.
 - `getEdad()`: edad del estado del jugador.
 - `getEdadEntrenamiento()`: edad correspondiente al entrenamiento realizado; relevante al crear el snapshot de la semana recién terminada.
 
