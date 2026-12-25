@@ -23,7 +23,6 @@ import com.formulamanager.sokker.bo.AsistenteBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.dao.AsistenteDAO;
-import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Jugador.DEMARCACION_ASISTENTE;
 import com.formulamanager.sokker.entity.Usuario;
@@ -180,16 +179,11 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 }
 
                                 // A manually selected Assistant group takes precedence over
-                                // Sokker's training position. Validate ownership before saving.
+                                // Sokker's training position. TeamPlayerDAO validates ownership
+                                // inside the same transaction that persists the player.
                                 if (groupId != null) {
-                                    try {
-                                        if (GrupoJugadorDAO.obtenerGrupo(tid.intValue(), groupId.intValue()) == null) {
-                                            throw new IOException("Unknown or unauthorized player group");
-                                        }
-                                    } catch (SQLException e) {
-                                        throw new IOException("Cannot validate player group", e);
-                                    }
                                     j_nuevo.setGrupoId(groupId);
+                                } else if (j_anterior == null) {
                                 } else if (j_anterior == null) {
                                     // Backward compatibility for older forms without groupId.
                                     com.formulamanager.sokker.entity.Jugador.DEMARCACION position =
