@@ -206,16 +206,6 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 AsistenteBO.grabar_jugador(j_nuevo, tid, jornada_actual, false);
                                 jugadorGuardado[0] = true;
 
-								// The group selector is submitted with this form; an omitted value
-								// means keep the existing assignment unchanged.
-								if (pid != null && pid.intValue() > 0 && groupId != null) {
-									try {
-										GrupoJugadorDAO.asignarGrupo(tid.intValue(),
-											pid.intValue(), groupId.intValue());
-									} catch (SQLException e) {
-										throw new IOException("Player was saved, but its group could not be updated", e);
-									}
-								}
 							}
 						};
 
