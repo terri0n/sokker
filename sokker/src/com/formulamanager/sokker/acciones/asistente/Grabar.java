@@ -177,12 +177,26 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                     j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
                                     // Editing local metadata must not refresh the market value.
                                     j_nuevo.setValor(j_anterior.getValor());
-                                } else {
-                                    // A player first added through this editor needs an explicit initial group.
+                                }
+
+                                // A manually selected Assistant group takes precedence over
+                                // Sokker's training position. Validate ownership before saving.
+                                if (groupId != null) {
+                                    try {
+                                        if (GrupoJugadorDAO.obtenerGrupo(tid.intValue(), groupId.intValue()) == null) {
+                                            throw new IOException("Unknown or unauthorized player group");
+                                        }
+                                    } catch (SQLException e) {
+                                        throw new IOException("Cannot validate player group", e);
+                                    }
+                                    j_nuevo.setGrupoId(groupId);
+                                } else if (j_anterior == null) {
+                                    // Backward compatibility for older forms without groupId.
                                     com.formulamanager.sokker.entity.Jugador.DEMARCACION position =
                                             j_nuevo.getDemarcacion_entrenamiento();
-                                    AsistenteBO.asignarGrupoInicial(j_nuevo,
-                                            position == null ? "OTRA" : position.name());
+                                    String initialGroup = demarcacion != null ? demarcacion.name()
+                                            : position == null ? "OTRA" : position.name();
+                                    AsistenteBO.asignarGrupoInicial(j_nuevo, initialGroup);
                                 }
 
                                 j_nuevo.setColor(color);
