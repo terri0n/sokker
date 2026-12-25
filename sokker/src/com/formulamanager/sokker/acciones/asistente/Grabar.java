@@ -183,7 +183,6 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 if (groupId != null) {
                                     j_nuevo.setGrupoId(groupId);
                                 } else if (j_anterior == null) {
-                                } else if (j_anterior == null) {
                                     // Backward compatibility for older forms without groupId.
                                     com.formulamanager.sokker.entity.Jugador.DEMARCACION position =
                                             j_nuevo.getDemarcacion_entrenamiento();
