@@ -129,8 +129,12 @@ _log(request, "");
 						mensaje[0] = "registered";
 					} catch (Exception e) {
 						mensaje[0] = "Error connecting to Sokker: " + e.toString();
-						SERVLET_ASISTENTE.log_exception("Account registration failed; TID="
-								+ (usuario == null ? "?" : usuario.getDef_tid()), e);
+						try {
+							SERVLET_ASISTENTE.log_exception("Account registration failed; TID="
+									+ (usuario == null ? "?" : usuario.getDef_tid()), e);
+						} catch (IOException logError) {
+							logError.printStackTrace();
+						}
 					}
 				}
 			};
