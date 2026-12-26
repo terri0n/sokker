@@ -223,7 +223,11 @@ public class Servlet extends SERVLET_ASISTENTE {
             json.append("]," + '"' + "talento" + '"' + ":").append(Double.toString(jugador.getTalento_medio())).append('}');
             response.getWriter().write(json.toString());
         } catch (IOException | RuntimeException e) {
-            e.printStackTrace();
+            try {
+                log_exception("Could not build training projection; TID=" + usuario.getDef_tid() + ", PID=" + pid, e);
+            } catch (IOException logError) {
+                logError.printStackTrace();
+            }
             try {
                 if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             } catch (IOException ignorado) {}
@@ -258,7 +262,11 @@ public class Servlet extends SERVLET_ASISTENTE {
 			request.setAttribute("j", jugador);
 			request.getRequestDispatcher("/WEB-INF/jsp/asistente/entrenamiento.jsp").include(request, response);
 		} catch (ServletException | IOException | RuntimeException e) {
-			e.printStackTrace();
+			try {
+				log_exception("Could not render player training; TID=" + usuario.getDef_tid() + ", PID=" + pid, e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 			try {
 				if (!response.isCommitted()) {
 					response.resetBuffer();
