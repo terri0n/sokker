@@ -8,6 +8,21 @@
   <description>sokker</description>
 
   <dependencies>
+    <!-- The application server supplies the Servlet API at runtime. -->
+    <dependency>
+      <groupId>javax.servlet</groupId>
+      <artifactId>javax.servlet-api</artifactId>
+      <version>4.0.1</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- HtmlUnit 2.24 is already deployed in WEB-INF/lib; provided keeps Maven
+         compilation aligned with Eclipse without adding a second runtime copy. -->
+    <dependency>
+      <groupId>net.sourceforge.htmlunit</groupId>
+      <artifactId>htmlunit</artifactId>
+      <version>2.24</version>
+      <scope>provided</scope>
+    </dependency>
     <dependency>
       <groupId>com.jayway.jsonpath</groupId>
       <artifactId>json-path</artifactId>
