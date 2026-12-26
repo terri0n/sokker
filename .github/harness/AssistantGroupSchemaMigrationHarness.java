@@ -103,7 +103,7 @@ public final class AssistantGroupSchemaMigrationHarness {
             s.execute("INSERT INTO legacy_import_manifest VALUES(1,'old import')");
             s.execute("CREATE TABLE migration_marker(marker TEXT PRIMARY KEY)");
             s.execute("INSERT INTO migration_marker VALUES('old-import')");
-            s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER',0,'Player','ATT',7)");
+            s.execute("INSERT INTO team_player_relational VALUES(500,10,'JUVENILE',0,'Player','ATT',7)");
             s.execute("INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,junior_level,junior_weeks) " +
                     "VALUES(500,10,'JUVENILE',0,0,1200,20,4,2)");
             s.execute("INSERT INTO team_player_snapshot_extension VALUES(500,10,0,0,0,'preserve-me')");
