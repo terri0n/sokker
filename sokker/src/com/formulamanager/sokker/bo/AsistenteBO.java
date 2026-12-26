@@ -2321,7 +2321,11 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 System.out.println(p.asXml());
 
 		} catch (Exception e) {
-			SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
+			try {
+				SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 		}
 	}
 
