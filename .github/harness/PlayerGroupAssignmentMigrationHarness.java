@@ -109,8 +109,8 @@ public final class PlayerGroupAssignmentMigrationHarness {
                     "An orphan assignment prevented the v6 migration");
             require(!tableExists(c, "player_group_assignment"),
                     "The obsolete assignment table was not removed");
-            require(groupId(c, 500, 10, 0) == 1,
-                    "A player without an explicit assignment did not retain its default group");
+            require(groupId(c, 500, 10, 0) == 6,
+                    "A player without an explicit assignment did not retain the OTRA default group");
             require(scalar(c, "SELECT COUNT(*) FROM team_player_relational WHERE assistant_group_id IS NULL") == 0,
                     "A player was left without an assistant group");
         }
