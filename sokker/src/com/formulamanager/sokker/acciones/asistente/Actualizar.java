@@ -90,7 +90,11 @@ public class Actualizar extends SERVLET_ASISTENTE {
 						} catch (Exception e) {
 							FlashMessage.error(request, "/asistente", getUpdateErrorMessage(e));
 							mensaje[0] = "";
+							try {
 							SERVLET_ASISTENTE.log_exception("Manual team update failed; TID=" + tid_actualizacion, e);
+						} catch (IOException logError) {
+							logError.printStackTrace();
+						}
 						}
 						}
 					};
