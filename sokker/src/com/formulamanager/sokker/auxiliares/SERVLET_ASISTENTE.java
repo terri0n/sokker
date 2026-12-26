@@ -135,8 +135,8 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		details.append(prefix).append(error.getClass().getName());
 		String message = error.getMessage();
 		if (message != null && !message.isEmpty()) {
-			message = message.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\\\s*[=:]\\\\s*)[^\\\\s&;,]+", "$1$2[REDACTED]");
-			message = message.replaceAll("(?i)(https?://[^:/\\\\s]+:)[^@/\\\\s]+@", "$1[REDACTED]@");
+			message = message.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\s*[=:]\\s*)[^\\s&;,]+", "$1$2[REDACTED]");,]+", "$1$2[REDACTED]");
+			message = message.replaceAll("(?i)(https?://[^:/\\s]+:)[^@/\\s]+@", "$1[REDACTED]@");
 			details.append(": ").append(message.length() > 2000 ? message.substring(0, 2000) + "... [truncated]" : message);
 		}
 		details.append("\n");
