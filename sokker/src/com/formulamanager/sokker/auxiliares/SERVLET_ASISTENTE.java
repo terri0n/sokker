@@ -232,19 +232,19 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	}
 
 	private static void append_group(StringBuilder output, ExceptionGroup group) {
-		output.append("[[EXCEPTION_GROUP]]\\n")
-				.append("Signature: ").append(group.signature).append("\\n")
-				.append("First seen: ").append(group.firstSeen).append("\\n")
-				.append("Last seen: ").append(group.lastSeen).append("\\n")
-				.append("Occurrences: ").append(group.occurrences).append("\\n")
-				.append("TIDs: ").append(join_ids(group.tids)).append("\\n")
-				.append("PIDs: ").append(join_ids(group.pids)).append("\\n")
-				.append("Context: ").append(group.context.replace("\\r", " ").replace("\\n", " ")).append("\\n")
-				.append("Trace:\\n").append(group.details);
-		if (group.details.length() == 0 || group.details.charAt(group.details.length() - 1) != '\\n') {
+		output.append("[[EXCEPTION_GROUP]]\n")
+				.append("Signature: ").append(group.signature).append("\n")
+				.append("First seen: ").append(group.firstSeen).append("\n")
+				.append("Last seen: ").append(group.lastSeen).append("\n")
+				.append("Occurrences: ").append(group.occurrences).append("\n")
+				.append("TIDs: ").append(join_ids(group.tids)).append("\n")
+				.append("PIDs: ").append(join_ids(group.pids)).append("\n")
+				.append("Context: ").append(group.context.replace("\r", " ").replace("\n", " ")).append("\n")
+				.append("Trace:\n").append(group.details);
+		if (group.details.length() == 0 || group.details.charAt(group.details.length() - 1) != '\n') {
 			output.append('\\n');
 		}
-		output.append("[[/EXCEPTION_GROUP]]\\n");
+		output.append("[[/EXCEPTION_GROUP]]\n");
 	}
 
 	private static String join_ids(Set<String> ids) {
@@ -334,7 +334,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				if (block.length() > 0) add_legacy_group(block.toString(), groups);
 				block.setLength(0);
 			}
-			block.append(line).append('\\n');
+			block.append(line).append('\n');
 		}
 		if (block.length() > 0) add_legacy_group(block.toString(), groups);
 	}
@@ -343,7 +343,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		String[] lines = block.split("\\r?\\n", -1);
 		if (lines.length < 3) return;
 		String header = lines[0];
-		int tab = header.indexOf('\\t');
+		int tab = header.indexOf('\t');
 		if (tab < 0) return;
 		String timestamp = header.substring(0, tab);
 		String context = header.substring(tab + 1);
@@ -359,11 +359,11 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		String message = exception.group(2) == null ? "" : exception.group(2);
 		String frame = "(no source frame)";
 		for (int i = exceptionLine + 1; i < lines.length; i++) {
-			if (lines[i].startsWith("\\tat ")) { frame = lines[i].substring(4); break; }
+			if (lines[i].startsWith("\tat ")) { frame = lines[i].substring(4); break; }
 		}
 		String signature = type + "|" + normalize_exception_message(message) + "|" + frame;
 		StringBuilder details = new StringBuilder();
-		for (int i = exceptionLine; i < lines.length; i++) details.append(lines[i]).append('\\n');
+		for (int i = exceptionLine; i < lines.length; i++) details.append(lines[i]).append('\n');
 		ExceptionGroup group = groups.get(signature);
 		if (group == null) {
 			group = new ExceptionGroup(signature, timestamp, timestamp, context, details.toString());
@@ -379,10 +379,10 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			Set<Throwable> seen) {
 		if (error == null) return;
 		if (!seen.add(error)) {
-			details.append(prefix).append("[Cyclic exception reference]\\n");
+			details.append(prefix).append("[Cyclic exception reference]\n");
 			return;
 		}
-		details.append(prefix).append(error.getClass().getName());
+			details.append(prefix).append("[Cyclic exception reference]\n");
 		String message = error.getMessage();
 		if (message != null && !message.isEmpty()) {
 			message = normalize_exception_message(message);
@@ -390,11 +390,11 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		}
 		details.append('\\n');
 		for (StackTraceElement frame : error.getStackTrace()) {
-			details.append("\\tat ").append(frame).append('\\n');
+			details.append("\tat ").append(frame).append('\n');
 		}
 		for (Throwable suppressed : error.getSuppressed()) {
 			details.append("Suppressed: ");
-			append_exception(details, suppressed, "\\t", seen);
+			append_exception(details, suppressed, "\t", seen);
 		}
 		if (error.getCause() != null) {
 			details.append("Caused by: ");
