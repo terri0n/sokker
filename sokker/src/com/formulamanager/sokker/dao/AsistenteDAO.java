@@ -165,7 +165,11 @@ public class AsistenteDAO {
 					}
 				};
 			} catch (Exception e) {
+				try {
 				SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 			}
 		}
 		
