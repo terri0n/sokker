@@ -726,10 +726,10 @@ public static boolean existe_jugador(Integer pid, WebClient navegador) throws Fa
 			} catch (Exception e) {
 				try {
 					try {
-						SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
-					} catch (IOException logError) {
-						logError.printStackTrace();
-					}
+					SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
+				} catch (IOException logError) {
+					logError.printStackTrace();
+				}
 				} catch (IOException logError) {
 					logError.printStackTrace();
 				}
