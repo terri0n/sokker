@@ -74,6 +74,8 @@ El campo `record_type` distingue:
 
 Los juveniles almacenan `junior_level` y `junior_weeks` dentro de los snapshots comunes, no en una tabla junior separada.
 
+`assistant_group_id` es una clasificación exclusiva de jugadores del primer equipo. En registros `JUVENILE` y `JUVENILE_HISTORY` permanece `NULL` y no se valida contra `player_group`.
+
 ### Identidad y promoción
 
 - Jugador y juvenil son identidades independientes.
