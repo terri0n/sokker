@@ -34,12 +34,24 @@ public class ExceptionLogHarness {
                     + "\tat example.Legacy.fail(Legacy.java:4)\n";
             Files.write(log, legacy.getBytes(StandardCharsets.UTF_8));
 
-            IllegalArgumentException sameFailure = new IllegalArgumentException("same failure");
-            sameFailure.setStackTrace(new StackTraceElement[] {
+            IllegalArgumentException firstRoot = new IllegalArgumentException("same failure");
+            firstRoot.setStackTrace(new StackTraceElement[] {
                     new StackTraceElement("example.Sample", "fail", "Sample.java", 42)
             });
-            SERVLET_ASISTENTE.log_exception("TID=123", sameFailure);
-            SERVLET_ASISTENTE.log_exception("PID=456", sameFailure);
+            RuntimeException firstWrapper = new RuntimeException("first wrapper", firstRoot);
+            firstWrapper.setStackTrace(new StackTraceElement[] {
+                    new StackTraceElement("example.Endpoint", "invoke", "Endpoint.java", 10)
+            });
+            IllegalArgumentException secondRoot = new IllegalArgumentException("same failure");
+            secondRoot.setStackTrace(new StackTraceElement[] {
+                    new StackTraceElement("example.Sample", "fail", "Sample.java", 42)
+            });
+            IllegalStateException secondWrapper = new IllegalStateException("second wrapper", secondRoot);
+            secondWrapper.setStackTrace(new StackTraceElement[] {
+                    new StackTraceElement("example.Endpoint", "dispatch", "Endpoint.java", 20)
+            });
+            SERVLET_ASISTENTE.log_exception("TID=123", firstWrapper);
+            SERVLET_ASISTENTE.log_exception("PID=456", secondWrapper);
 
             String result = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
             require(result.contains("Occurrences: 2"), "Equivalent exceptions were not aggregated");
