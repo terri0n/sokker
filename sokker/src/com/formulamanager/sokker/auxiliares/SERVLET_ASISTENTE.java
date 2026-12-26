@@ -208,7 +208,8 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 
 	private static String normalize_exception_message(String message) {
 		if (message == null) return "";
-		String normalized = message.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\s*[=:]\\s*)[^\\s&;,]+", "$1$2[REDACTED]");
+		String normalized = message.replace('\r', ' ').replace('\n', ' ');
+		normalized = normalized.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\s*[=:]\\s*)[^\\s&;,]+", "$1$2[REDACTED]");
 		normalized = normalized.replaceAll("(?i)(https?://[^:/\\s]+:)[^@/\\s]+@", "$1[REDACTED]@");
 		normalized = normalized.replaceAll("(?i)\\b(PID|TID)\\s*[=:]\\s*\\d+\\b", "$1=#");
 		return normalized.length() > 2000 ? normalized.substring(0, 2000) : normalized;
@@ -237,6 +238,8 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				.append("First seen: ").append(group.firstSeen).append("\n")
 				.append("Last seen: ").append(group.lastSeen).append("\n")
 				.append("Occurrences: ").append(group.occurrences).append("\n")
+				.append("Scope: ").append(group.pids.size() > 0 ? "PLAYER" : group.tids.size() > 0 ? "TEAM" : "GENERAL").append("\n")
+				.append("Affected: ").append(group.pids.size() > 0 ? group.pids.size() : group.tids.size()).append("\n")
 				.append("TIDs: ").append(join_ids(group.tids)).append("\n")
 				.append("PIDs: ").append(join_ids(group.pids)).append("\n")
 				.append("Context: ").append(group.context.replace("\r", " ").replace("\n", " ")).append("\n")
