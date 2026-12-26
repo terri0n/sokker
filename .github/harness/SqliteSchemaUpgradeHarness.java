@@ -58,7 +58,7 @@ public final class SqliteSchemaUpgradeHarness {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='player_group_assignment'")) {
                 if (!result.next() || result.getInt(1) != 0)
-                    throw new AssertionError("Schema v7 must not contain player_group_assignment");
+                    throw new AssertionError("Schema v8 must not contain player_group_assignment");
             }
             int transferKeyColumns = 0;
             try (Statement statement = connection.createStatement();
