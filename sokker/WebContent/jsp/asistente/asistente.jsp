@@ -2189,8 +2189,12 @@ Thank you!</textarea>
 	</c:if>
 	<c:if test="${not empty sessionScope.usuario and empty sessionScope.admin}">
 		<div id="account_deletion_request" style="margin: 12px; text-align: center;">
-			<% Usuario deletionUser = (Usuario) session.getAttribute("usuario");
+			<%
+			   long perfDeletionStart = System.nanoTime();
+			   Usuario deletionUser = (Usuario) session.getAttribute("usuario");
 			   Long deletionRequestedAt = deletionUser == null ? null : UsuarioBO.obtener_fecha_solicitud_borrado(deletionUser.getLogin());
+			   System.out.printf("[PERF][JSP asistente] consultar solicitud de borrado: %.1f ms%n",
+			           (System.nanoTime() - perfDeletionStart) / 1_000_000.0);
 			   if (deletionRequestedAt == null) { %>
 			<form method="post" action="${pageContext.request.contextPath}/asistente/solicitar_eliminacion_cuenta" onsubmit="return confirm('<fmt:message key="account.delete.request" />?');">
 				<button type="submit"><fmt:message key="account.delete.request" /></button>
