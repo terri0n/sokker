@@ -257,8 +257,8 @@ public final class SqlitePlayerSummaryHarness {
             junior1199.setOriginal(junior1198);
             junior1198.setOriginal(junior1197);
             junior1197.setOriginal(junior1196);
-            AsistenteBO.grabar_juveniles(java.util.Collections.singletonList(junior), 900, 1200, false);
-            TeamPlayerRecord persistedJunior = dao.loadRelational(900, "JUVENILE").get(Integer.valueOf(501));
+            AsistenteBO.grabar_juveniles(java.util.Collections.singletonList(junior), 900, 1200, true);
+            TeamPlayerRecord persistedJunior = dao.loadRelational(900, "JUVENILE_HISTORY").get(Integer.valueOf(501));
             require(persistedJunior != null && persistedJunior.assistantGroupId == null,
                     "Juvenile persistence should preserve a null assistant group");
 
