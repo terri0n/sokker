@@ -225,8 +225,8 @@ public class UsuarioBO {
 			if (leer_scouts) cargar_scouts(usuario);
 			return usuario;
 		} catch (IOException ex) {
-			try { SERVLET_ASISTENTE._log_linea(login, "Error al leer usuario: " + ex); }
-			catch (IOException e) { e.printStackTrace(); }
+			try { SERVLET_ASISTENTE.log_exception("Error reading user " + login, ex); }
+			catch (IOException logError) { logError.printStackTrace(); }
 			throw new IllegalStateException("Error al leer usuario " + login, ex);
 		}
 	}
