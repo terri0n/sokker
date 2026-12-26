@@ -35,12 +35,12 @@ public final class NearPopTrainingHistoryHarness {
         round1174.setOriginal(round1161);
         round1161.setOriginal(round1148);
         Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
-        records.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(current));
+        records.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(current, 123));
         dao.saveRelational(123, "PLAYER", records);
 
         Jugador seller = snapshot(9001, 456, 1300, owner, 18, 18, 18);
         Map<Integer, TeamPlayerRecord> sellerRecords = new LinkedHashMap<Integer, TeamPlayerRecord>();
-        sellerRecords.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(seller));
+        sellerRecords.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(seller, 456));
         dao.saveRelational(456, "PLAYER", sellerRecords);
 
         Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> loaded =
