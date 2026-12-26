@@ -81,7 +81,11 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
                 } catch (Exception e) {
                     event.getServletContext().setAttribute(STARTUP_ERROR_ATTRIBUTE, Boolean.TRUE);
                     event.getServletContext().log("SQLite persistence initialization failed", e);
-                    e.printStackTrace();
+                    try {
+                        SERVLET_ASISTENTE.log_exception("SQLite persistence initialization failed", e);
+                    } catch (IOException logError) {
+                        logError.printStackTrace();
+                    }
                 }
             }
         });
@@ -102,9 +106,8 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
             if (Thread.currentThread().isInterrupted()) return;
             actualizar_factor_x();
         } catch (RuntimeException e) {
-            e.printStackTrace();
             try {
-                SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en tareas programadas: " + e);
+                SERVLET_ASISTENTE.log_exception("Scheduled application tasks failed", e);
             } catch (IOException logError) {
                 logError.printStackTrace();
             }
