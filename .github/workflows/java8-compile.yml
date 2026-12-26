@@ -90,7 +90,6 @@ jobs:
             WEB-INF/jsp/admin/database.jsp \
             WEB-INF/jsp/asistente/editar_jugador.jsp \
             jsp/asistente/asistente.jsp \
-            jsp/asistente/repararEdadesUltimosEntrenamientos.jsp
 
       - name: Assemble and verify WAR
         shell: bash
