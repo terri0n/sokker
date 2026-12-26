@@ -96,7 +96,7 @@
                 modifiedPlayers++;
                 modifiedSnapshots += changes;
             }
-            updated.put(entry.getKey(), changes > 0 ? TeamPlayerRecord.fromEntity(player) : record);
+            updated.put(entry.getKey(), changes > 0 ? TeamPlayerRecord.fromEntity(player, tid) : record);
         }
         if (modifiedSnapshots == 0) return new FileRepairResult(false, false, 0, 0);
 
