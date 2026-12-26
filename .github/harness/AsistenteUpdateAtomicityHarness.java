@@ -53,6 +53,12 @@ public final class AsistenteUpdateAtomicityHarness {
             Map<Integer, TeamPlayerRecord> newHistory = typedPlayer(123, 21, 1090);
             Map<Integer, TeamPlayerRecord> newJuniors = typedJunior(123, 22, 1100);
             Map<Integer, TeamPlayerRecord> newJuniorHistory = typedJunior(123, 23, 1090);
+            // The update moves prior current records into history and retains
+            // records already in history; no persisted PID may disappear.
+            newHistory.putAll(oldPlayers);
+            newHistory.putAll(oldHistory);
+            newJuniorHistory.putAll(oldJuniors);
+            newJuniorHistory.putAll(oldJuniorHistory);
 
             players.saveRelational(123, "PLAYER", oldPlayers);
             players.saveRelational(123, "PLAYER_HISTORY", oldHistory);
