@@ -215,7 +215,7 @@ public final class AsistenteUpdateAtomicityHarness {
             // that database's schema.
             try (java.sql.Connection connection = database.openConnection();
                  java.sql.Statement statement = connection.createStatement()) {
-                statement.execute("DROP TABLE team_junior_snapshot");
+                statement.execute("DROP TABLE IF EXISTS team_junior_snapshot");
             }
 
             // Moving a player and a junior to their historical datasets changes
