@@ -34,6 +34,7 @@ public final class SqlitePlayerSummaryHarness {
             player.setPais(Integer.valueOf(1));
             player.setFecha(new java.util.Date());
             player.setForma(Integer.valueOf(10));
+            player.setGrupoId(Integer.valueOf(6)); // OTRA is the default for players without a demarcation.
             for (com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO skill
                     : com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO.values()) {
                 player.setValor_habilidad(10, skill);
@@ -133,6 +134,7 @@ public final class SqlitePlayerSummaryHarness {
             relationalPlayer.setPais(Integer.valueOf(1));
             relationalPlayer.setFecha(new java.util.Date(1700000000000L));
             relationalPlayer.setDemarcacion(Jugador.DEMARCACION_ASISTENTE.DEF);
+            relationalPlayer.setGrupoId(Integer.valueOf(2));
             relationalPlayer.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
             relationalPlayer.setCondicion(Integer.valueOf(12));
             relationalPlayer.setRapidez(Integer.valueOf(13));
@@ -203,6 +205,7 @@ public final class SqlitePlayerSummaryHarness {
             promoted.setJornada(Integer.valueOf(1200));
             promoted.setPais(Integer.valueOf(1));
             promoted.setFecha(new java.util.Date(1700000000000L));
+            promoted.setGrupoId(Integer.valueOf(6)); // OTRA is the default for an unclassified player.
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(promoted), 900, 1200, false);
 
             Juvenil junior = new Juvenil(501);
