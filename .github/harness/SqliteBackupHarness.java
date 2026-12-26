@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 import com.formulamanager.sokker.persistence.SqliteBackupService;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -20,7 +21,7 @@ public final class SqliteBackupHarness {
         Path restoreRoot=Files.createTempDirectory("sqlite-restore-");
         File database=root.resolve("factorx.db").toFile();
         byte[] payload=new byte[(int)SqliteBackupService.MAX_EMAIL_PART_BYTES+512*1024];
-        for(int i=0;i<payload.length;i++)payload[i]=(byte)(i*31);
+        new Random(0x5A17C0DEL).nextBytes(payload);
         new SqliteDatabase(database,false).initialize();
         try(Connection connection=DriverManager.getConnection("jdbc:sqlite:"+database.getAbsolutePath());
             Statement statement=connection.createStatement()) {
