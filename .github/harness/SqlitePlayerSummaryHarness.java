@@ -217,6 +217,7 @@ public final class SqlitePlayerSummaryHarness {
             junior.setNivel(6);
             junior.setSemanas(0);
             junior.setJugador_campo(true);
+            junior.setGrupoId(Integer.valueOf(6)); // OTRA is the default for an unclassified junior.
             Juvenil junior1199 = new Juvenil(501);
             junior1199.setTid(Integer.valueOf(900));
             junior1199.setUsuario(juniorOwner);
