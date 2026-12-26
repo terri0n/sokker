@@ -217,7 +217,6 @@ public final class SqlitePlayerSummaryHarness {
             junior.setNivel(6);
             junior.setSemanas(0);
             junior.setJugador_campo(true);
-            junior.setGrupoId(Integer.valueOf(6)); // OTRA is the default for an unclassified junior.
             Juvenil junior1199 = new Juvenil(501);
             junior1199.setTid(Integer.valueOf(900));
             junior1199.setUsuario(juniorOwner);
@@ -259,6 +258,9 @@ public final class SqlitePlayerSummaryHarness {
             junior1198.setOriginal(junior1197);
             junior1197.setOriginal(junior1196);
             AsistenteBO.grabar_juveniles(java.util.Collections.singletonList(junior), 900, 1200, true);
+            TeamPlayerRecord persistedJunior = dao.loadRelational(900, "JUVENILE").get(Integer.valueOf(501));
+            require(persistedJunior != null && persistedJunior.assistantGroupId == null,
+                    "Juvenile persistence should preserve a null assistant group");
 
             TeamPlayerRecord joinedJunior = dao.loadRelationalSummary(900, "PLAYER", true)
                     .get(Integer.valueOf(131));
