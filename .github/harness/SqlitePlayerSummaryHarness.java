@@ -157,7 +157,7 @@ public final class SqlitePlayerSummaryHarness {
             relationalPrevious.setOriginal(relationalOlder);
             relationalPlayer.setOriginal(relationalPrevious);
             Map<Integer, TeamPlayerRecord> relationalRecords = new LinkedHashMap<Integer, TeamPlayerRecord>();
-            relationalRecords.put(Integer.valueOf(130), TeamPlayerRecord.fromEntity(relationalPlayer));
+            relationalRecords.put(Integer.valueOf(130), TeamPlayerRecord.fromEntity(relationalPlayer, 457));
             dao.saveRelational(457, "PLAYER", relationalRecords);
 
             TeamPlayerRecord summaryRecord = dao.loadRelationalSummary(457, "PLAYER").get(Integer.valueOf(130));
