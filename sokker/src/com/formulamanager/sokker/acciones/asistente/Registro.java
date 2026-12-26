@@ -1,8 +1,6 @@
 package com.formulamanager.sokker.acciones.asistente;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.net.MalformedURLException;
 import java.text.ParseException;
 import java.util.LinkedHashMap;
@@ -131,11 +129,8 @@ _log(request, "");
 						mensaje[0] = "registered";
 					} catch (Exception e) {
 						mensaje[0] = "Error connecting to Sokker: " + e.toString();
-						e.printStackTrace();
-
-						StringWriter sw = new StringWriter();
-						e.printStackTrace(new PrintWriter(sw));
-						SERVLET_ASISTENTE._log_linea("_EXCEPTIONS", "__TID: " + (usuario == null ? "?" : usuario.getDef_tid()) + " -> " + sw.toString() + "\n");
+						SERVLET_ASISTENTE.log_exception("Account registration failed; TID="
+								+ (usuario == null ? "?" : usuario.getDef_tid()), e);
 					}
 				}
 			};
