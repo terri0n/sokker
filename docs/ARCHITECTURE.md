@@ -87,6 +87,22 @@ Preferir los endpoints JSON actuales cuando exista una API moderna para la opera
 
 Los adaptadores pueden construir internamente el XML mínimo que aún consumen los algoritmos históricos, pero no solicitan XML a Sokker. Si no pueden reconstruirlo con datos JSON válidos, deben lanzar una excepción. No deben usar el XML antiguo como mecanismo de recuperación. La búsqueda de liga por país/división/número de `LigaBO.obtener_equipos_liga` (`/xml/league-{country}-{division}-{number}.xml`) sigue siendo una operación XML directa independiente, no una recuperación de una consulta JSON; aún requiere una migración específica antes de poder retirarla.
 
+## Diagnóstico y logs
+
+El registro de excepciones del Asistente se centraliza en
+`auxiliares/SERVLET_ASISTENTE.log_exception(context, throwable)`. Los errores se
+guardan en `_EXCEPTIONS.log` mediante el mecanismo común `_log_linea`, incluyendo
+tipo de excepción, mensaje, stack trace, causas y excepciones suprimidas. El contexto
+debe identificar la operación y, cuando esté disponible, el TID/PID o el usuario.
+Los mensajes de excepción se limitan a 2.000 caracteres para evitar que cuerpos
+remotos extensos oculten las trazas; los frames y la cadena de causas se conservan.
+
+No registrar respuestas XML/JSON completas en los logs de diagnóstico. Para errores
+HTTP se conserva el status y el cuerpo de error acotado; nunca registrar credenciales,
+cookies ni tokens. Los errores de las peticiones web y de las tareas programadas
+deben pasar por el método central en lugar de guardar únicamente `e.toString()`
+o imprimir la excepción solo en la consola.
+
 ## Web
 
 - Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
