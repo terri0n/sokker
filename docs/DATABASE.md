@@ -178,13 +178,14 @@ La corrección de datos y el avance de `schema_version`/ `schema_identity` a v4 
 
 Al reconstruir un jugador desde `TeamPlayerRecord`, las edades efectivas de sus snapshots históricos modernos se calculan en memoria a partir de la jornada y edad del snapshot más reciente (`AsistenteBO.calcular_edad_jornada`). El valor de edad leído de SQLite se conserva por separado y `fromEntity` vuelve a guardar ese valor original. Así, el cálculo del entrenamiento reproduce la edad con la que se completó cada semana sin modificar snapshots cerrados ni perder información en un round-trip.
 
-## Grupos de jugadores por equipo (esquema v7)
+## Grupos de jugadores por equipo (esquema v8)
 
 - Los grupos predeterminados mantienen `tid IS NULL` y son globales.
 - Los grupos personalizados tienen un `tid` y son visibles para todas las cuentas que acceden a ese equipo.
 - La única asignación efectiva del Asistente se almacena en `team_player_relational.assistant_group_id`. El identificador se conserva en los registros actuales, históricos y snapshots de respaldo del jugador; no depende de la cuenta que lo consulta. Todas las filas `(tid,pid)` del mismo jugador comparten el mismo identificador.
 - `assistant_demarcation` o `legacy_demarcation` (según la variante del esquema v5/v6) son columnas residuales y no sustituyen la asignación explícita. La migración v5 → v6 conserva `player_group_assignment` por `(tid,pid)`; cuando no existe asignación explícita utiliza `OTRA`. Nunca deduce el grupo del Asistente a partir de `training_position`, que pertenece a Sokker. La migración v6 → v7 elimina la columna residual; el runtime no la lee ni la escribe.
 - En v6 y v7 no existe `player_group_assignment`: la asignación está en el propio registro relacional del jugador.
+- En v8, `player_group` incorpora siete ponderaciones `sumskill_*` (rapidez, técnica, pases, portería, defensa, creación y anotación), inicializadas a 100. La migración v7 → v8 añade estas columnas sin reconstruir las tablas grandes ni modificar jugadores o snapshots.
 - Un trigger impide que un registro de equipo use un grupo personalizado perteneciente a otro equipo. Al eliminar un grupo personalizado, sus jugadores se reasignan al grupo predeterminado `OTRA`; no se infiere una asignación desde la posición de entrenamiento ni desde una demarcación histórica.
 - La migración v4 → v5 conserva su selección de cuenta por equipo: `club_round` descendente y, después, fecha UTC de `app_user.updated_at` descendente; los empates exactos se resuelven aleatoriamente una sola vez durante esa migración.
 - La migración v5 → v6 copia a cada fila relacional la asignación explícita anterior cuando existe, relacionándola siempre por `(tid,pid)`. Si no existe, utiliza `OTRA`; nunca infiere la demarcación del Asistente a partir de la posición de entrenamiento de Sokker ni del contenido de `assistant_demarcation`/`legacy_demarcation`. No modifica las habilidades ni los snapshots históricos.
