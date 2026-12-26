@@ -226,8 +226,14 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		if (context == null) return;
 		Matcher pid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*PID\\s*[=:]\\s*(\\d+)").matcher(context);
 		Matcher tid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*TID\\s*[=:]\\s*(\\d+)").matcher(context);
-		while (pid.find()) group.pids.add(pid.group(1));
-		if (group.pids.isEmpty()) {
+		boolean playerScope = false;
+		while (pid.find()) {
+			group.pids.add(pid.group(1));
+			playerScope = true;
+		}
+		if (playerScope) {
+			group.tids.clear();
+		} else if (group.pids.isEmpty()) {
 			while (tid.find()) group.tids.add(tid.group(1));
 		}
 	}
