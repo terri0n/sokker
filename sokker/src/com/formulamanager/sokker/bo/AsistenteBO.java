@@ -547,9 +547,8 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
         } catch (IOException | RuntimeException e) {
             Integer tid = jugador.getUsuario() == null ? null : jugador.getUsuario().getTid();
             try {
-                SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-                        "__TID: " + tid + "__PID: " + jugador.getPid()
-                                + "__ No se pudo reconstruir el historial compartido del club anterior: " + e + "\n");
+                SERVLET_ASISTENTE.log_exception("Could not rebuild former-club training history; TID=" + tid
+                        + ", PID=" + jugador.getPid(), e);
             } catch (IOException | RuntimeException ignored) { }
         }
     }
@@ -725,11 +724,7 @@ public static boolean existe_jugador(Integer pid, WebClient navegador) throws Fa
 					}
 				};
 			} catch (Exception e) {
-				e.printStackTrace();
-				
-				StringWriter sw = new StringWriter();
-				e.printStackTrace(new PrintWriter(sw));
-				SERVLET_ASISTENTE._log_linea("_EXCEPTIONS", "__TID: " + tid + "__PID: " + j.getPid() + sw.toString() + "\n");
+				SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
 			}
 		}
 
@@ -740,7 +735,7 @@ public static boolean existe_jugador(Integer pid, WebClient navegador) throws Fa
 		ArrayList<Jugador> lista = new ArrayList<Jugador>();
 
 		XmlPage pagina = navegador.getPage(AsistenteBO.SOKKER_URL + "/xml/players-" + tid + ".xml");
-SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml());
+
 		ArrayList<DomNode> jugadores = (ArrayList<DomNode>) pagina.getByXPath("//player");
 		for (DomNode jugador : jugadores) {
 			Integer id = new Integer(((DomText) jugador.getFirstByXPath("ID/text()")).asText());
@@ -788,8 +783,7 @@ SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.asXml())
 						}
 					};
 				} catch (Exception e) {
-					e.printStackTrace();
-					SERVLET_ASISTENTE._log_linea("_EXCEPTIONS", "__TID: " + tid + "__PID: " + j.getPid() + "\n");
+					SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
 				}
 			} else {
 				try {
