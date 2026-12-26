@@ -1892,8 +1892,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 					jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
 				}
 				try {
-					SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-							"Error obtaining initial /api/current for update indicator: " + e);
+					SERVLET_ASISTENTE.log_exception("Error obtaining initial /api/current for update indicator", e);
 				} catch (IOException ignored) { }
 			} finally {
 				synchronized (AsistenteBO.class) {
@@ -1935,8 +1934,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 							jornada_actual_retry_after = System.currentTimeMillis() + RETRY_JORNADA_ACTUAL_MS;
 						}
 						try {
-							SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-									"Error refreshing /api/current in background: " + e);
+							SERVLET_ASISTENTE.log_exception("Error refreshing /api/current in background", e);
 						} catch (IOException ignored) { }
 					} finally {
 						synchronized (AsistenteBO.class) {
@@ -2578,8 +2576,7 @@ System.out.print("Actualizaciones automáticas...");
 						};
 					} catch (FailingHttpStatusCodeException | IOException | ParseException e) {
 						e.printStackTrace();
-						SERVLET_ASISTENTE._log_linea(usuario.getLogin(), "Error en actualización automática: " + e);
-						SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en actualización automática: " + usuario.getLogin() + " -> " + e);
+						SERVLET_ASISTENTE.log_exception("Automatic team update failed for user " + usuario.getLogin() + ", TID=" + usuario.getDef_tid(), e);
 						if (e instanceof LoginException) {
 							// Si falla el login quitamos la actualización automática del usuario y relanzamos la excepción para que no continúe con el resto de usuarios
 							usuario.setActualizacion_automatica(null);
@@ -2592,7 +2589,7 @@ System.out.print("Actualizaciones automáticas...");
 		} catch (FailingHttpStatusCodeException | LoginException | IOException | ParseException e) {
 			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error en actualización automática: " + e);
+				SERVLET_ASISTENTE.log_exception("Automatic team update scheduler failed", e);
 			} catch (IOException e1) {
 				e1.printStackTrace();
 				throw new RuntimeException(e1);
