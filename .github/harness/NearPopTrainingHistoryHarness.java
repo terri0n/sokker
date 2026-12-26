@@ -1,4 +1,5 @@
 import java.io.File;
+import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -11,16 +12,17 @@ import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
+import com.formulamanager.sokker.persistence.SqlitePersistence;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
 /** Verifies the per-skill current-level window used by the roster near-POP indicators. */
 public final class NearPopTrainingHistoryHarness {
     public static void main(String[] args) throws Exception {
-        File file = File.createTempFile("near-pop-training", ".sqlite");
-        file.deleteOnExit();
-        SqliteDatabase database = new SqliteDatabase(file, true);
-        database.initialize();
+        File root = Files.createTempDirectory("near-pop-training").toFile();
+        File factorx = Files.createTempDirectory("near-pop-factorx").toFile();
+        SqlitePersistence.initialize(root, factorx);
+        SqliteDatabase database = new SqliteDatabase(SqlitePersistence.getAsistenteDatabaseFile(), true);
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         Usuario owner = new Usuario(Integer.valueOf(123), "Current Club");
         owner.setTid(Integer.valueOf(123));
@@ -54,6 +56,9 @@ public final class NearPopTrainingHistoryHarness {
         assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Pases), 1187, 1174, 1161, 1148);
         require(loaded.size() == 1, "Snapshots from another club leaked into the current team result");
         verifyFormerClubBoundary(owner);
+        SqlitePersistence.shutdown();
+        delete(root);
+        delete(factorx);
     }
 
     @SuppressWarnings("unchecked")
@@ -126,6 +131,14 @@ public final class NearPopTrainingHistoryHarness {
             require(snapshots.get(i).round.intValue() == expected[i],
                     "Unexpected training round at index " + i + ": " + snapshots.get(i).round);
         }
+    }
+
+    private static void delete(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) delete(child);
+        }
+        file.delete();
     }
 
     private static void require(boolean condition, String message) {
