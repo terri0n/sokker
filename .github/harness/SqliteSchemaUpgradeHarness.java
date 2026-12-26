@@ -190,7 +190,7 @@ public final class SqliteSchemaUpgradeHarness {
         player.setJornada(Integer.valueOf(1200));
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
-        return TeamPlayerRecord.fromEntity(player);
+        return TeamPlayerRecord.fromEntity(player, tid);
     }
 
     private static void assertAbsentColumn(Connection connection, String table, String column) throws Exception {
