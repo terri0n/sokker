@@ -548,7 +548,7 @@ public class AsistenteDAO {
 		if (num_jornadas > 1) {
 			for (Jugador j : jugadores) {
 				Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/training/" + j.getPid() + "/report?filter[limit]=" + num_jornadas);
-SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString());
+
 				List<LinkedHashMap<String, Object>> entrenamientos = readRequiredObjectList(pagina, "$.reports");
 				
 //System.out.println(j.getPid() + "[" + j.getEdad() + "] -> " + entrenamientos.size());
