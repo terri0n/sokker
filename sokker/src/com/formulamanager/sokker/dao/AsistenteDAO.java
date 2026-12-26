@@ -167,11 +167,7 @@ public class AsistenteDAO {
 					}
 				};
 			} catch (Exception e) {
-				e.printStackTrace();
-				
-				StringWriter sw = new StringWriter();
-				e.printStackTrace(new PrintWriter(sw));
-				SERVLET_ASISTENTE._log_linea("_EXCEPTIONS", "__TID: " + tid + "__PID: " + j.getPid() + sw.toString() + "\n");
+				SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
 			}
 		}
 		
@@ -343,7 +339,7 @@ public class AsistenteDAO {
 		ArrayList<Jugador> lista = new ArrayList<Jugador>();
 
 		Object pagina = JSONUtil.getJson(navegador, AsistenteBO.SOKKER_URL + "/api/player?filter[limit]=200&filter[offset]=0&filter[team]=" + tid);
-SERVLET_ASISTENTE._log_linea("_XMLS", "__TID: " + tid + "__\n" + pagina.toString());
+
 
 		List<LinkedHashMap<String, Object>> jugadores = readRequiredObjectList(pagina, "$.players.*");
 		for (LinkedHashMap<String, Object> jugador : jugadores) {
