@@ -166,9 +166,8 @@ System.out.print("Borrando backups...");
     			}
     		};
 		} catch (FailingHttpStatusCodeException | IOException | LoginException | ParseException e) {
-			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error borrando backups: " + e);
+				SERVLET_ASISTENTE.log_exception("Error deleting old backups and logs", e);
 			} catch (IOException e1) {
 				e1.printStackTrace();
 				throw new RuntimeException(e1);
@@ -198,9 +197,8 @@ System.out.print("Actualizando Factor X...");
     			}
     		};
 		} catch (FailingHttpStatusCodeException | IOException | LoginException | ParseException e) {
-			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error actualizando Factor X: " + e);
+				SERVLET_ASISTENTE.log_exception("Error updating Factor X", e);
 			} catch (IOException e1) {
 				e1.printStackTrace();
 				throw new RuntimeException(e1);
@@ -219,9 +217,8 @@ System.out.print("Actualizando seleccionadores...");
 				}
 			};
 		} catch (FailingHttpStatusCodeException | IOException | LoginException | ParseException e) {
-			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_CONTEXT_LISTENER", "Error actualizando seleccionadores: " + e);
+				SERVLET_ASISTENTE.log_exception("Error updating national team managers", e);
 			} catch (IOException e1) {
 				e1.printStackTrace();
 				throw new RuntimeException(e1);
