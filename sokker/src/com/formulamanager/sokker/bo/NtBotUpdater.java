@@ -49,12 +49,8 @@ public final class NtBotUpdater {
                         }
                     };
                 } catch (Exception e) {
-                    e.printStackTrace();
                     try {
-                        StringWriter sw = new StringWriter();
-                        e.printStackTrace(new PrintWriter(sw));
-                        SERVLET_ASISTENTE._log_linea("_EXCEPTIONS",
-                                "__TID: " + tid + " -> Error comprobando bots: " + sw.toString() + "\n");
+                        SERVLET_ASISTENTE.log_exception("Error checking NT bots; TID=" + tid, e);
                     } catch (IOException logException) {
                         logException.printStackTrace();
                     }
