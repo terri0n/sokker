@@ -20,7 +20,7 @@ public final class LazyPlayerEditorHarness {
                 "The editor endpoint must load the current player-group assignment");
         require(editor.contains("name=" + '"' + "pid" + '"')
                         && editor.contains("name=" + '"' + "notas" + '"')
-                        && editor.contains("cambiar_grupo_jugador"),
+                        && editor.contains("name=" + '"' + "groupId" + '"'),
                 "The lazy fragment must retain player metadata, notes and group assignment");
         System.out.println("LazyPlayerEditorHarness: OK");
     }
