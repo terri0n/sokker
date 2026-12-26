@@ -2570,7 +2570,11 @@ System.out.print("Actualizaciones automáticas...");
 						};
 					} catch (FailingHttpStatusCodeException | IOException | ParseException e) {
 						e.printStackTrace();
-						SERVLET_ASISTENTE.log_exception("Automatic team update failed for user " + usuario.getLogin() + ", TID=" + usuario.getDef_tid(), e);
+						try {
+							SERVLET_ASISTENTE.log_exception("Automatic team update failed for user " + usuario.getLogin() + ", TID=" + usuario.getDef_tid(), e);
+						} catch (IOException logError) {
+							logError.printStackTrace();
+						}
 						if (e instanceof LoginException) {
 							// Si falla el login quitamos la actualización automática del usuario y relanzamos la excepción para que no continúe con el resto de usuarios
 							usuario.setActualizacion_automatica(null);
