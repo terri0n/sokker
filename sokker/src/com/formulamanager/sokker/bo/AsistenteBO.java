@@ -2321,7 +2321,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 System.out.println(p.asXml());
 
 		} catch (Exception e) {
-			e.printStackTrace();
+			SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
 		}
 	}
 
@@ -2357,9 +2357,8 @@ System.out.println(p.asXml());
 				if (!part.delete() && part.exists()) throw new IOException("No se pudo borrar el fragmento enviado: " + part);
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_ENVIAR_BACKUPS", prefix + ": " + e.getMessage() + " " + e.toString());
+				SERVLET_ASISTENTE.log_exception("Could not send backup fragments; type=" + prefix, e);
 			} catch (IOException logError) {
 				logError.printStackTrace();
 			}
@@ -2480,9 +2479,8 @@ System.out.println("Limpiando selección " + tid);
 						}
 					});
 		} catch (Exception e) {
-			e.printStackTrace();
 			try {
-				SERVLET_ASISTENTE._log_linea("_CREAR_BACKUPS", prefix + ": " + e.getMessage() + " " + e.toString());
+				SERVLET_ASISTENTE.log_exception("Could not create backup fragments; type=" + prefix, e);
 			} catch (IOException logError) {
 				logError.printStackTrace();
 			}
@@ -2610,7 +2608,7 @@ System.out.println("OK");
 //System.out.println(p.asXml());
 
 		} catch (Exception e) {
-			e.printStackTrace();
+			SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
 		}
 	}
 
