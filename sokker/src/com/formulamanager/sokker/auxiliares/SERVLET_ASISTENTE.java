@@ -132,9 +132,10 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
 		append_exception(details, error, "", seen);
 
-		String exceptionType = error.getClass().getName();
-		String exceptionMessage = normalize_exception_message(error.getMessage());
-		StackTraceElement source = first_source_frame(error);
+		Throwable rootCause = root_cause(error);
+		String exceptionType = rootCause.getClass().getName();
+		String exceptionMessage = normalize_exception_message(rootCause.getMessage());
+		StackTraceElement source = first_source_frame(rootCause);
 		String sourceKey = source == null ? "(no source frame)"
 				: source.toString();
 		String signature = exceptionType + "|" + exceptionMessage + "|" + sourceKey;
@@ -215,11 +216,21 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		return normalized.length() > 2000 ? normalized.substring(0, 2000) : normalized;
 	}
 
+	private static Throwable root_cause(Throwable error) {
+		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+		Throwable current = error;
+		while (current.getCause() != null && seen.add(current)) {
+			Throwable cause = current.getCause();
+			if (seen.contains(cause)) break;
+			current = cause;
+		}
+		return current;
+	}
+
 	private static StackTraceElement first_source_frame(Throwable error) {
 		if (error == null) return null;
 		StackTraceElement[] frames = error.getStackTrace();
-		if (frames != null && frames.length > 0) return frames[0];
-		return first_source_frame(error.getCause());
+		return frames == null || frames.length == 0 ? null : frames[0];
 	}
 
 	private static void add_scope(ExceptionGroup group, String context) {
