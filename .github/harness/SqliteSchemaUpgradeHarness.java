@@ -9,7 +9,7 @@ import com.formulamanager.sokker.persistence.SqliteDatabase;
 import com.formulamanager.sokker.persistence.TeamPlayerDAO;
 import com.formulamanager.sokker.persistence.TeamPlayerRecord;
 
-/** Verifies the fresh SQLite v7 schema and typed player-group round-trip. */
+/** Verifies the fresh SQLite v8 schema and typed player-group round-trip. */
 public final class SqliteSchemaUpgradeHarness {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("sqlite-schema-bootstrap-");
@@ -20,14 +20,14 @@ public final class SqliteSchemaUpgradeHarness {
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT version FROM schema_version")) {
-                if (!result.next() || result.getInt(1) != 7)
-                    throw new AssertionError("A fresh installation must create schema 7 directly");
+                if (!result.next() || result.getInt(1) != 8)
+                    throw new AssertionError("A fresh installation must create schema 8 directly");
             }
             assertColumn(connection, "schema_identity", "schema_id");
             try (Statement statement = connection.createStatement();
                  java.sql.ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity")) {
-                if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source".equals(result.getString(1)))
-                    throw new AssertionError("Fresh schema v7 identity is missing");
+                if (!result.next() || !"sokker-native-relational-import-ntdb-aware-player-identity-age-repair-team-player-groups-player-group-on-player-single-group-source-group-sumskills".equals(result.getString(1)))
+                    throw new AssertionError("Fresh schema v8 identity is missing");
             }
             assertColumn(connection, "team_player_relational", "snapshot_round");
             assertColumn(connection, "team_player_relational", "player_tid");
@@ -35,6 +35,19 @@ public final class SqliteSchemaUpgradeHarness {
             assertColumn(connection, "app_user", "parent_user_id");
             assertColumn(connection, "app_user", "account_deletion_requested_at");
             assertColumn(connection, "player_group", "tid");
+            String[] sumskillColumns = {
+                "sumskill_rapidez", "sumskill_tecnica", "sumskill_pases",
+                "sumskill_porteria", "sumskill_defensa", "sumskill_creacion", "sumskill_anotacion"
+            };
+            for (String column : sumskillColumns) {
+                assertColumn(connection, "player_group", column);
+                try (Statement statement = connection.createStatement();
+                     java.sql.ResultSet result = statement.executeQuery(
+                             "SELECT " + column + " FROM player_group WHERE tid IS NULL AND code='DEF'")) {
+                    if (!result.next() || result.getInt(1) != 100)
+                        throw new AssertionError("Fresh schema v8 must initialize " + column + " to 100");
+                }
+            }
             assertColumn(connection, "team_player_relational", "assistant_group_id");
             assertAbsentColumn(connection, "team_player_relational", "assistant_demarcation");
             assertAbsentColumn(connection, "team_player_relational", "legacy_demarcation");
