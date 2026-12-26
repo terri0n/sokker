@@ -144,3 +144,12 @@ Ejecutar harnesses con bases temporales. Nunca apuntarlos a la BD productiva.
 La detección de seleccionadores nacionales usa `GET /api/teams` con `filter[type]=1` (senior) y `filter[type]=2` (U21), solicitando `fields=user`. No debe volver a depender de `/xml/team-<tid>.xml`; de este mapeo dependen `Usuario.tid_nt`, el cambio a la selección propia y el acceso de scouts a selecciones U21.
 
 La resolución de seleccionadores por `/api/teams` habilita el mapeo interno de `tid_nt` para entrenadores y scouts. No reactiva la publicación hacia servicios NTDB externos: `NtdbBO.enviar_jugadores` sigue sin implementación y el endpoint antiguo de envío responde 410. Son flujos distintos.
+
+
+## Registro de excepciones
+
+Los servlets registran los fallos capturados en `asistente-logs/__EXCEPTIONS.log`, un directorio hermano del directorio de datos configurado, separado de las bases SQLite. Las entradas equivalentes se agrupan por tipo y mensaje de la causa raíz y por su primera línea de código; se conservan primera/última aparición, contador, traza y los identificadores afectados.
+
+Los contextos de equipo acumulan TIDs y los de jugador acumulan PIDs. Si una misma firma aparece en ambos ámbitos, se conservan ambos conjuntos y el grupo se marca como `MIXED`; nunca se descartan identificadores anteriores. El lector mantiene entradas antiguas que no puede interpretar y convierte las trazas antiguas reconocibles al formato agrupado.
+
+El registro cubre los errores capturados por `doGet`, `doPost` y los manejadores específicos de endpoints. No sustituye al log de Tomcat: errores producidos fuera del ciclo de esos servlets (por ejemplo, durante el renderizado de una JSP no incluido en un manejador) pueden seguir apareciendo únicamente en Tomcat.
