@@ -90,7 +90,7 @@ public final class NearPopTrainingHistoryHarness {
     }
 
     private static Jugador snapshot(int pid, int tid, int round, Usuario owner,
-            int condition, int speed, int passing) {
+            int condition, int speed, int passing) throws Exception {
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
