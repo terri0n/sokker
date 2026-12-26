@@ -65,7 +65,7 @@ public final class AssistantGroupSchemaMigrationHarness {
         require(rejected, "Unique legacy junior data must block the migration");
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + unsafe.getAbsolutePath())) {
             require(scalar(c, "SELECT version FROM schema_version") == 6, "Failed migration changed the schema version");
-            require(columnExists(c, "team_player_relational", "assistant_demarcation"),
+            require(columnExists(c, "team_player_relational", "legacy_demarcation"),
                     "Failed migration removed the legacy column");
             require(tableExists(c, "team_junior_snapshot"), "Failed migration dropped unique junior data");
         }
