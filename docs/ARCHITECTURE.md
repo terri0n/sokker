@@ -90,12 +90,21 @@ Los adaptadores pueden construir internamente el XML mínimo que aún consumen l
 ## Diagnóstico y logs
 
 El registro de excepciones del Asistente se centraliza en
-`auxiliares/SERVLET_ASISTENTE.log_exception(context, throwable)`. Los errores se
-guardan en `_EXCEPTIONS.log` mediante el mecanismo común `_log_linea`, incluyendo
-tipo de excepción, mensaje, stack trace, causas y excepciones suprimidas. El contexto
-debe identificar la operación y, cuando esté disponible, el TID/PID o el usuario.
-Los mensajes de excepción se limitan a 2.000 caracteres para evitar que cuerpos
-remotos extensos oculten las trazas; los frames y la cadena de causas se conservan.
+`auxiliares/SERVLET_ASISTENTE.log_exception(context, throwable)`. El fichero
+`asistente-logs/__EXCEPTIONS.log` agrupa errores equivalentes por tipo, mensaje
+normalizado y primer frame de código (clase, método y línea). Una repetición actualiza
+la fecha de última aparición y el contador de ocurrencias, sin duplicar la traza.
+También mantiene los TIDs afectados cuando el fallo es de equipo o los PIDs únicos
+cuando es de jugador. El campo `Affected` cuenta entidades distintas; `Occurrences`
+cuenta apariciones, por lo que no son necesariamente iguales.
+
+El método recorre el fichero al registrar cada excepción, migra al formato agrupado
+las entradas históricas que puede reconocer y conserva las entradas antiguas que no
+puede interpretar. La escritura se realiza mediante fichero temporal y sustitución
+atómica, sincronizada dentro de la JVM. El contexto debe identificar la operación y,
+cuando esté disponible, el TID/PID o el usuario. Los mensajes se limitan a 2.000
+caracteres, se normalizan los saltos de línea y se redactan credenciales; se conservan
+los frames y la cadena de causas.
 
 No registrar respuestas XML/JSON completas en los logs de diagnóstico. Para errores
 HTTP se conserva el status y el cuerpo de error acotado; nunca registrar credenciales,
