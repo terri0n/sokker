@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import javax.security.auth.login.LoginException;
 import javax.servlet.ServletException;
@@ -108,6 +111,46 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		}
 	}
 
+	/**
+	 * Writes an exception and its complete cause/suppressed-exception chain to the
+	 * assistant exception log. Exception messages are bounded so remote response
+	 * bodies cannot overwhelm the log and hide the useful stack frames.
+	 */
+	public static void log_exception(String context, Throwable error) throws IOException {
+		if (error == null) return;
+		StringBuilder details = new StringBuilder();
+		details.append(context == null ? "Unhandled exception" : context).append("\\n");
+		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+		append_exception(details, error, "", seen);
+		_log_linea("_EXCEPTIONS", details.toString());
+	}
+
+	private static void append_exception(StringBuilder details, Throwable error, String prefix,
+			Set<Throwable> seen) {
+		if (error == null) return;
+		if (!seen.add(error)) {
+			details.append(prefix).append("[Cyclic exception reference]\\n");
+			return;
+		}
+		details.append(prefix).append(error.getClass().getName());
+		String message = error.getMessage();
+		if (message != null && !message.isEmpty()) {
+			details.append(": ").append(message.length() > 2000 ? message.substring(0, 2000) + "... [truncated]" : message);
+		}
+		details.append("\\n");
+		for (StackTraceElement frame : error.getStackTrace()) {
+			details.append("\\tat ").append(frame).append("\\n");
+		}
+		for (Throwable suppressed : error.getSuppressed()) {
+			details.append("Suppressed: ");
+			append_exception(details, suppressed, "\\t", seen);
+		}
+		if (error.getCause() != null) {
+			details.append("Caused by: ");
+			append_exception(details, error.getCause(), "", seen);
+		}
+	}
+
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
 		try {
@@ -145,7 +188,13 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 				}
 			}
 			
-			e.printStackTrace();
+			try {
+				Usuario usuario = getUsuario(request);
+				log_exception("Servlet " + getClass().getSimpleName() + " failed"
+						+ (usuario == null ? "" : " for user " + usuario.getLogin()), e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 			String message = e.getMessage();
 			if (e instanceof IOException && (message == null || message.trim().isEmpty())) {
 				message = e.getClass().getSimpleName();
