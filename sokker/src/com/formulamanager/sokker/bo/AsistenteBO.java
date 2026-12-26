@@ -2329,7 +2329,7 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 
 		} catch (Exception e) {
 			try {
-				SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
+				SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + j.getLogin_duenyo() + ", PID=" + j.getPid(), e);
 			} catch (IOException logError) {
 				logError.printStackTrace();
 			}
