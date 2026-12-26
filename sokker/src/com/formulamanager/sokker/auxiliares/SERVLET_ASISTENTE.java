@@ -136,7 +136,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		String exceptionMessage = normalize_exception_message(error.getMessage());
 		StackTraceElement source = first_source_frame(error);
 		String sourceKey = source == null ? "(no source frame)"
-				: source.getClassName() + "#" + source.getMethodName() + ":" + source.getLineNumber();
+				: source.toString();
 		String signature = exceptionType + "|" + exceptionMessage + "|" + sourceKey;
 
 		File logFile = new File(SystemUtil.getLogsPath(), "__EXCEPTIONS.log");
@@ -286,7 +286,11 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			if (inGroup) legacy.append("[[EXCEPTION_GROUP]]\\n").append(block);
 			else legacy.append(block);
 		}
-		if (legacy.length() > 0) read_legacy_exception_blocks(legacy.toString(), groups);
+		if (legacy.length() > 0) {
+			String oldContent = legacy.toString();
+			legacy.setLength(0);
+			read_legacy_exception_blocks(oldContent, groups, legacy);
+		}
 	}
 
 	private static ExceptionGroup parse_group(String block) {
@@ -326,25 +330,26 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		}
 	}
 
-	private static void read_legacy_exception_blocks(String content, Map<String, ExceptionGroup> groups) {
+	private static void read_legacy_exception_blocks(String content, Map<String, ExceptionGroup> groups,
+			StringBuilder unparsed) {
 		String[] lines = content.split("\\r?\\n", -1);
 		StringBuilder block = new StringBuilder();
 		for (String line : lines) {
 			if (line.matches("^\\d{2}/\\d{2}/\\d{2} \\d{2}:\\d{2}\\t.*")) {
-				if (block.length() > 0) add_legacy_group(block.toString(), groups);
+				if (block.length() > 0 && !add_legacy_group(block.toString(), groups)) unparsed.append(block);
 				block.setLength(0);
 			}
 			block.append(line).append('\n');
 		}
-		if (block.length() > 0) add_legacy_group(block.toString(), groups);
+		if (block.length() > 0 && !add_legacy_group(block.toString(), groups)) unparsed.append(block);
 	}
 
-	private static void add_legacy_group(String block, Map<String, ExceptionGroup> groups) {
+	private static boolean add_legacy_group(String block, Map<String, ExceptionGroup> groups) {
 		String[] lines = block.split("\\r?\\n", -1);
-		if (lines.length < 3) return;
+		if (lines.length < 3) return false;
 		String header = lines[0];
 		int tab = header.indexOf('\t');
-		if (tab < 0) return;
+		if (tab < 0) return false;
 		String timestamp = header.substring(0, tab);
 		String context = header.substring(tab + 1);
 		int exceptionLine = -1;
@@ -352,7 +357,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		for (int i = 1; i < lines.length; i++) {
 			if (exceptionPattern.matcher(lines[i]).matches()) { exceptionLine = i; break; }
 		}
-		if (exceptionLine < 0) return;
+		if (exceptionLine < 0) return false;
 		Matcher exception = exceptionPattern.matcher(lines[exceptionLine]);
 		exception.matches();
 		String type = exception.group(1);
@@ -373,6 +378,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			group.occurrences++;
 		}
 		add_scope(group, context);
+		return true;
 	}
 
 	private static void append_exception(StringBuilder details, Throwable error, String prefix,
