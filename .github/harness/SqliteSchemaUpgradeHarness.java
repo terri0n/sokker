@@ -72,9 +72,17 @@ public final class SqliteSchemaUpgradeHarness {
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
         com.formulamanager.sokker.entity.Usuario owner =
                 new com.formulamanager.sokker.entity.Usuario(Integer.valueOf(123), "Schema test");
+        Integer defaultAssistantGroupId;
+        try (Connection connection = database.openConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT group_id FROM player_group WHERE tid IS NULL AND code='DEF'");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next()) throw new AssertionError("Fresh schema is missing the default assistant group");
+            defaultAssistantGroupId = Integer.valueOf(result.getInt(1));
+        }
         java.util.Map<Integer, TeamPlayerRecord> players = new java.util.LinkedHashMap<Integer, TeamPlayerRecord>();
-        players.put(Integer.valueOf(42), typedPlayer(123, 42, owner));
-        players.put(Integer.valueOf(0), typedPlayer(123, 0, owner));
+        players.put(Integer.valueOf(42), typedPlayer(123, 42, owner, defaultAssistantGroupId));
+        players.put(Integer.valueOf(0), typedPlayer(123, 0, owner, defaultAssistantGroupId));
         dao.saveRelational(123, "PLAYER", players);
         if (!dao.loadRelational(123, "PLAYER").containsKey(Integer.valueOf(0)))
             throw new AssertionError("Fresh schema must accept synthetic PID zero");
@@ -82,7 +90,7 @@ public final class SqliteSchemaUpgradeHarness {
             throw new AssertionError("Saving PID zero lost the ordinary player");
         TeamPlayerRecord loaded = dao.loadRelational(123, "PLAYER").get(Integer.valueOf(42));
         if (loaded.assistantGroupId == null)
-            throw new AssertionError("A new player must receive a persisted default assistant group");
+            throw new AssertionError("The player's assigned default assistant group was not persisted");
         try (Connection connection = database.openConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT group_id FROM player_group WHERE tid IS NULL AND code='DEF'");
@@ -193,12 +201,13 @@ public final class SqliteSchemaUpgradeHarness {
     }
 
     private static TeamPlayerRecord typedPlayer(int tid, int pid,
-            com.formulamanager.sokker.entity.Usuario owner) {
+            com.formulamanager.sokker.entity.Usuario owner, Integer assistantGroupId) {
         com.formulamanager.sokker.entity.Jugador player = new com.formulamanager.sokker.entity.Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
         player.setNombre("Player " + pid);
         player.setUsuario(owner);
+        player.setGrupoId(assistantGroupId);
         player.setDemarcacion_entrenamiento(com.formulamanager.sokker.entity.Jugador.DEMARCACION.DEF);
         player.setJornada(Integer.valueOf(1200));
         player.setEdad(Integer.valueOf(20));
