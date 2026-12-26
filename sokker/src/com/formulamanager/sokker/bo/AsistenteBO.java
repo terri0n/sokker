@@ -725,7 +725,11 @@ public static boolean existe_jugador(Integer pid, WebClient navegador) throws Fa
 				};
 			} catch (Exception e) {
 				try {
-					SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
+					try {
+						SERVLET_ASISTENTE.log_exception("Player refresh failed; TID=" + tid + ", PID=" + j.getPid(), e);
+					} catch (IOException logError) {
+						logError.printStackTrace();
+					}
 				} catch (IOException logError) {
 					logError.printStackTrace();
 				}
@@ -2615,7 +2619,11 @@ System.out.println("OK");
 //System.out.println(p.asXml());
 
 		} catch (Exception e) {
-			SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
+			try {
+				SERVLET_ASISTENTE.log_exception("Could not send Sokker sk-mail to " + destinatario, e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 		}
 	}
 
