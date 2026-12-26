@@ -123,6 +123,9 @@ public final class AsistenteUpdateAtomicityHarness {
 
             users.setUpdatedAt("atomic", staleUserVersion);
             long currentUserVersion = users.load("atomic").getUpdatedAt();
+            // The successful retry must carry forward players inserted concurrently;
+            // the DAO deliberately rejects updates that would silently discard them.
+            newPlayers.putAll(expectedConcurrentPlayers);
             Map<Integer, String> training = Collections.singletonMap(Integer.valueOf(1200), "DEFENSA,,,,,*");
             Properties extensions = new Properties();
             extensions.setProperty("future-field", "preserved");
