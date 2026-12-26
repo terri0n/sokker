@@ -121,7 +121,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn -q -f sokker/pom.xml -DskipTests package
+          mvn -q -f sokker/pom.xml -Dsokker.sourceDirectory=/tmp/sokker-src -DskipTests package
           WAR="sokker/target/sokker-0.0.1-SNAPSHOT.war"
           test -s "$WAR"
           jar tf "$WAR" > /tmp/maven-war-entries.txt
