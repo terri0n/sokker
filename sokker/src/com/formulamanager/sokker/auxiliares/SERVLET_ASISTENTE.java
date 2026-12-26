@@ -223,8 +223,8 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 
 	private static void add_scope(ExceptionGroup group, String context) {
 		if (context == null) return;
-		Matcher pid = Pattern.compile("(?i)\\bPID\\s*[=:]\\s*(\\d+)").matcher(context);
-		Matcher tid = Pattern.compile("(?i)\\bTID\\s*[=:]\\s*(\\d+)").matcher(context);
+		Matcher pid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*PID\\s*[=:]\\s*(\\d+)").matcher(context);
+		Matcher tid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*TID\\s*[=:]\\s*(\\d+)").matcher(context);
 		while (pid.find()) group.pids.add(pid.group(1));
 		if (group.pids.isEmpty()) {
 			while (tid.find()) group.tids.add(tid.group(1));
@@ -346,29 +346,47 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 
 	private static boolean add_legacy_group(String block, Map<String, ExceptionGroup> groups) {
 		String[] lines = block.split("\\r?\\n", -1);
-		if (lines.length < 3) return false;
+		if (lines.length < 2) return false;
 		String header = lines[0];
 		int tab = header.indexOf('\t');
 		if (tab < 0) return false;
 		String timestamp = header.substring(0, tab);
 		String context = header.substring(tab + 1);
 		int exceptionLine = -1;
-		Pattern exceptionPattern = Pattern.compile("^([\\w.$]+(?:Exception|Error|Throwable))(?::\\s*(.*))?$");
-		for (int i = 1; i < lines.length; i++) {
-			if (exceptionPattern.matcher(lines[i]).matches()) { exceptionLine = i; break; }
+		String exceptionText = null;
+		Pattern exceptionPattern = Pattern.compile("([\\w.$]+(?:Exception|Error|Throwable))(?::\\s*(.*))?$");
+		Matcher inlineException = exceptionPattern.matcher(context);
+		if (inlineException.find()) {
+			exceptionText = inlineException.group(1)
+					+ (inlineException.group(2) == null ? "" : ": " + inlineException.group(2));
+			context = context.substring(0, inlineException.start()).trim();
+		} else {
+			for (int i = 1; i < lines.length; i++) {
+				if (exceptionPattern.matcher(lines[i]).matches()) {
+					exceptionLine = i;
+					break;
+				}
+			}
+			if (exceptionLine < 0) return false;
+			exceptionText = lines[exceptionLine];
 		}
-		if (exceptionLine < 0) return false;
-		Matcher exception = exceptionPattern.matcher(lines[exceptionLine]);
-		exception.matches();
+
+		Matcher exception = exceptionPattern.matcher(exceptionText);
+		if (!exception.matches()) return false;
 		String type = exception.group(1);
 		String message = exception.group(2) == null ? "" : exception.group(2);
 		String frame = "(no source frame)";
-		for (int i = exceptionLine + 1; i < lines.length; i++) {
-			if (lines[i].startsWith("\tat ")) { frame = lines[i].substring(4); break; }
+		for (int i = exceptionLine < 0 ? 1 : exceptionLine + 1; i < lines.length; i++) {
+			if (lines[i].startsWith("\tat ")) {
+				frame = lines[i].substring(4);
+				break;
+			}
 		}
 		String signature = type + "|" + normalize_exception_message(message) + "|" + frame;
-		StringBuilder details = new StringBuilder();
-		for (int i = exceptionLine; i < lines.length; i++) details.append(lines[i]).append('\n');
+		StringBuilder details = new StringBuilder(exceptionText).append('\n');
+		for (int i = exceptionLine < 0 ? 1 : exceptionLine + 1; i < lines.length; i++) {
+			if (lines[i].length() > 0) details.append(lines[i]).append('\n');
+		}
 		ExceptionGroup group = groups.get(signature);
 		if (group == null) {
 			group = new ExceptionGroup(signature, timestamp, timestamp, context, details.toString());
