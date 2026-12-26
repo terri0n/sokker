@@ -34,7 +34,7 @@ public final class TransferLookupRetryHarness {
         archived.setUsuario(owner);
         archived.setJornada(Integer.valueOf(1200));
         java.util.Map<Integer, TeamPlayerRecord> archivedRecord = Collections.singletonMap(
-                Integer.valueOf(40426869), TeamPlayerRecord.fromEntity(archived));
+                Integer.valueOf(40426869), TeamPlayerRecord.fromEntity(archived, 5588));
         dao.saveRelational(5588, "PLAYER_HISTORY", archivedRecord);
         dao.saveRelationalSnapshot(5588, "PLAYER", Collections.<Integer, TeamPlayerRecord>emptyMap(), null, null);
         require(dao.loadPendingTransferLookups(5588).contains(Integer.valueOf(40426869)),
