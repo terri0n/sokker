@@ -242,7 +242,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				.append("Context: ").append(group.context.replace("\r", " ").replace("\n", " ")).append("\n")
 				.append("Trace:\n").append(group.details);
 		if (group.details.length() == 0 || group.details.charAt(group.details.length() - 1) != '\n') {
-			output.append('\\n');
+			output.append('\n');
 		}
 		output.append("[[/EXCEPTION_GROUP]]\n");
 	}
@@ -382,13 +382,13 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			details.append(prefix).append("[Cyclic exception reference]\n");
 			return;
 		}
-			details.append(prefix).append("[Cyclic exception reference]\n");
+		details.append(prefix).append(error.getClass().getName());
 		String message = error.getMessage();
 		if (message != null && !message.isEmpty()) {
 			message = normalize_exception_message(message);
 			details.append(": ").append(message);
 		}
-		details.append('\\n');
+		details.append('\n');
 		for (StackTraceElement frame : error.getStackTrace()) {
 			details.append("\tat ").append(frame).append('\n');
 		}
