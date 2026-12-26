@@ -54,7 +54,11 @@ public class Servlet extends SERVLET_ASISTENTE {
 			} catch (IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
 				Throwable cause = e instanceof InvocationTargetException && ((InvocationTargetException)e).getCause() != null
 						? ((InvocationTargetException)e).getCause() : e;
-				cause.printStackTrace();
+				try {
+					log_exception("Servlet endpoint " + accion + " failed", cause);
+				} catch (IOException logError) {
+					logError.printStackTrace();
+				}
 				if (!response.isCommitted()) {
 					response.resetBuffer();
 					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
@@ -102,7 +106,11 @@ public class Servlet extends SERVLET_ASISTENTE {
 					GrupoJugadorDAO.obtenerAsignaciones(usuario.getDef_tid(), historico));
 			request.getRequestDispatcher("/WEB-INF/jsp/asistente/editar_jugador.jsp").include(request, response);
 		} catch (IOException | ServletException | SQLException | RuntimeException e) {
-			e.printStackTrace();
+			try {
+				log_exception("Could not render player editor; TID=" + usuario.getDef_tid() + ", PID=" + pid, e);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
 			try {
 				if (!response.isCommitted()) response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			} catch (IOException ignored) {}
