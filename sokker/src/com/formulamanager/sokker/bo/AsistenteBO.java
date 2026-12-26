@@ -2318,7 +2318,6 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 			
 			HtmlButton botonFormulario = form.getForms().get(0).getFirstByXPath("//button[@type='submit']");
 			HtmlPage p = botonFormulario.click();
-System.out.println(p.asXml());
 
 		} catch (Exception e) {
 			try {
