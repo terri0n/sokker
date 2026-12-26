@@ -90,7 +90,7 @@ public final class AssistantGroupSchemaMigrationHarness {
                     "snapshot_round INTEGER NOT NULL DEFAULT 0,name TEXT,legacy_demarcation TEXT," +
                     "assistant_group_id INTEGER NOT NULL REFERENCES player_group(group_id),PRIMARY KEY(tid,pid,snapshot_round))");
             s.execute("CREATE INDEX idx_team_player_relational_group ON team_player_relational(tid,assistant_group_id,pid)");
-            s.execute("CREATE TABLE team_player_snapshot(tid INTEGER NOT NULL,pid INTEGER NOT NULL,snapshot_round INTEGER NOT NULL," +
+            s.execute("CREATE TABLE team_player_snapshot(tid INTEGER NOT NULL,pid INTEGER NOT NULL,record_type TEXT NOT NULL,snapshot_round INTEGER NOT NULL," +
                     "snapshot_index INTEGER NOT NULL,round_no INTEGER,age INTEGER,junior_level INTEGER,junior_weeks INTEGER," +
                     "PRIMARY KEY(tid,pid,snapshot_round,snapshot_index)," +
                     "FOREIGN KEY(tid,pid,snapshot_round) REFERENCES team_player_relational(tid,pid,snapshot_round) ON DELETE CASCADE)");
@@ -104,7 +104,8 @@ public final class AssistantGroupSchemaMigrationHarness {
             s.execute("CREATE TABLE migration_marker(marker TEXT PRIMARY KEY)");
             s.execute("INSERT INTO migration_marker VALUES('old-import')");
             s.execute("INSERT INTO team_player_relational VALUES(500,10,'PLAYER',0,'Player','ATT',7)");
-            s.execute("INSERT INTO team_player_snapshot VALUES(500,10,0,0,1200,20,4,2)");
+            s.execute("INSERT INTO team_player_snapshot(tid,pid,record_type,snapshot_round,snapshot_index,round_no,age,junior_level,junior_weeks) " +
+                    "VALUES(500,10,'JUVENILE',0,0,1200,20,4,2)");
             s.execute("INSERT INTO team_player_snapshot_extension VALUES(500,10,0,0,0,'preserve-me')");
             s.execute("INSERT INTO team_junior_snapshot VALUES(500,10,'JUVENILE',0,1200,20,4,2)");
             if (uniqueJunior)
