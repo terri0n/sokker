@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
+import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
 import com.formulamanager.sokker.entity.Usuario;
 import com.formulamanager.sokker.persistence.SqliteDatabase;
@@ -94,6 +95,7 @@ public final class NearPopTrainingHistoryHarness {
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
         player.setNombre("Near POP Test");
+        player.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         player.setUsuario(owner);
         player.setJornada(Integer.valueOf(round));
         player.setEdad(Integer.valueOf(20));
