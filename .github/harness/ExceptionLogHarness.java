@@ -29,9 +29,9 @@ public class ExceptionLogHarness {
 
             Path log = tomcat.resolve("asistente-logs/__EXCEPTIONS.log");
             Files.createDirectories(log.getParent());
-            String legacy = "26/12/26 10:00\\tTID=10\\n"
-                    + "java.lang.IllegalStateException: legacy failure\\n"
-                    + "\\tat example.Legacy.fail(Legacy.java:4)\\n";
+            String legacy = "26/12/26 10:00\tTID=10\n"
+                    + "java.lang.IllegalStateException: legacy failure\n"
+                    + "\tat example.Legacy.fail(Legacy.java:4)\n";
             Files.write(log, legacy.getBytes(StandardCharsets.UTF_8));
 
             IllegalArgumentException sameFailure = new IllegalArgumentException("same failure");
