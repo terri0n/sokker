@@ -4,11 +4,20 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Set;
 
 import javax.security.auth.login.LoginException;
@@ -112,40 +121,280 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	}
 
 	/**
-	 * Writes an exception and its complete cause/suppressed-exception chain to the
-	 * assistant exception log. Exception messages are bounded so remote response
-	 * bodies cannot overwhelm the log and hide the useful stack frames.
+	 * Aggregates equivalent exceptions in the assistant exception log.
+	 * An exception is equivalent when its root type, normalized message and
+	 * first source frame (class, method and line) are identical.
 	 */
-	public static void log_exception(String context, Throwable error) throws IOException {
+	public static synchronized void log_exception(String context, Throwable error) throws IOException {
 		if (error == null) return;
+
 		StringBuilder details = new StringBuilder();
-		details.append(context == null ? "Unhandled exception" : context).append("\n");
 		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
 		append_exception(details, error, "", seen);
-		_log_linea("_EXCEPTIONS", details.toString());
+
+		String exceptionType = error.getClass().getName();
+		String exceptionMessage = normalize_exception_message(error.getMessage());
+		StackTraceElement source = first_source_frame(error);
+		String sourceKey = source == null ? "(no source frame)"
+				: source.getClassName() + "#" + source.getMethodName() + ":" + source.getLineNumber();
+		String signature = exceptionType + "|" + exceptionMessage + "|" + sourceKey;
+
+		File logFile = new File(SystemUtil.getLogsPath(), "__EXCEPTIONS.log");
+		File parent = logFile.getParentFile();
+		if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
+			throw new IOException("Cannot create exception log directory: " + parent);
+		}
+
+		Map<String, ExceptionGroup> groups = new LinkedHashMap<String, ExceptionGroup>();
+		StringBuilder legacy = new StringBuilder();
+		if (logFile.isFile()) {
+			String existing = new String(Files.readAllBytes(logFile.toPath()), Charset.defaultCharset());
+			read_exception_groups(existing, groups, legacy);
+		}
+
+		ExceptionGroup group = groups.get(signature);
+		String now = new SimpleDateFormat("dd/MM/yy HH:mm:ss").format(new Date());
+		if (group == null) {
+			group = new ExceptionGroup(signature, now, now, context, details.toString());
+			groups.put(signature, group);
+		} else {
+			group.lastSeen = now;
+			group.occurrences++;
+		}
+		add_scope(group, context);
+
+		StringBuilder output = new StringBuilder();
+		if (legacy.length() > 0) {
+			output.append(legacy);
+			if (legacy.charAt(legacy.length() - 1) != '\n') output.append('\n');
+		}
+		for (ExceptionGroup item : groups.values()) {
+			append_group(output, item);
+		}
+
+		Path temp = Files.createTempFile(parent == null ? logFile.toPath().toAbsolutePath().getParent()
+				: parent.toPath(), "__EXCEPTIONS", ".tmp");
+		try {
+			Files.write(temp, output.toString().getBytes(Charset.defaultCharset()));
+			try {
+				Files.move(temp, logFile.toPath(), StandardCopyOption.REPLACE_EXISTING,
+						StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
+				Files.move(temp, logFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(temp);
+		}
+	}
+
+	private static final class ExceptionGroup {
+		final String signature;
+		final String firstSeen;
+		String lastSeen;
+		int occurrences = 1;
+		final String context;
+		final String details;
+		final Set<String> tids = new LinkedHashSet<String>();
+		final Set<String> pids = new LinkedHashSet<String>();
+
+		ExceptionGroup(String signature, String firstSeen, String lastSeen, String context, String details) {
+			this.signature = signature;
+			this.firstSeen = firstSeen;
+			this.lastSeen = lastSeen;
+			this.context = context == null ? "" : context;
+			this.details = details == null ? "" : details;
+		}
+	}
+
+	private static String normalize_exception_message(String message) {
+		if (message == null) return "";
+		String normalized = message.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\s*[=:]\\s*)[^\\s&;,]+", "$1$2[REDACTED]");
+		normalized = normalized.replaceAll("(?i)(https?://[^:/\\s]+:)[^@/\\s]+@", "$1[REDACTED]@");
+		normalized = normalized.replaceAll("(?i)\\b(PID|TID)\\s*[=:]\\s*\\d+\\b", "$1=#");
+		return normalized.length() > 2000 ? normalized.substring(0, 2000) : normalized;
+	}
+
+	private static StackTraceElement first_source_frame(Throwable error) {
+		if (error == null) return null;
+		StackTraceElement[] frames = error.getStackTrace();
+		if (frames != null && frames.length > 0) return frames[0];
+		return first_source_frame(error.getCause());
+	}
+
+	private static void add_scope(ExceptionGroup group, String context) {
+		if (context == null) return;
+		Matcher pid = Pattern.compile("(?i)\\bPID\\s*[=:]\\s*(\\d+)").matcher(context);
+		Matcher tid = Pattern.compile("(?i)\\bTID\\s*[=:]\\s*(\\d+)").matcher(context);
+		while (pid.find()) group.pids.add(pid.group(1));
+		if (group.pids.isEmpty()) {
+			while (tid.find()) group.tids.add(tid.group(1));
+		}
+	}
+
+	private static void append_group(StringBuilder output, ExceptionGroup group) {
+		output.append("[[EXCEPTION_GROUP]]\\n")
+				.append("Signature: ").append(group.signature).append("\\n")
+				.append("First seen: ").append(group.firstSeen).append("\\n")
+				.append("Last seen: ").append(group.lastSeen).append("\\n")
+				.append("Occurrences: ").append(group.occurrences).append("\\n")
+				.append("TIDs: ").append(join_ids(group.tids)).append("\\n")
+				.append("PIDs: ").append(join_ids(group.pids)).append("\\n")
+				.append("Context: ").append(group.context.replace("\\r", " ").replace("\\n", " ")).append("\\n")
+				.append("Trace:\\n").append(group.details);
+		if (group.details.length() == 0 || group.details.charAt(group.details.length() - 1) != '\\n') {
+			output.append('\\n');
+		}
+		output.append("[[/EXCEPTION_GROUP]]\\n");
+	}
+
+	private static String join_ids(Set<String> ids) {
+		StringBuilder result = new StringBuilder();
+		for (String id : ids) {
+			if (result.length() > 0) result.append(", ");
+			result.append(id);
+		}
+		return result.toString();
+	}
+
+	private static void read_exception_groups(String existing, Map<String, ExceptionGroup> groups,
+			StringBuilder legacy) {
+		String[] lines = existing.split("\\r?\\n", -1);
+		StringBuilder block = new StringBuilder();
+		boolean inGroup = false;
+		for (String line : lines) {
+			if ("[[EXCEPTION_GROUP]]".equals(line)) {
+				if (block.length() > 0) legacy.append(block);
+				block.setLength(0);
+				inGroup = true;
+				continue;
+			}
+			if ("[[/EXCEPTION_GROUP]]".equals(line)) {
+				ExceptionGroup parsed = parse_group(block.toString());
+				if (parsed == null) {
+					legacy.append("[[EXCEPTION_GROUP]]\\n").append(block).append("[[/EXCEPTION_GROUP]]\\n");
+				} else {
+					groups.put(parsed.signature, parsed);
+				}
+				block.setLength(0);
+				inGroup = false;
+				continue;
+			}
+			if (inGroup) block.append(line).append('\\n');
+			else if (line.length() > 0) legacy.append(line).append('\\n');
+		}
+		if (block.length() > 0) {
+			if (inGroup) legacy.append("[[EXCEPTION_GROUP]]\\n").append(block);
+			else legacy.append(block);
+		}
+		if (legacy.length() > 0) read_legacy_exception_blocks(legacy.toString(), groups);
+	}
+
+	private static ExceptionGroup parse_group(String block) {
+		String[] lines = block.split("\\r?\\n", -1);
+		String signature = field_value(lines, "Signature: ");
+		String first = field_value(lines, "First seen: ");
+		String last = field_value(lines, "Last seen: ");
+		String count = field_value(lines, "Occurrences: ");
+		String context = field_value(lines, "Context: ");
+		if (signature == null || first == null || last == null || count == null) return null;
+		int traceLine = -1;
+		for (int i = 0; i < lines.length; i++) if ("Trace:".equals(lines[i])) { traceLine = i + 1; break; }
+		if (traceLine < 0) return null;
+		StringBuilder trace = new StringBuilder();
+		for (int i = traceLine; i < lines.length; i++) {
+			if (i > traceLine) trace.append('\\n');
+			trace.append(lines[i]);
+		}
+		ExceptionGroup group = new ExceptionGroup(signature, first, last, context, trace.toString());
+		try { group.occurrences = Math.max(1, Integer.parseInt(count)); }
+		catch (NumberFormatException e) { return null; }
+		add_ids(group.tids, field_value(lines, "TIDs: "));
+		add_ids(group.pids, field_value(lines, "PIDs: "));
+		return group;
+	}
+
+	private static String field_value(String[] lines, String prefix) {
+		for (String line : lines) if (line.startsWith(prefix)) return line.substring(prefix.length());
+		return null;
+	}
+
+	private static void add_ids(Set<String> target, String values) {
+		if (values == null || values.trim().length() == 0) return;
+		for (String value : values.split(",")) {
+			String id = value.trim();
+			if (id.matches("\\d+")) target.add(id);
+		}
+	}
+
+	private static void read_legacy_exception_blocks(String content, Map<String, ExceptionGroup> groups) {
+		String[] lines = content.split("\\r?\\n", -1);
+		StringBuilder block = new StringBuilder();
+		for (String line : lines) {
+			if (line.matches("^\\d{2}/\\d{2}/\\d{2} \\d{2}:\\d{2}\\t.*")) {
+				if (block.length() > 0) add_legacy_group(block.toString(), groups);
+				block.setLength(0);
+			}
+			block.append(line).append('\\n');
+		}
+		if (block.length() > 0) add_legacy_group(block.toString(), groups);
+	}
+
+	private static void add_legacy_group(String block, Map<String, ExceptionGroup> groups) {
+		String[] lines = block.split("\\r?\\n", -1);
+		if (lines.length < 3) return;
+		String header = lines[0];
+		int tab = header.indexOf('\\t');
+		if (tab < 0) return;
+		String timestamp = header.substring(0, tab);
+		String context = header.substring(tab + 1);
+		int exceptionLine = -1;
+		Pattern exceptionPattern = Pattern.compile("^([\\w.$]+(?:Exception|Error|Throwable))(?::\\s*(.*))?$");
+		for (int i = 1; i < lines.length; i++) {
+			if (exceptionPattern.matcher(lines[i]).matches()) { exceptionLine = i; break; }
+		}
+		if (exceptionLine < 0) return;
+		Matcher exception = exceptionPattern.matcher(lines[exceptionLine]);
+		exception.matches();
+		String type = exception.group(1);
+		String message = exception.group(2) == null ? "" : exception.group(2);
+		String frame = "(no source frame)";
+		for (int i = exceptionLine + 1; i < lines.length; i++) {
+			if (lines[i].startsWith("\\tat ")) { frame = lines[i].substring(4); break; }
+		}
+		String signature = type + "|" + normalize_exception_message(message) + "|" + frame;
+		StringBuilder details = new StringBuilder();
+		for (int i = exceptionLine; i < lines.length; i++) details.append(lines[i]).append('\\n');
+		ExceptionGroup group = groups.get(signature);
+		if (group == null) {
+			group = new ExceptionGroup(signature, timestamp, timestamp, context, details.toString());
+			groups.put(signature, group);
+		} else {
+			group.lastSeen = timestamp;
+			group.occurrences++;
+		}
+		add_scope(group, context);
 	}
 
 	private static void append_exception(StringBuilder details, Throwable error, String prefix,
 			Set<Throwable> seen) {
 		if (error == null) return;
 		if (!seen.add(error)) {
-			details.append(prefix).append("[Cyclic exception reference]\n");
+			details.append(prefix).append("[Cyclic exception reference]\\n");
 			return;
 		}
 		details.append(prefix).append(error.getClass().getName());
 		String message = error.getMessage();
 		if (message != null && !message.isEmpty()) {
-			message = message.replaceAll("(?i)(password|passwd|token|access_token|refresh_token|cookie|authorization)(\\s*[=:]\\s*)[^\\s&;,]+", "$1$2[REDACTED]");
-			message = message.replaceAll("(?i)(https?://[^:/\\s]+:)[^@/\\s]+@", "$1[REDACTED]@");
-			details.append(": ").append(message.length() > 2000 ? message.substring(0, 2000) + "... [truncated]" : message);
+			message = normalize_exception_message(message);
+			details.append(": ").append(message);
 		}
-		details.append("\n");
+		details.append('\\n');
 		for (StackTraceElement frame : error.getStackTrace()) {
-			details.append("\tat ").append(frame).append("\n");
+			details.append("\\tat ").append(frame).append('\\n');
 		}
 		for (Throwable suppressed : error.getSuppressed()) {
 			details.append("Suppressed: ");
-			append_exception(details, suppressed, "\t", seen);
+			append_exception(details, suppressed, "\\t", seen);
 		}
 		if (error.getCause() != null) {
 			details.append("Caused by: ");
