@@ -226,26 +226,20 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		if (context == null) return;
 		Matcher pid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*PID\\s*[=:]\\s*(\\d+)").matcher(context);
 		Matcher tid = Pattern.compile("(?i)(?:^|[^A-Za-z0-9])_*TID\\s*[=:]\\s*(\\d+)").matcher(context);
-		boolean playerScope = false;
-		while (pid.find()) {
-			group.pids.add(pid.group(1));
-			playerScope = true;
-		}
-		if (playerScope) {
-			group.tids.clear();
-		} else if (group.pids.isEmpty()) {
-			while (tid.find()) group.tids.add(tid.group(1));
-		}
+		while (pid.find()) group.pids.add(pid.group(1));
+		while (tid.find()) group.tids.add(tid.group(1));
 	}
 
 	private static void append_group(StringBuilder output, ExceptionGroup group) {
+		String scope = group.pids.size() > 0 && group.tids.size() > 0 ? "MIXED"
+				: group.pids.size() > 0 ? "PLAYER" : group.tids.size() > 0 ? "TEAM" : "GENERAL";
 		output.append("[[EXCEPTION_GROUP]]\n")
 				.append("Signature: ").append(group.signature).append("\n")
 				.append("First seen: ").append(group.firstSeen).append("\n")
 				.append("Last seen: ").append(group.lastSeen).append("\n")
 				.append("Occurrences: ").append(group.occurrences).append("\n")
-				.append("Scope: ").append(group.pids.size() > 0 ? "PLAYER" : group.tids.size() > 0 ? "TEAM" : "GENERAL").append("\n")
-				.append("Affected: ").append(group.pids.size() > 0 ? group.pids.size() : group.tids.size()).append("\n")
+				.append("Scope: ").append(scope).append("\n")
+				.append("Affected: ").append(group.pids.size() + group.tids.size()).append("\n")
 				.append("TIDs: ").append(join_ids(group.tids)).append("\n")
 				.append("PIDs: ").append(join_ids(group.pids)).append("\n")
 				.append("Context: ").append(group.context.replace("\r", " ").replace("\n", " ")).append("\n")
@@ -491,6 +485,19 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			}
 			FlashMessage.error(request, "/asistente", message == null ? "Sokker request failed" : message);
 			response.sendRedirect(request.getContextPath() + "/asistente");
+		} catch (ServletException | RuntimeException e) {
+			Throwable cause = e.getCause() == null ? e : e.getCause();
+			try {
+				Usuario usuario = getUsuario(request);
+				log_exception("Servlet " + getClass().getSimpleName() + " failed"
+						+ (usuario == null ? "" : " for user " + usuario.getLogin()
+								+ ", TID=" + usuario.getDef_tid()), cause);
+			} catch (IOException logError) {
+				logError.printStackTrace();
+			}
+			if (!response.isCommitted()) {
+				response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			}
 		}
 	}
 	
