@@ -119,7 +119,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 	public static void log_exception(String context, Throwable error) throws IOException {
 		if (error == null) return;
 		StringBuilder details = new StringBuilder();
-		details.append(context == null ? "Unhandled exception" : context).append("\\n");
+		details.append(context == null ? "Unhandled exception" : context).append("\n");
 		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
 		append_exception(details, error, "", seen);
 		_log_linea("_EXCEPTIONS", details.toString());
@@ -129,7 +129,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			Set<Throwable> seen) {
 		if (error == null) return;
 		if (!seen.add(error)) {
-			details.append(prefix).append("[Cyclic exception reference]\\n");
+			details.append(prefix).append("[Cyclic exception reference]\n");
 			return;
 		}
 		details.append(prefix).append(error.getClass().getName());
@@ -137,13 +137,13 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		if (message != null && !message.isEmpty()) {
 			details.append(": ").append(message.length() > 2000 ? message.substring(0, 2000) + "... [truncated]" : message);
 		}
-		details.append("\\n");
+		details.append("\n");
 		for (StackTraceElement frame : error.getStackTrace()) {
-			details.append("\\tat ").append(frame).append("\\n");
+			details.append("\tat ").append(frame).append("\n");
 		}
 		for (Throwable suppressed : error.getSuppressed()) {
 			details.append("Suppressed: ");
-			append_exception(details, suppressed, "\\t", seen);
+			append_exception(details, suppressed, "\t", seen);
 		}
 		if (error.getCause() != null) {
 			details.append("Caused by: ");
