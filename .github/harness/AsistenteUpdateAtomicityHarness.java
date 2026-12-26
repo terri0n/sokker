@@ -250,7 +250,7 @@ public final class AsistenteUpdateAtomicityHarness {
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000 + pid));
         Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
-        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player));
+        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player, tid));
         return result;
     }
 
@@ -260,7 +260,7 @@ public final class AsistenteUpdateAtomicityHarness {
         junior.setTid(Integer.valueOf(tid));
         junior.setGrupoId(Integer.valueOf(GrupoJugadorDAO.obtenerGrupoPredeterminado("OTRA").getId()));
         Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
-        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(junior));
+        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(junior, tid));
         return result;
     }
 
