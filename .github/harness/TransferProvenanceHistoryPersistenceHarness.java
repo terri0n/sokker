@@ -127,7 +127,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
         Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
-        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player));
+        result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player, tid));
         return result;
     }
 
