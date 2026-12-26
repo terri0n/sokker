@@ -24,6 +24,24 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
+      <groupId>javax.servlet.jsp</groupId>
+      <artifactId>javax.servlet.jsp-api</artifactId>
+      <version>2.3.3</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.taglibs</groupId>
+      <artifactId>taglibs-standard-spec</artifactId>
+      <version>1.2.5</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>javax.mail</groupId>
+      <artifactId>mail</artifactId>
+      <version>1.4.7</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
       <groupId>com.jayway.jsonpath</groupId>
       <artifactId>json-path</artifactId>
       <version>2.7.0</version>
@@ -35,10 +53,15 @@
     </dependency>
   </dependencies>
 
+  <properties>
+    <sokker.sourceDirectory>${project.basedir}/src</sokker.sourceDirectory>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
   <build>
     <!-- Application sources are maintained in the Eclipse source root src/com,
          not Maven's default src/main/java. -->
-    <sourceDirectory>src</sourceDirectory>
+    <sourceDirectory>${sokker.sourceDirectory}</sourceDirectory>
     <resources>
       <resource>
         <directory>src/main/resources</directory>
