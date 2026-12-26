@@ -513,7 +513,7 @@ public final class TeamPlayerDAO {
                 core.setString(3, recordType);
                 core.setInt(4, record.junior ? 1 : 0);
                 core.setString(5, record.name);
-                validateAssistantGroupId(c, tid, record);
+                if (!record.junior) validateAssistantGroupId(c, tid, record);
                 setInteger(core, 6, record.assistantGroupId);
                 setInteger(core, 7, record.countryId);
                 if (record.updatedAt == null) core.setNull(8, java.sql.Types.BIGINT);
@@ -805,7 +805,7 @@ public final class TeamPlayerDAO {
                 core.setInt(4, snapshotRound);
                 core.setInt(5, record.junior ? 1 : 0);
                 core.setString(6, record.name);
-                validateAssistantGroupId(c, tid, record);
+                if (!record.junior) validateAssistantGroupId(c, tid, record);
                 setInteger(core, 7, record.assistantGroupId);
                 setInteger(core, 8, record.countryId);
                 if (record.updatedAt == null) core.setNull(9, java.sql.Types.BIGINT);
