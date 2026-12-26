@@ -271,7 +271,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 			if ("[[/EXCEPTION_GROUP]]".equals(line)) {
 				ExceptionGroup parsed = parse_group(block.toString());
 				if (parsed == null) {
-					legacy.append("[[EXCEPTION_GROUP]]\\n").append(block).append("[[/EXCEPTION_GROUP]]\\n");
+					legacy.append("[[EXCEPTION_GROUP]]\n").append(block).append("[[/EXCEPTION_GROUP]]\n");
 				} else {
 					groups.put(parsed.signature, parsed);
 				}
@@ -279,11 +279,11 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 				inGroup = false;
 				continue;
 			}
-			if (inGroup) block.append(line).append('\\n');
-			else if (line.length() > 0) legacy.append(line).append('\\n');
+			if (inGroup) block.append(line).append('\n');
+			else if (line.length() > 0) legacy.append(line).append('\n');
 		}
 		if (block.length() > 0) {
-			if (inGroup) legacy.append("[[EXCEPTION_GROUP]]\\n").append(block);
+			if (inGroup) legacy.append("[[EXCEPTION_GROUP]]\n").append(block);
 			else legacy.append(block);
 		}
 		if (legacy.length() > 0) {
@@ -306,7 +306,7 @@ public abstract class SERVLET_ASISTENTE extends HttpServlet {
 		if (traceLine < 0) return null;
 		StringBuilder trace = new StringBuilder();
 		for (int i = traceLine; i < lines.length; i++) {
-			if (i > traceLine) trace.append('\\n');
+			if (i > traceLine) trace.append('\n');
 			trace.append(lines[i]);
 		}
 		ExceptionGroup group = new ExceptionGroup(signature, first, last, context, trace.toString());
