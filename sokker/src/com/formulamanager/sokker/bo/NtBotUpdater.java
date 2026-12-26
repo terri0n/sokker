@@ -1,8 +1,6 @@
 package com.formulamanager.sokker.bo;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.net.MalformedURLException;
 import java.text.ParseException;
 import java.util.HashMap;
