@@ -469,7 +469,8 @@ _log_linea("_BLOQUEO", "IP deshabilitada: " + ip + (usuario == null ? "" : " " +
 			try {
 				Usuario usuario = getUsuario(request);
 				log_exception("Servlet " + getClass().getSimpleName() + " failed"
-						+ (usuario == null ? "" : " for user " + usuario.getLogin()), e);
+						+ (usuario == null ? "" : " for user " + usuario.getLogin()
+								+ ", TID=" + usuario.getDef_tid()), e);
 			} catch (IOException logError) {
 				logError.printStackTrace();
 			}
