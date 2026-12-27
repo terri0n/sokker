@@ -1431,3 +1431,14 @@ body.page-selection {
 	visibility: visible;
 	op: 0;
 }
+
+
+/* El botón queda por encima del contenido de jugadores, que crea su propio
+ * contexto de apilamiento. Así sigue recibiendo toques cuando el menú se oculta.
+ */
+.page-assistant #desplegar_menu {
+	position: relative;
+	z-index: 2;
+	cursor: pointer;
+	touch-action: manipulation;
+}
