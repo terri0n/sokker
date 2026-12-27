@@ -36,6 +36,21 @@ public final class TeamPlayerRelationalHarness {
                         && Integer.valueOf(0).equals(old.toEntity(null, null).getTid()),
                 "Unknown (zero) actual club TID was not preserved");
 
+        TeamPlayerRecord beforeColorChange = loaded;
+        dao.updatePlayerColors(14, "PLAYER", java.util.Collections.singletonList(Integer.valueOf(9201)), "#abcdef");
+        TeamPlayerRecord colorChanged = dao.loadRelational(14, "PLAYER").get(Integer.valueOf(9201));
+        require(colorChanged != null && "#abcdef".equals(colorChanged.color)
+                        && beforeColorChange.snapshots.equals(colorChanged.snapshots),
+                "A targeted color update must change only the selected player's color");
+        dao.updatePlayerColors(14, "PLAYER", java.util.Collections.singletonList(Integer.valueOf(9201)), "#abcdef");
+        boolean invalidColorRejected = false;
+        try {
+            dao.updatePlayerColors(14, "PLAYER", java.util.Collections.singletonList(Integer.valueOf(9201)), "red");
+        } catch (IllegalArgumentException expected) {
+            invalidColorRejected = true;
+        }
+        require(invalidColorRejected, "Invalid player colors must be rejected");
+
         Jugador missingClub = player(9207, 0, "Missing club TID", 20, 1000, user(0, "nt"), otherGroupId);
         missingClub.setTid(null);
         dao.saveRelationalPlayer(14, "PLAYER", TeamPlayerRecord.fromEntity(missingClub, 14), 1220);
