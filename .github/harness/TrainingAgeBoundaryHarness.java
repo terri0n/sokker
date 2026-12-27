@@ -211,9 +211,10 @@ public final class TrainingAgeBoundaryHarness {
         require(reclassStart >= 0 && reclassEnd > reclassStart,
                 "Roster membership must be represented by in-place record-type reconciliation");
         String reclassification = dao.substring(reclassStart, reclassEnd);
-        require(reclassification.contains("updateRecordType(c, \\"team_player_relational\\"")
-                        && reclassification.contains("updateRecordType(c, \\"team_player_snapshot\\"")
-                        && reclassification.contains("updateRecordType(c, \\"team_player_snapshot_extension\\""),
+        String quote = String.valueOf((char) 34);
+        require(reclassification.contains("updateRecordType(c, " + quote + "team_player_relational" + quote)
+                        && reclassification.contains("updateRecordType(c, " + quote + "team_player_snapshot" + quote)
+                        && reclassification.contains("updateRecordType(c, " + quote + "team_player_snapshot_extension" + quote),
                 "Changing roster membership must retain the player row, snapshots, and snapshot extensions");
         require(!incremental.contains("DELETE FROM team_player_relational"),
                 "Incremental persistence must never delete the player dataset");
