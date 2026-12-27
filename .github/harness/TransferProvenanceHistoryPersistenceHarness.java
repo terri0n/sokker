@@ -30,8 +30,8 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         }
         int tid = 5661;
         int pid = 40426869;
-        Map<Integer, TeamPlayerRecord> current = typedPlayer(tid, pid, 1200);
-        Map<Integer, TeamPlayerRecord> history = typedPlayer(tid, pid, 1190);
+        Map<Integer, TeamPlayerRecord> current = typedPlayer(tid, pid, 1200, defaultAssistantGroupId);
+        Map<Integer, TeamPlayerRecord> history = typedPlayer(tid, pid, 1190, defaultAssistantGroupId);
         Map<Integer, Integer> rounds = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1210));
         Map<Integer, Integer> sellerTids = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(5000));
 
@@ -82,7 +82,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
 
         // The same club can receive the player again. Preserve both episodes
         // and select the one preceding the requested tenure boundary.
-        Map<Integer, TeamPlayerRecord> returnedCurrent = typedPlayer(tid, pid, 1300);
+        Map<Integer, TeamPlayerRecord> returnedCurrent = typedPlayer(tid, pid, 1300, defaultAssistantGroupId);
         Map<Integer, Integer> returnRound = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1300));
         Map<Integer, Integer> returnSeller = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(6000));
         dao.saveRelationalSnapshot(tid, "PLAYER", returnedCurrent, returnRound, returnSeller);
