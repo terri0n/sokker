@@ -99,8 +99,8 @@ public abstract class Navegador {
 			SokkerApiHttp.login(navegador, AsistenteBO.SOKKER_URL + "/api/auth/login", login, password);
 		} catch (SokkerApiHttp.HttpStatusException e) {
 			navegador.close();
-			if (e.getStatusCode() == 401) {
-				throw new LoginExceptionExt("Error when logging in to Sokker: bad password", login);
+			if (SokkerApiHttp.isInvalidCredentialsResponse(e.getStatusCode(), e.getResponseBody())) {
+				throw new LoginExceptionExt("messages.login_error", login, true);
 			}
 			throw e;
 		} catch (IOException e) {
