@@ -16,6 +16,23 @@ public final class SqliteSchemaUpgradeHarness {
         Path databaseFile = root.resolve("asistente.db");
         SqliteDatabase database = new SqliteDatabase(databaseFile.toFile(), true);
         database.initialize();
+        database.verifySchema();
+
+        SqliteDatabase factorxDatabase = new SqliteDatabase(root.resolve("factorx.db").toFile(), false);
+        factorxDatabase.initialize();
+        factorxDatabase.verifySchema();
+        try (Connection connection = factorxDatabase.openConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE schema_identity SET schema_id='incompatible-factorx-test'");
+        }
+        boolean incompatibleFactorxRejected = false;
+        try {
+            factorxDatabase.verifySchema();
+        } catch (SQLException expected) {
+            incompatibleFactorxRejected = expected.getMessage().contains("schema identity is incompatible");
+        }
+        if (!incompatibleFactorxRejected)
+            throw new AssertionError("Factor X schema identity mismatch was not rejected");
 
         try (Connection connection = database.openConnection()) {
             try (Statement statement = connection.createStatement();
