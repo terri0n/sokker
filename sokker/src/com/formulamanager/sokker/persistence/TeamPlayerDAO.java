@@ -943,8 +943,8 @@ public final class TeamPlayerDAO {
     }
 
     /**
-     * Main-page read: only the current snapshot. Per-skill near-POP history is
-     * loaded separately by loadNearPopSnapshots(); full training history remains lazy.
+     * Main-page read: current and previous weekly snapshots only. Full training
+     * history remains lazy and is loaded only for the skills projection.
      */
     public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
             throws SQLException {
