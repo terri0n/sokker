@@ -10,8 +10,10 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -943,6 +945,40 @@ public final class TeamPlayerDAO {
     }
 
     /**
+     * Loads only junior histories whose names are present in the requested roster.
+     * The filter is applied before snapshots and extensions are materialized.
+     */
+    public Map<Integer, TeamPlayerRecord> loadRelationalByNames(int tid, String recordType,
+            int snapshotRound, Set<String> names) throws SQLException {
+        validate(tid, recordType, snapshotRound);
+        if (names == null) return loadRelational(tid, recordType, snapshotRound);
+        if (names.isEmpty()) return Collections.emptyMap();
+        if (names.size() > 900) throw new IllegalArgumentException("Too many junior names for a filtered read");
+        StringBuilder sql = new StringBuilder(
+                "SELECT pid FROM team_player_relational WHERE tid=? AND record_type=? AND snapshot_round=? AND name IN (");
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(')');
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(sql.toString())) {
+            q.setInt(1, tid);
+            q.setString(2, recordType);
+            q.setInt(3, snapshotRound);
+            int parameter = 4;
+            for (String name : names) q.setString(parameter++, name);
+            Set<Integer> pids = new LinkedHashSet<Integer>();
+            try (ResultSet rows = q.executeQuery()) {
+                while (rows.next()) pids.add(Integer.valueOf(rows.getInt(1)));
+            }
+            if (pids.isEmpty()) return Collections.emptyMap();
+            if (pids.size() > 900) throw new IllegalArgumentException("Too many matching junior records for a filtered read");
+            return loadRelational(c, tid, recordType, snapshotRound, null, pids, 0, false);
+        }
+    }
+
+    /**
      * Main-page read: current and previous weekly snapshots only. Full training
      * history remains lazy and is loaded only for the skills projection.
      */
@@ -1006,7 +1042,19 @@ public final class TeamPlayerDAO {
     private Map<Integer, TeamPlayerRecord> loadRelational(
             Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
             int maxSnapshotsPerPlayer, boolean includeJuniorTalent) throws SQLException {
+        return loadRelational(c, tid, recordType, snapshotRound, onlyPid, null,
+                maxSnapshotsPerPlayer, includeJuniorTalent);
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
+            Set<Integer> onlyPids, int maxSnapshotsPerPlayer, boolean includeJuniorTalent) throws SQLException {
         validate(tid, recordType, snapshotRound);
+        if (onlyPid != null && onlyPids != null)
+            throw new IllegalArgumentException("Use either one PID or a PID set, not both");
+        if (onlyPids != null && onlyPids.isEmpty()) return Collections.emptyMap();
+        String snapshotPidFilter = onlyPid != null ? "AND pid=? " : buildPidFilter(onlyPids, "pid");
+        String corePidFilter = onlyPid != null ? "AND p.pid=? " : buildPidFilter(onlyPids, "p.pid");
         if (maxSnapshotsPerPlayer < 0) throw new IllegalArgumentException("maxSnapshotsPerPlayer must be non-negative");
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
@@ -1017,14 +1065,14 @@ public final class TeamPlayerDAO {
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                     (onlyPid == null ? "" : "AND pid=? ") +
+                     snapshotPidFilter +
                      (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot.tid AND s2.pid=team_player_snapshot.pid AND s2.record_type=team_player_snapshot.record_type AND s2.snapshot_round=team_player_snapshot.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
                      "ORDER BY pid,round_no DESC,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
             snapshotQuery.setString(2, recordType);
             snapshotQuery.setInt(3, snapshotRound);
             int parameterIndex = 4;
-            if (onlyPid != null) snapshotQuery.setInt(parameterIndex++, onlyPid.intValue());
+            parameterIndex = bindPidFilter(snapshotQuery, parameterIndex, onlyPid, onlyPids);
             if (maxSnapshotsPerPlayer > 0) snapshotQuery.setInt(parameterIndex, maxSnapshotsPerPlayer);
             try (ResultSet r = snapshotQuery.executeQuery()) {
                 while (r.next()) {
@@ -1066,14 +1114,14 @@ public final class TeamPlayerDAO {
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND pid=? ") +
+                    snapshotPidFilter +
                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot_extension.tid AND s2.pid=team_player_snapshot_extension.pid AND s2.record_type=team_player_snapshot_extension.record_type AND s2.snapshot_round=team_player_snapshot_extension.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
                     "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
                 extensionQuery.setString(2, recordType);
                 extensionQuery.setInt(3, snapshotRound);
                 int extensionParameterIndex = 4;
-                if (onlyPid != null) extensionQuery.setInt(extensionParameterIndex++, onlyPid.intValue());
+                extensionParameterIndex = bindPidFilter(extensionQuery, extensionParameterIndex, onlyPid, onlyPids);
                 if (maxSnapshotsPerPlayer > 0) extensionQuery.setInt(extensionParameterIndex, maxSnapshotsPerPlayer);
                 try (ResultSet r = extensionQuery.executeQuery()) {
                     while (r.next()) {
@@ -1126,7 +1174,7 @@ public final class TeamPlayerDAO {
                     "FROM team_player_relational p " +
                     (includeJuniorTalent ? "LEFT JOIN junior_summary j ON j.tid=p.tid AND j.name=p.name " : "") +
                     "WHERE p.tid=? AND p.record_type=? AND p.snapshot_round=? " +
-                    (onlyPid == null ? "" : "AND p.pid=? ") + "ORDER BY p.pid";
+                    corePidFilter + "ORDER BY p.pid";
             try (PreparedStatement coreQuery = c.prepareStatement(coreSql)) {
                 int coreParameterIndex = 1;
                 if (includeJuniorTalent) {
@@ -1136,7 +1184,7 @@ public final class TeamPlayerDAO {
                 coreQuery.setInt(coreParameterIndex++, tid);
                 coreQuery.setString(coreParameterIndex++, recordType);
                 coreQuery.setInt(coreParameterIndex++, snapshotRound);
-                if (onlyPid != null) coreQuery.setInt(coreParameterIndex, onlyPid.intValue());
+                bindPidFilter(coreQuery, coreParameterIndex, onlyPid, onlyPids);
                 try (ResultSet r = coreQuery.executeQuery()) {
                     while (r.next()) {
                         int pid = r.getInt(1);
@@ -1175,6 +1223,26 @@ public final class TeamPlayerDAO {
             }
             return records;
         }
+    }
+
+    private static String buildPidFilter(Set<Integer> pids, String column) {
+        if (pids == null) return "";
+        StringBuilder filter = new StringBuilder("AND " + column + " IN (");
+        for (int i = 0; i < pids.size(); i++) {
+            if (i > 0) filter.append(',');
+            filter.append('?');
+        }
+        return filter.append(") ").toString();
+    }
+
+    private static int bindPidFilter(PreparedStatement query, int parameter,
+            Integer onlyPid, Set<Integer> onlyPids) throws SQLException {
+        if (onlyPid != null) {
+            query.setInt(parameter++, onlyPid.intValue());
+        } else if (onlyPids != null) {
+            for (Integer pid : onlyPids) query.setInt(parameter++, pid.intValue());
+        }
+        return parameter;
     }
 
     private static void validateAssistantGroupId(Connection c, int tid, TeamPlayerRecord record) throws SQLException {
