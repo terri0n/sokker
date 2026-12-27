@@ -685,13 +685,34 @@
 			proyeccion_change();
 		}
 		
-        function proyectar_jugador_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, talento) {
-            // The player row already contains every value needed to open the dialog.
-            // Do not fetch or rebuild training history just to display the projection.
-            proyectar_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria,
-                defensa, creacion, anotacion,
-                0, 0, 0, 0, 0, 0, 0, 0,
-                String(talento), false);
+        function proyectar_jugador_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, talento, pid) {
+            if (elem.data('projection-loading')) return;
+            elem.data('projection-loading', true);
+            elem.css('pointer-events', 'none');
+
+            $.getJSON('${pageContext.request.contextPath}/servlet/proyeccion_jugador', {pid: pid})
+                .done(function(data) {
+                    var extra = data.extra || [];
+                    if (extra.length !== 8 || data.talento == null) {
+                        alert('Invalid training projection data.');
+                        return;
+                    }
+                    proyectar_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria,
+                        defensa, creacion, anotacion,
+                        extra[0], extra[1], extra[2], extra[3], extra[4], extra[5], extra[6], extra[7],
+                        String(data.talento), false);
+                })
+                .fail(function(error) {
+                    if (error.status === 401) {
+                        location.href='${pageContext.request.contextPath}/asistente?mensaje=session_expired';
+                    } else {
+                        alert(error.responseText || error.statusText || 'Could not calculate player training projection.');
+                    }
+                })
+                .always(function() {
+                    elem.data('projection-loading', false);
+                    elem.css('pointer-events', '');
+                });
         }
 
 		function proyectar_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, condicionE, rapidezE, tecnicaE, pasesE, porteriaE, defensaE, creacionE, anotacionE, talento, nuevo) {
