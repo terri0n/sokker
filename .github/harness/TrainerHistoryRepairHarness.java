@@ -29,7 +29,7 @@ public final class TrainerHistoryRepairHarness {
         require("16.5".equals(capped.getJuniorLevel()), "Junior level must respect its 16.5 cap");
 
         UserTrainingRoundCodec.RoundData zeroAssistant = TrainerHistoryRepair.increment(
-                UserTrainingRoundCodec.parse("GK-DEF-MID-ATT,,;;;;;;;;0,0,*"));
+                UserTrainingRoundCodec.parse("GK-DEF-MID-ATT,,;;;;;;;,0,0,*"));
         require("0".equals(zeroAssistant.getAssistantLevel())
                         && "0".equals(zeroAssistant.getJuniorLevel()),
                 "Zero means no assistant/junior trainer and must not be converted to level one");
