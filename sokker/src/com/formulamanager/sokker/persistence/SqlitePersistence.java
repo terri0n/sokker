@@ -52,7 +52,10 @@ public final class SqlitePersistence {
             throw new SQLException("Unsupported Asistente SQLite schema. "
                     + "Startup migrations are disabled; upgrade the database explicitly to schema v8.");
         }
-        System.out.println("[SQLite] Esquema v8 validado; no se ejecutan migraciones en el arranque.");
+        // The Factor X database is an independent persistence domain and must
+        // be validated before the application advertises SQLite as available.
+        factorxDatabase.verifySchema();
+        System.out.println("[SQLite] Esquemas Asistente v8 y Factor X validados; no se ejecutan migraciones en el arranque.");
 
         System.out.println("[SQLite] Activando persistencia...");
         activateConfiguredDatabases();
