@@ -221,7 +221,9 @@ public final class TeamPlayerRecord {
 
     public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
-        int count = Math.min(26, snapshots.size());
+        // The roster only needs the current player state. Training history is
+        // loaded separately, per skill, from the last level increase.
+        int count = 1;
         TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, datasetTid, junior, name, assistantGroupId, countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
                 salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
                 edition, fieldPlayer, snapshots.subList(0, count));
