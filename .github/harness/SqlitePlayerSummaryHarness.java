@@ -64,7 +64,11 @@ public final class SqlitePlayerSummaryHarness {
             owner.setJornada(Integer.valueOf(88));
             owner.setIntentos_fallidos(Integer.valueOf(0));
             owner.setCompartir_entrenamiento_traspasados(true);
+            owner.setCompact_tables(true);
             UsuarioBO.grabar_usuario(owner);
+            Usuario reloadedOwner = UsuarioBO.leer_usuario("transfer-test", false);
+            require(reloadedOwner != null && reloadedOwner.isCompact_tables(),
+                    "The compact roster preference was lost during UsuarioBO persistence round-trip");
             player.setUsuario2(formerOwner);
 
             AsistenteBO.grabar_jugadores(java.util.Collections.singletonList(player), 456, 88, false);
