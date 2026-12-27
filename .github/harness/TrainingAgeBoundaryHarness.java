@@ -206,8 +206,15 @@ public final class TrainingAgeBoundaryHarness {
                 "Existing snapshot indices must be reused by their effective round");
         require(incremental.contains("DELETE FROM team_player_snapshot_extension"),
                 "Only extensions belonging to the mutable snapshot may be replaced");
-        require(incremental.contains("team_player_record_visibility"),
-                "Roster membership must change without deleting the player and its history");
+        int reclassStart = dao.indexOf("public void reconcileRecordTypeWithinTransaction");
+        int reclassEnd = dao.indexOf("private static void updateRecordType", reclassStart);
+        require(reclassStart >= 0 && reclassEnd > reclassStart,
+                "Roster membership must be represented by in-place record-type reconciliation");
+        String reclassification = dao.substring(reclassStart, reclassEnd);
+        require(reclassification.contains("updateRecordType(c, \\"team_player_relational\\"")
+                        && reclassification.contains("updateRecordType(c, \\"team_player_snapshot\\"")
+                        && reclassification.contains("updateRecordType(c, \\"team_player_snapshot_extension\\""),
+                "Changing roster membership must retain the player row, snapshots, and snapshot extensions");
         require(!incremental.contains("DELETE FROM team_player_relational"),
                 "Incremental persistence must never delete the player dataset");
         require(!incremental.contains("DELETE FROM team_player_snapshot WHERE"),
@@ -217,8 +224,8 @@ public final class TrainingAgeBoundaryHarness {
         require(!dao.contains("Non-contiguous player snapshot index"),
                 "The loader must not require physical renumbering after inserting a missing historical round");
         String schema = read("sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java");
-        require(schema.contains("CREATE TABLE IF NOT EXISTS team_player_record_visibility"),
-                "The non-destructive roster visibility table must be created for existing installations");
+        require(!schema.contains("CREATE TABLE IF NOT EXISTS team_player_record_visibility"),
+                "The retired roster visibility table must not be recreated in the current schema");
         String update = read("sokker/src/com/formulamanager/sokker/persistence/AsistenteUpdateDAO.java");
         require(update.contains("saveTrainingSnapshotsWithinTransaction(connection, tid,"),
                 "All four weekly datasets must use incremental persistence");
