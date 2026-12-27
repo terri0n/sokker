@@ -110,6 +110,43 @@ public final class SqliteDatabase {
         }
     }
 
+    /**
+     * Read-only startup validation. It never creates, upgrades, or repairs schema objects.
+     */
+    public void verifySchema() throws SQLException {
+        if (!databaseFile.isFile()) {
+            throw new SQLException("SQLite database does not exist: " + databaseFile);
+        }
+        int expectedVersion = playerGroupsEnabled ? ASISTENTE_SCHEMA_VERSION : FACTORX_SCHEMA_VERSION;
+        String expectedIdentity = playerGroupsEnabled ? ASISTENTE_SCHEMA_ID : FACTORX_SCHEMA_ID;
+        try (Connection connection = openConnection()) {
+            int currentVersion;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
+                if (!result.next()) throw new SQLException("SQLite schema version is missing in " + databaseFile);
+                currentVersion = result.getInt(1);
+            } catch (SQLException e) {
+                throw new SQLException("SQLite database has no valid schema_version table: " + databaseFile, e);
+            }
+            if (currentVersion != expectedVersion) {
+                throw new SQLException("Unsupported SQLite schema " + currentVersion + " in " + databaseFile
+                        + "; this application requires schema " + expectedVersion);
+            }
+            String actualIdentity;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT schema_id FROM schema_identity LIMIT 1")) {
+                if (!result.next()) throw new SQLException("SQLite schema identity is missing in " + databaseFile);
+                actualIdentity = result.getString(1);
+            } catch (SQLException e) {
+                throw new SQLException("SQLite database has no valid schema_identity table: " + databaseFile, e);
+            }
+            if (!expectedIdentity.equals(actualIdentity)) {
+                throw new SQLException("SQLite schema identity is incompatible in " + databaseFile
+                        + ": found '" + actualIdentity + "', expected '" + expectedIdentity + "'");
+            }
+        }
+    }
+
     public void initialize() throws SQLException, IOException {
         int schemaVersion = playerGroupsEnabled ? ASISTENTE_SCHEMA_VERSION : FACTORX_SCHEMA_VERSION;
         String schemaId = playerGroupsEnabled ? ASISTENTE_SCHEMA_ID : FACTORX_SCHEMA_ID;
