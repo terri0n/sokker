@@ -190,6 +190,24 @@ public final class UserDAO {
         return result;
     }
 
+    /**
+     * Reads only the account-deletion timestamp without materializing the
+     * account payload, extensions, or training history.
+     */
+    public Long loadDeletionRequestedAt(String login) throws SQLException {
+        String normalized = normalizeLogin(login);
+        try (Connection c = database.openConnection();
+             PreparedStatement q = c.prepareStatement(
+                 "SELECT account_deletion_requested_at FROM app_user WHERE login=?")) {
+            q.setString(1, normalized);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) return null;
+                long timestamp = r.getLong(1);
+                return r.wasNull() ? null : Long.valueOf(timestamp);
+            }
+        }
+    }
+
     public UserRecord load(String login) throws SQLException {
         String normalized = normalizeLogin(login);
         try (Connection c = database.openConnection();
