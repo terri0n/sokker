@@ -18,8 +18,23 @@ public final class ApiTransportHarness {
 
     public static void main(String[] args) throws Exception {
         loginAndJsonRequestsBypassHtmlUnitAndKeepSession();
+        invalidCredentialsResponseIsRecognized();
         errorBodiesAreSafeToDisplay();
         System.out.println("API transport harness OK");
+    }
+
+    private static void invalidCredentialsResponseIsRecognized() {
+        if (!SokkerApiHttp.isInvalidCredentialsResponse(400, "{\\"error\\":1}")) {
+            throw new AssertionError("Sokker HTTP 400 error 1 must be treated as rejected credentials");
+        }
+        if (!SokkerApiHttp.isInvalidCredentialsResponse(401, "{}")) {
+            throw new AssertionError("HTTP 401 must be treated as rejected credentials");
+        }
+        if (SokkerApiHttp.isInvalidCredentialsResponse(400, "{\\"error\\":2}")
+                || SokkerApiHttp.isInvalidCredentialsResponse(500, "{\\"error\\":1}")
+                || SokkerApiHttp.isInvalidCredentialsResponse(400, null)) {
+            throw new AssertionError("Unrelated API errors must not be reported as bad credentials");
+        }
     }
 
     private static void loginAndJsonRequestsBypassHtmlUnitAndKeepSession() throws Exception {
