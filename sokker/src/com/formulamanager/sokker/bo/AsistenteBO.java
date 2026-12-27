@@ -941,6 +941,17 @@ public static boolean existe_jugador(Integer pid, WebClient navegador) throws Fa
         }
     }
 
+	public static void cambiar_color_jugadores(int tid, List<Integer> pids, String color, boolean historico)
+			throws IOException {
+		try {
+			team_player_dao().updatePlayerColors(tid, historico ? "PLAYER_HISTORY" : "PLAYER", pids, color);
+		} catch (SQLException e) {
+			throw new IOException("Error cambiando el color de los jugadores del equipo " + tid, e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Datos inválidos al cambiar el color de los jugadores del equipo " + tid, e);
+		}
+	}
+
 	public static void grabar_jugadores(List<Jugador> jugadores, int tid, int jornada_actual, boolean historico) throws IOException {
 		Map<Integer, Integer> transferRounds = new LinkedHashMap<Integer, Integer>();
 		try {
