@@ -686,8 +686,10 @@
 		}
 		
         function proyectar_jugador_click(elem, edad, jornada, condicion, rapidez, tecnica, pases, porteria, defensa, creacion, anotacion, talento, pid) {
-            if (elem.data('projection-loading')) return;
-            elem.data('projection-loading', true);
+            var dialog = $('#editar_proyeccion');
+            if (dialog.data('projection-loading')) return;
+            dialog.data('projection-loading', true);
+            dialog.stop(false, true).hide();
             elem.css('pointer-events', 'none');
 
             $.getJSON('${pageContext.request.contextPath}/servlet/proyeccion_jugador', {pid: pid})
@@ -710,7 +712,7 @@
                     }
                 })
                 .always(function() {
-                    elem.data('projection-loading', false);
+                    dialog.data('projection-loading', false);
                     elem.css('pointer-events', '');
                 });
         }
