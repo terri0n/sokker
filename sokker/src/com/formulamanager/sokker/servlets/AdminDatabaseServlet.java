@@ -19,10 +19,10 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         HttpSession session=req.getSession(false);
         if (session == null || session.getAttribute("usuario") == null) {
-            resp.sendRedirect(req.getContextPath() + "/asistente?error=1&mensaje=session_expired");
+            resp.sendRedirect(req.getContextPath() + "/asistente?mensaje=session_expired");
             return;
         }
-        if (session.getAttribute("admin") == null) {
+        if (!admin(req)) {
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
@@ -43,7 +43,7 @@ public class AdminDatabaseServlet extends SERVLET_ASISTENTE {
             resp.sendError(HttpServletResponse.SC_UNAUTHORIZED,"Session expired");
             return;
         }
-        if(session.getAttribute("admin")==null){
+        if(!admin(req)){
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
