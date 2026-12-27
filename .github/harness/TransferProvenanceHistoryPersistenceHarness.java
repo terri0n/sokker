@@ -20,6 +20,14 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         SqliteDatabase database = new SqliteDatabase(databaseFile, true);
         database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
+        Integer defaultAssistantGroupId;
+        try (Connection connection = database.openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                     "SELECT group_id FROM player_group WHERE tid IS NULL AND code='OTRA'");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next()) throw new AssertionError("Fresh schema is missing the default OTRA assistant group");
+            defaultAssistantGroupId = Integer.valueOf(result.getInt(1));
+        }
         int tid = 5661;
         int pid = 40426869;
         Map<Integer, TeamPlayerRecord> current = typedPlayer(tid, pid, 1200);
@@ -116,12 +124,13 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                 "Removing a player from current and historical records must clean up its boundary");
     }
 
-    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round) {
+    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round, Integer assistantGroupId) {
         Usuario owner = new Usuario(Integer.valueOf(tid), "Owner " + tid);
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
         player.setTid(Integer.valueOf(tid));
         player.setNombre("Player " + pid);
+        player.setGrupoId(assistantGroupId);
         player.setUsuario(owner);
         player.setJornada(Integer.valueOf(round));
         player.setEdad(Integer.valueOf(20));
