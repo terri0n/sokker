@@ -168,8 +168,8 @@ public final class SqlitePlayerSummaryHarness {
 
             TeamPlayerRecord summaryRecord = dao.loadRelationalSummary(457, "PLAYER").get(Integer.valueOf(130));
             TeamPlayerRecord fullRecord = dao.loadRelational(457, "PLAYER").get(Integer.valueOf(130));
-            require(summaryRecord != null && summaryRecord.snapshots.size() == 1,
-                    "Roster summary must load only the current player snapshot");
+            require(summaryRecord != null && summaryRecord.snapshots.size() == 2,
+                    "Roster summary must load only the current and previous weekly snapshots");
             require(fullRecord != null && fullRecord.snapshots.size() == 3,
                     "Full DAO read lost older player snapshots");
 
@@ -183,8 +183,10 @@ public final class SqlitePlayerSummaryHarness {
                     AsistenteBO.leer_jugadores_resumen(457, "Relational Club", false, relationalOwner);
             require(relationalSummary.size() == 1
                             && Integer.valueOf(1200).equals(relationalSummary.get(0).getJornada())
-                            && relationalSummary.get(0).getOriginal() == null,
-                    "Main roster summary must hydrate only the current player snapshot");
+                            && relationalSummary.get(0).getOriginal() != null
+                            && Integer.valueOf(1187).equals(relationalSummary.get(0).getOriginal().getJornada())
+                            && relationalSummary.get(0).getOriginal().getOriginal() == null,
+                    "Main roster summary must hydrate only the current and previous weekly snapshots");
             Jugador relationalSingle = AsistenteBO.leer_jugador(
                     Integer.valueOf(457), "Relational Club", false, relationalOwner, Integer.valueOf(130));
             require(relationalSingle != null
