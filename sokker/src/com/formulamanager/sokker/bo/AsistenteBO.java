@@ -228,18 +228,30 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerDAO dao = team_player_dao();
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
                     tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
+            Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> nearPop =
+                    tid > NtdbBO.MAX_ID_SELECCION ? dao.loadNearPopSnapshots(tid.intValue(), tipo) : null;
             Map<Integer, GrupoJugador> groupAssignments = GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
-                // The summary now carries at most two seasons of current-club
-                // snapshots. They are enough for lightweight training, residual
-                // and talent estimates; former-club history remains lazy.
+                // The roster loads only the current state plus each skill's
+                // history since its last increase. Full history is lazy and is
+                // fetched only when the user opens the training projection.
                 Jugador jugador = record.toSummaryEntity(usuario, null);
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
-                if (usuario != null && tid > NtdbBO.MAX_ID_SELECCION) {
-                    jugador.calcular_entrenamiento2();
-                    // Keep a stored exact talent untouched. When it is absent,
-                    // these bounds provide the approximate value used by the UI.
-                    if (jugador.getTalento() == null) jugador.calcular_talento2();
+                if (nearPop != null && usuario != null) {
+                    Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> bySkill =
+                            nearPop.get(Integer.valueOf(record.pid));
+                    HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> trainingBySkill =
+                            new HashMap<TIPO_ENTRENAMIENTO, List<Jugador>>();
+                    if (bySkill != null) {
+                        for (Map.Entry<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> entry : bySkill.entrySet()) {
+                            List<Jugador> snapshots = new ArrayList<Jugador>();
+                            for (TeamPlayerRecord.Snapshot snapshot : entry.getValue()) {
+                                snapshots.add(record.toTrainingSnapshotEntity(snapshot, usuario));
+                            }
+                            trainingBySkill.put(entry.getKey(), snapshots);
+                        }
+                    }
+                    jugador.calcular_entrenamiento_cerca2(trainingBySkill);
                 }
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
