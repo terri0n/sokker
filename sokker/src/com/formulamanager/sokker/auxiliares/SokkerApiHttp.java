@@ -41,6 +41,12 @@ public final class SokkerApiHttp {
     public static String get(WebClient navegador, String url) throws IOException {
         return request(navegador, url, "GET", null);
     }
+    /** Sokker rejects invalid credentials with HTTP 400 and the JSON body {"error":1}. */
+    public static boolean isInvalidCredentialsResponse(int statusCode, String responseBody) {
+        if (statusCode == 401) return true;
+        if (statusCode != 400 || responseBody == null) return false;
+        return responseBody.replaceAll("\\s+", "").equals("{\\"error\\":1}");
+    }
 
     /**
      * Keeps remote diagnostics useful without exposing credentials or session material.
