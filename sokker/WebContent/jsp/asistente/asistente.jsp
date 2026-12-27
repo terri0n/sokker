@@ -213,8 +213,12 @@
 		// No se debe volver a leer el scroll en los callbacks AJAX: el navegador
 		// puede haberlo desplazado ya como consecuencia del cambio de altura.
 		function restaurar_scroll_entrenamiento(scrollTop, scrollLeft) {
+			// Dejar que el navegador termine el reajuste de layout/scroll anchoring
+			// antes de devolver la ventana exactamente a su posición anterior.
 			window.requestAnimationFrame(function() {
-				window.scrollTo(scrollLeft, scrollTop);
+				window.requestAnimationFrame(function() {
+					window.scrollTo(scrollLeft, scrollTop);
+				});
 			});
 		}
 
@@ -300,14 +304,21 @@
 				$('#menu').hide();
 				$('#desplegar_menu').show();
 			}
+
+			// Expandir/replegar puede cambiar mucho la altura del documento.
+			// Evita que el scroll anchoring desplace la página al primer/último jugador.
+			restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 		}
 
 		function desplegar_menu_click() {
+			var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+			var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 			$('span[id^="span"]').html('▶');
 			$('tbody[id^="tbody"]').hide();
 			$('.noentr').show();
 			$('#menu').show();
 			$('#desplegar_menu').hide();
+			restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
 		}
 
 		function jugadores_click(demarcacion) {
