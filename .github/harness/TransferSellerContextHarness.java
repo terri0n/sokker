@@ -30,6 +30,10 @@ public final class TransferSellerContextHarness {
             // account selected by the stable DAO ordering must be used.
             Usuario duplicateSeller = user(5661, "seller-context-duplicate", "Seller duplicate");
             UsuarioBO.grabar_usuario(duplicateSeller);
+            // Make the DAO's updated_at ordering deterministic instead of relying on
+            // the millisecond timing of the fixture setup above.
+            UsuarioBO.restaurar_ultima_actualizacion("seller-context", 200L);
+            UsuarioBO.restaurar_ultima_actualizacion("seller-context-duplicate", 100L);
 
             List<Jugador> current = new ArrayList<Jugador>();
             current.add(player(destination, 101));
@@ -58,7 +62,7 @@ public final class TransferSellerContextHarness {
             require(current.get(0).getUsuario2() != null
                     && Integer.valueOf(5661).equals(current.get(0).getUsuario2().getTid())
                     && "seller-context".equals(current.get(0).getUsuario2().getLogin()),
-                    "The first matching seller account must be restored even when the club has multiple SA accounts");
+                    "The most recently updated seller account must be restored when the club has multiple SA accounts");
             require(current.get(1).getUsuario2() != null
                     && Integer.valueOf(5661).equals(current.get(1).getUsuario2().getTid()),
                     "A stale serialized seller reference must be replaced by the persisted seller TID");
