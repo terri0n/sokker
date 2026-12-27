@@ -745,6 +745,15 @@ body.compact-tables #jugadores td.habilidad {
 	padding-right: 1px;
 }
 
+/* Per-user compact mode: reduce the gaps between skill cells in the roster. */
+body.compact-tables #jugadores {
+	border-spacing: 0 !important;
+}
+body.compact-tables #jugadores td.habilidad {
+	padding-left: 1px;
+	padding-right: 1px;
+}
+
 
 /* -------------------------------------------------------------------------
    Interfaz moderna del asistente (jugadores y juveniles).
