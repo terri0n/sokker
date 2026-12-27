@@ -187,7 +187,9 @@ public final class TrainingAgeBoundaryHarness {
         int end = dao.indexOf("public void saveRelationalSnapshot(", start);
         require(start >= 0 && end > start, "Weekly updates must use a dedicated incremental persistence path");
         String incremental = dao.substring(start, end);
-        require(incremental.contains("ON CONFLICT(tid,pid,record_type,snapshot_round) DO UPDATE"),
+        require(incremental.contains("\\"ON CONFLICT DO UPDATE SET \\"")
+                        && incremental.contains("assistant_group_id=excluded.assistant_group_id")
+                        && incremental.contains("player_tid=excluded.player_tid"),
                 "Player metadata must be upserted without deleting its relational row");
         require(incremental.contains("AND round_no>=?"),
                 "The database lookup must be restricted to snapshots at or after the update marker");
