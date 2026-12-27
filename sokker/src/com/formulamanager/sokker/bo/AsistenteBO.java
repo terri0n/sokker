@@ -216,9 +216,9 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
     }
 
     /**
-     * Main-table read: current player data plus per-skill snapshots since the
-     * last level increase for near-POP indicators. Full training history and
-     * talent calculation remain lazy until the player projection is requested.
+     * Main-table read: current player data plus the previous weekly snapshot,
+     * used only to display skill changes from the last completed week. Full
+     * training history and talent calculation remain lazy until projection.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
