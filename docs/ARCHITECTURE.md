@@ -132,7 +132,7 @@ Al modificar traducciones, revisar Java, JSP y todos los idiomas disponibles, ma
 Los harnesses están en `.github/harness/`. Localizar por dominio; entre los más relevantes:
 - Persistencia/round-trip: `JugadorPersistenceContractHarness.java`.
 - POP cercano: `NearPopTrainingHistoryHarness.java`.
-- Los resúmenes de plantilla cargan únicamente el snapshot actual del jugador. Los indicadores de POP cercano consultan, por habilidad, los snapshots desde la última subida de nivel mediante `loadNearPopSnapshots()`; no se hidrata una cadena común de entrenamiento ni se calcula el talento completo en el listado. El histórico completo se carga bajo demanda al abrir el jugador o solicitar su proyección de habilidades.
+- Los resúmenes de plantilla cargan únicamente los dos últimos snapshots semanales del jugador: el actual y el anterior, suficientes para mostrar los niveles y los cambios de la última semana. No se precarga histórico por habilidad ni se calcula talento/POP en el listado. El histórico completo se carga bajo demanda al solicitar la proyección de habilidades.
 - Jugadores e identidad SQLite: `TeamPlayerRelationalHarness.java`, `TeamPlayerIdentityMigrationHarness.java`, `TeamPlayerRecordDatasetHarness.java`.
 - Actualización/traspasos: `AsistenteUpdateAtomicityHarness.java`, `AsistenteTransferProvenanceHarness.java`, `FormerClubHistoryPersistenceHarness.java`.
 - Edad/entrenamiento: `TrainingAgeBoundaryHarness.java`.
