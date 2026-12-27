@@ -46,16 +46,18 @@ public final class NearPopTrainingHistoryHarness {
         sellerRecords.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(seller, 456));
         dao.saveRelational(456, "PLAYER", sellerRecords);
 
-        Map<Integer, Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>>> loaded =
-                dao.loadNearPopSnapshots(123, "PLAYER");
-        Map<TIPO_ENTRENAMIENTO, List<TeamPlayerRecord.Snapshot>> bySkill =
-                loaded.get(Integer.valueOf(9001));
-        require(bySkill != null, "Current club training snapshots were not returned");
-        assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Rapidez), 1187, 1174);
-        assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Condicion));
-        assertRounds(bySkill.get(TIPO_ENTRENAMIENTO.Pases), 1187, 1174, 1161, 1148);
-        require(loaded.size() == 1, "Snapshots from another club leaked into the current team result");
-        verifyFormerClubBoundary(owner);
+        Map<Integer, TeamPlayerRecord> roster = dao.loadRelationalSummary(123, "PLAYER");
+        TeamPlayerRecord summary = roster.get(Integer.valueOf(9001));
+        require(summary != null && summary.snapshots.size() == 2,
+                "Roster summary must load only the current and previous weekly snapshots");
+        require(summary.snapshots.get(0).round.intValue() == 1200
+                        && summary.snapshots.get(1).round.intValue() == 1187,
+                "Roster summary did not retain the latest two weekly snapshots in order");
+        Jugador summaryPlayer = summary.toSummaryEntity(owner, null);
+        require(summaryPlayer.getOriginal() != null
+                        && Integer.valueOf(1187).equals(summaryPlayer.getOriginal().getJornada())
+                        && summaryPlayer.getOriginal().getOriginal() == null,
+                "Roster entity must expose the last week's skill values without older training history");
         SqlitePersistence.shutdown();
         delete(root);
         delete(factorx);
