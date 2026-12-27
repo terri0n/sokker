@@ -7,10 +7,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.formulamanager.sokker.entity.Jugador;
+import com.formulamanager.sokker.entity.Juvenil;
 import com.formulamanager.sokker.entity.Usuario;
 
 /** Verifies relational player identity and NTDB dataset ownership without file imports. */
@@ -108,6 +110,7 @@ public final class TeamPlayerRelationalHarness {
                 "The same PID was accepted in current and historical datasets for one team");
 
         verifyHistoryReactivation(dao, database, otherGroupId);
+        verifyNameFilteredJuniorHistory(dao);
 
         require(TeamPlayerDAO.isNtdbDocumentPath("14.properties")
                         && TeamPlayerDAO.isNtdbDocumentPath("14_historico.properties")
@@ -123,6 +126,28 @@ public final class TeamPlayerRelationalHarness {
                     "Relational player database failed integrity_check");
         }
         System.out.println("TeamPlayerRelationalHarness: OK");
+    }
+
+    private static void verifyNameFilteredJuniorHistory(TeamPlayerDAO dao) throws Exception {
+        Usuario owner = user(14, "junior-owner");
+        Juvenil matching = new Juvenil(9210, "Relational Junior", 1090, 16, 6, 1, true, owner);
+        Juvenil matchingPrevious = new Juvenil(9210, "Relational Junior", 1070, 16, 5, 0, true, owner);
+        matching.setOriginal(matchingPrevious);
+        Juvenil unrelated = new Juvenil(9211, "Unrelated Junior", 1090, 16, 5, 2, true, owner);
+        Juvenil unrelatedPrevious = new Juvenil(9211, "Unrelated Junior", 1070, 16, 4, 1, true, owner);
+        unrelated.setOriginal(unrelatedPrevious);
+        Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
+        records.put(Integer.valueOf(9210), TeamPlayerRecord.fromEntity(matching, 14));
+        records.put(Integer.valueOf(9211), TeamPlayerRecord.fromEntity(unrelated, 14));
+        dao.saveRelational(14, "JUVENILE_HISTORY", records);
+
+        Map<Integer, TeamPlayerRecord> filtered = dao.loadRelationalByNames(14, "JUVENILE_HISTORY", 0,
+                Collections.singleton("Relational Junior"));
+        require(filtered.size() == 1 && filtered.containsKey(Integer.valueOf(9210))
+                        && filtered.get(Integer.valueOf(9210)).snapshots.size() == 2,
+                "Name-filtered junior history loaded unrelated records or lost the matching history chain");
+        require(dao.loadRelationalByNames(14, "JUVENILE_HISTORY", 0, Collections.<String>emptySet()).isEmpty(),
+                "An empty junior-name filter must not load any history");
     }
 
     private static void verifyHistoryReactivation(TeamPlayerDAO dao, SqliteDatabase database, int groupId) throws Exception {
