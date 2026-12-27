@@ -82,7 +82,7 @@ public final class TransferProvenanceHistoryPersistenceHarness {
 
         // The same club can receive the player again. Preserve both episodes
         // and select the one preceding the requested tenure boundary.
-        Map<Integer, TeamPlayerRecord> returnedCurrent = typedPlayer(tid, pid, 1300, defaultAssistantGroupId);
+        Map<Integer, TeamPlayerRecord> returnedCurrent = typedPlayer(tid, pid, 1300, defaultAssistantGroupId, Integer.valueOf(1190));
         Map<Integer, Integer> returnRound = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(1300));
         Map<Integer, Integer> returnSeller = Collections.singletonMap(Integer.valueOf(pid), Integer.valueOf(6000));
         dao.saveRelationalSnapshot(tid, "PLAYER", returnedCurrent, returnRound, returnSeller);
@@ -94,8 +94,10 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1250));
         require(firstEpisode != null && Integer.valueOf(1210).equals(firstEpisode.getTransferRound())
                         && Integer.valueOf(5000).equals(firstEpisode.getSellerTid())
-                        && firstEpisode.getHistoricalRecord() != null && firstEpisode.getCurrentRecord() == null,
-                "A lookup before the return must recover only the earlier archived tenure");
+                        && firstEpisode.getCurrentRecord() != null && firstEpisode.getHistoricalRecord() == null
+                        && hasSnapshot(firstEpisode.getCurrentRecord(), 1190)
+                        && hasSnapshot(firstEpisode.getCurrentRecord(), 1300),
+                "A lookup before the return must recover the merged record so the caller can trim the later tenure");
         TeamPlayerDAO.FormerClubPlayerRecord returnedEpisode =
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1400));
         require(returnedEpisode != null && Integer.valueOf(1300).equals(returnedEpisode.getTransferRound())
@@ -107,8 +109,9 @@ public final class TransferProvenanceHistoryPersistenceHarness {
                 dao.loadFormerClubPlayerRecord(tid, pid, Integer.valueOf(1100));
         require(firstTenure != null && firstTenure.getTransferRound() == null
                         && Integer.valueOf(1210).equals(firstTenure.getNextTransferRound())
-                        && firstTenure.getHistoricalRecord() != null && firstTenure.getCurrentRecord() == null,
-                "A lookup before the first known episode must expose the earlier archived tenure and its upper boundary");
+                        && firstTenure.getCurrentRecord() != null && firstTenure.getHistoricalRecord() == null
+                        && hasSnapshot(firstTenure.getCurrentRecord(), 1190),
+                "A lookup before the first known episode must expose the merged record and its upper boundary");
 
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
@@ -125,6 +128,11 @@ public final class TransferProvenanceHistoryPersistenceHarness {
     }
 
     private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round, Integer assistantGroupId) {
+        return typedPlayer(tid, pid, round, assistantGroupId, null);
+    }
+
+    private static Map<Integer, TeamPlayerRecord> typedPlayer(int tid, int pid, int round,
+            Integer assistantGroupId, Integer previousRound) {
         Usuario owner = new Usuario(Integer.valueOf(tid), "Owner " + tid);
         Jugador player = new Jugador();
         player.setPid(Integer.valueOf(pid));
@@ -135,9 +143,28 @@ public final class TransferProvenanceHistoryPersistenceHarness {
         player.setJornada(Integer.valueOf(round));
         player.setEdad(Integer.valueOf(20));
         player.setValor(Integer.valueOf(1000));
+        if (previousRound != null) {
+            Jugador previous = new Jugador();
+            previous.setPid(Integer.valueOf(pid));
+            previous.setTid(Integer.valueOf(tid));
+            previous.setNombre("Player " + pid);
+            previous.setGrupoId(assistantGroupId);
+            previous.setUsuario(owner);
+            previous.setJornada(previousRound);
+            previous.setEdad(Integer.valueOf(20));
+            previous.setValor(Integer.valueOf(900));
+            player.setOriginal(previous);
+        }
         Map<Integer, TeamPlayerRecord> result = new HashMap<Integer, TeamPlayerRecord>();
         result.put(Integer.valueOf(pid), TeamPlayerRecord.fromEntity(player, tid));
         return result;
+    }
+
+    private static boolean hasSnapshot(TeamPlayerRecord record, int round) {
+        for (TeamPlayerRecord.Snapshot snapshot : record.snapshots) {
+            if (snapshot.round != null && snapshot.round.intValue() == round) return true;
+        }
+        return false;
     }
 
     private static void require(boolean condition, String message) {
