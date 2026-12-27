@@ -12,6 +12,14 @@ public final class TransferLookupRetryHarness {
         SqliteDatabase database = new SqliteDatabase(new File(dir, "asistente.db"), true);
         database.initialize();
         TeamPlayerDAO dao = new TeamPlayerDAO(database);
+        Integer defaultAssistantGroupId;
+        try (java.sql.Connection connection = database.openConnection();
+             java.sql.PreparedStatement query = connection.prepareStatement(
+                     "SELECT group_id FROM player_group WHERE tid IS NULL AND code='OTRA'");
+             java.sql.ResultSet result = query.executeQuery()) {
+            if (!result.next()) throw new AssertionError("Fresh schema is missing the default OTRA assistant group");
+            defaultAssistantGroupId = Integer.valueOf(result.getInt(1));
+        }
         require(dao.loadPendingTransferLookups(5588).isEmpty(), "New database must have no pending lookups");
         dao.markTransferLookupPending(5588, 40426869, "temporary HTTP 503");
         Set<Integer> pending = dao.loadPendingTransferLookups(5588);
@@ -31,6 +39,7 @@ public final class TransferLookupRetryHarness {
         archived.setPid(Integer.valueOf(40426869));
         archived.setTid(Integer.valueOf(5588));
         archived.setNombre("Archived player");
+        archived.setGrupoId(defaultAssistantGroupId);
         archived.setUsuario(owner);
         archived.setJornada(Integer.valueOf(1200));
         java.util.Map<Integer, TeamPlayerRecord> archivedRecord = Collections.singletonMap(
