@@ -45,7 +45,7 @@ public final class SokkerApiHttp {
     public static boolean isInvalidCredentialsResponse(int statusCode, String responseBody) {
         if (statusCode == 401) return true;
         if (statusCode != 400 || responseBody == null) return false;
-        return responseBody.replaceAll("\\s+", "").equals("{\\"error\\":1}");
+        return responseBody.replaceAll("\\s+", "").equals("{\"error\":1}");
     }
 
     /**
