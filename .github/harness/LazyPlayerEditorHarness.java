@@ -24,6 +24,14 @@ public final class LazyPlayerEditorHarness {
                         && editor.contains("players.assistant_position")
                         && editor.contains("players.groups.label"),
                 "The lazy fragment must retain player metadata and separate assistant position from group assignment");
+        require(tag.contains("proyectar_jugador_click") && tag.contains("${j.pid})"),
+                "The skills projection button must pass the selected player ID");
+        require(page.contains("/servlet/proyeccion_jugador") && page.contains("$.getJSON"),
+                "The projection dialog must load full training only after the user clicks its button");
+        require(servlet.contains("public String proyeccion_jugador(")
+                        && servlet.contains("jugador.calcular_entrenamiento2();")
+                        && servlet.contains("jugador.calcular_talento2();"),
+                "The on-demand projection endpoint must calculate talent from the full player history");
         System.out.println("LazyPlayerEditorHarness: OK");
     }
 
