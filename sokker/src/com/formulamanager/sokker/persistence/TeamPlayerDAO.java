@@ -962,7 +962,7 @@ public final class TeamPlayerDAO {
             throw new IllegalArgumentException("Junior talent can only be joined to player datasets");
         }
         try (Connection c = database.openConnection()) {
-            Map<Integer, TeamPlayerRecord> result = loadRelational(c, tid, recordType, 0, null, 26, includeJuniorTalent);
+            Map<Integer, TeamPlayerRecord> result = loadRelational(c, tid, recordType, 0, null, 1, includeJuniorTalent);
             return result;
         }
     }
