@@ -123,8 +123,8 @@ public final class FormerClubHistoryPersistenceHarness {
                     && legacySellerRecord.getTransferRound() == null && legacySellerRecord.getSellerTid() == null,
                     "Legacy snapshots without a provenance row must remain readable with null metadata");
 
-            // PID 0 is the synthetic test player. Its former-owner link is
-            // intentionally the isolated training account, not a real transfer.
+            // PID 0 is synthetic. Its auxiliary training account is resolved
+            // from the owning dataset even when older player rows lack usuario2_login.
             Usuario destinationSession = UsuarioBO.leer_usuario("destination", false);
             Jugador loadedTestPlayer = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, 0);
@@ -137,6 +137,11 @@ public final class FormerClubHistoryPersistenceHarness {
                             && TIPO_ENTRENAMIENTO.Rapidez.equals(destinationSession.getTipo_entrenamiento(0)
                                     .get(Integer.valueOf(1221))),
                     "PID 0 training settings must round-trip in the isolated account without changing the principal account");
+            Jugador summaryTestPlayer = AsistenteBO.leer_jugador_resumen(DESTINATION_TID, "Destination",
+                    false, destinationSession, 0);
+            require(summaryTestPlayer != null && summaryTestPlayer.getUsuario_jornada() != destinationSession
+                            && "prueba/destination".equals(summaryTestPlayer.getUsuario_jornada().getLogin()),
+                    "Summary player reads must also retain the isolated test training context");
 
             Jugador loaded = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, PID);
