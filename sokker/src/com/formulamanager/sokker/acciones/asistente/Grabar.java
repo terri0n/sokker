@@ -93,9 +93,12 @@ public class Grabar extends SERVLET_ASISTENTE {
 			final Integer edad = Util.getInteger(request, "edad");	// Para jugador de pruebas
 
 			// Do not let an incomplete test-player submission reach persistence.
-			if (pid == null && (edad == null || condicion == null || rapidez == null
-					|| tecnica == null || pases == null || porteria == null
-					|| defensa == null || creacion == null || anotacion == null)) {
+			// New test players have no PID; the existing test player is stored with PID 0.
+			final boolean jugadorPrueba = pid == null || pid.intValue() <= 0;
+			if ((pid == null && edad == null)
+					|| (jugadorPrueba && (condicion == null || rapidez == null
+						|| tecnica == null || pases == null || porteria == null
+						|| defensa == null || creacion == null || anotacion == null))) {
 				FlashMessage.error(request, "/asistente", "All player fields are required.");
 				response.sendRedirect(request.getContextPath() + "/asistente");
 				return;
