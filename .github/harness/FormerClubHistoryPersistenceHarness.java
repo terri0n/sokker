@@ -157,6 +157,13 @@ public final class FormerClubHistoryPersistenceHarness {
             // not only the individual-player expansion endpoint.
             List<Jugador> fullRoster = AsistenteBO.leer_jugadores(DESTINATION_TID,
                     "Destination", false, destinationSession);
+            Jugador fullRosterTestPlayer = null;
+            for (Jugador candidate : fullRoster)
+                if (Integer.valueOf(0).equals(candidate.getPid())) fullRosterTestPlayer = candidate;
+            require(fullRosterTestPlayer != null && fullRosterTestPlayer.getUsuario2() != null
+                            && "prueba/destination".equals(fullRosterTestPlayer.getUsuario2().getLogin())
+                            && fullRosterTestPlayer.getUsuario_jornada() == fullRosterTestPlayer.getUsuario2(),
+                    "Full roster loading must preserve the test player's isolated training context");
             Jugador fullRosterPlayer = null;
             for (Jugador candidate : fullRoster)
                 if (Integer.valueOf(PID).equals(candidate.getPid())) fullRosterPlayer = candidate;
