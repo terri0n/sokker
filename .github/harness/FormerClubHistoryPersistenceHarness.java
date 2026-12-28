@@ -82,9 +82,15 @@ public final class FormerClubHistoryPersistenceHarness {
             destinationRoot.setOriginal(player(destinationUser, 1221));
             Jugador malformedTransfer = player(destinationUser, 1222, INVALID_PID);
             malformedTransfer.setUsuario2(sellerUser);
+            Usuario testTrainingUser = new Usuario("prueba/destination", destinationUser);
+            UsuarioBO.grabar_usuario(testTrainingUser);
+            Jugador testPlayer = player(destinationUser, 1222, 0);
+            testPlayer.setUsuario2(testTrainingUser);
+
             Map<Integer, TeamPlayerRecord> destinationRecord = new HashMap<Integer, TeamPlayerRecord>();
             destinationRecord.put(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(destinationRoot, DESTINATION_TID));
             destinationRecord.put(Integer.valueOf(INVALID_PID), TeamPlayerRecord.fromEntity(malformedTransfer, DESTINATION_TID));
+            destinationRecord.put(Integer.valueOf(0), TeamPlayerRecord.fromEntity(testPlayer, DESTINATION_TID));
             Map<Integer, Integer> transferRounds =
                     Collections.singletonMap(Integer.valueOf(PID), Integer.valueOf(1221));
             Map<Integer, Integer> sellerTids =
@@ -114,13 +120,6 @@ public final class FormerClubHistoryPersistenceHarness {
 
             // PID 0 is the synthetic test player. Its former-owner link is
             // intentionally the isolated training account, not a real transfer.
-            Usuario testTrainingUser = new Usuario("prueba/destination", destinationUser);
-            UsuarioBO.grabar_usuario(testTrainingUser);
-            Jugador testPlayer = player(destinationUser, 1222, 0);
-            testPlayer.setUsuario2(testTrainingUser);
-            dao.saveRelational(DESTINATION_TID, "PLAYER",
-                    Collections.singletonMap(Integer.valueOf(0), TeamPlayerRecord.fromEntity(testPlayer, DESTINATION_TID)));
-
             Usuario destinationSession = UsuarioBO.leer_usuario("destination", false);
             Jugador loadedTestPlayer = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, 0);
