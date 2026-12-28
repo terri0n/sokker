@@ -83,9 +83,14 @@ public final class FormerClubHistoryPersistenceHarness {
             Jugador malformedTransfer = player(destinationUser, 1222, INVALID_PID);
             malformedTransfer.setUsuario2(sellerUser);
             Usuario testTrainingUser = new Usuario("prueba/destination", destinationUser);
+            testTrainingUser.getTipo_entrenamiento(0).put(Integer.valueOf(1221), TIPO_ENTRENAMIENTO.Condicion);
+            destinationUser.getTipo_entrenamiento(0).put(Integer.valueOf(1221), TIPO_ENTRENAMIENTO.Rapidez);
+            UsuarioBO.grabar_usuario(destinationUser);
             UsuarioBO.grabar_usuario(testTrainingUser);
+            // Older synthetic-player rows may not carry usuario2_login. The
+            // reader must still bind PID 0 to prueba/<dataset TID>, never the
+            // main account and never a former-club transfer.
             Jugador testPlayer = player(destinationUser, 1222, 0);
-            testPlayer.setUsuario2(testTrainingUser);
 
             Map<Integer, TeamPlayerRecord> destinationRecord = new HashMap<Integer, TeamPlayerRecord>();
             destinationRecord.put(Integer.valueOf(PID), TeamPlayerRecord.fromEntity(destinationRoot, DESTINATION_TID));
@@ -126,7 +131,12 @@ public final class FormerClubHistoryPersistenceHarness {
             require(loadedTestPlayer != null && loadedTestPlayer.getUsuario2() != null
                             && "prueba/destination".equals(loadedTestPlayer.getUsuario2().getLogin())
                             && loadedTestPlayer.getUsuario_jornada() == loadedTestPlayer.getUsuario2(),
-                    "PID 0 must retain its isolated training account without requiring transfer provenance");
+                    "PID 0 must resolve its isolated training account even without persisted usuario2_login");
+            require(TIPO_ENTRENAMIENTO.Condicion.equals(
+                            loadedTestPlayer.getUsuario_jornada().getTipo_entrenamiento(0).get(Integer.valueOf(1221)))
+                            && TIPO_ENTRENAMIENTO.Rapidez.equals(destinationSession.getTipo_entrenamiento(0)
+                                    .get(Integer.valueOf(1221))),
+                    "PID 0 training settings must round-trip in the isolated account without changing the principal account");
 
             Jugador loaded = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, PID);
@@ -162,8 +172,10 @@ public final class FormerClubHistoryPersistenceHarness {
                 if (Integer.valueOf(0).equals(candidate.getPid())) fullRosterTestPlayer = candidate;
             require(fullRosterTestPlayer != null && fullRosterTestPlayer.getUsuario2() != null
                             && "prueba/destination".equals(fullRosterTestPlayer.getUsuario2().getLogin())
-                            && fullRosterTestPlayer.getUsuario_jornada() == fullRosterTestPlayer.getUsuario2(),
-                    "Full roster loading must preserve the test player's isolated training context");
+                            && fullRosterTestPlayer.getUsuario_jornada() == fullRosterTestPlayer.getUsuario2()
+                            && TIPO_ENTRENAMIENTO.Condicion.equals(fullRosterTestPlayer.getUsuario_jornada()
+                                    .getTipo_entrenamiento(0).get(Integer.valueOf(1221))),
+                    "Full roster loading must restore PID 0's independent training context and settings");
             Jugador fullRosterPlayer = null;
             for (Jugador candidate : fullRoster)
                 if (Integer.valueOf(PID).equals(candidate.getPid())) fullRosterPlayer = candidate;
