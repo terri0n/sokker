@@ -13,7 +13,7 @@ public final class LazyPlayerEditorHarness {
                 "The main player table must not render one editor form per player");
         require(page.contains("/servlet/editar_jugador?pid="),
                 "The editor must be requested only when the user opens it");
-        require(page.contains('name="edad" required="required"')
+        require(page.contains("name=" + '"' + "edad" + '"' + " required=" + '"' + "required" + '"')
                         && page.contains("'stamina', 0, sessionScope.usuario.numeros, 11, sessionScope.usuario.def_tid > MAX_ID_SELECCION)")
                         && page.contains("'keeper', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)")
                         && page.contains("'pace', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)")
