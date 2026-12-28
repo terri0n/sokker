@@ -247,8 +247,8 @@ public class AsistenteBO extends JugadorBO {
                     GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
                 // Keep only the current and previous weekly snapshots for last-week skill changes.
-                Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
-                Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
+            Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
+            Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
