@@ -337,6 +337,33 @@
 			</c:if>
 		}
 		
+		function actualizar_validacion_entrenamiento(pid, jornada, anyadir) {
+			var formulario = $('#editar_entrenamiento form');
+			var campos = formulario.find('input:not([type="hidden"]):not([type="checkbox"]):not([type="submit"]):not([type="button"]), select');
+
+			// Restore the form's normal validation before applying test-player rules.
+			campos.prop('required', false);
+			formulario.find('[name="puntos_entrenamiento"]').prop('required', true);
+
+			if (Number(pid) !== 0) return;
+
+			campos.each(function() {
+				var campo = $(this);
+				var fila = campo.closest('tr');
+				var visibleEnEsteEntrenamiento = true;
+
+				if (fila.hasClass('viejo_entreno')) {
+					visibleEnEsteEntrenamiento = jornada < <%=AsistenteBO.JORNADA_NUEVO_ENTRENO%>;
+				} else if (fila.hasClass('nuevo_entreno')) {
+					visibleEnEsteEntrenamiento = jornada >= <%=AsistenteBO.JORNADA_NUEVO_ENTRENO%>;
+				} else if (fila.attr('id') === 'tr_semanas') {
+					visibleEnEsteEntrenamiento = anyadir;
+				}
+
+				campo.prop('required', visibleEnEsteEntrenamiento);
+			});
+		}
+
 		function entrenamiento_click(span, nombre, puntos_entrenamiento, lesion, jornada, demarcacion_entrenamiento, tipo_entrenamiento, demarcacion, pid, nivel, habilidad, anyadir, entrenador, asistentes, juveniles, avanzado, tipo_entrenamiento_gk, tipo_entrenamiento_def, tipo_entrenamiento_mid, tipo_entrenamiento_att) {
 			if (habilidad == '<%=TIPO_ENTRENAMIENTO.Condicion.ordinal()%>') {
 				<c:forEach begin="12" end="18" var="n">
@@ -386,6 +413,7 @@
 			$('#actualizar_entrenamiento_submit').val(anyadir ? '<fmt:message key="common.append" />' : '<fmt:message key="common.change" />');
 			anyadir ? $('#tr_semanas').show() : $('#tr_semanas').hide();
 			anyadir ? $('#tr_borrar_entrenamiento').hide() : $('#tr_borrar_entrenamiento').show();
+			actualizar_validacion_entrenamiento(pid, jornada, anyadir);
 		}
 
 		function borrar_entrenamiento_click(posteriores) {
