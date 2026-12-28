@@ -1447,16 +1447,16 @@ request.setAttribute("j", new Jugador());
 							<br/><br/>
 							<table style="text-align: left; margin: auto;" class="fondo_tabla peque">
 								<tr>
-									<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', 0, sessionScope.usuario.numeros, 11, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
+									<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', 0, sessionScope.usuario.numeros, 11, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
+									<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
+									<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
+									<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', 0, sessionScope.usuario.numeros, 18, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr style="background-color: transparent;">
 									<td colspan="4">&nbsp;</td>
