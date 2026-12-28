@@ -118,7 +118,23 @@ public class AsistenteBO extends JugadorBO {
 		return new TeamPlayerDAO(new SqliteDatabase(database, true));
 	}
 
-public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean historico, Usuario usuario) {
+/**
+     * Test players always use their own TEST account. Their usuario2 field is
+     * not transfer provenance; older player rows may not have persisted its login,
+     * so resolve the canonical account from the dataset TID instead.
+     */
+    private static Usuario resolver_usuario_entrenamiento_jugador(
+            TeamPlayerRecord record, int datasetTid, Usuario owner) {
+        if (record.pid <= 0) {
+            String testLogin = "prueba/" + datasetTid;
+            Usuario testUser = UsuarioBO.leer_usuario(testLogin, false);
+            return testUser != null ? testUser : (owner == null ? null : new Usuario(testLogin, owner));
+        }
+        return record.formerOwnerLogin == null ? null
+                : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+    }
+
+    public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean historico, Usuario usuario) {
         return leer_jugadores(tid, equipo, historico, usuario, null);
     }
 
@@ -134,8 +150,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelational(tid, tipo, snapshotRound);
             Map<Integer, GrupoJugador> groupAssignments = GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
-                Usuario formerOwner = record.formerOwnerLogin == null ? null
-                        : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+                Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
                 Jugador jugador = record.toEntity(usuario, formerOwner);
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 Integer transferRound = transferRounds.get(Integer.valueOf(record.pid));
@@ -169,7 +184,8 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
         try {
             TeamPlayerRecord record = team_player_dao().loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
             if (record == null) return null;
-            Jugador jugador = record.toSummaryEntity(usuario, null);
+            Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
+                Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
             jugador.setGrupoJugador(GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico).get(Integer.valueOf(pid.intValue())));
             if (equipo != null) jugador.setEquipo(equipo);
             return jugador;
@@ -188,8 +204,7 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             TeamPlayerRecord record = dao.loadRelationalPlayer(tid.intValue(), tipo, pid.intValue());
             Jugador jugador;
             if (record == null) return null;
-            Usuario formerOwner = record.formerOwnerLogin == null ? null
-                    : UsuarioBO.leer_usuario(record.formerOwnerLogin, false);
+            Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
             jugador = record.toEntity(usuario, formerOwner);
             jugador.setGrupoJugador(GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico).get(Integer.valueOf(pid.intValue())));
             Integer transferRound = dao.loadTransferRound(tid.intValue(), pid.intValue());
@@ -202,9 +217,9 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
                 restaurar_cuentas_vendedoras(Collections.singletonList(jugador), null, sellerTids);
             }
             boolean lookupSuppressed = dao.isTransferLookupSuppressed(tid.intValue(), pid.intValue());
-            if (jugador.getJornada_traspaso() != null
+            if (pid.intValue() > 0 && (jugador.getJornada_traspaso() != null
                     || (!lookupSuppressed && (sellerTid != null || jugador.getUsuario2() != null
-                            || jugador.getUsuario2Login() != null))) {
+                            || jugador.getUsuario2Login() != null)))) {
                 // The single-player detail endpoint reports inconsistent
                 // provenance instead of silently hiding a malformed legacy link.
                 cargar_historial_compartido_traspaso(jugador, sellerTid);
@@ -528,7 +543,8 @@ public static List<Jugador> leer_jugadores(Integer tid, String equipo, boolean h
             Map<Integer, Integer> sellerTids) {
         if (jugadores == null) return;
         for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getJornada_traspaso() == null) continue;
+            if (jugador == null || jugador.getPid() == null || jugador.getPid().intValue() <= 0
+                    || jugador.getJornada_traspaso() == null) continue;
             Integer sellerTid = sellerTids == null ? null : sellerTids.get(jugador.getPid());
             cargar_historial_compartido_traspaso_seguro(jugador, sellerTid);
         }
