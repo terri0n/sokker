@@ -587,6 +587,10 @@ public class Jugador implements Comparable<Jugador> {
 	}
 	
 	public static String desp(String lang, String name, Integer indice, boolean numeros, Integer max) {
+		return desp(lang, name, indice, numeros, max, false);
+	}
+
+	public static String desp(String lang, String name, Integer indice, boolean numeros, Integer max, boolean required) {
 		String gender;
 		try {
 			gender = Util.getTexto(lang, "skills.gender_" + name);
@@ -599,7 +603,7 @@ public class Jugador implements Comparable<Jugador> {
 			valores[i] = (numeros ? i + " - " : "") + Util.getTexto(lang, "skills.skill" + i + gender);
 		}
 		
-		String cad = "<select name='" + name + "'>";
+		String cad = "<select name='" + name + "'" + (required ? " required='required'" : "") + ">";
 		Integer i = 0;
 		for (String s : valores) {
 			if (i <= max) {
