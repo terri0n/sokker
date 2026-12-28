@@ -103,7 +103,10 @@ public class Asistente extends SERVLET_ASISTENTE {
 	private static BigDecimal getSalario(List<Jugador> jugadores) {
 		BigDecimal salario = BigDecimal.ZERO;
 		for (Jugador jugador : jugadores) {
-			salario = salario.add(jugador.getSalario_pais());
+			BigDecimal salario_jugador = jugador.getSalario_pais();
+			if (salario_jugador != null) {
+				salario = salario.add(salario_jugador);
+			}
 		}
 		return salario;
 	}
