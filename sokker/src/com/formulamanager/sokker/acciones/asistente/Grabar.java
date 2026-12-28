@@ -117,6 +117,11 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 						new Navegador(false, request) {
 							@Override
 							protected void execute(WebClient navegador) throws FailingHttpStatusCodeException, MalformedURLException, IOException {
+								// Load only the edited player. A manual edit must not
+								// rebuild and replace the complete team/NT dataset.
+								Jugador j_anterior = pid == null ? null
+										: AsistenteBO.leer_jugador_para_edicion(tid, _usuario.getDef_equipo(),
+												_usuario, pid);
 								Jugador j_nuevo;
 								if (pid == null) {
 									j_nuevo = new Jugador(0, Util.getTexto(request.getLocale().getLanguage(), "menu.test_player"), edad, 0, tid, _usuario);
@@ -130,6 +135,12 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 									j_nuevo.setAltura(0);
 									j_nuevo.setIMC(0);
 									
+								} else if (pid.intValue() <= 0) {
+									// Test players are local records (PID 0), not Sokker API players.
+									if (j_anterior == null) {
+										throw new IOException("Test player not found");
+									}
+									j_nuevo = j_anterior;
 								} else {
 									// Conservamos el +1 histórico del jueves, pero nunca aplicamos el -1 al estado actual.
 									j_nuevo = AsistenteDAO.obtener_jugador(pid, tid < NtdbBO.MAX_ID_SELECCION,
@@ -146,21 +157,15 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
 										j_nuevo.setEntrenamiento_avanzado(avanzados.contains(j_nuevo.getPid()));
 									}
 								}
-								
-                                // Load only the edited player. A manual edit must not
-                                // rebuild and replace the complete team/NT dataset.
-                                Jugador j_anterior = pid == null ? null
-                                        : AsistenteBO.leer_jugador_para_edicion(tid, _usuario.getDef_equipo(),
-                                                _usuario, pid);
 
                                 // Update NT skills only when the submitted values actually differ.
-                                if (tid < NtdbBO.MAX_ID_SELECCION
+                                if ((tid < NtdbBO.MAX_ID_SELECCION
                                         && Util.invl(j_nuevo.getEn_venta()) == 0
                                         && (Util.invl(condicion) != 0 || Util.invl(rapidez) != 0
                                             || Util.invl(tecnica) != 0 || Util.invl(pases) != 0
                                             || Util.invl(porteria) != 0 || Util.invl(defensa) != 0
-                                            || Util.invl(creacion) != 0 || Util.invl(anotacion) != 0)
-                                        || pid == null) {
+                                            || Util.invl(creacion) != 0 || Util.invl(anotacion) != 0))
+                                        || jugadorPrueba) {
                                     if (j_anterior == null
                                             || !java.util.Objects.equals(rapidez, j_anterior.getRapidez())
                                             || !java.util.Objects.equals(tecnica, j_anterior.getTecnica())
@@ -184,7 +189,11 @@ _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pase
                                 }
 
                                 if (j_anterior != null) {
-                                    j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
+                                    // PID 0 is already the persisted local player; combining it
+                                    // with itself would duplicate metadata such as notes.
+                                    if (pid.intValue() > 0) {
+                                        j_nuevo = AsistenteBO.combinar_jugadores(j_nuevo, j_anterior);
+                                    }
                                     // Editing local metadata must not refresh the market value.
                                     j_nuevo.setValor(j_anterior.getValor());
                                 }
