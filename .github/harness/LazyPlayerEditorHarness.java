@@ -24,6 +24,20 @@ public final class LazyPlayerEditorHarness {
                         && editor.contains("players.assistant_position")
                         && editor.contains("players.groups.label"),
                 "The lazy fragment must retain player metadata and separate assistant position from group assignment");
+        require(editor.contains("'stamina', j.condicion, sessionScope.usuario.numeros, 11, j.pid <= 0)")
+                        && editor.contains("'keeper', j.porteria, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'pace', j.rapidez, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'defender', j.defensa, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'technique', j.tecnica, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'playmaker', j.creacion, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'passing', j.pases, sessionScope.usuario.numeros, 18, j.pid <= 0)")
+                        && editor.contains("'striker', j.anotacion, sessionScope.usuario.numeros, 18, j.pid <= 0)"),
+                "Editing a test player must require all eight skills");
+        String save = read("sokker/src/com/formulamanager/sokker/acciones/asistente/Grabar.java");
+        require(save.contains("final boolean jugadorPrueba = pid == null || pid.intValue() <= 0;")
+                        && save.contains("(pid == null && edad == null)")
+                        && save.contains("jugadorPrueba && (condicion == null"),
+                "Server validation must cover both new test players and the existing PID 0 player");
         require(tag.contains("proyectar_jugador_click") && tag.contains("${j.pid})"),
                 "The skills projection button must pass the selected player ID");
         require(page.contains("/servlet/proyeccion_jugador") && page.contains("$.getJSON"),
