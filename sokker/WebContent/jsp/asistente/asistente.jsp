@@ -657,19 +657,6 @@
 			});
 		}
 
-		function validar_jugador_prueba(form) {
-			var habilidades = ['stamina', 'pace', 'technique', 'passing', 'keeper', 'defender', 'playmaker', 'striker'];
-			for (var i = 0; i < habilidades.length; i++) {
-				var campos = form.querySelectorAll("select[name='" + habilidades[i] + "']");
-				if (campos.length !== 1 || campos[0].selectedIndex < 0 || campos[0].value === '') {
-					alert('Please provide all eight player skills before saving.');
-					if (campos.length === 1) campos[0].focus();
-					return false;
-				}
-			}
-			return true;
-		}
-
 		function proyectar_nuevo_click(elem) {
 			proyectar_click(elem, 15, '<c:out value="${jugadores[0].jornadaProyeccion}" />', '0', '0', '0', '0', '0', '0', '0', '0', 0, 0, 0, 0, 0, 0, 0, 0, '3.7', true);
 		}
@@ -1447,7 +1434,7 @@ request.setAttribute("j", new Jugador());
 						</c:if>
 					</div>
 					<div class="fin_bloque doble editar" style="text-align: center; margin: auto;">
-						<form method="post" action="${pageContext.request.contextPath}/asistente/grabar" <c:if test="${sessionScope.usuario.def_tid > MAX_ID_SELECCION}">onsubmit="return validar_jugador_prueba(this);"</c:if>>
+						<form method="post" action="${pageContext.request.contextPath}/asistente/grabar">
 							<div style="display: inline-block; text-align: right; margin: auto">
 								<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
 									<fmt:message key="common.pid" />: <input type="number" name="pid" required="required"/><br/>
@@ -1460,16 +1447,16 @@ request.setAttribute("j", new Jugador());
 							<br/><br/>
 							<table style="text-align: left; margin: auto;" class="fondo_tabla peque">
 								<tr>
-									<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', 0, sessionScope.usuario.numeros, 11)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', 0, sessionScope.usuario.numeros)}</td>
+									<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', 0, sessionScope.usuario.numeros, 11, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', 0, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', 0, sessionScope.usuario.numeros)}</td>
+									<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', 0, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', 0, sessionScope.usuario.numeros)}</td>
+									<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr>
-									<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', 0, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', 0, sessionScope.usuario.numeros)}</td>
+									<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', 0, sessionScope.usuario.numeros, sessionScope.usuario.def_tid > MAX_ID_SELECCION)}</td>
 								</tr>
 								<tr style="background-color: transparent;">
 									<td colspan="4">&nbsp;</td>
