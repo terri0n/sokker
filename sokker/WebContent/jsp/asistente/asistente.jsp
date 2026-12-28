@@ -657,6 +657,19 @@
 			});
 		}
 
+		function validar_jugador_prueba(form) {
+			var habilidades = ['stamina', 'pace', 'technique', 'passing', 'keeper', 'defender', 'playmaker', 'striker'];
+			for (var i = 0; i < habilidades.length; i++) {
+				var campos = form.querySelectorAll("select[name='" + habilidades[i] + "']");
+				if (campos.length !== 1 || campos[0].selectedIndex < 0 || campos[0].value === '') {
+					alert('Please provide all eight player skills before saving.');
+					if (campos.length === 1) campos[0].focus();
+					return false;
+				}
+			}
+			return true;
+		}
+
 		function proyectar_nuevo_click(elem) {
 			proyectar_click(elem, 15, '<c:out value="${jugadores[0].jornadaProyeccion}" />', '0', '0', '0', '0', '0', '0', '0', '0', 0, 0, 0, 0, 0, 0, 0, 0, '3.7', true);
 		}
@@ -1434,7 +1447,7 @@ request.setAttribute("j", new Jugador());
 						</c:if>
 					</div>
 					<div class="fin_bloque doble editar" style="text-align: center; margin: auto;">
-						<form method="post" action="${pageContext.request.contextPath}/asistente/grabar">
+						<form method="post" action="${pageContext.request.contextPath}/asistente/grabar" <c:if test="${sessionScope.usuario.def_tid > MAX_ID_SELECCION}">onsubmit="return validar_jugador_prueba(this);"</c:if>>
 							<div style="display: inline-block; text-align: right; margin: auto">
 								<c:if test="${sessionScope.usuario.def_tid < MAX_ID_SELECCION}">
 									<fmt:message key="common.pid" />: <input type="number" name="pid" required="required"/><br/>
