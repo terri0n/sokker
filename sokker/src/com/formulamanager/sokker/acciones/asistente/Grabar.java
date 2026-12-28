@@ -92,6 +92,15 @@ public class Grabar extends SERVLET_ASISTENTE {
 			final String color = Util.getString(request, "color");
 			final Integer edad = Util.getInteger(request, "edad");	// Para jugador de pruebas
 
+			// Do not let an incomplete test-player submission reach persistence.
+			if (pid == null && (edad == null || condicion == null || rapidez == null
+					|| tecnica == null || pases == null || porteria == null
+					|| defensa == null || creacion == null || anotacion == null)) {
+				FlashMessage.error(request, "/asistente", "All player fields are required.");
+				response.sendRedirect(request.getContextPath() + "/asistente");
+				return;
+			}
+
 _log(request, pid + " " + condicion + " " + rapidez + " " + tecnica + " " + pases + " " + porteria + " " + defensa + " " + creacion + " " + anotacion + " " + demarcacion + " " + fiable + " " + destacar + " " + notas[0]);
 			
 			new Navegador(true, request) {
