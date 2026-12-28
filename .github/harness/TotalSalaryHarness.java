@@ -15,6 +15,8 @@ public class TotalSalaryHarness {
         first.setSalario(Integer.valueOf(100));
         Jugador second = new Jugador();
         second.setSalario(Integer.valueOf(250));
+        // A player may legitimately have no salary in the available Sokker data.
+        Jugador withoutSalary = new Jugador();
 
         Method method;
         try {
@@ -23,7 +25,7 @@ public class TotalSalaryHarness {
             throw new AssertionError("Asistente no conserva el calculo del salario total recuperado del compilado", e);
         }
         method.setAccessible(true);
-        BigDecimal total = (BigDecimal) method.invoke(null, Arrays.asList(first, second));
+        BigDecimal total = (BigDecimal) method.invoke(null, Arrays.asList(first, second, withoutSalary));
         if (total.compareTo(new BigDecimal("350")) != 0) {
             throw new AssertionError("Salario total incorrecto: " + total);
         }
