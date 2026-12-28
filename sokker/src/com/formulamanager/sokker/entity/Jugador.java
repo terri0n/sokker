@@ -604,15 +604,15 @@ public class Jugador implements Comparable<Jugador> {
 		}
 		
 		String cad = "<select name='" + name + "'" + (required ? " required='required'" : "") + ">";
-		if (required) {
-			// A required select needs an empty first option. Otherwise the browser
-			// silently submits the first skill (value 0) even when the user chose nothing.
+		if (required && indice == null) {
+			// New test players have no initial skill value. Existing test players
+			// keep their current selection while the required attribute prevents blanks.
 			cad += "<option value='' selected='selected' disabled='disabled'></option>";
 		}
 		Integer i = 0;
 		for (String s : valores) {
 			if (i <= max) {
-				cad += "<option value='" + i + "' " + (!required && i.equals(indice) ? "selected" : "") + ">" + s + "</option>";
+				cad += "<option value='" + i + "' " + (i.equals(indice) ? "selected" : "") + ">" + s + "</option>";
 				i++;
 			}
 		}
