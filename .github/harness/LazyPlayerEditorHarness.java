@@ -43,6 +43,10 @@ public final class LazyPlayerEditorHarness {
                         && editor.contains("'passing', j.pases, sessionScope.usuario.numeros, 18, j.pid <= 0)")
                         && editor.contains("'striker', j.anotacion, sessionScope.usuario.numeros, 18, j.pid <= 0)"),
                 "Editing a test player must require all eight skills");
+        String playerEntity = read("sokker/src/com/formulamanager/sokker/entity/Jugador.java");
+        require(playerEntity.contains("if (required && indice == null)")
+                        && playerEntity.contains("(i.equals(indice) ? " + '"' + "selected" + '"' + " : " + '"' + '"' + ")"),
+                "Required skill selects must preserve existing values and use a blank placeholder only for new players");
         String save = read("sokker/src/com/formulamanager/sokker/acciones/asistente/Grabar.java");
         require(save.contains("final boolean jugadorPrueba = pid == null || pid.intValue() <= 0;")
                         && save.contains("(pid == null && edad == null)")
