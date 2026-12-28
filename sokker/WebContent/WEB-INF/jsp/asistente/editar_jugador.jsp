@@ -13,16 +13,16 @@
 									
 									<table style="text-align: left" class="fondo_tabla">
 										<tr class="nt">
-											<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', j.condicion, sessionScope.usuario.numeros, 11)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', j.porteria, sessionScope.usuario.numeros)}</td>
+											<td><fmt:message key="skills.stamina" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'stamina', j.condicion, sessionScope.usuario.numeros, 11, j.pid <= 0)}</td><td><fmt:message key="skills.keeper" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'keeper', j.porteria, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td>
 										</tr>
 										<tr class="nt">
-											<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', j.rapidez, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', j.defensa, sessionScope.usuario.numeros)}</td>
+											<td><fmt:message key="skills.pace" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'pace', j.rapidez, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td><td><fmt:message key="skills.defender" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'defender', j.defensa, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td>
 										</tr>
 										<tr class="nt">
-											<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', j.tecnica, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', j.creacion, sessionScope.usuario.numeros)}</td>
+											<td><fmt:message key="skills.technique" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'technique', j.tecnica, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td><td><fmt:message key="skills.playmaker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'playmaker', j.creacion, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td>
 										</tr>
 										<tr class="nt">
-											<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', j.pases, sessionScope.usuario.numeros)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', j.anotacion, sessionScope.usuario.numeros)}</td>
+											<td><fmt:message key="skills.passing" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'passing', j.pases, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td><td><fmt:message key="skills.striker" />:</td><td>${j.desp(sessionScope['javax.servlet.jsp.jstl.fmt.locale.session'].language, 'striker', j.anotacion, sessionScope.usuario.numeros, 18, j.pid <= 0)}</td>
 										</tr>
 										<tr class="nt" style="background-color: transparent;">
 											<td colspan="4">&nbsp;</td>
