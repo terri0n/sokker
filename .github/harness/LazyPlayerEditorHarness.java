@@ -50,8 +50,11 @@ public final class LazyPlayerEditorHarness {
         String save = read("sokker/src/com/formulamanager/sokker/acciones/asistente/Grabar.java");
         require(save.contains("final boolean jugadorPrueba = pid == null || pid.intValue() <= 0;")
                         && save.contains("(pid == null && edad == null)")
-                        && save.contains("jugadorPrueba && (condicion == null"),
-                "Server validation must cover both new test players and the existing PID 0 player");
+                        && save.contains("jugadorPrueba && (condicion == null")
+                        && save.contains("else if (pid.intValue() <= 0)")
+                        && save.contains("j_nuevo = j_anterior;")
+                        && save.contains("|| jugadorPrueba)"),
+                "Server validation and saving must cover both new and persisted PID 0 test players");
         require(tag.contains("proyectar_jugador_click") && tag.contains("${j.pid})"),
                 "The skills projection button must pass the selected player ID");
         require(page.contains("/servlet/proyeccion_jugador") && page.contains("$.getJSON"),
