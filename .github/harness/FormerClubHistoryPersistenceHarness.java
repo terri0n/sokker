@@ -112,7 +112,23 @@ public final class FormerClubHistoryPersistenceHarness {
                     && legacySellerRecord.getTransferRound() == null && legacySellerRecord.getSellerTid() == null,
                     "Legacy snapshots without a provenance row must remain readable with null metadata");
 
+            // PID 0 is the synthetic test player. Its former-owner link is
+            // intentionally the isolated training account, not a real transfer.
+            Usuario testTrainingUser = new Usuario("prueba/destination", destinationUser);
+            UsuarioBO.grabar_usuario(testTrainingUser);
+            Jugador testPlayer = player(destinationUser, 1222, 0);
+            testPlayer.setUsuario2(testTrainingUser);
+            dao.saveRelational(DESTINATION_TID, "PLAYER",
+                    Collections.singletonMap(Integer.valueOf(0), TeamPlayerRecord.fromEntity(testPlayer, DESTINATION_TID)));
+
             Usuario destinationSession = UsuarioBO.leer_usuario("destination", false);
+            Jugador loadedTestPlayer = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
+                    false, destinationSession, 0);
+            require(loadedTestPlayer != null && loadedTestPlayer.getUsuario2() != null
+                            && "prueba/destination".equals(loadedTestPlayer.getUsuario2().getLogin())
+                            && loadedTestPlayer.getUsuario_jornada() == loadedTestPlayer.getUsuario2(),
+                    "PID 0 must retain its isolated training account without requiring transfer provenance");
+
             Jugador loaded = AsistenteBO.leer_jugador(DESTINATION_TID, "Destination",
                     false, destinationSession, PID);
             require(loaded != null, "Destination player was not loaded");
