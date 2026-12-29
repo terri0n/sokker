@@ -1545,12 +1545,6 @@ if (nuevo.getLesion() > 0) {
 		
 		// Jugadores que ya no pertenecen al equipo
 		for (Jugador j : jugadores) {
-			// PID 0 identifies the local test player. Sokker never returns it,
-			// so keep its persisted record in the current dataset unchanged.
-			if (j.getPid() != null && j.getPid().intValue() <= 0) {
-				jugadores_actualizados.add(j);
-				continue;
-			}
 			boolean ascender = j.getPid() > 0 && tid < NtdbBO.MAX_ID_SELECCION && tid > NtdbBO.DIF_NT_U21 && j.getEdad() > 21;
 			
 			if (j.getPid() > 0 && !jugadores_nuevos.contains(j) || ascender) {
@@ -1607,6 +1601,15 @@ if (nuevo.getLesion() > 0) {
 				// snapshots of the account to which he has now returned.
 				j.fusionar_historial_sin_rellenar(historico);
 				jugadores_historico.remove(historico);
+			}
+		}
+
+		// The synthetic test player is local-only and is never returned by Sokker.
+		// Preserve it after API training retrieval so it is not sent to Sokker endpoints.
+		for (Jugador localPlayer : jugadores) {
+			if (localPlayer != null && localPlayer.getPid() != null
+					&& localPlayer.getPid().intValue() <= 0) {
+				jugadores_actualizados.add(localPlayer);
 			}
 		}
 		
