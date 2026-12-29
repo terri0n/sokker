@@ -33,15 +33,32 @@ Asistente is the club-management and player-development workspace. It brings tog
 - Skill totals can be configured separately for GK, DEF, MID and ATT. These thresholds are used for the corresponding position-oriented totals; they are not interchangeable with player training positions.
 - Player rows expose actions for inspecting or editing player-specific information. The available actions vary with whether the view is current, historical, first-team or junior.
 
+#### Talent
+- The first-team **Talent** column is an estimate derived from the player's recorded skill-level changes and training history. It is not a Sokker attribute directly supplied by the game.
+- The application calculates a lower and an upper talent bound from training between skill increases. The lower bound uses the training considered certain; the upper bound also accounts for the uncertain training around the increases. The calculation considers outfield/goalkeeping skills but excludes stamina.
+- Training at age 28 or above is excluded from the talent estimate because the implementation treats it as unreliable.
+- When the user has entered an explicit talent value for a player, that value takes precedence over the calculated midpoint of the bounds. Otherwise, the midpoint is used, with a minimum fallback value of 3.
+- Talent is an input to development estimates and near-POP calculations. It should not be interpreted as a current skill level or as a guaranteed future outcome.
+- The junior list has its own talent estimate based on the junior's skill progression. Do not confuse that junior estimate with the first-team player's talent field.
+
+#### Skill projections
+- The projection action opens an editable estimate of the player's skills at a chosen future age.
+- The user can change the target age, talent assumption and projected skill levels. The application estimates how many training weeks are available before that age and how much training is needed to reach the selected levels.
+- The remaining training figure is a consistency check: a negative remainder means the selected skill targets require more training than the estimate makes available; a positive remainder means some estimated training capacity remains.
+- The projection uses configured age and residual-training factors. Residual progress is added to most skills; goalkeeper residuals are deliberately not included in this projection.
+- A projection is a planning aid, not a record of actual future Sokker results. Editing projection inputs does not itself change the player's recorded skills or training history.
+
 ### Manual player entry and test players
 - Supports adding a player manually when automatic retrieval is not sufficient.
 - Supports a test-player workflow for entering a player snapshot without treating it as an ordinary Sokker-synchronized player.
+- Test players are private to the current user's own analysis. They are not shared with other users and are not exported as shared player data.
 - Test-player input is expected to contain all required player fields. Keep its validation separate from ordinary player creation and do not accidentally merge test data into a real player's identity or history.
 - When manually adding a first-team player, the group explicitly selected in the form takes precedence. The training position is only a fallback for legacy additions that have no group selection.
 - Junior records do not need to be assigned a group merely because the junior model shares some player functionality.
 
 ### Training entry and correction
 - Allows recording or correcting training information, including the training round, player, skill, level, training points, coach and assistant/junior-coach information, and relevant training settings.
+- **Training points** represent the amount of training credited to the player for that recorded training period. They are used by the training-history calculations, including talent estimation, residual progress and near-POP analysis; they are not the player's skill level and are not simply a count of training sessions.
 - Training data is used by more than the detailed training page: it also supports the main squad's near-POP indicators. A change that removes or shortens training history must preserve the information needed by those indicators.
 - The detailed training view and the main squad view have different data needs. The main list can use a limited snapshot window, while detailed analysis/projections may need the complete training history.
 - Do not assume that training records are redundant just because a player's current skill level is already available.
@@ -86,6 +103,7 @@ These are part of the Asistente area even though they are separate routes/JSPs.
 - Provide national-team-related views and tools, including national-team/U21 context, player/scout information and match schedules.
 - The schedule page lists fixtures with home/away teams, time and score and links to the Sokker match.
 - The menu and available actions depend on whether the context is senior NT or U21 and on the user's role.
+- Scouts can, in principle, perform the same actions as the main national-team coach. The intentional exception is scout selection/management: scouts cannot select the scouts.
 - Keep the Slovak menu translation in `ntdb_menu.jsp` in mind when changing these pages.
 
 ### Other pages
@@ -104,12 +122,11 @@ These are part of the Asistente area even though they are separate routes/JSPs.
 3. The Asistente player group is not Sokker's training position.
 4. Training history has multiple consumers: near-POP indicators, detailed history and projections. Check each consumer before changing which rounds are loaded or retained.
 5. User configuration affects both calculations and the visible roster. A setting must not be removed as cosmetic without checking its calculation consumers.
-6. Test-player data must remain distinguishable from ordinary synchronized players.
+6. Test-player data is private to the current user's analysis and must remain isolated from ordinary synchronized players and other users.
 7. Notes and player actions must remain attached to the intended player identity.
 8. A successful page render does not prove that a Sokker update or a persistence operation succeeded.
+9. In national-team contexts, scouts have the same operational capabilities as the main coach except for selecting/managing the scouts themselves.
 
 ## Questions / behavior to confirm
 
-- Is the manual test-player workflow intended only for the current user's private analysis, or can test players be shared/exported in any way?
-- Which exact actions are intended to be available to scouts in the NTDB area, and which are intentionally disabled?
-- Are there any main-page columns or actions whose purpose is not self-evident from their labels and should be explained here?
+- The main page contains many additional columns and actions whose meaning depends on the user's workflow. The talent, talent bounds, skill projection and training-points concepts are described above; further explanations should be added as specific labels/actions are identified, rather than guessing at their intended meaning.
