@@ -1024,9 +1024,9 @@ public final class TeamPlayerDAO {
 
     /**
      * Selects the union of the per-skill windows needed by near-POP indicators.
-     * Each skill contributes rows whose level is not below the current level;
-     * the first lower-level row is deliberately excluded. Null historical
-     * levels remain harmless and are skipped by the entity calculation.
+     * Each skill contributes rows at or above its current level plus its first
+     * lower-level boundary row. The entity calculation stops at that boundary,
+     * so older rows cannot leak into the estimate. Null levels are skipped.
      */
     private static String buildNearPopSnapshotFilter(String snapshotAlias) {
         String[] columns = { "condition_skill", "speed", "technique", "passing",
