@@ -69,7 +69,7 @@ public final class NearPopTrainingHistoryHarness {
                 "Near-POP summary must load the union of the per-skill windows, not just two snapshots");
         assertRounds(summary.snapshots, 1200, 1187, 1174, 1161, 1148);
 
-        Jugador summaryPlayer = summary.toSummaryEntity(owner, null);
+        Jugador summaryPlayer = summary.toNearPopSummaryEntity(owner, null);
         require(summaryPlayer.getOriginal() != null
                         && Integer.valueOf(1187).equals(summaryPlayer.getOriginal().getJornada())
                         && Integer.valueOf(1174).equals(summaryPlayer.getOriginal().getOriginal().getJornada())
@@ -92,7 +92,7 @@ public final class NearPopTrainingHistoryHarness {
         TeamPlayerRecord boundaryRecord = roster.get(Integer.valueOf(9003));
         require(boundaryRecord != null && boundaryRecord.snapshots.size() == 3,
                 "The SQL projection must include one lower-level boundary even when older levels rise again");
-        Jugador boundaryPlayer = boundaryRecord.toSummaryEntity(owner, null);
+        Jugador boundaryPlayer = boundaryRecord.toNearPopSummaryEntity(owner, null);
         boundaryPlayer.calcular_entrenamiento_cerca2_desde_cadena();
         HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>> boundaryGroups =
                 (HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>>) nearPopField.get(boundaryPlayer);
