@@ -241,14 +241,15 @@ public class AsistenteBO extends JugadorBO {
         String tipo = historico ? "PLAYER_HISTORY" : "PLAYER";
         try {
             TeamPlayerDAO dao = team_player_dao();
+            boolean clubRoster = tid > NtdbBO.MAX_ID_SELECCION;
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
-                    tid, tipo, tid > NtdbBO.MAX_ID_SELECCION);
+                    tid, tipo, clubRoster, clubRoster);
             Map<Integer, GrupoJugador> groupAssignments =
                     GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
-                // Keep only the current and previous weekly snapshots for last-week skill changes.
-            Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
-            Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
+                Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
+                Jugador jugador = record.toSummaryEntity(usuario, formerOwner);
+                if (clubRoster) jugador.calcular_entrenamiento_cerca2_desde_cadena();
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
