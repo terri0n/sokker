@@ -69,6 +69,11 @@ public final class NearPopTrainingHistoryHarness {
                 "Near-POP summary must load the union of the per-skill windows, not just two snapshots");
         assertRounds(summary.snapshots, 1200, 1187, 1174, 1161, 1148);
 
+        Jugador lightweightSummaryPlayer = summary.toSummaryEntity(owner, null);
+        require(lightweightSummaryPlayer.getOriginal() != null
+                        && lightweightSummaryPlayer.getOriginal().getOriginal() == null,
+                "Ordinary summary conversion must still expose only two snapshots");
+
         Jugador summaryPlayer = summary.toNearPopSummaryEntity(owner, null);
         require(summaryPlayer.getOriginal() != null
                         && Integer.valueOf(1187).equals(summaryPlayer.getOriginal().getJornada())
