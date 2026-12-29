@@ -979,27 +979,34 @@ public final class TeamPlayerDAO {
     }
 
     /**
-     * Main-page read: current and previous weekly snapshots only. Full training
-     * history remains lazy and is loaded only for the skills projection.
+     * Main-page read: current and previous weekly snapshots only.
      */
     public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType)
             throws SQLException {
-        return loadRelationalSummary(tid, recordType, false);
+        return loadRelationalSummary(tid, recordType, false, false);
     }
 
     /**
-     * Main player-table projection. For club rosters, the optional LEFT JOIN
-     * resolves only the former junior's talent regression summary; it does not
-     * hydrate any junior snapshots.
+     * Main player-table projection. Near-POP history is opt-in and loads only
+     * snapshots at or above the current level of at least one skill. The
+     * per-skill calculation then stops at that skill's last lower-level row.
      */
     public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType,
             boolean includeJuniorTalent) throws SQLException {
+        return loadRelationalSummary(tid, recordType, includeJuniorTalent, false);
+    }
+
+    public Map<Integer, TeamPlayerRecord> loadRelationalSummary(int tid, String recordType,
+            boolean includeJuniorTalent, boolean includeNearPopHistory) throws SQLException {
         if (includeJuniorTalent && !("PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType))) {
             throw new IllegalArgumentException("Junior talent can only be joined to player datasets");
         }
+        if (includeNearPopHistory && !("PLAYER".equals(recordType) || "PLAYER_HISTORY".equals(recordType))) {
+            throw new IllegalArgumentException("Near-POP history can only be loaded for player datasets");
+        }
         try (Connection c = database.openConnection()) {
-            Map<Integer, TeamPlayerRecord> result = loadRelational(c, tid, recordType, 0, null, 2, includeJuniorTalent);
-            return result;
+            return loadRelational(c, tid, recordType, 0, null, null,
+                    includeNearPopHistory ? 0 : 2, includeJuniorTalent, includeNearPopHistory);
         }
     }
 
@@ -1013,6 +1020,41 @@ public final class TeamPlayerDAO {
             Connection c, int tid, String recordType, int snapshotRound) throws SQLException {
         if (c == null || c.getAutoCommit()) throw new IllegalArgumentException("An active transaction is required");
         return loadRelational(c, tid, recordType, snapshotRound, null);
+    }
+
+    /**
+     * Selects the union of the per-skill windows needed by near-POP indicators.
+     * Each skill contributes rows whose level is not below the current level;
+     * the first lower-level row is deliberately excluded. Null historical
+     * levels remain harmless and are skipped by the entity calculation.
+     */
+    private static String buildNearPopSnapshotFilter(String snapshotAlias) {
+        String[] columns = { "condition_skill", "speed", "technique", "passing",
+                "goalkeeping", "defending", "playmaking", "scoring" };
+        StringBuilder filter = new StringBuilder("AND (");
+        for (int i = 0; i < columns.length; i++) {
+            if (i > 0) filter.append(" OR ");
+            String column = columns[i];
+            filter.append("(").append(snapshotAlias).append(".").append(column)
+                    .append(" IS NOT NULL AND ").append(snapshotAlias).append(".").append(column)
+                    .append(" >= (SELECT cur.").append(column)
+                    .append(" FROM team_player_snapshot cur WHERE cur.tid=").append(snapshotAlias).append(".tid")
+                    .append(" AND cur.pid=").append(snapshotAlias).append(".pid")
+                    .append(" AND cur.record_type=").append(snapshotAlias).append(".record_type")
+                    .append(" AND cur.snapshot_round=").append(snapshotAlias).append(".snapshot_round")
+                    .append(" ORDER BY cur.round_no DESC,cur.snapshot_index ASC LIMIT 1))");
+        }
+        return filter.append(") ").toString();
+    }
+
+    /** Restricts extension loading to exactly the snapshots selected above. */
+    private static String buildNearPopExtensionFilter() {
+        return "AND snapshot_index IN (SELECT s.snapshot_index FROM team_player_snapshot s " +
+                "WHERE s.tid=team_player_snapshot_extension.tid " +
+                "AND s.pid=team_player_snapshot_extension.pid " +
+                "AND s.record_type=team_player_snapshot_extension.record_type " +
+                "AND s.snapshot_round=team_player_snapshot_extension.snapshot_round " +
+                buildNearPopSnapshotFilter("s").replaceFirst("^AND ", "") + ") ";
     }
 
     /** Loads one normalized player without materializing the rest of the roster. */
@@ -1049,6 +1091,14 @@ public final class TeamPlayerDAO {
     private Map<Integer, TeamPlayerRecord> loadRelational(
             Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
             Set<Integer> onlyPids, int maxSnapshotsPerPlayer, boolean includeJuniorTalent) throws SQLException {
+        return loadRelational(c, tid, recordType, snapshotRound, onlyPid, onlyPids,
+                maxSnapshotsPerPlayer, includeJuniorTalent, false);
+    }
+
+    private Map<Integer, TeamPlayerRecord> loadRelational(
+            Connection c, int tid, String recordType, int snapshotRound, Integer onlyPid,
+            Set<Integer> onlyPids, int maxSnapshotsPerPlayer, boolean includeJuniorTalent,
+            boolean includeNearPopHistory) throws SQLException {
         validate(tid, recordType, snapshotRound);
         if (onlyPid != null && onlyPids != null)
             throw new IllegalArgumentException("Use either one PID or a PID set, not both");
@@ -1056,6 +1106,10 @@ public final class TeamPlayerDAO {
         String snapshotPidFilter = onlyPid != null ? "AND pid=? " : buildPidFilter(onlyPids, "pid");
         String corePidFilter = onlyPid != null ? "AND p.pid=? " : buildPidFilter(onlyPids, "p.pid");
         if (maxSnapshotsPerPlayer < 0) throw new IllegalArgumentException("maxSnapshotsPerPlayer must be non-negative");
+        String nearPopSnapshotFilter = includeNearPopHistory
+                ? buildNearPopSnapshotFilter("team_player_snapshot") : "";
+        String nearPopExtensionFilter = includeNearPopHistory
+                ? buildNearPopExtensionFilter() : "";
         Map<Integer, List<TeamPlayerRecord.Snapshot>> snapshots =
                 new TreeMap<Integer, List<TeamPlayerRecord.Snapshot>>();
         Map<String, TeamPlayerRecord.Snapshot> snapshotIndex =
@@ -1065,7 +1119,7 @@ public final class TeamPlayerDAO {
                      "goalkeeping,defending,playmaking,scoring,injury,form,training_position,training_minutes," +
                      "experience,tactical_discipline,teamwork,advanced_training,junior_level,junior_weeks " +
                      "FROM team_player_snapshot WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                     snapshotPidFilter +
+                     snapshotPidFilter + nearPopSnapshotFilter +
                      (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot.tid AND s2.pid=team_player_snapshot.pid AND s2.record_type=team_player_snapshot.record_type AND s2.snapshot_round=team_player_snapshot.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
                      "ORDER BY pid,round_no DESC,snapshot_index")) {
             snapshotQuery.setInt(1, tid);
@@ -1114,7 +1168,7 @@ public final class TeamPlayerDAO {
             try (PreparedStatement extensionQuery = c.prepareStatement(
                     "SELECT pid,snapshot_index,value FROM team_player_snapshot_extension " +
                     "WHERE tid=? AND record_type=? AND snapshot_round=? " +
-                    snapshotPidFilter +
+                    snapshotPidFilter + nearPopExtensionFilter +
                     (maxSnapshotsPerPlayer == 0 ? "" : "AND snapshot_index IN (SELECT s2.snapshot_index FROM team_player_snapshot s2 WHERE s2.tid=team_player_snapshot_extension.tid AND s2.pid=team_player_snapshot_extension.pid AND s2.record_type=team_player_snapshot_extension.record_type AND s2.snapshot_round=team_player_snapshot_extension.snapshot_round ORDER BY s2.round_no DESC,s2.snapshot_index ASC LIMIT ?) ") +
                     "ORDER BY pid,snapshot_index,ordinal")) {
                 extensionQuery.setInt(1, tid);
