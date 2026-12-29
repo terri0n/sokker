@@ -2,6 +2,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,6 +36,7 @@ public final class NearPopTrainingHistoryHarness {
         Jugador round1174 = snapshot(9001, 123, 1174, owner, 7, 9, 6);
         Jugador round1161 = snapshot(9001, 123, 1161, owner, 7, 7, 6);
         Jugador round1148 = snapshot(9001, 123, 1148, owner, 7, 9, 6);
+        round1174.setCamposExtraSerializacion(Arrays.asList("future_skill=retained"));
         current.setOriginal(round1187);
         round1187.setOriginal(round1174);
         round1174.setOriginal(round1161);
@@ -47,6 +49,7 @@ public final class NearPopTrainingHistoryHarness {
         Jugador boundaryCurrent = snapshot(9003, 123, 1200, owner, 7, 8, 6);
         Jugador boundary = snapshot(9003, 123, 1187, owner, 6, 7, 5);
         Jugador olderHigher = snapshot(9003, 123, 1174, owner, 7, 8, 6);
+        boundary.setCamposExtraSerializacion(Arrays.asList("future_boundary=retained"));
         boundaryCurrent.setOriginal(boundary);
         boundary.setOriginal(olderHigher);
         records.put(Integer.valueOf(9003), TeamPlayerRecord.fromEntity(boundaryCurrent, 123));
@@ -68,6 +71,8 @@ public final class NearPopTrainingHistoryHarness {
         require(summary != null && summary.snapshots.size() == 5,
                 "Near-POP summary must load the union of the per-skill windows, not just two snapshots");
         assertRounds(summary.snapshots, 1200, 1187, 1174, 1161, 1148);
+        require(summary.snapshots.get(2).extensions.contains("future_skill=retained"),
+                "Near-POP loading must retain extension fields on selected training snapshots");
 
         Jugador lightweightSummaryPlayer = summary.toSummaryEntity(owner, null);
         require(lightweightSummaryPlayer.getOriginal() != null
@@ -97,6 +102,8 @@ public final class NearPopTrainingHistoryHarness {
         TeamPlayerRecord boundaryRecord = roster.get(Integer.valueOf(9003));
         require(boundaryRecord != null && boundaryRecord.snapshots.size() == 3,
                 "The SQL projection must include one lower-level boundary even when older levels rise again");
+        require(boundaryRecord.snapshots.get(1).extensions.contains("future_boundary=retained"),
+                "Near-POP loading must retain extension fields on boundary snapshots");
         Jugador boundaryPlayer = boundaryRecord.toNearPopSummaryEntity(owner, null);
         boundaryPlayer.calcular_entrenamiento_cerca2_desde_cadena();
         HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>> boundaryGroups =
