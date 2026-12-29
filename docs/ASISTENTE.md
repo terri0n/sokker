@@ -41,6 +41,15 @@ Asistente is the club-management and player-development workspace. It brings tog
 - Talent is an input to development estimates and near-POP calculations. It should not be interpreted as a current skill level or as a guaranteed future outcome.
 - The junior list has its own talent estimate based on the junior's skill progression. Do not confuse that junior estimate with the first-team player's talent field.
 
+#### Skills close to a level-up (near-POP)
+- The main squad table marks an individual skill as **close to a level-up** when the training accumulated for that skill is estimated to be within fewer than 100 training points of the amount required for the next skill increase.
+- This is a per-skill indicator. It does not mean that the player is close to improving every skill, nor does it predict a guaranteed increase on the next training update.
+- The estimate uses the player's training history since the beginning of the current skill level, together with the player's age, estimated talent and the training factors configured for the relevant periods. It carries forward eligible unused training progress between periods, adjusting it for age.
+- Training that cannot be reliably credited is not counted: for example, snapshots without recorded minutes and training periods affected by an injury level above 7 contribute no effective points.
+- Skills already at their maximum (18 for ordinary skills, 11 for stamina) cannot be marked as close to another increase.
+- The indicator depends on having enough relevant training history and valid training data. Missing or incomplete history can therefore make the estimate unavailable or less reliable; absence of the marker is not proof that a skill is far from increasing.
+- Near-POP is an estimate based on recorded training, not an official Sokker prediction. It is separate from the longer-term skill projection tool described below.
+
 #### Skill projections
 - The projection action opens an editable estimate of the player's skills at a chosen future age.
 - The user can change the target age, talent assumption and projected skill levels. The application estimates how many training weeks are available before that age and how much training is needed to reach the selected levels.
