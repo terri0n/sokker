@@ -1066,7 +1066,7 @@ public final class TeamPlayerDAO {
                 "AND s.pid=team_player_snapshot_extension.pid " +
                 "AND s.record_type=team_player_snapshot_extension.record_type " +
                 "AND s.snapshot_round=team_player_snapshot_extension.snapshot_round " +
-                buildNearPopSnapshotFilter("s").replaceFirst("^AND ", "") + ") ";
+                buildNearPopSnapshotFilter("s") + ") ";
     }
 
     /** Loads one normalized player without materializing the rest of the roster. */
