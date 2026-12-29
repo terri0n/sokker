@@ -1545,6 +1545,12 @@ if (nuevo.getLesion() > 0) {
 		
 		// Jugadores que ya no pertenecen al equipo
 		for (Jugador j : jugadores) {
+			// PID 0 identifies the local test player. Sokker never returns it,
+			// so keep its persisted record in the current dataset unchanged.
+			if (j.getPid() != null && j.getPid().intValue() <= 0) {
+				jugadores_actualizados.add(j);
+				continue;
+			}
 			boolean ascender = j.getPid() > 0 && tid < NtdbBO.MAX_ID_SELECCION && tid > NtdbBO.DIF_NT_U21 && j.getEdad() > 21;
 			
 			if (j.getPid() > 0 && !jugadores_nuevos.contains(j) || ascender) {
