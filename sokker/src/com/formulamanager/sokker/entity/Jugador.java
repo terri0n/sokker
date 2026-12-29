@@ -1575,7 +1575,7 @@ public class Jugador implements Comparable<Jugador> {
 		}
 	}
 
-	private void calcular_entrenamiento_cerca2_desde_cadena() {
+	public void calcular_entrenamiento_cerca2_desde_cadena() {
 		HashMap<TIPO_ENTRENAMIENTO, List<Jugador>> snapshotsPorHabilidad =
 				new HashMap<TIPO_ENTRENAMIENTO, List<Jugador>>();
 		for (TIPO_ENTRENAMIENTO habilidad : TIPO_ENTRENAMIENTO.values()) {
