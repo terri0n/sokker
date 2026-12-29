@@ -41,6 +41,15 @@ public final class NearPopTrainingHistoryHarness {
         round1161.setOriginal(round1148);
         Map<Integer, TeamPlayerRecord> records = new LinkedHashMap<Integer, TeamPlayerRecord>();
         records.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(current, 123));
+
+        // The lower-level boundary is needed even when older rows later return
+        // to a higher level; otherwise those older rows would leak into POP.
+        Jugador boundaryCurrent = snapshot(9003, 123, 1200, owner, 7, 8, 6);
+        Jugador boundary = snapshot(9003, 123, 1187, owner, 6, 7, 5);
+        Jugador olderHigher = snapshot(9003, 123, 1174, owner, 7, 8, 6);
+        boundaryCurrent.setOriginal(boundary);
+        boundary.setOriginal(olderHigher);
+        records.put(Integer.valueOf(9003), TeamPlayerRecord.fromEntity(boundaryCurrent, 123));
         dao.saveRelational(123, "PLAYER", records);
 
         Jugador seller = snapshot(9001, 456, 1300, owner, 18, 18, 18);
@@ -79,6 +88,16 @@ public final class NearPopTrainingHistoryHarness {
                 "Speed near-POP window must stop before round 1161");
         require(hasRounds(nearPop.get(TIPO_ENTRENAMIENTO.Pases), 1187, 1174, 1161, 1148),
                 "Passing near-POP window must retain every snapshot since its last increase");
+
+        TeamPlayerRecord boundaryRecord = roster.get(Integer.valueOf(9003));
+        require(boundaryRecord != null && boundaryRecord.snapshots.size() == 3,
+                "The SQL projection must include one lower-level boundary even when older levels rise again");
+        Jugador boundaryPlayer = boundaryRecord.toSummaryEntity(owner, null);
+        boundaryPlayer.calcular_entrenamiento_cerca2_desde_cadena();
+        HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>> boundaryGroups =
+                (HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>>) nearPopField.get(boundaryPlayer);
+        require(!boundaryGroups.containsKey(TIPO_ENTRENAMIENTO.Rapidez),
+                "The first lower-level boundary must stop the calculation before older higher-level rows");
 
         verifyFormerClubBoundary(owner);
         SqlitePersistence.shutdown();
