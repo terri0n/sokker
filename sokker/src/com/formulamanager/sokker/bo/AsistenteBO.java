@@ -231,9 +231,9 @@ public class AsistenteBO extends JugadorBO {
     }
 
     /**
-     * Main-table read: current player data plus the previous weekly snapshot,
-     * used only to display skill changes from the last completed week. Full
-     * training history and talent calculation remain lazy until projection.
+     * Main-table read: current player data plus the previous weekly snapshot
+     * and the compact per-skill window needed by near-POP indicators. The full
+     * training history and talent projection remain lazy until requested.
      */
     public static List<Jugador> leer_jugadores_resumen(Integer tid, String equipo, boolean historico, Usuario usuario) {
         if (usuario != null) UsuarioBO.refrescar_preferencia_compartir_entrenamiento(usuario);
