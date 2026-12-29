@@ -61,6 +61,7 @@ Asistente is the club-management and player-development workspace. It brings tog
 - Supports adding a player manually when automatic retrieval is not sufficient.
 - Supports a test-player workflow for entering a player snapshot without treating it as an ordinary Sokker-synchronized player.
 - Test players are private to the current user's own analysis. They are not shared with other users and are not exported as shared player data.
+- A test player uses the synthetic PID `0`; it is a local record, not a Sokker roster entry. Team refreshes must preserve it unchanged rather than treating its absence from the Sokker API as a departure.
 - Test-player input is expected to contain all required player fields. Keep its validation separate from ordinary player creation and do not accidentally merge test data into a real player's identity or history.
 - When manually adding a first-team player, the group explicitly selected in the form takes precedence. The training position is only a fallback for legacy additions that have no group selection.
 - Junior records do not need to be assigned a group merely because the junior model shares some player functionality.
