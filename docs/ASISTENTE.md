@@ -103,7 +103,7 @@ These are part of the Asistente area even though they are separate routes/JSPs.
 - Provide national-team-related views and tools, including national-team/U21 context, player/scout information and match schedules.
 - The schedule page lists fixtures with home/away teams, time and score and links to the Sokker match.
 - The menu and available actions depend on whether the context is senior NT or U21 and on the user's role.
-- Scouts can, in principle, perform the same actions as the main national-team coach. The intentional exception is scout selection/management: scouts cannot select the scouts.
+- Scouts can, in principle, perform the same actions as the main national-team coach. The intentional exception is scout selection: scouts cannot select the scouts.
 - Keep the Slovak menu translation in `ntdb_menu.jsp` in mind when changing these pages.
 
 ### Other pages
@@ -125,7 +125,7 @@ These are part of the Asistente area even though they are separate routes/JSPs.
 6. Test-player data is private to the current user's analysis and must remain isolated from ordinary synchronized players and other users.
 7. Notes and player actions must remain attached to the intended player identity.
 8. A successful page render does not prove that a Sokker update or a persistence operation succeeded.
-9. In national-team contexts, scouts have the same operational capabilities as the main coach except for selecting/managing the scouts themselves.
+9. In national-team contexts, scouts have the same operational capabilities as the main coach except for selecting the scouts themselves.
 
 ## Questions / behavior to confirm
 
