@@ -221,13 +221,9 @@ public final class TeamPlayerRecord {
 
     public Jugador toSummaryEntity(Usuario owner, Usuario formerOwner) {
         if (snapshots.isEmpty()) throw new IllegalStateException("Player record has no snapshots");
-        // The roster needs the current state and the previous weekly snapshot
-        // to show skill changes from the latest completed week.
-        int count = Math.min(2, snapshots.size());
-        TeamPlayerRecord summary = new TeamPlayerRecord(pid, tid, datasetTid, junior, name, assistantGroupId, countryId, updatedAt, updated, cards, nationalTeam, injury, saleStatus, notes,
-                salary, height, weight, bmi, talent, highlight, color, formerOwnerLogin, bot,
-                edition, fieldPlayer, snapshots.subList(0, count));
-        return summary.toEntity(owner, formerOwner);
+        // The DAO already limits this list to the weekly summary or the
+        // per-skill history window required by the near-POP indicator.
+        return toEntity(owner, formerOwner);
     }
 
     public Jugador toEntity(Usuario owner, Usuario formerOwner) {
