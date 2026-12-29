@@ -251,7 +251,7 @@ public class AsistenteBO extends JugadorBO {
                 Jugador jugador = clubRoster
                         ? record.toNearPopSummaryEntity(usuario, formerOwner)
                         : record.toSummaryEntity(usuario, formerOwner);
-                if (clubRoster) jugador.calcular_entrenamiento_cerca2_desde_cadena();
+                if (clubRoster && usuario != null) jugador.calcular_entrenamiento_cerca2_desde_cadena();
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
