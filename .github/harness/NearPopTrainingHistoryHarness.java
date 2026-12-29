@@ -3,9 +3,11 @@ import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.formulamanager.sokker.bo.EquipoBO.TIPO_ENTRENAMIENTO;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
@@ -46,18 +48,39 @@ public final class NearPopTrainingHistoryHarness {
         sellerRecords.put(Integer.valueOf(9001), TeamPlayerRecord.fromEntity(seller, 456));
         dao.saveRelational(456, "PLAYER", sellerRecords);
 
-        Map<Integer, TeamPlayerRecord> roster = dao.loadRelationalSummary(123, "PLAYER");
+        Map<Integer, TeamPlayerRecord> ordinaryRoster = dao.loadRelationalSummary(123, "PLAYER");
+        TeamPlayerRecord ordinarySummary = ordinaryRoster.get(Integer.valueOf(9001));
+        require(ordinarySummary != null && ordinarySummary.snapshots.size() == 2,
+                "Ordinary summary reads must remain limited to the current and previous snapshots");
+
+        Map<Integer, TeamPlayerRecord> roster =
+                dao.loadRelationalSummary(123, "PLAYER", false, true);
         TeamPlayerRecord summary = roster.get(Integer.valueOf(9001));
-        require(summary != null && summary.snapshots.size() == 2,
-                "Roster summary must load only the current and previous weekly snapshots");
-        require(summary.snapshots.get(0).round.intValue() == 1200
-                        && summary.snapshots.get(1).round.intValue() == 1187,
-                "Roster summary did not retain the latest two weekly snapshots in order");
+        require(summary != null && summary.snapshots.size() == 5,
+                "Near-POP summary must load the union of the per-skill windows, not just two snapshots");
+        assertRounds(summary.snapshots, 1200, 1187, 1174, 1161, 1148);
+
         Jugador summaryPlayer = summary.toSummaryEntity(owner, null);
         require(summaryPlayer.getOriginal() != null
                         && Integer.valueOf(1187).equals(summaryPlayer.getOriginal().getJornada())
-                        && summaryPlayer.getOriginal().getOriginal() == null,
-                "Roster entity must expose the last week's skill values without older training history");
+                        && Integer.valueOf(1174).equals(summaryPlayer.getOriginal().getOriginal().getJornada())
+                        && Integer.valueOf(1161).equals(summaryPlayer.getOriginal().getOriginal().getOriginal().getJornada())
+                        && Integer.valueOf(1148).equals(summaryPlayer.getOriginal().getOriginal().getOriginal().getOriginal().getJornada()),
+                "Near-POP summary entity did not retain the selected local training snapshots");
+
+        summaryPlayer.calcular_entrenamiento_cerca2_desde_cadena();
+        Field nearPopField = Jugador.class.getDeclaredField("total_entrenamientos_cerca2");
+        nearPopField.setAccessible(true);
+        HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>> nearPop =
+                (HashMap<TIPO_ENTRENAMIENTO, List<Jugador.Entrenamiento>>) nearPopField.get(summaryPlayer);
+        require(!nearPop.containsKey(TIPO_ENTRENAMIENTO.Condicion),
+                "A skill must stop at its first lower-level snapshot");
+        require(hasRounds(nearPop.get(TIPO_ENTRENAMIENTO.Rapidez), 1187, 1174),
+                "Speed near-POP window must stop before round 1161");
+        require(hasRounds(nearPop.get(TIPO_ENTRENAMIENTO.Pases), 1187, 1174, 1161, 1148),
+                "Passing near-POP window must retain every snapshot since its last increase");
+
+        verifyFormerClubBoundary(owner);
         SqlitePersistence.shutdown();
         delete(root);
         delete(factorx);
@@ -116,7 +139,7 @@ public final class NearPopTrainingHistoryHarness {
         player.setCreacion(Integer.valueOf(5));
         player.setAnotacion(Integer.valueOf(5));
         player.setLesion(Integer.valueOf(0));
-        player.setMinutos(Float.valueOf(80f));
+        player.setMinutos(null);
         player.setDemarcacion_entrenamiento(Jugador.DEMARCACION.MID);
         return player;
     }
@@ -133,6 +156,17 @@ public final class NearPopTrainingHistoryHarness {
             require(snapshots.get(i).round.intValue() == expected[i],
                     "Unexpected training round at index " + i + ": " + snapshots.get(i).round);
         }
+    }
+
+    private static boolean hasRounds(List<Jugador.Entrenamiento> groups, int... expected) {
+        if (groups == null) return expected.length == 0;
+        Set<Integer> actual = new HashSet<Integer>();
+        for (Jugador.Entrenamiento group : groups) {
+            for (Jugador snapshot : group.jornadas) actual.add(snapshot.getJornada());
+        }
+        if (actual.size() != expected.length) return false;
+        for (int round : expected) if (!actual.contains(Integer.valueOf(round))) return false;
+        return true;
     }
 
     private static void delete(File file) {
