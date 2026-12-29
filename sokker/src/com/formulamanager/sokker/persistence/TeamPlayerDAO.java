@@ -1035,14 +1035,26 @@ public final class TeamPlayerDAO {
         for (int i = 0; i < columns.length; i++) {
             if (i > 0) filter.append(" OR ");
             String column = columns[i];
+            String currentRow = " FROM team_player_snapshot cur WHERE cur.tid=" + snapshotAlias + ".tid"
+                    + " AND cur.pid=" + snapshotAlias + ".pid"
+                    + " AND cur.record_type=" + snapshotAlias + ".record_type"
+                    + " AND cur.snapshot_round=" + snapshotAlias + ".snapshot_round"
+                    + " ORDER BY cur.round_no DESC,cur.snapshot_index ASC LIMIT 1)";
+            String currentValue = "(SELECT cur." + column + currentRow;
+            String currentRound = "(SELECT cur.round_no" + currentRow;
+            String boundaryRound = "(SELECT MAX(prev.round_no) FROM team_player_snapshot prev"
+                    + " WHERE prev.tid=" + snapshotAlias + ".tid"
+                    + " AND prev.pid=" + snapshotAlias + ".pid"
+                    + " AND prev.record_type=" + snapshotAlias + ".record_type"
+                    + " AND prev.snapshot_round=" + snapshotAlias + ".snapshot_round"
+                    + " AND prev.round_no < " + currentRound
+                    + " AND prev." + column + " IS NOT NULL"
+                    + " AND prev." + column + " < " + currentValue + ")";
             filter.append("(").append(snapshotAlias).append(".").append(column)
-                    .append(" IS NOT NULL AND ").append(snapshotAlias).append(".").append(column)
-                    .append(" >= (SELECT cur.").append(column)
-                    .append(" FROM team_player_snapshot cur WHERE cur.tid=").append(snapshotAlias).append(".tid")
-                    .append(" AND cur.pid=").append(snapshotAlias).append(".pid")
-                    .append(" AND cur.record_type=").append(snapshotAlias).append(".record_type")
-                    .append(" AND cur.snapshot_round=").append(snapshotAlias).append(".snapshot_round")
-                    .append(" ORDER BY cur.round_no DESC,cur.snapshot_index ASC LIMIT 1))");
+                    .append(" IS NOT NULL AND (").append(snapshotAlias).append(".").append(column)
+                    .append(" >= ").append(currentValue)
+                    .append(" OR ").append(snapshotAlias).append(".round_no = ").append(boundaryRound)
+                    .append("))");
         }
         return filter.append(") ").toString();
     }
