@@ -242,16 +242,17 @@ public class AsistenteBO extends JugadorBO {
         try {
             TeamPlayerDAO dao = team_player_dao();
             boolean clubRoster = tid > NtdbBO.MAX_ID_SELECCION;
+            boolean includeNearPopHistory = clubRoster && usuario != null;
             Map<Integer, TeamPlayerRecord> relational = dao.loadRelationalSummary(
-                    tid, tipo, clubRoster, clubRoster);
+                    tid, tipo, clubRoster, includeNearPopHistory);
             Map<Integer, GrupoJugador> groupAssignments =
                     GrupoJugadorDAO.obtenerAsignaciones(tid.intValue(), historico);
             for (TeamPlayerRecord record : relational.values()) {
                 Usuario formerOwner = resolver_usuario_entrenamiento_jugador(record, tid.intValue(), usuario);
-                Jugador jugador = clubRoster
+                Jugador jugador = includeNearPopHistory
                         ? record.toNearPopSummaryEntity(usuario, formerOwner)
                         : record.toSummaryEntity(usuario, formerOwner);
-                if (clubRoster && usuario != null) jugador.calcular_entrenamiento_cerca2_desde_cadena();
+                if (includeNearPopHistory) jugador.calcular_entrenamiento_cerca2_desde_cadena();
                 jugador.setGrupoJugador(groupAssignments.get(Integer.valueOf(record.pid)));
                 if (record.linkedJuniorPid != null) {
                     jugador.setJuvenil(crear_resumen_juvenil(record, usuario));
