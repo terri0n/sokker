@@ -64,6 +64,9 @@ public final class NearPopTrainingHistoryHarness {
         TeamPlayerRecord ordinarySummary = ordinaryRoster.get(Integer.valueOf(9001));
         require(ordinarySummary != null && ordinarySummary.snapshots.size() == 2,
                 "Ordinary summary reads must remain limited to the current and previous snapshots");
+        TeamPlayerRecord fullHistory = dao.loadRelationalPlayer(123, "PLAYER", 9001);
+        require(fullHistory != null && fullHistory.snapshots.size() == 5,
+                "The detailed player-history loader must continue to expose the complete local history");
 
         Map<Integer, TeamPlayerRecord> roster =
                 dao.loadRelationalSummary(123, "PLAYER", false, true);
