@@ -8,6 +8,9 @@ Este directorio es el punto de entrada para orientarse en el repositorio. Antes 
 - [Despliegue seguro en Tomcat](TOMCAT_DEPLOYMENT.md): validación del WAR, sustitución atómica y diagnóstico de errores del conector HTTP.
 - [Modelo e inventario de la base de datos](DATABASE.md): tablas productivas conocidas, modelo relacional y persistencia SQLite.
 - [Arquitectura y mapa del código](ARCHITECTURE.md): ubicación de entidades, lógica de negocio, integración Sokker, JSP y pruebas.
+- [Asistente — guía funcional](ASISTENTE.md): funcionalidades de la página principal y sus apartados relacionados.
+- [SETE — guía funcional](SETE.md): editor de tácticas, login, edición, mezcla y guardado.
+- [Factor X — guía funcional](FACTOR_X.md): rankings, ediciones, históricos y administración.
 
 ## Mapa rápido
 
