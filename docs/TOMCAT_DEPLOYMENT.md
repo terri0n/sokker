@@ -62,3 +62,16 @@ Los mensajes `Invalid character found in method name`, `Invalid character found 
 - El aviso de `TldScanner` sobre JAR sin TLD es informativo y no requiere corrección funcional.
 
 Para reducir estos intentos, limitar el acceso directo al conector Tomcat mediante firewall/proxy y exponer solo los puertos necesarios. La configuración concreta de `server.xml`, proxy y firewall debe revisarse en el servidor: no está versionada en este repositorio y no es seguro inventar cambios de infraestructura desde el código de la aplicación.
+
+
+## Entorno de ejecución: local y producción
+
+Las tareas que envían backups o sincronizan datos globales de Factor X y seleccionadores están deshabilitadas por defecto. En el Tomcat productivo hay que habilitarlas explícitamente en el proceso Java:
+
+```bash
+-Dsokker.environment=production
+```
+
+También se admite la variable de entorno `SOKKER_ENVIRONMENT=production`. Sin uno de esos valores, la aplicación se considera local y no genera ni envía backups ni actualiza Factor X o seleccionadores. No activar esta opción en el Tomcat de desarrollo.
+
+En instalaciones systemd, el parámetro JVM debe añadirse a la configuración de arranque de Tomcat (por ejemplo, `CATALINA_OPTS` en el fichero de entorno del servicio) y comprobarse en el proceso después de reiniciar. La configuración del servidor no está versionada en este repositorio.
