@@ -318,7 +318,7 @@
 			}
 
 			// Expandir/replegar puede cambiar mucho la altura del documento.
-			// Evita que el scroll anchoring desplace la página al primer/último jugador.
+			// Conserva el icono pulsado en su posición al cambiar la altura del contenido.
 			restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 		}
 
