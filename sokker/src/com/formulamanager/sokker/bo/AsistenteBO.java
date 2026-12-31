@@ -2373,6 +2373,10 @@ protected static List<Juvenil> obtener_juveniles(int jornada_actual, boolean inc
 	}
 
 	public static void enviar_backups() {
+		if (!SystemUtil.isProduction()) {
+			System.out.println("[Backup] Delivery disabled outside production.");
+			return;
+		}
 		File asistenteDir = new File(SystemUtil.getVar(SystemUtil.PATH));
 		File factorxDatabase = SqlitePersistence.getFactorxDatabaseFile();
 		if (factorxDatabase == null) throw new IllegalStateException("Factor X SQLite no está inicializado");
@@ -2476,6 +2480,10 @@ System.out.println("Limpiando selección " + tid);
 	 * Los fragmentos se mantienen en memoria y no se acumulan en el directorio de datos.
 	 */
 	public static void crear_backups() {
+		if (!SystemUtil.isProduction()) {
+			System.out.println("[Backup] Creation disabled outside production.");
+			return;
+		}
 		System.out.print("Creando backups...");
 		Exception failure = null;
 		try {
