@@ -98,9 +98,14 @@ public class ServletContextListener implements javax.servlet.ServletContextListe
     private void ejecutar_tareas_programadas() {
         try {
             if (Thread.currentThread().isInterrupted()) return;
-            tareas_miercoles();
+            if (SystemUtil.isProduction()) {
+                tareas_miercoles();
+            } else {
+                System.out.println("[Scheduled tasks] Backup generation and delivery disabled outside production.");
+            }
             if (Thread.currentThread().isInterrupted()) return;
             borrar_backups_y_logs_antiguos();
+            if (!SystemUtil.isProduction()) return;
             if (Thread.currentThread().isInterrupted()) return;
             actualizar_seleccionadores();
             if (Thread.currentThread().isInterrupted()) return;
@@ -180,6 +185,10 @@ System.out.println("OK");
 	}
 	
     private void actualizar_factor_x() {
+        if (!SystemUtil.isProduction()) {
+            System.out.println("[Scheduled tasks] Factor X refresh disabled outside production.");
+            return;
+        }
 System.out.print("Actualizando Factor X...");
     	try {
     		int[] jornada_actual = new int[1];
@@ -211,6 +220,10 @@ System.out.println("OK");
     }
 
     public void actualizar_seleccionadores() {
+        if (!SystemUtil.isProduction()) {
+            System.out.println("[Scheduled tasks] National-team manager refresh disabled outside production.");
+            return;
+        }
 System.out.print("Actualizando seleccionadores...");
     	try {
 			new Navegador(true, null) {
