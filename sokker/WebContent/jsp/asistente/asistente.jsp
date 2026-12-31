@@ -209,15 +209,26 @@
 			}
 		}
 
-		// Restaura la posición capturada antes de modificar el DOM.
-		// No se debe volver a leer el scroll en los callbacks AJAX: el navegador
-		// puede haberlo desplazado ya como consecuencia del cambio de altura.
-		function restaurar_scroll_entrenamiento(scrollTop, scrollLeft) {
-			// Dejar que el navegador termine el reajuste de layout/scroll anchoring
-			// antes de devolver la ventana exactamente a su posición anterior.
+		// Mantiene el icono pulsado en la misma posición visual aunque cambie
+		// la altura del menú o de la tabla. Restaurar solo scrollTop no basta
+		// en móvil: el menú vuelve a ocupar espacio encima de la tabla.
+		function capturar_ancla_entrenamiento(elemento) {
+			if (!elemento || !elemento.length) return null;
+			var rect = elemento[0].getBoundingClientRect();
+			return {elemento: elemento[0], top: rect.top, left: rect.left};
+		}
+
+		function restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft) {
 			window.requestAnimationFrame(function() {
 				window.requestAnimationFrame(function() {
-					window.scrollTo(scrollLeft, scrollTop);
+					if (ancla && document.documentElement.contains(ancla.elemento)) {
+						var rect = ancla.elemento.getBoundingClientRect();
+						// Corregir el desplazamiento real del ancla, no una coordenada
+						// absoluta que puede dejar de corresponder al contenido visible.
+						window.scrollBy(ancla.left - rect.left, ancla.top - rect.top);
+					} else {
+						window.scrollTo(scrollLeft, scrollTop);
+					}
 				});
 			});
 		}
@@ -226,6 +237,7 @@
 			var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
 			var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
 			var span = $('#span' + pid);
+			var ancla = capturar_ancla_entrenamiento(span);
 			var desplegar = span.text() == '▶';
 			span.text(desplegar ? '▼' : '▶');
 
@@ -260,7 +272,7 @@
 						// The user may have collapsed this player while the request
 						// was pending. Keep the loaded rows hidden in that case.
 						tbody.toggle(span.text() == '▼');
-						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
+						restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 					}).fail(function(xhr, status) {
 						if (xhr.status == 401) {
 							location.href = "${pageContext.request.contextPath}/asistente?mensaje=session_expired";
@@ -282,7 +294,7 @@
 							)
 						);
 						tbody.toggle(span.text() == '▼');
-						restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
+						restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 						console.error('Training expansion failed for PID ' + pid, xhr.status, status, xhr.responseText);
 					}).always(function() {
 						tbody.removeData('loading');
@@ -307,7 +319,7 @@
 
 			// Expandir/replegar puede cambiar mucho la altura del documento.
 			// Evita que el scroll anchoring desplace la página al primer/último jugador.
-			restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
+			restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 		}
 
 		function desplegar_menu_click() {
@@ -318,7 +330,7 @@
 			$('.noentr').show();
 			$('#menu').show();
 			$('#desplegar_menu').hide();
-			restaurar_scroll_entrenamiento(scrollTop, scrollLeft);
+			restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 		}
 
 		function jugadores_click(demarcacion) {
