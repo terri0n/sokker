@@ -310,7 +310,7 @@
 				return $(this).text() == '▼';
 			}).length > 0;
 			if (!hayDesplegados && $('tbody[id^=tbody]:visible').length == 0) {
-				desplegar_menu_click();
+				desplegar_menu_click(ancla);
 			} else {
 				$('.noentr').hide();
 				$('#menu').hide();
@@ -322,9 +322,10 @@
 			restaurar_scroll_entrenamiento(ancla, scrollTop, scrollLeft);
 		}
 
-		function desplegar_menu_click() {
+		function desplegar_menu_click(ancla) {
 			var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
 			var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft || 0;
+			if (!ancla) ancla = capturar_ancla_entrenamiento($('#desplegar_menu:visible').length ? $('#desplegar_menu') : $('#menu'));
 			$('span[id^="span"]').html('▶');
 			$('tbody[id^="tbody"]').hide();
 			$('.noentr').show();
