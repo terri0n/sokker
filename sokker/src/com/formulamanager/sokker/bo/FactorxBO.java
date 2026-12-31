@@ -1,5 +1,7 @@
 package com.formulamanager.sokker.bo;
 
+import com.formulamanager.sokker.auxiliares.SystemUtil;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,6 +46,10 @@ public final class FactorxBO {
 
     public static void actualizar_todos(TIPO_FACTORX type,WebClient browser,int currentRound)
             throws FailingHttpStatusCodeException,java.net.MalformedURLException,IOException {
+        if (!SystemUtil.isProduction()) {
+            System.out.println("[Factor X] External refresh disabled outside production.");
+            return;
+        }
         java.util.List<JugadorFactorX> players=FactorxJugadorBO.leer_jugadores(type,getEdicion(currentRound),true);
         FactorxJugadorBO.actualizar_jugadores(browser,players,currentRound);
         java.util.Collections.sort(players);
