@@ -26,6 +26,21 @@ public class SystemUtil {
 	public static String LOGIN = "login";
 	public static String PASSWORD = "password";
 
+/**
+ * Production-only integrations must never run from a developer's local
+ * Tomcat instance. Production is enabled explicitly on the Tomcat JVM with
+ * -Dsokker.environment=production (or SOKKER_ENVIRONMENT=production).
+ * The default is deliberately local/disabled.
+ */
+public static boolean isProduction() {
+    String environment = System.getProperty("sokker.environment");
+    if (environment == null || environment.trim().isEmpty()) {
+        environment = System.getenv("SOKKER_ENVIRONMENT");
+    }
+    return "production".equalsIgnoreCase(environment == null ? "" : environment.trim());
+}
+
+
 	public static Date getCertificateExpirationDate(String url) {
         HttpsURLConnection connection = null;
         try {
