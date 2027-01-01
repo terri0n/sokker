@@ -267,6 +267,25 @@ public class UsuarioBO {
                         usuario.getScout_de().put(ownerLogin, owner);
                     }
                 }
+
+                // A national-team context is valid only while the account is
+                // the current coach or has an active scout owner for that team.
+                Integer selectedTeam = usuario.getDef_tid();
+                if (selectedTeam != null && selectedTeam.intValue() <= NtdbBO.MAX_ID_SELECCION) {
+                    boolean authorized = selectedTeam.equals(usuario.getTid_nt());
+                    if (!authorized) {
+                        for (Usuario owner : usuario.getScout_de().values()) {
+                            if (selectedTeam.equals(owner.getTid_nt())) {
+                                authorized = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!authorized) {
+                        usuario.setDef_tid(usuario.getTid());
+                        grabar_usuario(usuario);
+                    }
+                }
             } catch (java.sql.SQLException e) {
                 throw new IOException("Error leyendo las relaciones de scouts de " + usuario.getLogin(), e);
             }
