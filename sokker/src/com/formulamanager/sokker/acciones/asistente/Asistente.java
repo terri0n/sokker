@@ -18,7 +18,6 @@ import com.formulamanager.sokker.auxiliares.SERVLET_ASISTENTE;
 import com.formulamanager.sokker.auxiliares.FlashMessage;
 import com.formulamanager.sokker.auxiliares.Util;
 import com.formulamanager.sokker.bo.AsistenteBO;
-import com.formulamanager.sokker.bo.NtdbBO;
 import com.formulamanager.sokker.bo.UsuarioBO;
 import com.formulamanager.sokker.dao.GrupoJugadorDAO;
 import com.formulamanager.sokker.entity.Jugador;
