@@ -2838,14 +2838,6 @@ System.out.println("OK");
 				Integer seleccion = sokkerLogin == null ? null
 						: seleccion_usuario.get(sokkerLogin.trim().toLowerCase(Locale.ROOT));
 
-				// Si este usuario no es el seleccionador actual, conservamos su
-				// tid_nt y actualizamos los datos del mismo equipo. Puede haber
-				// varios usuarios del asistente apuntando a la misma selección.
-				if (seleccion == null && usuario.getTid_nt() != null
-						&& nombre_seleccion.containsKey(usuario.getTid_nt())) {
-					seleccion = usuario.getTid_nt();
-				}
-
 				if (usuario.getTid_nt() == null && seleccion != null
 						|| usuario.getTid_nt() != null && !usuario.getTid_nt().equals(seleccion)) {
 					usuario.setTid_nt(seleccion);
@@ -2855,6 +2847,16 @@ System.out.println("OK");
 
 					System.out.println("Cambio: " + usuario.getLogin_sokker() + " -> " + usuario.getEquipo_nt());
 				}
+			}
+		}
+
+		// Refresh scout permissions only after every current coach has been
+		// reconciled, so former coaches cannot retain access through stale tid_nt.
+		for (String archivo : archivos) {
+			String login = archivo.substring(1, archivo.length() - ".properties".length());
+			Usuario usuario = UsuarioBO.leer_usuario(login, false);
+			if (usuario != null) {
+				UsuarioBO.recargar_scouts(usuario);
 			}
 		}
 	}
