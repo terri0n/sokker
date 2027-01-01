@@ -1,4 +1,4 @@
-// Captura bloqueos de recursos publicitarios antes de que se ejecute el script asíncrono.
+// Detects blocked advertising resources before the asynchronous script runs.
 window.addEventListener("error", function(event) {
 	var target = event.target;
 	if (target && target.tagName === "SCRIPT" && target.src && target.src.indexOf("adsbygoogle.js") !== -1) {
@@ -29,10 +29,10 @@ function sokkerPost(url, data, success, dataType) {
 		var failedContext = this;
 		var failedArguments = arguments;
 
-		// Si el preflight CORS bloquea el header identificador, el navegador
-		// devuelve status 0. En ese caso conservamos el fallback histórico,
-		// pero también con timeout para que nunca deje la interfaz en Updating.
-		// Un timeout real del primer intento no debe provocar otro intento.
+		// If the CORS preflight blocks the identifying header, the browser returns
+		// status 0. Keep the historical fallback in that case, with a timeout so
+		// the interface is never left in the Updating state. A real timeout on
+		// the first attempt must not trigger a second attempt.
 		if (xhr && xhr.status === 0 && textStatus !== "timeout") {
 			$.ajax({
 				url: url,
@@ -69,7 +69,7 @@ function assistantStorageSet(key, value) {
 	try {
 		localStorage.setItem(key, value);
 	} catch (e) {
-		// El almacenamiento local puede estar deshabilitado. El login debe seguir funcionando.
+		// Local storage may be disabled. Login must continue to work.
 	}
 }
 
@@ -104,7 +104,7 @@ function clearAssistantLegacyPasswordCookie(form) {
 		var actionPath = new URL(form.action, window.location.href).pathname;
 		path = actionPath.replace(/\/login$/, "") || "/";
 	} catch (e) {
-		// Mantener '/' como respaldo para navegadores antiguos.
+		// Keep '/' as a fallback for older browsers.
 	}
 
 	document.cookie = "apassword=; Max-Age=0; path=" + path + "; SameSite=Lax";
@@ -266,9 +266,9 @@ function dropdown_init(value) {
 
 
 /*
- * Detecta bloqueadores de anuncios sin depender de AdSense.
- * La página debe seguir siendo utilizable: solo se informa al usuario,
- * nunca se oculta el contenido ni se bloquea la aplicación.
+ * Detects ad blockers without relying on AdSense.
+ * The page must remain usable: only inform the user; never hide content
+ * or block access to the application.
  */
 function detectAssistantAdBlock() {
 	if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
@@ -295,7 +295,7 @@ function detectAssistantAdBlock() {
 		notice.id = "sokker-adblock-notice";
 		notice.setAttribute("role", "alert");
 		notice.style.cssText = "position:fixed;z-index:2147483647;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(10,25,40,.94);color:white;text-align:center;font:16px/1.5 Arial,sans-serif;";
-		notice.innerHTML = "<div style='max-width:560px'><h2 style='margin:0 0 16px'>Bloqueador de anuncios detectado</h2><p>Tu navegador parece estar bloqueando la publicidad o algún recurso asociado. Esto puede impedir que Sokker Asistente se muestre correctamente.</p><p>Desactiva temporalmente el bloqueador para este sitio o añade <strong>raqueto.com</strong> a sus excepciones y vuelve a cargar la página.</p></div>";
+		notice.innerHTML = "<div style='max-width:560px'><h2 style='margin:0 0 16px'>Ad blocker detected</h2><p>Your browser appears to be blocking advertising or a related resource. This may prevent Sokker Asistente from displaying correctly.</p><p>Temporarily disable your ad blocker for this site, or add <strong>raqueto.com</strong> to its allowlist, then reload the page.</p></div>";
 		document.body.appendChild(notice);
 	}, 300);
 }
