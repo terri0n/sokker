@@ -52,11 +52,9 @@ public class Asistente extends SERVLET_ASISTENTE {
 			
 			// Leer jugadores
 			Usuario usuario = getUsuario(request);
-			// La relación de scouts se carga bajo demanda, pero el menú principal la necesita
-			// para mostrar los enlaces de cambio a las selecciones que el usuario asesora.
-			if (usuario.getDef_tid() > NtdbBO.MAX_ID_SELECCION) {
-				UsuarioBO.recargar_scouts(usuario);
-			}
+			// Refresh scout permissions on every main-page request. This also
+			// invalidates a national-team context when its coach has lost the role.
+			UsuarioBO.recargar_scouts(usuario);
 			Integer tid = usuario.getDef_tid();
 			AsistenteBO.setActualizado(request, usuario, null);
 			if (!juveniles) {
