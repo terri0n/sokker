@@ -1,127 +1,142 @@
-# Reglas de trabajo y seguridad
+# Working Rules and Safety
 
-Estas reglas son obligatorias para cualquier tarea realizada sobre Sokker Asistente.
+These rules are mandatory for all work performed on Sokker Asistente (SA).
 
-## Documentación del proyecto
+## Project documentation
 
-Toda la documentación del proyecto se encuentra en el directorio `docs/`. Este documento es el punto de entrada: reúne las reglas de trabajo, el índice de documentación y un mapa rápido del código. No existe un índice separado.
+All project documentation is stored in the `docs/` directory. This document is the entry point: it contains the working rules, the documentation index, and a quick code map. There is no separate index file.
 
-Antes de modificar un subsistema:
+Before modifying a subsystem:
 
-1. Consulta el documento especializado indicado en el índice siguiente.
-2. Contrasta la documentación con el código de la rama activa.
-3. Recuerda que la documentación orienta, pero no sustituye la inspección del código ni la comprobación de la BD real.
+1. Read the specialized document identified in the index below.
+2. Compare the documentation with the current code on the active branch.
+3. Remember that documentation is a guide; it does not replace code inspection or verification against the actual database.
 
-### Documentos
+### Documents
 
-- [Despliegue seguro en Tomcat](TOMCAT_DEPLOYMENT.md): validación del WAR, sustitución atómica y diagnóstico de errores del conector HTTP.
-- [Modelo e inventario de la base de datos](DATABASE.md): tablas productivas conocidas, modelo relacional y persistencia SQLite.
-- [Arquitectura y mapa del código](ARCHITECTURE.md): ubicación de entidades, lógica de negocio, integración Sokker, JSP y pruebas.
-- [Asistente — guía funcional](ASISTENTE.md): funcionalidades de la página principal y sus apartados relacionados.
-- [SETE — guía funcional](SETE.md): editor de tácticas, login, edición, mezcla y guardado.
-- [Factor X — guía funcional](FACTOR_X.md): rankings, ediciones, históricos y administración.
-- [Persistencia SQLite nativa](sqlite-native-persistence.md): contrato, comportamiento y limitaciones de la persistencia y los backups SQLite.
+- [Safe Tomcat deployment](TOMCAT_DEPLOYMENT.md): WAR validation, atomic replacement, and HTTP connector troubleshooting.
+- [Database model and inventory](DATABASE.md): known production tables, relational model, and SQLite persistence.
+- [Architecture and code map](ARCHITECTURE.md): entities, business logic, Sokker integration, JSPs, and tests.
+- [Assistant — functional guide](ASISTENTE.md): features of the main page and its related sections.
+- [SETE — functional guide](SETE.md): tactics editor, login, editing, mixing, and saving.
+- [Factor X — functional guide](FACTOR_X.md): rankings, editing, history, and administration.
+- [Native SQLite persistence](sqlite-native-persistence.md): persistence and SQLite backup contract, behavior, and limitations.
 
-Las guías funcionales describen qué hace cada funcionalidad, sus reglas de negocio y por qué existen los comportamientos no evidentes. No deben duplicar detalles de implementación que puedan consultarse en el código. Deben mantenerse en inglés.
+The functional guides describe what each feature does, its business rules, and why non-obvious behavior exists. They should not duplicate implementation details that can be inspected in the code. They must be written in English.
 
-Cuando cambie una responsabilidad, una regla de negocio o una decisión de diseño, actualiza el documento especializado correspondiente. Si se añade, elimina o cambia la organización de un documento, actualiza también esta sección.
+When a responsibility, business rule, or design decision changes, update the relevant specialized document. If a document is added, removed, or reorganized, update this section as well.
 
-### Mapa rápido del código
+## Repository language policy
 
-#### Persistencia y BD
+Sokker Asistente is an **open-source application**. Its repository must be understandable and maintainable by contributors and users worldwide.
 
-- DDL e inicialización: `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`.
-- Configuración y activación SQLite: `.../persistence/SqlitePersistence.java` (sin importaciones iniciales).
-- Identidad de jugadores y limpieza de duplicados: `.../persistence/TeamPlayerIdentityMigration.java` (migración in-place, sin copia).
-- Corrección de edades prematuras en jornada 1221: `.../persistence/TeamPlayerAgeRepair.java`.
-- Grupos de jugadores por equipo: migraciones versionadas explícitas en `.../persistence/PlayerGroupTeamMigration.java` (v4 → v5), `.../persistence/PlayerGroupAssignmentMigration.java` (v5 → v6), `.../persistence/AssistantGroupSchemaMigration.java` (v6 → v7) y `.../persistence/PlayerGroupSumskillsMigration.java` (v7 → v8). No se ejecutan durante el arranque normal: `SqlitePersistence.configure()` solo acepta y activa el esquema v8; las actualizaciones quedan reservadas a `SqlitePersistence.initialize()`.
-- Backups SQLite comprimidos y enviados por fragmentos en streaming: `.../persistence/SqliteBackupService.java` y `.../bo/AsistenteBO.java`; contrato y limitaciones en `sqlite-native-persistence.md`.
-- Jugadores, juveniles e históricos: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
-- Actualización atómica del equipo: `.../persistence/AsistenteUpdateDAO.java`.
-- Usuarios/cuentas: `.../persistence/UserDAO.java`, `UserAccountCodec.java`.
-- Entrenamiento: `.../persistence/UserTrainingRoundCodec.java`; corrección histórica de niveles de entrenadores, de una sola ejecución por cuenta: `.../persistence/TrainerHistoryRepair.java`.
+**English is the required language for all repository content**, regardless of the language used in conversations with the maintainer. The maintainer may communicate in Spanish (or any other language), but all new or modified repository content must be in English. This includes, among other things:
+
+- Source-code comments, documentation, README files, and technical notes.
+- Hardcoded user-facing messages, alerts, validation messages, and error messages.
+- Log messages, diagnostic output, test and harness messages, and assertion descriptions.
+- Commit messages, branch names, pull request titles, and pull request descriptions.
+
+Do not add Spanish text to source code or documentation just because a task was discussed in Spanish. Translate the intended meaning into clear, natural English.
+
+**Localization exception:** user-interface text that is intentionally translated for end users belongs in the existing internationalization/resource files (for example, `ApplicationResources_*.properties`). Those resources may and should contain their respective target languages. Do not replace localized resource values with English merely to satisfy the repository language policy. New hardcoded UI text should generally be avoided when the application’s localization mechanism is appropriate; if a literal message is genuinely required, it must be in English.
+
+## Quick code map
+
+### Persistence and database
+
+- DDL and initialization: `sokker/src/com/formulamanager/sokker/persistence/SqliteDatabase.java`.
+- SQLite configuration and activation: `.../persistence/SqlitePersistence.java` (without initial imports).
+- Player identity and duplicate cleanup: `.../persistence/TeamPlayerIdentityMigration.java` (in-place migration, no copy).
+- Premature age correction for matchday 1221: `.../persistence/TeamPlayerAgeRepair.java`.
+- Player groups by team: explicit versioned migrations in `.../persistence/PlayerGroupTeamMigration.java` (v4 → v5), `.../persistence/PlayerGroupAssignmentMigration.java` (v5 → v6), `.../persistence/AssistantGroupSchemaMigration.java` (v6 → v7), and `.../persistence/PlayerGroupSumskillsMigration.java` (v7 → v8). They do not run during normal startup: `SqlitePersistence.configure()` only accepts and activates schema v8; upgrades are reserved for `SqlitePersistence.initialize()`.
+- Compressed SQLite backups sent in streaming chunks: `.../persistence/SqliteBackupService.java` and `.../bo/AsistenteBO.java`; contract and limitations are documented in `sqlite-native-persistence.md`.
+- Players, juniors, and history: `.../persistence/TeamPlayerDAO.java`, `TeamPlayerRecord.java`.
+- Atomic team update: `.../persistence/AsistenteUpdateDAO.java`.
+- Users/accounts: `.../persistence/UserDAO.java`, `UserAccountCodec.java`.
+- Training: `.../persistence/UserTrainingRoundCodec.java`; historical trainer-level correction, executed once per account: `.../persistence/TrainerHistoryRepair.java`.
 - Scouts: `.../persistence/UserScoutDAO.java`.
 - Factor X: `.../persistence/FactorxDAO.java`.
 
-#### Dominio y negocio
+### Domain and business logic
 
-- Jugador: `sokker/src/com/formulamanager/sokker/entity/Jugador.java`.
-- Usuario: `.../entity/Usuario.java`.
-- Coordinación principal: `.../bo/AsistenteBO.java`.
-- Jugadores: `.../bo/JugadorBO.java`.
-- Usuarios: `.../bo/UsuarioBO.java`.
-- Equipo: `.../bo/EquipoBO.java`.
+- Player: `sokker/src/com/formulamanager/sokker/entity/Jugador.java`.
+- User: `.../entity/Usuario.java`.
+- Main coordinator: `.../bo/AsistenteBO.java`.
+- Players: `.../bo/JugadorBO.java`.
+- Users: `.../bo/UsuarioBO.java`.
+- Team: `.../bo/EquipoBO.java`.
 
-#### Integración Sokker
+### Sokker integration
 
 - HTTP/API: `sokker/src/com/formulamanager/sokker/auxiliares/SokkerApiHttp.java`.
-- Navegación/sesión/compatibilidad: `.../auxiliares/Navegador.java`.
-- Contrato API oficial: https://sokker.org/api/doc
+- Navigation/session/compatibility: `.../auxiliares/Navegador.java`.
+- Official API contract: https://sokker.org/api/doc
 
-#### Web
+### Web
 
-- Servlet principal: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
-- Administración BD: `.../servlets/AdminDatabaseServlet.java`.
-- Diagnóstico SQLite de solo lectura (solo administradores): `.../servlets/SqliteDiagnosticServlet.java`, URL `/admin/sqlite-diagnostic`.
-- Acciones: `sokker/src/com/formulamanager/sokker/acciones/`.
-- JSP: `sokker/WebContent/jsp/`.
+- Main servlet: `sokker/src/com/formulamanager/sokker/servlets/Servlet.java`.
+- Database administration: `.../servlets/AdminDatabaseServlet.java`.
+- Read-only SQLite diagnostics (administrators only): `.../servlets/SqliteDiagnosticServlet.java`, URL `/admin/sqlite-diagnostic`.
+- Actions: `sokker/src/com/formulamanager/sokker/acciones/`.
+- JSPs: `sokker/WebContent/jsp/`.
 
-#### Idiomas y pruebas
+### Languages and tests
 
-- Recursos: `sokker/src/com/formulamanager/sokker/idiomas/ApplicationResources_*.properties`.
+- Resources: `sokker/src/com/formulamanager/sokker/idiomas/ApplicationResources_*.properties`.
 - Harnesses: `.github/harness/`.
 - Android: `android/SokkerAsistente/`.
 
-## Autorización previa para cambios en bases de datos
+## Prior authorization for database changes
 
-**Nunca modificar una base de datos sin consultar antes al usuario y obtener su autorización explícita para el cambio concreto.**
+**Never modify a database without first consulting the user and obtaining their explicit authorization for the specific change.**
 
-Esta regla se aplica tanto a bases de datos productivas como a las de desarrollo cuando la operación pueda cambiar su estructura o sus datos. Incluye, entre otras:
+This rule applies to production and development databases whenever an operation can change their schema or data. It includes, but is not limited to:
 
 - DDL: `CREATE`, `ALTER`, `DROP`, `TRUNCATE`.
-- Crear, eliminar o modificar tablas, columnas, índices, claves, restricciones y triggers.
-- Ejecutar migraciones, scripts de actualización o reparaciones de esquema.
-- Cambios automáticos de esquema al arrancar la aplicación.
-- Operaciones DML que inserten, actualicen o eliminen datos existentes, especialmente en producción.
-- Herramientas, harnesses o utilidades que puedan apuntar accidentalmente a una base real.
+- Creating, deleting, or modifying tables, columns, indexes, keys, constraints, and triggers.
+- Running migrations, upgrade scripts, or schema repairs.
+- Automatic schema changes during application startup.
+- DML operations that insert, update, or delete existing data, especially in production.
+- Tools, harnesses, or utilities that could accidentally target a real database.
 
-Antes de proponer o ejecutar una operación de este tipo:
+Before proposing or executing such an operation:
 
-1. Inspeccionar el esquema y el flujo de código afectados.
-2. Explicar al usuario qué se cambiaría, en qué tablas/objetos y por qué.
-3. Explicar los riesgos, impacto, compatibilidad y estrategia de reversión/backup.
-4. Esperar autorización explícita para esa operación concreta.
+1. Inspect the affected schema and code flow.
+2. Explain to the user what would change, in which tables/objects, and why.
+3. Explain the risks, impact, compatibility, and rollback/backup strategy.
+4. Wait for explicit authorization for that specific operation.
 
-**No interpretar un “sigue”, una petición genérica de arreglar un error o el permiso para modificar código como autorización para alterar la BD.** Si no hay autorización, limitarse a analizar, documentar o modificar código que no ejecute la operación prohibida; si incluso el cambio de código puede provocar una modificación automática en una BD existente, detenerse y consultarlo.
+**Do not interpret “continue”, a generic request to fix an error, or permission to modify code as authorization to change a database.** Without authorization, limit work to analysis, documentation, or code changes that do not execute the prohibited operation. If even a code change could automatically modify an existing database, stop and ask first.
 
-La compilación correcta o el éxito de un harness no demuestran que una modificación de BD sea segura.
+A successful compilation or harness run does not prove that a database change is safe.
 
-## Reglas de persistencia
+## Persistence rules
 
-- La integridad de los datos tiene prioridad sobre la limpieza del código.
-- Antes de modificar persistencia, revisar el esquema real conocido, las consultas, claves foráneas, transacciones y clases dependientes.
-- No eliminar claves o propiedades desconocidas al cargar y guardar datos.
-- Para cambios de serialización/importación, comprobar el round-trip cuando aplique.
-- No reescribir snapshots de jornadas cerradas durante actualizaciones normales.
-- No ejecutar reparaciones de datos históricos sin autorización explícita.
+- Data integrity takes priority over code cleanliness.
+- Before modifying persistence, inspect the known real schema, queries, foreign keys, transactions, and dependent classes.
+- Do not discard unknown keys or properties when loading and saving data.
+- For serialization/import changes, verify round-trip behavior where applicable.
+- Do not rewrite closed matchday snapshots during normal updates.
+- Do not run historical data repairs without explicit authorization.
 
-## Entidades críticas
+## Critical entities
 
-- `Jugador` y `Usuario` requieren especial cuidado; conservar todos sus datos y extensiones.
-- Jugadores y juveniles son identidades independientes. Al promocionar un juvenil al primer equipo recibe un PID nuevo.
-- Las demarcaciones de Sokker Asistente no deben confundirse con la posición de entrenamiento de Sokker.
+- `Jugador` and `Usuario` require special care; preserve all their data and extensions.
+- Players and juniors are independent identities. When a junior is promoted to the first team, they receive a new PID.
+- Sokker Asistente positions must not be confused with Sokker training positions.
 
-## Método de desarrollo
+## Development workflow
 
-1. Inspeccionar primero el código actual y sus dependencias.
-2. Consultar la documentación especializada descrita en la sección «Documentación del proyecto».
-3. Contrastar la documentación con el código y con el inventario productivo confirmado; no asumir que el DDL del inicializador describe exactamente producción.
-4. Hacer cambios mínimos y relacionados con la tarea.
-5. Verificar comportamiento, persistencia, compatibilidad y regresiones; no dar por terminado un cambio solo porque compile.
-6. Actualizar la documentación cuando cambie una responsabilidad, un flujo o una decisión de diseño.
+1. Inspect the current code and its dependencies first.
+2. Read the specialized documentation described in the “Project documentation” section.
+3. Compare the documentation with the code and the confirmed production inventory; do not assume the initializer DDL exactly describes production.
+4. Make the smallest changes related to the task.
+5. Verify behavior, persistence, compatibility, and regressions; do not consider a change complete just because it compiles.
+6. Update documentation when a responsibility, flow, or design decision changes.
 
 ## Git
 
-- **Rama por defecto de trabajo: `feature/sqlite-client-sync-full-migration`.** Todas las tareas de desarrollo deben comenzar y continuar en esta rama, salvo que el usuario indique expresamente otra.
-- No trabajar en `main`, cambiar de rama ni fusionar ramas salvo orden expresa del usuario.
-- No ejecutar CI en cambios de diseño.
+- **Default working branch: `feature/sqlite-client-sync-full-migration`.** All development tasks must start and continue on this branch unless the user explicitly specifies another.
+- Do not work on `main`, switch branches, or merge branches unless explicitly instructed by the user.
+- Do not run CI for design changes.
